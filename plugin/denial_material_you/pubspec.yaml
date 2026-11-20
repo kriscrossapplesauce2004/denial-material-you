@@ -1,0 +1,32 @@
+name: denial_material_you
+description: A top bar and app launcher for Denial in Material You colours, taken from your wallpaper.
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: ^3.13.0
+  flutter: 3.47.5
+dependencies:
+  denial_sdk: '0.0.0'
+  denial_flutter_sdk: '0.0.0'
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.3.2
+  # The exact version Flutter itself pins, so the scheme maths matches
+  # ColorScheme.fromSeed byte for byte.
+  material_color_utilities: 0.13.0
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  test: any
+
+denial_plugin:
+  schema: 1
+  name: Material You
+  provides:
+    - contract: package:denial_flutter_sdk/surfaces.dart#ShellSurface
+      count: 1
+    - contract: package:denial_flutter_sdk/surfaces.dart#ShellWorkArea
+      count: 1
+    - contract: package:denial_flutter_sdk/launcher.dart#ShellLauncher
+      count: 1
+    - contract: package:denial_flutter_sdk/actions.dart#ShellAction
+      count: 1

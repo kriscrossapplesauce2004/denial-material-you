@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Denial Converge</title>
+<style>/*STYLE*/</style>
+<main class="page">
+  <header class="intro">
+    <div>
+      <h1>Denial, <em>one shell</em></h1>
+      <p>One layout that pours from a keyboard phone to a handheld to a desktop. Drag the width, or the corner of the device, and watch the Hub, the frames and the apps rearrange themselves. Everything here works: reply from the Hub, open frames, snap windows, lock it.</p>
+    </div>
+    <div class="seed" id="seedchip"><i></i><span>seed</span></div>
+  </header>
+
+  <section class="harness" aria-label="Device">
+    <div class="hrow">
+      <span class="hl">Device</span>
+      <div class="seg" id="forms" role="group" aria-label="Device"></div>
+    </div>
+    <div class="hrow">
+      <span class="hl">Width</span>
+      <input type="range" id="scrub" min="360" max="1920" step="1" value="412" aria-label="Screen width">
+      <output id="scrubv">412 × 892</output>
+      <span class="hl">Input</span>
+      <div class="seg" id="inputs" role="group" aria-label="Input"></div>
+    </div>
+    <div class="hrow">
+      <span class="hl">Wallpaper</span>
+      <div class="walls" id="walls"></div>
+      <span class="hl">Style</span>
+      <div class="chips" id="variants"></div>
+      <div class="seg" id="themes" role="group" aria-label="Theme"></div>
+      <span class="grow"></span>
+      <button class="tbtn" id="hlock"><span data-i="lock"></span>Lock</button>
+      <button class="tbtn" id="haod"><span data-i="dark_mode"></span>Always-on</button>
+    </div>
+  </section>
+
+  <section class="stagewrap">
+    <div class="stage" id="stage">
+      <div class="dev" id="dev" data-form="phone" data-input="touch">
+        <div class="hw hw-l" id="hwl"></div>
+        <div class="bezel">
+          <div class="scr" id="scr">
+            <div class="wall" id="wall"></div>
+            <div class="pane hub" id="hub"></div>
+            <div class="pane frames" id="frames"></div>
+            <div class="pane apps" id="apps"></div>
+            <div class="wins" id="wins"></div>
+            <div class="statusbar" id="statusbar"></div>
+            <div class="topbar" id="topbar"></div>
+            <div class="navbar" id="navbar"></div>
+            <div class="scrim" id="scrim"></div>
+            <div class="shade glass" id="shade"></div>
+            <div class="calpop glass" id="calpop"></div>
+            <div class="pop glass" id="snappop"></div>
+            <div class="pop menu glass" id="menu"></div>
+            <div class="snack" id="snack"></div>
+            <div class="lock" id="lock"></div>
+            <div class="ring" id="ring"></div>
+          </div>
+        </div>
+        <div class="hw hw-r" id="hwr"></div>
+        <div class="hw hw-kbd" id="hwk"></div>
+        <div class="grip" id="grip" title="Drag to resize"><span data-i="drag_indicator"></span></div>
+      </div>
+    </div>
+    <p class="hint" id="hint"></p>
+  </section>
+
+  <section class="notes">
+    <h2>The calls I made</h2>
+    <div class="cols" id="calls"></div>
+  </section>
+</main>
+<script>/*SCRIPT*/</script>

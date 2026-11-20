@@ -1,0 +1,460 @@
+Resolving dependencies...
+Downloading packages...
+  _fe_analyzer_shared 99.0.0 (111.0.0 available)
+  analyzer 12.1.0 (14.7.0 available)
+  archive 3.6.1 (4.7.1 available)
+  coverage 1.15.1 (1.16.1 available)
+  crypto 3.0.7 (3.0.8 available)
+  dbus 0.7.15 (0.8.1 available)
+  equatable 2.1.0 (3.0.0 available)
+  flutter_riverpod 3.3.2 (3.5.0 available)
+  flutter_svg 2.3.0 (2.4.1 available)
+  frontend_server_client 4.0.0 (4.2.0 available)
+  http_multi_server 3.2.2 (3.2.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  package_config 2.2.0 (3.0.0 available)
+  riverpod 3.3.2 (3.5.0 available)
+  shelf 1.4.2 (1.4.3 available)
+  shelf_static 1.1.3 (1.2.0 available)
+  test 1.31.1 (1.33.0 available)
+  test_api 0.7.12 (0.7.15 available)
+  test_core 0.6.18 (0.6.21 available)
+  vector_graphics 1.2.3 (1.3.1 available)
+  vector_graphics_codec 1.1.13 (1.2.0 available)
+  vector_graphics_compiler 1.3.0 (1.3.6 available)
+  vector_math 2.4.3 (2.4.4 available)
+  vm_service 15.3.0 (15.4.0 available)
+  web 1.1.1 (1.1.2 available)
+  xml 7.0.1 (7.1.0 available)
+Got dependencies!
+26 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+"zh": 8 untranslated message(s).
+To see a detailed report, use the untranslated-messages-file 
+option in the l10n.yaml file:
+untranslated-messages-file: desiredFileName.txt
+<other option>: <other selection> 
+
+
+This will generate a JSON format file containing all messages that 
+need to be translated.
+Reusing synchronized Flutter/Skia checkout efc69a622716
+Generating the Flutter application build graph denial_host_release
+Generating compile_commands took 37ms
+Done. Made 1492 targets from 420 files in 309ms
+Using prebuilt Dart SDK binary. If you are editing Dart sources and wish to compile the Dart SDK, set `--no-prebuilt-dart-sdk`.
+Generating GN files in: /home/melissa/.cache/denial/flutter-engine/build/out/denial_host_release
+Done. Made 1492 targets from 420 files in 226ms
+ninja: Entering directory `/home/melissa/.cache/denial/flutter-engine/build/out/denial_host_release'
+ninja: no work to do.
+Canonicalized release engine GNU build ID: 1b93f7f741b65fce8fca69e40121efdac8c2176b
+Staged native linux-x64 release engine for the application bundle.
+Resolving dependencies...
+Downloading packages...
+  _fe_analyzer_shared 99.0.0 (111.0.0 available)
+  analyzer 12.1.0 (14.7.0 available)
+  archive 3.6.1 (4.7.1 available)
+  clock 1.1.2 (1.1.3 available)
+  coverage 1.15.1 (1.16.1 available)
+  crypto 3.0.7 (3.0.8 available)
+  cupertino_ui 1.1.1 (1.1.7 available)
+  dbus 0.7.14 (0.8.1 available)
+! denial_flutter_sdk 0.0.0 from path ../packages/denial_flutter_sdk (overridden)
+! denial_sdk 0.0.0 from path ../packages/denial_sdk (overridden)
+  equatable 2.1.0 (3.0.0 available)
+  flutter_riverpod 3.3.2 (3.5.0 available)
+  flutter_svg 2.3.0 (2.4.1 available)
+  frontend_server_client 4.0.0 (4.2.0 available)
+  glob 2.1.3 (2.2.0 available)
+  http_multi_server 3.2.2 (3.2.3 available)
+  io 1.0.5 (1.1.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.4.0 (1.11.1 available)
+  mime 2.0.0 (2.1.0 available)
+  package_config 2.2.0 (3.0.0 available)
+  petitparser 7.0.2 (7.1.0 available)
+  pool 1.5.2 (1.5.3 available)
+  pub_semver 2.2.0 (2.2.1 available)
+  riverpod 3.3.2 (3.5.0 available)
+  shelf 1.4.2 (1.4.3 available)
+  shelf_static 1.1.3 (1.2.0 available)
+  source_maps 0.10.13 (0.10.14 available)
+  stack_trace 1.12.1 (1.12.2 available)
+  test 1.31.1 (1.33.0 available)
+  test_api 0.7.12 (0.7.15 available)
+  test_core 0.6.18 (0.6.21 available)
+  vector_graphics 1.2.2 (1.3.1 available)
+  vector_graphics_codec 1.1.13 (1.2.0 available)
+  vector_graphics_compiler 1.2.6 (1.3.6 available)
+  vector_math 2.4.3 (2.4.4 available)
+  vm_service 15.2.0 (15.4.0 available)
+  web 1.1.1 (1.1.2 available)
+  xml 6.6.1 (7.1.0 available)
+  yaml 3.1.3 (3.1.4 available)
+Got dependencies!
+38 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 22332 bytes (98.6% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Installed local Flutter engine into bundle (sha256 b4c09ba83d77...)
+    Finished `release` profile [optimized] target(s) in 0.49s
+
+Built /home/melissa/.cache/denial/pc-build/rust-settings/release/settings
+Resolving dependencies...
+Downloading packages...
+  _fe_analyzer_shared 99.0.0 (111.0.0 available)
+  analyzer 12.1.0 (14.7.0 available)
+  archive 3.6.1 (4.7.1 available)
+  coverage 1.15.1 (1.16.1 available)
+  crypto 3.0.7 (3.0.8 available)
+  dbus 0.7.15 (0.8.1 available)
+  equatable 2.1.0 (3.0.0 available)
+  flutter_riverpod 3.3.2 (3.5.0 available)
+  flutter_svg 2.3.0 (2.4.1 available)
+  frontend_server_client 4.0.0 (4.2.0 available)
+  http_multi_server 3.2.2 (3.2.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  package_config 2.2.0 (3.0.0 available)
+  riverpod 3.3.2 (3.5.0 available)
+  shelf 1.4.2 (1.4.3 available)
+  shelf_static 1.1.3 (1.2.0 available)
+  test 1.31.1 (1.33.0 available)
+  test_api 0.7.12 (0.7.15 available)
+  test_core 0.6.18 (0.6.21 available)
+  vector_graphics 1.2.3 (1.3.1 available)
+  vector_graphics_codec 1.1.13 (1.2.0 available)
+  vector_graphics_compiler 1.3.0 (1.3.6 available)
+  vector_math 2.4.3 (2.4.4 available)
+  vm_service 15.3.0 (15.4.0 available)
+  web 1.1.1 (1.1.2 available)
+  xml 7.0.1 (7.1.0 available)
+Got dependencies!
+26 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Reusing synchronized Flutter/Skia checkout efc69a622716
+Generating the Flutter application build graph denial_host_release
+Generating compile_commands took 36ms
+Done. Made 1492 targets from 420 files in 270ms
+Using prebuilt Dart SDK binary. If you are editing Dart sources and wish to compile the Dart SDK, set `--no-prebuilt-dart-sdk`.
+Generating GN files in: /home/melissa/.cache/denial/flutter-engine/build/out/denial_host_release
+Done. Made 1492 targets from 420 files in 226ms
+ninja: Entering directory `/home/melissa/.cache/denial/flutter-engine/build/out/denial_host_release'
+ninja: no work to do.
+Canonicalized release engine GNU build ID: 1b93f7f741b65fce8fca69e40121efdac8c2176b
+Staged native linux-x64 release engine for the application bundle.
+Resolving dependencies...
+Downloading packages...
+  _fe_analyzer_shared 99.0.0 (111.0.0 available)
+  analyzer 12.1.0 (14.7.0 available)
+  coverage 1.15.1 (1.16.1 available)
+  crypto 3.0.7 (3.0.8 available)
+  dbus 0.7.15 (0.8.1 available)
+  frontend_server_client 4.0.0 (4.2.0 available)
+  http_multi_server 3.2.2 (3.2.3 available)
+  package_config 2.2.0 (3.0.0 available)
+  shelf 1.4.2 (1.4.3 available)
+  shelf_static 1.1.3 (1.2.0 available)
+  test 1.31.1 (1.33.0 available)
+  test_api 0.7.12 (0.7.15 available)
+  test_core 0.6.18 (0.6.21 available)
+  vm_service 15.3.0 (15.4.0 available)
+  web 1.1.1 (1.1.2 available)
+  xml 7.0.1 (7.1.0 available)
+Got dependencies!
+16 packages have newer versions incompatible with dependency constraints.
+Try `dart pub outdated` for more information.
+Generated: /home/melissa/.cache/denial/pc-build/plugin-manager/denial-plugins.new
+   Compiling denial-app v0.1.0 (/home/melissa/denial-material-you/denial-captions/native_app)
+   Compiling denial-flutter-engine v0.1.0 (/home/melissa/denial-material-you/denial-captions/compositor/flutter-engine)
+    Finished `release` profile [optimized] target(s) in 8.26s
+Resolving dependencies...
+Downloading packages...
+  archive 3.6.1 (4.7.1 available)
+  crypto 3.0.7 (3.0.8 available)
+  dbus 0.7.15 (0.8.1 available)
+  equatable 2.1.0 (3.0.0 available)
+  flutter_riverpod 3.4.3 (3.5.0 available)
+  flutter_svg 2.3.0 (2.4.1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  riverpod 3.4.3 (3.5.0 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_graphics 1.2.3 (1.3.1 available)
+  vector_graphics_codec 1.1.13 (1.2.0 available)
+  vector_graphics_compiler 1.3.0 (1.3.6 available)
+  vector_math 2.4.3 (2.4.4 available)
+  vm_service 15.3.0 (15.4.0 available)
+  web 1.1.1 (1.1.2 available)
+  xml 7.0.1 (7.1.0 available)
+Got dependencies!
+16 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 4316 bytes (99.7% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Bundle, AOT image and raw engine ABI OK: /home/melissa/denial-material-you/denial-captions/plugin_manager_app/build/linux/x64/release/bundle.new.zfKJDj/data/flutter_assets
+Prepared plugin build inputs at /home/melissa/.cache/denial/pc-build/plugin-manager/preparing-kit.zb4QMl/kit (e2237fa32cc491816ef77c59658a70ecf9a15f7826d797da17132d53ad91ce13)
+
+Built Plugin Manager and backend at /home/melissa/.cache/denial/pc-build/plugin-manager/denial-plugins
+Resolving dependencies...
+Downloading packages...
+  _fe_analyzer_shared 99.0.0 (111.0.0 available)
+  analyzer 12.1.0 (14.7.0 available)
+  archive 3.6.1 (4.7.1 available)
+  coverage 1.15.1 (1.16.1 available)
+  crypto 3.0.7 (3.0.8 available)
+  dbus 0.7.15 (0.8.1 available)
+  equatable 2.1.0 (3.0.0 available)
+  flutter_riverpod 3.3.2 (3.5.0 available)
+  flutter_svg 2.3.0 (2.4.1 available)
+  frontend_server_client 4.0.0 (4.2.0 available)
+  http_multi_server 3.2.2 (3.2.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  package_config 2.2.0 (3.0.0 available)
+  riverpod 3.3.2 (3.5.0 available)
+  shelf 1.4.2 (1.4.3 available)
+  shelf_static 1.1.3 (1.2.0 available)
+  test 1.31.1 (1.33.0 available)
+  test_api 0.7.12 (0.7.15 available)
+  test_core 0.6.18 (0.6.21 available)
+  vector_graphics 1.2.3 (1.3.1 available)
+  vector_graphics_codec 1.1.13 (1.2.0 available)
+  vector_graphics_compiler 1.3.0 (1.3.6 available)
+  vector_math 2.4.3 (2.4.4 available)
+  vm_service 15.3.0 (15.4.0 available)
+  web 1.1.1 (1.1.2 available)
+  xml 7.0.1 (7.1.0 available)
+Got dependencies!
+26 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Reusing synchronized Flutter/Skia checkout efc69a622716
+Generating the Flutter application build graph denial_host_release
+Generating compile_commands took 37ms
+Done. Made 1492 targets from 420 files in 264ms
+Using prebuilt Dart SDK binary. If you are editing Dart sources and wish to compile the Dart SDK, set `--no-prebuilt-dart-sdk`.
+Generating GN files in: /home/melissa/.cache/denial/flutter-engine/build/out/denial_host_release
+Done. Made 1492 targets from 420 files in 227ms
+ninja: Entering directory `/home/melissa/.cache/denial/flutter-engine/build/out/denial_host_release'
+ninja: no work to do.
+Canonicalized release engine GNU build ID: 1b93f7f741b65fce8fca69e40121efdac8c2176b
+Staged native linux-x64 release engine for the application bundle.
+   Compiling polling v3.11.0 (/home/melissa/denial-material-you/denial-captions/compositor/polling)
+   Compiling async-io v2.6.0
+   Compiling async-signal v0.2.14
+   Compiling async-process v2.5.0
+   Compiling zbus v5.18.0
+   Compiling denial-polkit-agent v0.0.0 (/home/melissa/denial-material-you/denial-captions/compositor/polkit-agent)
+    Finished `release` profile [optimized] target(s) in 32.05s
+    Finished `release` profile [optimized] target(s) in 0.10s
+Resolving dependencies...
+Downloading packages...
+  _fe_analyzer_shared 99.0.0 (111.0.0 available)
+  analyzer 12.1.0 (14.7.0 available)
+  archive 3.6.1 (4.7.1 available)
+  clock 1.1.2 (1.1.3 available)
+  coverage 1.15.1 (1.16.1 available)
+  crypto 3.0.7 (3.0.8 available)
+  dbus 0.7.15 (0.8.1 available)
+  equatable 2.1.0 (3.0.0 available)
+  flutter_riverpod 3.4.2 (3.5.0 available)
+  flutter_svg 2.3.0 (2.4.1 available)
+  frontend_server_client 4.0.0 (4.2.0 available)
+  glob 2.1.3 (2.2.0 available)
+  http_multi_server 3.2.2 (3.2.3 available)
+  io 1.0.5 (1.1.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  mime 2.0.0 (2.1.0 available)
+  package_config 2.2.0 (3.0.0 available)
+  petitparser 7.0.2 (7.1.0 available)
+  pool 1.5.2 (1.5.3 available)
+  pub_semver 2.2.0 (2.2.1 available)
+  riverpod 3.4.2 (3.5.0 available)
+  shelf 1.4.2 (1.4.3 available)
+  shelf_static 1.1.3 (1.2.0 available)
+  stack_trace 1.12.1 (1.12.2 available)
+  test 1.31.1 (1.33.0 available)
+  test_api 0.7.12 (0.7.15 available)
+  test_core 0.6.18 (0.6.21 available)
+  vector_graphics 1.2.3 (1.3.1 available)
+  vector_graphics_codec 1.1.13 (1.2.0 available)
+  vector_graphics_compiler 1.3.0 (1.3.6 available)
+  vector_math 2.4.3 (2.4.4 available)
+  vm_service 15.3.0 (15.4.0 available)
+  web 1.1.1 (1.1.2 available)
+  xml 7.0.1 (7.1.0 available)
+  yaml 3.1.3 (3.1.4 available)
+Got dependencies!
+35 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 2404 bytes (99.9% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Bundle, AOT image and raw engine ABI OK: /home/melissa/denial-material-you/denial-captions/polkit_app/build/linux/x64/release/bundle.new.9WYX1U/data/flutter_assets
+   Compiling polling v3.11.0 (/home/melissa/denial-material-you/denial-captions/compositor/polling)
+   Compiling denial-flutter-engine v0.1.0 (/home/melissa/denial-material-you/denial-captions/compositor/flutter-engine)
+   Compiling denial-text-prediction v0.0.0 (/home/melissa/denial-material-you/denial-captions/compositor/text-prediction)
+   Compiling async-io v2.6.0
+   Compiling calloop v0.14.5
+   Compiling async-signal v0.2.14
+   Compiling async-process v2.5.0
+   Compiling reis v0.7.0
+   Compiling zbus v5.18.0
+   Compiling smithay v0.7.0 (https://github.com/Smithay/smithay.git?rev=24647fc8d00131eb7f388efed26e35ea316b0018#24647fc8)
+   Compiling denial v0.0.0 (/home/melissa/denial-material-you/denial-captions/compositor)
+warning: type `NativeWindowStorage` is more private than the item `flutter_runtime::renderer::texture::ExternalBufferGuard::OwnedNative::storage`
+   --> src/bin/deniald/flutter_runtime/renderer/texture.rs:635:9
+    |
+635 |         storage: Arc<NativeWindowStorage>,
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `flutter_runtime::renderer::texture::ExternalBufferGuard::OwnedNative::storage` is reachable at visibility `pub(in crate::flutter_runtime)`
+    |
+note: but type `NativeWindowStorage` is only usable at visibility `pub(in crate::flutter_runtime::renderer::texture)`
+   --> src/bin/deniald/flutter_runtime/renderer/native_window_pool.rs:83:1
+    |
+ 83 | pub(super) struct NativeWindowStorage {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: method `copy` is never used
+   --> src/bin/deniald/gpu_transfer/vulkan.rs:706:12
+    |
+110 | impl VulkanTransfer {
+    | ------------------- method in this implementation
+...
+706 |     pub fn copy(&mut self, pair: &TransferPair) -> Result<()> {
+    |            ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Applications` is never constructed
+   --> src/bin/deniald/wire.rs:357:5
+    |
+356 | pub enum ShellAction {
+    |          ----------- variant in this enum
+357 |     Applications,
+    |     ^^^^^^^^^^^^
+    |
+    = note: `ShellAction` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `denial` (bin "deniald") generated 3 warnings
+    Finished `release` profile [optimized] target(s) in 3m 27s
+   Compiling async-io v2.6.0
+   Compiling calloop v0.14.5
+   Compiling async-signal v0.2.14
+   Compiling async-process v2.5.0
+   Compiling reis v0.7.0
+   Compiling zbus v5.18.0
+   Compiling smithay v0.7.0 (https://github.com/Smithay/smithay.git?rev=24647fc8d00131eb7f388efed26e35ea316b0018#24647fc8)
+   Compiling denial v0.0.0 (/home/melissa/denial-material-you/denial-captions/compositor)
+   Compiling denial-portal v0.0.0 (/home/melissa/denial-material-you/denial-captions/compositor/denial-portal)
+    Finished `release` profile [optimized] target(s) in 34.77s
+
+Built /home/melissa/.cache/denial/pc-build/rust/release/deniald
+Built /home/melissa/.cache/denial/pc-build/rust/release/denialctl
+Built /home/melissa/.cache/denial/pc-build/rust/release/denial-portal
+Native package payload staged at /home/melissa/.cache/denial/pc-build/package-input/native
+Version: 0.0.0.r2.gce4c2ed9-1 (GLIBC <= 2.39)
+==> Making package: denial-flutter-engine 1:0.0.0.r2.gce4c2ed9-1 (Thu 19 Nov 2026 23:56:12 GMT)
+==> Checking runtime dependencies...
+==> Checking buildtime dependencies...
+==> Retrieving sources...
+  -> Found manifest.json
+==> Validating source_x86_64 files with sha256sums...
+    manifest.json ... Passed
+==> Removing existing $srcdir/ directory...
+==> Extracting sources...
+==> Entering fakeroot environment...
+==> Starting package()...
+==> Tidying install...
+  -> Removing libtool files...
+  -> Removing static library files...
+  -> Purging unwanted files...
+  -> Compressing man and info pages...
+==> Checking for packaging issues...
+==> Creating package "denial-flutter-engine"...
+  -> Generating .PKGINFO file...
+  -> Generating .BUILDINFO file...
+  -> Generating .MTREE file...
+  -> Compressing package...
+==> Leaving fakeroot environment.
+==> Finished making: denial-flutter-engine 1:0.0.0.r2.gce4c2ed9-1 (Thu 19 Nov 2026 23:56:15 GMT)
+==> Cleaning up...
+==> Making package: denial 0.0.0.r2.gce4c2ed9-1 (Thu 19 Nov 2026 23:56:16 GMT)
+==> WARNING: Skipping dependency checks.
+==> Retrieving sources...
+  -> Found denial-session
+  -> Downloading denial-session.target...
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0
+  -> Downloading denial-suspend-mode...
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0
+  -> Downloading denial-fingerprint.rules...
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0
+  -> Found denial.desktop
+  -> Found denial-portal.service
+  -> Found denial.portal
+  -> Found denial-portals.conf
+  -> Downloading geoclue-denial.conf...
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0
+  -> Found org.freedesktop.impl.portal.desktop.denial.service
+  -> Found outputs.conf
+  -> Found session.conf
+  -> Found xdg-desktop-portal-wlr-Denial
+==> Validating source files with sha256sums...
+    denial-session ... Passed
+    denial-session.target ... Passed
+    denial-suspend-mode ... Passed
+    denial-fingerprint.rules ... Passed
+    denial.desktop ... Passed
+    denial-portal.service ... Passed
+    denial.portal ... Passed
+    denial-portals.conf ... Passed
+    geoclue-denial.conf ... Passed
+    org.freedesktop.impl.portal.desktop.denial.service ... Passed
+    outputs.conf ... Passed
+    session.conf ... Passed
+    xdg-desktop-portal-wlr-Denial ... Passed
+==> Removing existing $srcdir/ directory...
+==> Extracting sources...
+==> Entering fakeroot environment...
+==> Starting package()...
+==> Tidying install...
+  -> Removing libtool files...
+  -> Removing static library files...
+  -> Purging unwanted files...
+  -> Compressing man and info pages...
+==> Checking for packaging issues...
+==> Creating package "denial"...
+  -> Generating .PKGINFO file...
+  -> Generating .BUILDINFO file...
+  -> Generating .MTREE file...
+  -> Compressing package...
+==> Leaving fakeroot environment.
+==> Finished making: denial 0.0.0.r2.gce4c2ed9-1 (Thu 19 Nov 2026 23:56:20 GMT)
+==> Cleaning up...
+==> Making package: denial-plugin-manager 0.0.0.r2.gce4c2ed9-1 (Thu 19 Nov 2026 23:56:22 GMT)
+==> WARNING: Skipping dependency checks.
+==> Retrieving sources...
+==> Removing existing $srcdir/ directory...
+==> Extracting sources...
+==> Entering fakeroot environment...
+==> Starting package()...
+==> Tidying install...
+  -> Removing libtool files...
+  -> Removing static library files...
+  -> Purging unwanted files...
+  -> Compressing man and info pages...
+==> Checking for packaging issues...
+==> Creating package "denial-plugin-manager"...
+  -> Generating .PKGINFO file...
+  -> Generating .BUILDINFO file...
+  -> Generating .MTREE file...
+  -> Compressing package...
+==> Leaving fakeroot environment.
+==> Finished making: denial-plugin-manager 0.0.0.r2.gce4c2ed9-1 (Thu 19 Nov 2026 23:56:27 GMT)
+==> Cleaning up...
+
+Arch packages ready:
+/home/melissa/.cache/denial/pc-build/packages/denial-flutter-engine-1:0.0.0.r2.gce4c2ed9-1-x86_64.pkg.tar.zst
+/home/melissa/.cache/denial/pc-build/packages/denial-0.0.0.r2.gce4c2ed9-1-x86_64.pkg.tar.zst
+/home/melissa/.cache/denial/pc-build/packages/denial-plugin-manager-0.0.0.r2.gce4c2ed9-1-x86_64.pkg.tar.zst

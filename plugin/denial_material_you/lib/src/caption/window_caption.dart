@@ -398,15 +398,15 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
           menuChildren: <Widget>[
             MenuItemButton(
               onPressed: () => onTileWorkspace(MosaicLayout.smartMosaic),
-              child: const Text('Smart Mosaic'),
+              child: const Text('Grid'),
             ),
             MenuItemButton(
               onPressed: () => onTileWorkspace(MosaicLayout.masterStack),
-              child: const Text('Master-Stack'),
+              child: const Text('Main and side'),
             ),
             MenuItemButton(
               onPressed: () => onTileWorkspace(MosaicLayout.equalColumns),
-              child: const Text('Equal Columns'),
+              child: const Text('Columns'),
             ),
           ],
           child: const Text('Tile workspace'),

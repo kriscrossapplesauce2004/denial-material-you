@@ -6,9 +6,8 @@ import 'package:flutter/material.dart';
 ///
 /// Paints:
 /// - Base fill [color] clipped to [borderRadius]
-/// - Vertical highlight overlay (`white @ 24% -> transparent @ 46% -> black @ 8%`)
-/// - `1 px` `white @ 50%` top inner arc
-/// - Subtle `1 px` bottom inner shade
+/// - A faint top lift (`white @ 7% -> transparent @ 40%`)
+/// - A `1 px` top sheen hairline (`white @ 26%`)
 class GlossyFillDecoration extends Decoration {
   const GlossyFillDecoration({
     required this.color,
@@ -76,7 +75,7 @@ class _GlossyFillPainter extends BoxPainter {
   }
 }
 
-/// Paints Denial's tactile vertical gloss + `1 px` `white @ 50%` top inner arc
+/// Paints a faint top lift and a `1 px` top sheen hairline
 /// inside an already-filled [rrect]. Reusable by both [GlossyFillDecoration]
 /// and `WaterFillSurface`'s active liquid fill.
 void paintGlossyOverlay(
@@ -88,31 +87,28 @@ void paintGlossyOverlay(
   final s = strength.clamp(0.0, 1.5);
   if (s <= 0 || rect.isEmpty) return;
 
-  // Vertical highlight overlay: white@24% -> transparent@46% -> black@8%.
+  // Faint top lift: white@7% -> transparent@40%. No dark base: it reads as plastic.
   final glossShader = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [
-      Colors.white.withValues(alpha: (0.24 * s).clamp(0.0, 1.0)),
+      Colors.white.withValues(alpha: (0.07 * s).clamp(0.0, 1.0)),
       Colors.transparent,
-      Colors.black.withValues(alpha: (0.08 * s).clamp(0.0, 1.0)),
     ],
-    stops: const [0.0, 0.46, 1.0],
+    stops: const [0.0, 0.40],
   ).createShader(rect);
   canvas.drawRRect(rrect, Paint()..shader = glossShader);
 
-  // 1 px white@50% top inner arc + subtle bottom inner shade.
+  // 1 px top sheen hairline (white@26%), fading out by 18% height.
   final inner = rrect.deflate(0.5);
   final arcShader = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [
-      Colors.white.withValues(alpha: (0.50 * s).clamp(0.0, 1.0)),
-      Colors.white.withValues(alpha: (0.14 * s).clamp(0.0, 1.0)),
+      Colors.white.withValues(alpha: (0.26 * s).clamp(0.0, 1.0)),
       Colors.transparent,
-      Colors.black.withValues(alpha: (0.12 * s).clamp(0.0, 1.0)),
     ],
-    stops: const [0.0, 0.22, 0.72, 1.0],
+    stops: const [0.0, 0.18],
   ).createShader(rect);
   canvas.drawRRect(
     inner,

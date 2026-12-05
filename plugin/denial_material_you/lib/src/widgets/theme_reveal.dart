@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -187,41 +185,7 @@ class _ThemeRevealPainter extends CustomPainter {
     final accent = controller.accentColor ?? fallbackAccent;
     final w = wavefrontWidth;
 
-    // 1. Chromatic dispersion fringes (cool outer halo + warm inner caustics).
-    final outerRadius = radius + w * 0.28;
-    final innerRadius = math.max(0.0, radius - w * 0.28);
-
-    canvas.drawCircle(
-      origin,
-      outerRadius,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w * 0.45
-        ..color = Color.lerp(
-          accent,
-          const Color(0xFF70D6FF),
-          0.45,
-        )!.withValues(alpha: (0.28 * strength).clamp(0.0, 1.0))
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
-    );
-
-    if (innerRadius > 0.5) {
-      canvas.drawCircle(
-        origin,
-        innerRadius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w * 0.40
-          ..color = Color.lerp(
-            accent,
-            const Color(0xFFFF9E7D),
-            0.35,
-          )!.withValues(alpha: (0.22 * strength).clamp(0.0, 1.0))
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-      );
-    }
-
-    // 2. Main 16 px refractive glass wavefront band.
+    // 1. Accent-tinted glass band.
     canvas.drawCircle(
       origin,
       radius,
@@ -233,15 +197,15 @@ class _ThemeRevealPainter extends CustomPainter {
         ),
     );
 
-    // 3. Crisp specular glass crest along the leading edge.
+    // 2. Thin sheen along the leading edge.
     canvas.drawCircle(
       origin,
       radius + w * 0.12,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
+        ..strokeWidth = 1.0
         ..color = Colors.white.withValues(
-          alpha: ((dark ? 0.65 : 0.80) * strength).clamp(0.0, 1.0),
+          alpha: ((dark ? 0.40 : 0.55) * strength).clamp(0.0, 1.0),
         ),
     );
   }

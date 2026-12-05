@@ -291,15 +291,8 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
         if (result.window != null) {
           widget.data.onCloseWindow?.call(result.window!.windowId);
         }
-      case 'launch_dgpu':
-        if (result.app != null) {
-          widget.data.onLaunch(result.app!.id);
-        }
       case 'toggle_pin':
         if (result.app != null) _togglePin(result.app!.id);
-      case 'open_desktop_file':
-        final p = result.app?.desktopFilePath;
-        if (p != null) _session.router.daemonBridge?.openFile(p);
       case 'copy_app_id':
         if (result.app != null) {
           _copyToClipboard(result.app!.desktopFilePath ?? result.app!.id);
@@ -1184,8 +1177,6 @@ class _OmniboxModeStrip extends StatelessWidget {
   static const _modes = <(OmniboxMode?, String, String)>[
     (null, 'All', ''),
     (OmniboxMode.windows, 'Windows', 'w'),
-    (OmniboxMode.clipboard, 'Clipboard', 'cb'),
-    (OmniboxMode.files, 'Files', 'f'),
     (OmniboxMode.emoji, 'Emoji', ':'),
     (OmniboxMode.commands, 'Commands', '>'),
   ];

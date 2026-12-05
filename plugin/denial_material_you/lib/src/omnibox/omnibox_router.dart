@@ -28,7 +28,7 @@ const List<OmniboxCommandItem> kDefaultOmniboxCommands = <OmniboxCommandItem>[
   OmniboxCommandItem(
     id: 'system.sleep',
     title: 'Sleep',
-    subtitle: 'Suspend the system to RAM',
+    subtitle: 'Put the computer to sleep',
     category: 'System',
     keywords: ['sleep', 'suspend', 'power'],
   ),
@@ -49,130 +49,87 @@ const List<OmniboxCommandItem> kDefaultOmniboxCommands = <OmniboxCommandItem>[
   OmniboxCommandItem(
     id: 'theme.toggleDark',
     title: 'Toggle Dark Theme',
-    subtitle: 'Switch between dark and light Material You surfaces',
+    subtitle: 'Switch between dark and light',
     category: 'Appearance',
     keywords: ['dark', 'light', 'theme', 'mode'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.tonalSpot',
-    title: 'Style: Soft (Tonal Spot)',
-    subtitle: 'Apply Material 3 Tonal Spot palette',
+    title: 'Colour style: Tonal Spot',
+    subtitle: 'Calm colours from your wallpaper',
     category: 'Appearance',
     keywords: ['style', 'theme', 'tonal', 'soft'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.vibrant',
-    title: 'Style: Vibrant',
-    subtitle: 'Apply Material 3 Vibrant palette',
+    title: 'Colour style: Vibrant',
+    subtitle: 'Bolder, more saturated colours',
     category: 'Appearance',
     keywords: ['style', 'theme', 'vibrant'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.expressive',
-    title: 'Style: Expressive',
-    subtitle: 'Apply Material 3 Expressive palette',
+    title: 'Colour style: Expressive',
+    subtitle: 'Playful colours that shift the hue',
     category: 'Appearance',
     keywords: ['style', 'theme', 'expressive'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.fidelity',
-    title: 'Style: True (Fidelity)',
-    subtitle: 'Apply Material 3 Fidelity palette',
+    title: 'Colour style: Fidelity',
+    subtitle: 'Stays closest to your wallpaper colours',
     category: 'Appearance',
     keywords: ['style', 'theme', 'fidelity', 'true'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.neutral',
-    title: 'Style: Neutral',
-    subtitle: 'Apply Material 3 Neutral palette',
+    title: 'Colour style: Neutral',
+    subtitle: 'Near-grey with a hint of colour',
     category: 'Appearance',
     keywords: ['style', 'theme', 'neutral'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.monochrome',
-    title: 'Style: Monochrome',
-    subtitle: 'Apply Material 3 Monochrome palette',
+    title: 'Colour style: Monochrome',
+    subtitle: 'Black, white and greys',
     category: 'Appearance',
     keywords: ['style', 'theme', 'monochrome', 'gray'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.rainbow',
-    title: 'Style: Rainbow',
-    subtitle: 'Apply Material 3 Rainbow palette',
+    title: 'Colour style: Rainbow',
+    subtitle: 'Colourful accents on calm surfaces',
     category: 'Appearance',
     keywords: ['style', 'theme', 'rainbow'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.fruitSalad',
-    title: 'Style: Fruit Salad',
-    subtitle: 'Apply Material 3 Fruit Salad palette',
+    title: 'Colour style: Fruit Salad',
+    subtitle: 'Mixed, contrasting accents',
     category: 'Appearance',
     keywords: ['style', 'theme', 'fruit', 'salad'],
   ),
   OmniboxCommandItem(
-    id: 'audio.switchOutput',
-    title: 'Switch Audio Output',
-    subtitle: 'Open sound output & per-app mixer controls',
-    category: 'Audio',
-    keywords: ['audio', 'sound', 'headphones', 'speakers', 'output'],
-  ),
-  OmniboxCommandItem(
-    id: 'bluetooth.devices',
-    title: 'Connect Bluetooth Device',
-    subtitle: 'Open Bluetooth devices panel',
-    category: 'Bluetooth',
-    keywords: ['bluetooth', 'bt', 'airpods', 'headphones', 'connect'],
-  ),
-  OmniboxCommandItem(
     id: 'window.tile.mosaic',
-    title: 'Tile Workspace: Mosaic',
-    subtitle: 'Arrange visible windows into a smart mosaic layout',
+    title: 'Tile windows',
+    subtitle: 'Fit open windows into a grid',
     category: 'Windowing',
     keywords: ['tile', 'mosaic', 'arrange', 'layout'],
     shortcutHint: 'Super+T',
   ),
   OmniboxCommandItem(
     id: 'window.tile.masterStack',
-    title: 'Tile Workspace: Master-Stack',
-    subtitle: 'Arrange visible windows into master left + stacked right',
+    title: 'Tile windows: main and side',
+    subtitle: 'One large window, the rest stacked beside it',
     category: 'Windowing',
     keywords: ['tile', 'master', 'stack', 'layout'],
   ),
   OmniboxCommandItem(
     id: 'window.tile.columns',
-    title: 'Tile Workspace: Equal Columns',
-    subtitle: 'Arrange visible windows into equal vertical columns',
+    title: 'Tile windows: columns',
+    subtitle: 'Open windows side by side',
     category: 'Windowing',
     keywords: ['tile', 'columns', 'split', 'layout'],
-  ),
-  OmniboxCommandItem(
-    id: 'capture.region',
-    title: 'Capture Region',
-    subtitle: 'Freeze screen and capture a region or window',
-    category: 'Capture',
-    keywords: ['screenshot', 'capture', 'region', 'snip'],
-    shortcutHint: 'Super+Shift+S',
-  ),
-  OmniboxCommandItem(
-    id: 'capture.ocr',
-    title: 'OCR Screen',
-    subtitle: 'Extract text from a screen region to the clipboard',
-    category: 'Capture',
-    keywords: ['ocr', 'text', 'scan', 'extract'],
-  ),
-  OmniboxCommandItem(
-    id: 'capture.pickColor',
-    title: 'Pick Colour',
-    subtitle: 'Launch 8x pixel magnifier and copy HEX / OKLCH',
-    category: 'Capture',
-    keywords: ['color', 'colour', 'eyedropper', 'hex', 'oklch'],
-  ),
-  OmniboxCommandItem(
-    id: 'daemon.reloadConfig',
-    title: 'Reload Config',
-    subtitle: 'Reload material-you.toml and re-apply system sync',
-    category: 'System',
-    keywords: ['reload', 'config', 'toml', 'dmyctl', 'sync'],
   ),
 ];
 
@@ -374,26 +331,9 @@ class OmniboxFileIndex {
       query: trimmedLeft.substring(1).trim(),
     );
   }
-  if (trimmedLeft.startsWith('w ') || trimmedLeft == 'w') {
-    return (
-      mode: OmniboxMode.windows,
-      query: trimmedLeft.length > 1 ? trimmedLeft.substring(2).trim() : '',
-    );
-  }
-  if (trimmedLeft.startsWith('cb ') || trimmedLeft == 'cb') {
-    return (
-      mode: OmniboxMode.clipboard,
-      query: trimmedLeft.length > 2 ? trimmedLeft.substring(3).trim() : '',
-    );
-  }
-  if (trimmedLeft.startsWith('f ') || trimmedLeft == 'f') {
-    return (
-      mode: OmniboxMode.files,
-      query: trimmedLeft.length > 1 ? trimmedLeft.substring(2).trim() : '',
-    );
-  }
-  if (trimmedLeft.startsWith('/') || trimmedLeft.startsWith('~/')) {
-    return (mode: OmniboxMode.files, query: trimmedLeft.trim());
+  // A bare letter is a search ("f" for Firefox); only "w " switches mode.
+  if (trimmedLeft.startsWith('w ')) {
+    return (mode: OmniboxMode.windows, query: trimmedLeft.substring(2).trim());
   }
   if (trimmedLeft.startsWith(':')) {
     return (mode: OmniboxMode.emoji, query: trimmedLeft.substring(1).trim());
@@ -602,7 +542,7 @@ class OmniboxRouter {
           title: w.title.isNotEmpty ? w.title : w.appId,
           subtitle: w.appId.isNotEmpty ? w.appId : 'Open window',
           score: score,
-          badge: 'WS ${w.workspaceId}',
+          badge: 'Workspace ${w.workspaceId}',
           window: w,
           secondaryActions: const <OmniboxSecondaryAction>[
             OmniboxSecondaryAction(id: 'move_here', label: 'Move here'),
@@ -649,27 +589,18 @@ class OmniboxRouter {
           id: 'app:${app.id}',
           kind: OmniboxResultKind.application,
           title: app.name,
-          subtitle: app.running ? 'Running · Application' : 'Application',
+          subtitle: app.running ? 'Open' : 'App',
           score: best + boost,
           badge: app.running ? 'Open' : null,
           app: app,
           secondaryActions: <OmniboxSecondaryAction>[
-            const OmniboxSecondaryAction(
-              id: 'launch_dgpu',
-              label: 'Launch on discrete GPU',
-            ),
             OmniboxSecondaryAction(
               id: 'toggle_pin',
               label: app.pinned ? 'Unpin from Launcher' : 'Pin to Launcher',
             ),
-            if (app.desktopFilePath != null)
-              const OmniboxSecondaryAction(
-                id: 'open_desktop_file',
-                label: 'Open desktop file',
-              ),
             const OmniboxSecondaryAction(
               id: 'copy_app_id',
-              label: 'Copy path / ID',
+              label: 'Copy app ID',
             ),
             if (app.running)
               const OmniboxSecondaryAction(

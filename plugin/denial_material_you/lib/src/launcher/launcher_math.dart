@@ -332,7 +332,7 @@ List<LauncherSuggestionItem> buildLauncherSuggestions({
       LauncherSuggestionItem(
         kind: LauncherSuggestionKind.runningWindow,
         title: title,
-        subtitle: 'Running · Switch',
+        subtitle: 'Open',
         appId: w.appId.isEmpty ? null : w.appId,
         windowId: w.windowId,
       ),

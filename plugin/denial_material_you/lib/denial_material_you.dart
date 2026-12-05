@@ -124,7 +124,7 @@ final class OpenAppsAction implements ShellAction {
 
   @override
   String description(BuildContext context) =>
-      'Show the Omnibox launcher, as a panel or full screen';
+      'Search and open apps, in a panel or full screen';
 
   @override
   void invoke(ShellActionContext context) {
@@ -133,32 +133,7 @@ final class OpenAppsAction implements ShellAction {
   }
 }
 
-/// 2. Open Omnibox directly in Clipboard & Snippet Vault (`Super+V`).
-@Provides(ShellAction)
-final class OpenClipboardAction implements ShellAction {
-  const OpenClipboardAction();
-
-  @override
-  String get id => 'denial_material_you.clipboard';
-
-  @override
-  String get provider => 'Material You';
-
-  @override
-  String label(BuildContext context) => 'Clipboard history';
-
-  @override
-  String description(BuildContext context) =>
-      'Open the clipboard and snippet vault';
-
-  @override
-  void invoke(ShellActionContext context) {
-    pendingOmniboxMode = OmniboxMode.clipboard;
-    context.services.toggleLauncher();
-  }
-}
-
-/// 3. Open Omnibox directly in Emoji & Symbol Picker (`Super+.`).
+/// 2. Open Omnibox directly in Emoji & Symbol Picker (`Super+.`).
 @Provides(ShellAction)
 final class OpenEmojiAction implements ShellAction {
   const OpenEmojiAction();
@@ -173,8 +148,7 @@ final class OpenEmojiAction implements ShellAction {
   String label(BuildContext context) => 'Emoji and symbols';
 
   @override
-  String description(BuildContext context) =>
-      'Open the emoji, symbol, NerdFont, and LaTeX picker';
+  String description(BuildContext context) => 'Pick an emoji or symbol';
 
   @override
   void invoke(ShellActionContext context) {
@@ -183,7 +157,7 @@ final class OpenEmojiAction implements ShellAction {
   }
 }
 
-/// 4. Open Omnibox directly in Window Switcher.
+/// 3. Open Omnibox directly in Window Switcher.
 @Provides(ShellAction)
 final class OpenWindowSwitcherAction implements ShellAction {
   const OpenWindowSwitcherAction();
@@ -199,7 +173,7 @@ final class OpenWindowSwitcherAction implements ShellAction {
 
   @override
   String description(BuildContext context) =>
-      'Search, focus, snap, or close open windows across workspaces';
+      'Find an open window on any workspace';
 
   @override
   void invoke(ShellActionContext context) {
@@ -208,7 +182,7 @@ final class OpenWindowSwitcherAction implements ShellAction {
   }
 }
 
-/// 5. Toggle Quick Settings flyout (`Super+X`).
+/// 4. Toggle Quick Settings flyout (`Super+X`).
 @Provides(ShellAction)
 final class OpenQuickSettingsAction implements ShellAction {
   const OpenQuickSettingsAction();
@@ -231,7 +205,7 @@ final class OpenQuickSettingsAction implements ShellAction {
       BarFlyout.toggleNamed('quickSettings');
 }
 
-/// 6. Toggle Notifications & Calendar flyout (`Super+N`).
+/// 5. Toggle Notifications & Calendar flyout (`Super+N`).
 @Provides(ShellAction)
 final class OpenNotificationsAction implements ShellAction {
   const OpenNotificationsAction();
@@ -254,29 +228,7 @@ final class OpenNotificationsAction implements ShellAction {
       BarFlyout.toggleNamed('notifications');
 }
 
-/// 7. Launch Glass Region Capture / OCR (`Print` / `Super+Shift+S`).
-@Provides(ShellAction)
-final class CaptureRegionAction implements ShellAction {
-  const CaptureRegionAction();
-
-  @override
-  String get id => 'denial_material_you.captureRegion';
-
-  @override
-  String get provider => 'Material You';
-
-  @override
-  String label(BuildContext context) => 'Capture region';
-
-  @override
-  String description(BuildContext context) =>
-      'Freeze the screen to capture a region, window, or extract text';
-
-  @override
-  void invoke(ShellActionContext context) => onTriggerCapture?.call('region');
-}
-
-/// 8. Mosaic Auto-Tile active workspace (`Super+T`).
+/// 6. Mosaic Auto-Tile active workspace (`Super+T`).
 @Provides(ShellAction)
 final class TileWorkspaceAction implements ShellAction {
   const TileWorkspaceAction();
@@ -288,11 +240,11 @@ final class TileWorkspaceAction implements ShellAction {
   String get provider => 'Material You';
 
   @override
-  String label(BuildContext context) => 'Tile workspace';
+  String label(BuildContext context) => 'Tile windows';
 
   @override
   String description(BuildContext context) =>
-      'Arrange visible windows on the current workspace in a smart mosaic';
+      'Fit the open windows on this workspace into a grid';
 
   @override
   void invoke(ShellActionContext context) {

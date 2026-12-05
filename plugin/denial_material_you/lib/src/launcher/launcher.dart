@@ -27,13 +27,6 @@ import 'launcher_math.dart';
 /// launcher trigger and `ShellAction`s to open/focus the Omnibox.
 VoidCallback? showHostLauncher;
 
-/// Optional hook for `captureRegion` / `ocr` / `pickColor` commands once the
-/// Capture overlay is wired in.
-void Function(String mode)? onTriggerCapture;
-
-/// Optional hook for toggling dark/light theme or reloading `dmy-daemon` config.
-VoidCallback? onTriggerReloadConfig;
-
 /// Set of lowercase application IDs with an active user window, used to render
 /// `6x3px` (`14x3px` focused) running indicator bars beneath launcher icons.
 final launcherRunningAppIdsProvider = Provider<Set<String>>((ref) {
@@ -202,14 +195,6 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
         unawaited(tileActiveWorkspace(ref, layout: MosaicLayout.masterStack));
       case 'window.tile.columns':
         unawaited(tileActiveWorkspace(ref, layout: MosaicLayout.equalColumns));
-      case 'capture.region':
-        onTriggerCapture?.call('region');
-      case 'capture.ocr':
-        onTriggerCapture?.call('ocr');
-      case 'capture.pickColor':
-        onTriggerCapture?.call('pickColor');
-      case 'daemon.reloadConfig':
-        onTriggerReloadConfig?.call();
       default:
         ref
             .read(omniboxSessionProvider)

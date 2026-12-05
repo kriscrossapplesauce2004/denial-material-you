@@ -54,9 +54,9 @@ void main() {
         targetHeight: 500,
         anchorX: 340,
       );
-      // overshootStretch(1.1) = 0.1 * 500 * 0.28 = 14.0 px
-      expect(overshoot.overshootPx, closeTo(14.0, 1e-6));
-      expect(overshoot.height, closeTo(514.0, 1e-6));
+      // overshootStretch(1.1) = 0.1 * 500 * 0.15 = 7.5 px
+      expect(overshoot.overshootPx, closeTo(7.5, 1e-6));
+      expect(overshoot.height, closeTo(507.5, 1e-6));
       expect(overshoot.width, closeTo(392.0, 1e-6));
     });
 

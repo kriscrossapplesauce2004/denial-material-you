@@ -40,6 +40,6 @@ denial_plugin:
     - contract: package:denial_flutter_sdk/launcher.dart#ShellLauncher
       count: 1
     - contract: package:denial_flutter_sdk/actions.dart#ShellAction
-      count: 3
+      count: 8
     - contract: package:denial_flutter_sdk/window_frames.dart#ShellWindowFrame
       count: 1

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:m3e_collection/m3e_collection.dart';
 
@@ -9,6 +10,7 @@ import '../widgets/expressive_shape.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import 'caption_context.dart';
+import 'mosaic_tiler_math.dart';
 import 'snap_layout_math.dart';
 import 'snap_layout_popup.dart';
 
@@ -34,6 +36,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
   OverlayEntry? _snapEntry;
   Timer? _hoverOpenTimer;
   Timer? _hoverCloseTimer;
+  Timer? _touchHoldTimer;
   bool _pointerOverMaximize = false;
   bool _pointerOverSnapPopup = false;
 
@@ -71,6 +74,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
     OpenSurfaces.unregister(this);
     _hoverOpenTimer?.cancel();
     _hoverCloseTimer?.cancel();
+    _touchHoldTimer?.cancel();
     _snapEntry?.remove();
     _snapEntry = null;
     super.dispose();
@@ -104,11 +108,23 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
     _hoverCloseTimer?.cancel();
     if (_snapEntry != null) return;
     _hoverOpenTimer?.cancel();
-    _hoverOpenTimer = Timer(const Duration(milliseconds: 480), () {
+    _hoverOpenTimer = Timer(const Duration(milliseconds: 520), () {
       if (mounted && _pointerOverMaximize) {
         _showSnapPopup();
       }
     });
+  }
+
+  void _startMaximizeTouchHold() {
+    if (_c.onSnapZone == null) return;
+    _touchHoldTimer?.cancel();
+    _touchHoldTimer = Timer(const Duration(milliseconds: 450), () {
+      if (mounted) _showSnapPopup();
+    });
+  }
+
+  void _cancelMaximizeTouchHold() {
+    _touchHoldTimer?.cancel();
   }
 
   void _scheduleSnapDismissOnExit() {
@@ -194,7 +210,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
     final buttonExtent = metrics.controlExtent;
 
     return Theme(
-      data: theme,
+      data: theme.copyWith(splashFactory: NoSplash.splashFactory),
       child: SizedBox(
         key: _captionKey,
         height: _c.height,
@@ -202,14 +218,28 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
         // window first: until a drag began, a click left the keyboard (and
         // Super+Q) on whichever window had it before.
         child: Listener(
-          onPointerDown: (_) => _c.onActivate?.call(),
+          onPointerDown: (event) {
+            _c.onActivate?.call();
+            if (event.buttons == kMiddleMouseButton) {
+              _handleMiddleClick();
+            }
+          },
+          onPointerSignal: (signal) {
+            if (signal is PointerScrollEvent &&
+                _c.scrollAction != CaptionScrollAction.none) {
+              _c.onScroll?.call(signal.scrollDelta.dy);
+            }
+          },
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
             onPanStart: (_) {
               _dismissSnapPopup();
               _c.onMoveStart();
             },
-            onPanUpdate: (details) => _c.onMoveUpdate(details.delta),
+            onPanUpdate: (details) {
+              _c.onMoveUpdate(details.delta);
+              _c.onDragGlobalUpdate?.call(details.globalPosition);
+            },
             onPanEnd: (_) => _c.onMoveEnd(),
             onPanCancel: _c.onMoveEnd,
             onDoubleTap: _c.onToggleMaximize,
@@ -266,26 +296,37 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
                     MouseRegion(
                       onEnter: (_) => _scheduleSnapPopupOnHover(),
                       onExit: (_) => _scheduleSnapDismissOnExit(),
-                      child: GestureDetector(
-                        onLongPress: _c.onSnapZone != null
-                            ? _showSnapPopup
-                            : null,
-                        child: _CaptionControlButton(
-                          key: _maximizeKey,
-                          icon: Icon(
-                            _c.maximized
-                                ? Icons.filter_none_rounded
-                                : Icons.crop_square_rounded,
-                            size: _c.maximized ? 13.5 : 14.5,
+                      child: Listener(
+                        onPointerDown: (e) {
+                          if (e.kind == PointerDeviceKind.touch) {
+                            _startMaximizeTouchHold();
+                          }
+                        },
+                        onPointerUp: (_) => _cancelMaximizeTouchHold(),
+                        onPointerCancel: (_) => _cancelMaximizeTouchHold(),
+                        child: GestureDetector(
+                          onLongPress: _c.onSnapZone != null
+                              ? _showSnapPopup
+                              : null,
+                          child: _CaptionControlButton(
+                            key: _maximizeKey,
+                            icon: Icon(
+                              _c.maximized
+                                  ? Icons.filter_none_rounded
+                                  : Icons.crop_square_rounded,
+                              size: _c.maximized ? 13.5 : 14.5,
+                            ),
+                            tooltip: _c.maximized ? 'Restore' : 'Maximise',
+                            semanticLabel: _c.maximized
+                                ? 'Restore'
+                                : 'Maximise',
+                            extent: buttonExtent,
+                            captionHeight: _c.height,
+                            onPressed: () {
+                              _dismissSnapPopup();
+                              _c.onToggleMaximize();
+                            },
                           ),
-                          tooltip: _c.maximized ? 'Restore' : 'Maximise',
-                          semanticLabel: _c.maximized ? 'Restore' : 'Maximise',
-                          extent: buttonExtent,
-                          captionHeight: _c.height,
-                          onPressed: () {
-                            _dismissSnapPopup();
-                            _c.onToggleMaximize();
-                          },
                         ),
                       ),
                     ),
@@ -305,10 +346,25 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
     );
   }
 
+  void _handleMiddleClick() {
+    switch (_c.middleClickAction) {
+      case CaptionMiddleClickAction.none:
+        return;
+      case CaptionMiddleClickAction.close:
+        _c.onClose();
+      case CaptionMiddleClickAction.minimize:
+        _c.onMinimize();
+      case CaptionMiddleClickAction.lower:
+        _c.onMiddleClick?.call();
+    }
+  }
+
   List<Widget> _buildMenuChildren(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final onSnapZone = _c.onSnapZone;
+    final onTileWorkspace = _c.onTileWorkspace;
+    final onToggleAlwaysOnTop = _c.onToggleAlwaysOnTop;
     final onMoveToWorkspace = _c.onMoveToWorkspace;
     final showWorkspaces = _c.workspaceCount > 1 && onMoveToWorkspace != null;
 
@@ -330,7 +386,31 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
           onPressed: () => onSnapZone(const Rect.fromLTWH(0.5, 0, 0.5, 1)),
           child: const Text('Snap right'),
         ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.grid_view_rounded, size: 18),
+          onPressed: _showSnapPopup,
+          child: const Text('Snap picker…'),
+        ),
       ],
+      if (onTileWorkspace != null)
+        SubmenuButton(
+          leadingIcon: const Icon(Icons.dashboard_rounded, size: 18),
+          menuChildren: <Widget>[
+            MenuItemButton(
+              onPressed: () => onTileWorkspace(MosaicLayout.smartMosaic),
+              child: const Text('Smart Mosaic'),
+            ),
+            MenuItemButton(
+              onPressed: () => onTileWorkspace(MosaicLayout.masterStack),
+              child: const Text('Master-Stack'),
+            ),
+            MenuItemButton(
+              onPressed: () => onTileWorkspace(MosaicLayout.equalColumns),
+              child: const Text('Equal Columns'),
+            ),
+          ],
+          child: const Text('Tile workspace'),
+        ),
       MenuItemButton(
         leadingIcon: Icon(
           _c.maximized
@@ -341,6 +421,19 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
         onPressed: _c.onToggleMaximize,
         child: Text(_c.maximized ? 'Restore' : 'Maximise'),
       ),
+      if (onToggleAlwaysOnTop != null)
+        MenuItemButton(
+          leadingIcon: Icon(
+            _c.alwaysOnTop == true
+                ? Icons.push_pin_rounded
+                : Icons.push_pin_outlined,
+            size: 18,
+          ),
+          onPressed: onToggleAlwaysOnTop,
+          child: Text(
+            _c.alwaysOnTop == true ? 'Unpin from top' : 'Always on top',
+          ),
+        ),
       if (showWorkspaces) ...<Widget>[
         const Divider(height: 8),
         if (_c.workspaceCount <= 4)

@@ -1,0 +1,15 @@
+[Unit]
+Description=Denial Material You Companion Daemon
+Documentation=https://github.com/denialwm/denial
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/dmy-daemon
+Restart=on-failure
+RestartSec=2
+Environment=RUST_LOG=info
+
+[Install]
+WantedBy=graphical-session.target

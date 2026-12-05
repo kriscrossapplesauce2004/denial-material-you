@@ -1,0 +1,78 @@
+From 0f2110df737070b78f7abf776e89f806eb1dd421 Mon Sep 17 00:00:00 2001
+From: Doctor Logix <doctor.logix@gmail.com>
+Date: Sat, 5 Dec 2026 00:44:24 +0000
+Subject: [PATCH] sdk, desktop: add BoxFit parameter to
+ ShellWindowServices.buildWindowPreview
+
+Exposes optional {BoxFit fit = BoxFit.contain} on
+ShellWindowServices.buildWindowPreview and forwards it to the
+zero-copy WindowSurfaceTree preview host so taskbar hover cards
+and switchers can fit live client textures cleanly.
+---
+ packages/denial_flutter_sdk/lib/services.dart        | 11 ++++++++---
+ .../lib/src/core/shell_plugin_services.dart          | 12 ++++++++----
+ 2 files changed, 16 insertions(+), 7 deletions(-)
+
+diff --git a/packages/denial_flutter_sdk/lib/services.dart b/packages/denial_flutter_sdk/lib/services.dart
+index aca067a3..8f68b456 100644
+--- a/packages/denial_flutter_sdk/lib/services.dart
++++ b/packages/denial_flutter_sdk/lib/services.dart
+@@ -75,9 +75,14 @@ abstract interface class ShellWindowServices {
+   /// Minimizes through the compositor, including removal from the tile layout.
+   void minimizeWindow(int id);
+ 
+-  /// Live client content, fitted without resizing the window or forwarding input.
+-  /// Unavailable content uses an icon; the host owns the underlying textures.
+-  Widget buildWindowPreview(BuildContext context, int windowId);
++  /// Live client content, fitted with [fit] without resizing the window or
++  /// forwarding input. Unavailable content uses an icon; the host owns the
++  /// underlying zero-copy engine textures.
++  Widget buildWindowPreview(
++    BuildContext context,
++    int windowId, {
++    BoxFit fit = BoxFit.contain,
++  });
+ 
+   /// Temporarily fades other windows on the monitor's current workspace.
+   /// Does not activate, raise or restore the target. Release on hover exit,
+diff --git a/plugins/denial_desktop/lib/src/core/shell_plugin_services.dart b/plugins/denial_desktop/lib/src/core/shell_plugin_services.dart
+index fa0f6be6..95554ea4 100644
+--- a/plugins/denial_desktop/lib/src/core/shell_plugin_services.dart
++++ b/plugins/denial_desktop/lib/src/core/shell_plugin_services.dart
+@@ -273,8 +273,11 @@ final class DesktopShellServices implements ShellServices {
+       _ApplicationIcon(appId: appId);
+ 
+   @override
+-  Widget buildWindowPreview(BuildContext context, int windowId) =>
+-      _WindowPreview(windowId: windowId);
++  Widget buildWindowPreview(
++    BuildContext context,
++    int windowId, {
++    BoxFit fit = BoxFit.contain,
++  }) => _WindowPreview(windowId: windowId, fit: fit);
+   @override
+   VoidCallback emphasizeWindow(int windowId, {required int monitorId}) => ref
+       .read(windowEmphasisProvider.notifier)
+@@ -354,8 +357,9 @@ final class DesktopShellServices implements ShellServices {
+ }
+ 
+ class _WindowPreview extends ConsumerWidget {
+-  const _WindowPreview({required this.windowId});
++  const _WindowPreview({required this.windowId, this.fit = BoxFit.contain});
+   final int windowId;
++  final BoxFit fit;
+ 
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+@@ -381,7 +385,7 @@ class _WindowPreview extends ConsumerWidget {
+       child: ExcludeSemantics(
+         child: ClipRect(
+           child: FittedBox(
+-            fit: BoxFit.contain,
++            fit: fit,
+             child: SizedBox.fromSize(
+               size: size,
+               child: WindowSurfaceTree(
+-- 
+2.56.1
+

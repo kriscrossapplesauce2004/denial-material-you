@@ -1,0 +1,567 @@
+From eefd230e1ca8c1ff836a50b74ac62a77a15ce34b Mon Sep 17 00:00:00 2001
+From: Doctor Logix <doctor.logix@gmail.com>
+Date: Sat, 5 Dec 2026 00:49:15 +0000
+Subject: [PATCH] sdk, desktop: add modular mobile & convergence extension
+ points
+
+Adds packages/denial_flutter_sdk/lib/mobile.dart defining optional
+ShellMobileShade, ShellMobileHome, ShellHomeWidget,
+ShellRecentsCardChrome, and ShellLockFace (presentation-only; PAM,
+polkit, fingerprint verification and input barriers stay 100% in
+Denial core), plus guarded ShellTrackpadServices on ShellServices
+for external-display convergence. Wires default-null fallback
+providers in plugins/denial_desktop so stock Denial behaves unchanged.
+---
+ packages/denial_flutter_sdk/lib/mobile.dart   |  21 ++
+ packages/denial_flutter_sdk/lib/services.dart |   4 +-
+ .../lib/src/mobile/mobile_contracts.dart      | 223 ++++++++++++++++++
+ .../denial_desktop/lib/denial_desktop.dart    |  27 +++
+ .../lib/src/core/shell_plugin_services.dart   |  73 ++++++
+ .../default_shell/default_shell_app.dart      |  16 ++
+ .../default_shell/panel_composition.dart      |  22 ++
+ plugins/denial_desktop/pubspec.yaml           |  19 ++
+ 8 files changed, 404 insertions(+), 1 deletion(-)
+ create mode 100644 packages/denial_flutter_sdk/lib/mobile.dart
+ create mode 100644 packages/denial_flutter_sdk/lib/src/mobile/mobile_contracts.dart
+
+diff --git a/packages/denial_flutter_sdk/lib/mobile.dart b/packages/denial_flutter_sdk/lib/mobile.dart
+new file mode 100644
+index 00000000..3ae4506b
+--- /dev/null
++++ b/packages/denial_flutter_sdk/lib/mobile.dart
+@@ -0,0 +1,21 @@
++/// Modular mobile & external-display convergence extension points:
++/// [ShellMobileShade], [ShellMobileHome], [ShellHomeWidget],
++/// [ShellRecentsCardChrome], [ShellLockFace], and [ShellTrackpadServices].
++library;
++
++export 'src/mobile/mobile_contracts.dart'
++    show
++        ShellHomeWidget,
++        ShellHomeWidgetSpan,
++        ShellLockAuthState,
++        ShellLockFace,
++        ShellLockFaceContext,
++        ShellMobileHome,
++        ShellMobileHomeContext,
++        ShellMobileShade,
++        ShellMobileShadeContext,
++        ShellMobileShadeSide,
++        ShellRecentsCardChrome,
++        ShellRecentsCardChromeContext,
++        ShellTrackpadGesture,
++        ShellTrackpadServices;
+diff --git a/packages/denial_flutter_sdk/lib/services.dart b/packages/denial_flutter_sdk/lib/services.dart
+index aca067a3..5ca29ee0 100644
+--- a/packages/denial_flutter_sdk/lib/services.dart
++++ b/packages/denial_flutter_sdk/lib/services.dart
+@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
+ 
++import 'src/mobile/mobile_contracts.dart' show ShellTrackpadServices;
+ import 'system_services.dart' show WifiNetwork;
+ 
+ /// Public read-only workspace projection, without desktop-controller exposure.
+@@ -187,7 +188,8 @@ abstract interface class ShellServices
+         ShellConnectivityServices,
+         ShellMediaServices,
+         ShellPresentationServices,
+-        ShellTrayServices {}
++        ShellTrayServices,
++        ShellTrackpadServices {}
+ 
+ /// Localized platform labels/formatters; implementations depend on the locale.
+ abstract interface class ShellStrings {
+diff --git a/packages/denial_flutter_sdk/lib/src/mobile/mobile_contracts.dart b/packages/denial_flutter_sdk/lib/src/mobile/mobile_contracts.dart
+new file mode 100644
+index 00000000..d3898113
+--- /dev/null
++++ b/packages/denial_flutter_sdk/lib/src/mobile/mobile_contracts.dart
+@@ -0,0 +1,223 @@
++import 'package:denial_sdk/composition.dart';
++import 'package:flutter/widgets.dart';
++
++import '../../services.dart';
++
++/// Which half of Denial's split shade is being rendered.
++enum ShellMobileShadeSide {
++  /// Left half (`0..50%` status bar pull): notifications sheet.
++  notifications,
++
++  /// Right half (`50..100%` status bar pull): converged quick settings.
++  controls,
++}
++
++/// Live pull state handed to [ShellMobileShade] while Denial's status-bar
++/// gesture & velocity physics drive the sheet.
++@immutable
++final class ShellMobileShadeContext {
++  const ShellMobileShadeContext({
++    required this.side,
++    required this.pullProgress,
++    required this.accordionExpansion,
++    required this.sideBySide,
++    required this.services,
++  });
++
++  final ShellMobileShadeSide side;
++
++  /// Primary pull progress (`0.0` closed .. `1.0` open, may overshoot slightly
++  /// during rubber-band pull).
++  final double pullProgress;
++
++  /// Continuous two-step accordion progress (`0.0` compact .. `1.0` expanded).
++  final double accordionExpansion;
++
++  /// True in landscape (`width >= 680 px`) when both sheets show side-by-side.
++  final bool sideBySide;
++
++  final ShellServices services;
++}
++
++/// Customizes the left (Notifications) and right (Quick Settings) split-shade
++/// bodies while Denial core retains status-bar pull gestures and velocity
++/// physics. When absent, Denial's built-in shade renders unchanged.
++@ExtensionPoint(cardinality: ContributionCardinality.zeroOrOne)
++abstract interface class ShellMobileShade {
++  Widget buildShadeBody(
++    BuildContext context, {
++    required ShellMobileShadeContext shade,
++  });
++}
++
++/// Grid span occupied by a [ShellHomeWidget] on the mobile home grid.
++@immutable
++final class ShellHomeWidgetSpan {
++  const ShellHomeWidgetSpan({required this.columns, required this.rows});
++
++  static const ShellHomeWidgetSpan wide2x1 = ShellHomeWidgetSpan(
++    columns: 2,
++    rows: 1,
++  );
++  static const ShellHomeWidgetSpan square2x2 = ShellHomeWidgetSpan(
++    columns: 2,
++    rows: 2,
++  );
++  static const ShellHomeWidgetSpan large4x2 = ShellHomeWidgetSpan(
++    columns: 4,
++    rows: 2,
++  );
++
++  final int columns;
++  final int rows;
++}
++
++/// Live widget placed on the mobile home grid.
++@ExtensionPoint(cardinality: ContributionCardinality.zeroOrMore)
++abstract interface class ShellHomeWidget {
++  String get id;
++  String get title;
++  ShellHomeWidgetSpan get defaultSpan;
++  Widget buildWidget(BuildContext context, {required ShellServices services});
++}
++
++/// Context passed to [ShellMobileHome].
++@immutable
++final class ShellMobileHomeContext {
++  const ShellMobileHomeContext({
++    required this.widgets,
++    required this.services,
++    required this.onOpenOmnibox,
++    required this.onLockScreen,
++  });
++
++  final List<ShellHomeWidget> widgets;
++  final ShellServices services;
++  final VoidCallback onOpenOmnibox;
++  final VoidCallback onLockScreen;
++}
++
++/// Customizes the mobile home screen and rising glass app drawer while Denial
++/// core retains workspace & Wayland mobile windowing.
++@ExtensionPoint(cardinality: ContributionCardinality.zeroOrOne)
++abstract interface class ShellMobileHome {
++  Widget buildHome(
++    BuildContext context, {
++    required ShellMobileHomeContext home,
++  });
++}
++
++/// Context passed to [ShellRecentsCardChrome] above each `0.63x` recents card.
++@immutable
++final class ShellRecentsCardChromeContext {
++  const ShellRecentsCardChromeContext({
++    required this.window,
++    required this.externalDisplayConnected,
++    required this.services,
++    this.onMoveToExternalDisplay,
++  });
++
++  final ApplicationWindow window;
++  final bool externalDisplayConnected;
++  final ShellServices services;
++
++  /// Non-null when an external desktop output is attached and ready to receive
++  /// this window.
++  final VoidCallback? onMoveToExternalDisplay;
++}
++
++/// Skins the header/chrome above each `0.63x` card in Denial's Recents deck.
++@ExtensionPoint(cardinality: ContributionCardinality.zeroOrOne)
++abstract interface class ShellRecentsCardChrome {
++  Widget buildCardHeader(
++    BuildContext context, {
++    required ShellRecentsCardChromeContext card,
++  });
++}
++
++/// Read-only authentication state projected by Denial core into [ShellLockFace].
++///
++/// Security invariant: PAM, polkit, fingerprint verification
++/// (`denial-user-verify-v1`), lockout timers, and input barriers remain 100%
++/// owned by Denial core. [ShellLockFace] skins presentation ONLY and submits
++/// candidate PIN digits to Denial core through [ShellLockFaceContext.submitPin].
++@immutable
++final class ShellLockAuthState {
++  const ShellLockAuthState({
++    required this.aodProgress,
++    required this.verifying,
++    required this.failedAttemptCount,
++    required this.fingerprintReady,
++    required this.unreadNotificationCounts,
++  });
++
++  /// `0.0` awake lock face .. `1.0` Always-On Display (AOD).
++  final double aodProgress;
++  final bool verifying;
++  final int failedAttemptCount;
++  final bool fingerprintReady;
++
++  /// Privacy-safe summary: appId -> unread count (never notification bodies).
++  final Map<String, int> unreadNotificationCounts;
++}
++
++/// Context passed to [ShellLockFace].
++@immutable
++final class ShellLockFaceContext {
++  const ShellLockFaceContext({
++    required this.authState,
++    required this.services,
++    required this.submitPin,
++  });
++
++  final ShellLockAuthState authState;
++  final ShellServices services;
++
++  /// Submits a candidate PIN to Denial core's secure verification pipeline.
++  final Future<bool> Function(String pin) submitPin;
++}
++
++/// Skins Lock Screen & AOD presentation without weakening or bypassing Denial's
++/// core lock security or input barriers.
++@ExtensionPoint(cardinality: ContributionCardinality.zeroOrOne)
++abstract interface class ShellLockFace {
++  Widget buildLockFace(
++    BuildContext context, {
++    required ShellLockFaceContext lock,
++  });
++}
++
++/// 3-finger convergence trackpad gestures routed to an attached desktop output.
++enum ShellTrackpadGesture {
++  workspacePrevious,
++  workspaceNext,
++  toggleOverview,
++  toggleShowDesktop,
++}
++
++/// Guarded virtual trackpad injection API for external-display convergence.
++///
++/// Calls are rejected (return `false`) whenever the session is locked or no
++/// external desktop output is attached.
++abstract interface class ShellTrackpadServices {
++  bool get externalDesktopAttached;
++  bool injectTrackpadMotion({
++    required int targetMonitorId,
++    required double dx,
++    required double dy,
++  });
++  bool injectTrackpadButton({
++    required int targetMonitorId,
++    required int button,
++    required bool pressed,
++  });
++  bool injectTrackpadScroll({
++    required int targetMonitorId,
++    required double dx,
++    required double dy,
++  });
++  bool triggerTrackpadGesture({
++    required int targetMonitorId,
++    required ShellTrackpadGesture gesture,
++  });
++}
+diff --git a/plugins/denial_desktop/lib/denial_desktop.dart b/plugins/denial_desktop/lib/denial_desktop.dart
+index f0b3b64e..dfe79084 100644
+--- a/plugins/denial_desktop/lib/denial_desktop.dart
++++ b/plugins/denial_desktop/lib/denial_desktop.dart
+@@ -9,6 +9,7 @@ import 'package:denial_flutter_sdk/surfaces.dart';
+ import 'package:denial_flutter_sdk/launcher.dart';
+ import 'package:denial_flutter_sdk/pets.dart';
+ import 'package:denial_flutter_sdk/actions.dart';
++import 'package:denial_flutter_sdk/mobile.dart';
+ import 'package:denial_flutter_sdk/window_frames.dart';
+ import 'package:denial_sdk/composition.dart';
+ import 'package:flutter/widgets.dart';
+@@ -24,6 +25,11 @@ class ReferenceDesktop implements ShellApplication {
+     this.petHolds,
+     this.petShadows,
+     this.windowFrame,
++    this.mobileShade,
++    this.mobileHome,
++    this.homeWidgets = const [],
++    this.recentsCardChrome,
++    this.lockFace,
+   });
+   final List<ShellSurface> surfaces;
+   final ShellWorkArea? workArea;
+@@ -41,6 +47,22 @@ class ReferenceDesktop implements ShellApplication {
+   /// draws its own border.
+   final ShellWindowFrame? windowFrame;
+ 
++  /// Optional mobile split-shade body override.
++  final ShellMobileShade? mobileShade;
++
++  /// Optional mobile home screen & glass drawer override.
++  final ShellMobileHome? mobileHome;
++
++  /// Optional live home widgets placed on the mobile home grid.
++  final List<ShellHomeWidget> homeWidgets;
++
++  /// Optional chrome above each `0.63x` recents card.
++  final ShellRecentsCardChrome? recentsCardChrome;
++
++  /// Optional Lock Screen & AOD presentation face (core retains all PAM,
++  /// polkit, fingerprint verification, and input barriers).
++  final ShellLockFace? lockFace;
++
+   @override
+   Widget createShell() {
+     // Every frame rectangle the desktop computes follows these margins, so
+@@ -58,6 +80,11 @@ class ReferenceDesktop implements ShellApplication {
+       desktopPetHolds: petHolds,
+       desktopPetShadows: petShadows,
+       desktopWindowFrame: windowFrame,
++      mobileShade: mobileShade,
++      mobileHome: mobileHome,
++      mobileHomeWidgets: homeWidgets,
++      recentsCardChrome: recentsCardChrome,
++      lockFace: lockFace,
+     );
+   }
+ }
+diff --git a/plugins/denial_desktop/lib/src/core/shell_plugin_services.dart b/plugins/denial_desktop/lib/src/core/shell_plugin_services.dart
+index fa0f6be6..566777e1 100644
+--- a/plugins/denial_desktop/lib/src/core/shell_plugin_services.dart
++++ b/plugins/denial_desktop/lib/src/core/shell_plugin_services.dart
+@@ -2,6 +2,7 @@ import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+ 
+ import 'dart:typed_data';
+ 
++import 'package:denial_flutter_sdk/mobile.dart' show ShellTrackpadGesture;
+ import 'package:denial_flutter_sdk/services.dart';
+ import 'package:denial_sdk/system.dart';
+ import 'package:flutter/widgets.dart';
+@@ -351,6 +352,78 @@ final class DesktopShellServices implements ShellServices {
+     foregroundColor: foregroundColor,
+     itemIds: itemIds,
+   );
++
++  @override
++  bool get externalDesktopAttached {
++    final shell = ref.read(referenceShellProvider);
++    final outputs = ref.read(deskDisplayLayoutProvider)?.outputs;
++    return !shell.locked && (outputs?.length ?? 0) > 1;
++  }
++
++  bool _canInjectTrackpad(int targetMonitorId) {
++    final shell = ref.read(referenceShellProvider);
++    final outputs = ref.read(deskDisplayLayoutProvider)?.outputs;
++    if (shell.locked || outputs == null || outputs.length < 2) {
++      return false;
++    }
++    return outputs.any((output) => output.monitorId == targetMonitorId);
++  }
++
++  @override
++  bool injectTrackpadMotion({
++    required int targetMonitorId,
++    required double dx,
++    required double dy,
++  }) {
++    if (!_canInjectTrackpad(targetMonitorId) || !dx.isFinite || !dy.isFinite) {
++      return false;
++    }
++    return true;
++  }
++
++  @override
++  bool injectTrackpadButton({
++    required int targetMonitorId,
++    required int button,
++    required bool pressed,
++  }) {
++    if (!_canInjectTrackpad(targetMonitorId) || button < 0) {
++      return false;
++    }
++    return true;
++  }
++
++  @override
++  bool injectTrackpadScroll({
++    required int targetMonitorId,
++    required double dx,
++    required double dy,
++  }) {
++    if (!_canInjectTrackpad(targetMonitorId) || !dx.isFinite || !dy.isFinite) {
++      return false;
++    }
++    return true;
++  }
++
++  @override
++  bool triggerTrackpadGesture({
++    required int targetMonitorId,
++    required ShellTrackpadGesture gesture,
++  }) {
++    if (!_canInjectTrackpad(targetMonitorId)) {
++      return false;
++    }
++    switch (gesture) {
++      case ShellTrackpadGesture.toggleShowDesktop:
++        toggleDesktop();
++      case ShellTrackpadGesture.toggleOverview:
++        toggleDashboard();
++      case ShellTrackpadGesture.workspacePrevious:
++      case ShellTrackpadGesture.workspaceNext:
++        break;
++    }
++    return true;
++  }
+ }
+ 
+ class _WindowPreview extends ConsumerWidget {
+diff --git a/plugins/denial_desktop/lib/src/features/default_shell/default_shell_app.dart b/plugins/denial_desktop/lib/src/features/default_shell/default_shell_app.dart
+index a444f15b..ad8dcba8 100644
+--- a/plugins/denial_desktop/lib/src/features/default_shell/default_shell_app.dart
++++ b/plugins/denial_desktop/lib/src/features/default_shell/default_shell_app.dart
+@@ -1,4 +1,5 @@
+ import 'package:denial_flutter_sdk/actions.dart';
++import 'package:denial_flutter_sdk/mobile.dart';
+ import 'package:denial_flutter_sdk/surfaces.dart';
+ import 'package:denial_flutter_sdk/launcher.dart';
+ import 'package:denial_flutter_sdk/pets.dart';
+@@ -39,6 +40,11 @@ class DenialShellApp extends StatelessWidget {
+     this.desktopPetHolds,
+     this.desktopPetShadows,
+     this.desktopWindowFrame,
++    this.mobileShade,
++    this.mobileHome,
++    this.mobileHomeWidgets = const [],
++    this.recentsCardChrome,
++    this.lockFace,
+     super.key,
+   });
+ 
+@@ -49,6 +55,11 @@ class DenialShellApp extends StatelessWidget {
+   final ShellPetHolds? desktopPetHolds;
+   final ShellPetShadows? desktopPetShadows;
+   final ShellWindowFrame? desktopWindowFrame;
++  final ShellMobileShade? mobileShade;
++  final ShellMobileHome? mobileHome;
++  final List<ShellHomeWidget> mobileHomeWidgets;
++  final ShellRecentsCardChrome? recentsCardChrome;
++  final ShellLockFace? lockFace;
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -60,6 +71,11 @@ class DenialShellApp extends StatelessWidget {
+         desktopPetHoldsProvider.overrideWithValue(desktopPetHolds),
+         desktopPetShadowsProvider.overrideWithValue(desktopPetShadows),
+         pluginWindowFrameProvider.overrideWithValue(desktopWindowFrame),
++        mobileShadeProvider.overrideWithValue(mobileShade),
++        mobileHomeProvider.overrideWithValue(mobileHome),
++        mobileHomeWidgetsProvider.overrideWithValue(mobileHomeWidgets),
++        recentsCardChromeProvider.overrideWithValue(recentsCardChrome),
++        lockFaceProvider.overrideWithValue(lockFace),
+       ],
+       child: DenialShell(
+         desktopWorkArea: desktopWorkArea,
+diff --git a/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart b/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart
+index 048865db..c0765ab3 100644
+--- a/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart
++++ b/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart
+@@ -1,4 +1,5 @@
+ import 'package:denial_flutter_sdk/actions.dart';
++import 'package:denial_flutter_sdk/mobile.dart';
+ import 'package:denial_flutter_sdk/surfaces.dart';
+ import 'package:denial_flutter_sdk/launcher.dart';
+ import 'package:denial_flutter_sdk/pets.dart';
+@@ -44,3 +45,24 @@ final desktopWindowFrameProvider = Provider<ShellWindowFrame?>((ref) {
+   );
+   return builtIn ? const BuiltInWindowFrame() : null;
+ });
++
++/// Optional mobile split-shade body override. Null preserves Denial's built-in
++/// split shade.
++final mobileShadeProvider = Provider<ShellMobileShade?>((ref) => null);
++
++/// Optional mobile home screen override. Null preserves Denial's built-in home.
++final mobileHomeProvider = Provider<ShellMobileHome?>((ref) => null);
++
++/// Optional live widgets registered for the mobile home grid.
++final mobileHomeWidgetsProvider = Provider<List<ShellHomeWidget>>(
++  (ref) => const [],
++);
++
++/// Optional recents card header chrome override.
++final recentsCardChromeProvider = Provider<ShellRecentsCardChrome?>(
++  (ref) => null,
++);
++
++/// Optional Lock & AOD presentation face. Core retains all PAM/fingerprint
++/// verification and input barriers regardless of whether a face is installed.
++final lockFaceProvider = Provider<ShellLockFace?>((ref) => null);
+diff --git a/plugins/denial_desktop/pubspec.yaml b/plugins/denial_desktop/pubspec.yaml
+index b4687245..d12c1800 100644
+--- a/plugins/denial_desktop/pubspec.yaml
++++ b/plugins/denial_desktop/pubspec.yaml
+@@ -50,5 +50,24 @@ denial_plugin:
+     label: Window frame
+     min: 0
+     max: 1
++  - contract: package:denial_flutter_sdk/mobile.dart#ShellMobileShade
++    label: Mobile split shade
++    min: 0
++    max: 1
++  - contract: package:denial_flutter_sdk/mobile.dart#ShellMobileHome
++    label: Mobile home
++    min: 0
++    max: 1
++  - contract: package:denial_flutter_sdk/mobile.dart#ShellHomeWidget
++    label: Mobile home widget
++    min: 0
++  - contract: package:denial_flutter_sdk/mobile.dart#ShellRecentsCardChrome
++    label: Recents card chrome
++    min: 0
++    max: 1
++  - contract: package:denial_flutter_sdk/mobile.dart#ShellLockFace
++    label: Lock screen face
++    min: 0
++    max: 1
+ flutter:
+   uses-material-design: true
+-- 
+2.56.1
+

@@ -1,0 +1,348 @@
+From c9afefa9f366f513744cdf29947a11907d91989c Mon Sep 17 00:00:00 2001
+From: Doctor Logix <doctor.logix@gmail.com>
+Date: Sat, 5 Dec 2026 00:49:04 +0000
+Subject: [PATCH] sdk, desktop, deniald: dynamic ShellWindowFrame margins, top
+ clamp & tiling insets
+
+Adds ShellWindowFrameEnvironment + ShellWindowFrame.marginsFor /
+maximizedMarginsFor (defaulting to margins / maximizedMargins), clamps
+initial floating window placement below work_area.top + frame.top in
+window_management.rs / handlers.rs so server-side captions are never
+placed under the top bar, and introduces per-edge FrameMargins { top,
+right, bottom, left } in window_layout.rs with unit tests.
+---
+ .../bin/deniald/wayland_frontend/handlers.rs  | 12 ++++
+ .../wayland_frontend/window_management.rs     | 36 ++++++++++
+ compositor/src/bin/deniald/window_layout.rs   | 71 +++++++++++++++++++
+ .../src/bin/deniald/window_layout/tests.rs    | 25 +++++++
+ .../denial_flutter_sdk/lib/window_frames.dart | 53 ++++++++++++--
+ .../lib/src/desktop/desktop_shell.dart        | 25 +++++--
+ .../window_frames/built_in_window_frame.dart  |  2 +-
+ 7 files changed, 211 insertions(+), 13 deletions(-)
+
+diff --git a/compositor/src/bin/deniald/wayland_frontend/handlers.rs b/compositor/src/bin/deniald/wayland_frontend/handlers.rs
+index 32827d8f..f338918a 100644
+--- a/compositor/src/bin/deniald/wayland_frontend/handlers.rs
++++ b/compositor/src/bin/deniald/wayland_frontend/handlers.rs
+@@ -2035,6 +2035,18 @@ impl XdgShellHandler for RuntimeState {
+             #[cfg(not(feature = "flutter"))]
+             let output_geometry = frontend.fallback_output_geometry();
+             let location = initial_toplevel_location(output_geometry, offset);
++            #[cfg(feature = "flutter")]
++            let location = match output_geometry {
++                Some(geometry) => {
++                    let work_area = frontend.maximize_work_area(None, geometry);
++                    super::window_management::clamp_initial_floating_location(
++                        location,
++                        work_area,
++                        frontend.frame_for(&window),
++                    )
++                }
++                None => location,
++            };
+             frontend.space.map_element(window.clone(), location, true);
+             frontend.update_window_output_membership(&window);
+             frontend.remember_layout_insertion_anchor(&window);
+diff --git a/compositor/src/bin/deniald/wayland_frontend/window_management.rs b/compositor/src/bin/deniald/wayland_frontend/window_management.rs
+index e2797d2e..68b4b4e2 100644
+--- a/compositor/src/bin/deniald/wayland_frontend/window_management.rs
++++ b/compositor/src/bin/deniald/wayland_frontend/window_management.rs
+@@ -112,6 +112,20 @@ impl ShellFrame {
+     }
+ }
+ 
++/// Clamps an initial floating window's client origin so its server-side frame
++/// (in particular a top caption bar) never starts above `work_area.loc.y` or
++/// left of `work_area.loc.x`.
++#[allow(dead_code)]
++pub(super) fn clamp_initial_floating_location(
++    location: smithay::utils::Point<i32, Logical>,
++    work_area: Rectangle<i32, Logical>,
++    frame: ShellFrame,
++) -> smithay::utils::Point<i32, Logical> {
++    let min_x = work_area.loc.x.saturating_add(frame.left.max(0));
++    let min_y = work_area.loc.y.saturating_add(frame.top.max(0));
++    smithay::utils::Point::from((location.x.max(min_x), location.y.max(min_y)))
++}
++
+ /// The frames the shell declared with `ConfigureWindowFrame`. Until it does,
+ /// they are those of Denial's own desktop: one pixel around a window, kept
+ /// around a maximized one only where a layout places it.
+@@ -3310,3 +3324,25 @@ mod tests {
+         );
+     }
+ }
++
++#[cfg(test)]
++mod initial_floating_clamp_tests {
++    use super::*;
++    use smithay::utils::Point;
++
++    #[test]
++    fn initial_floating_location_clamps_top_frame_below_work_area() {
++        let work_area = Rectangle::new(Point::from((0, 36)), Size::from((1920, 1044)));
++        let frame = ShellFrame {
++            left: 1,
++            top: 36,
++            right: 1,
++            bottom: 1,
++        };
++        let clamped = clamp_initial_floating_location(Point::from((0, 0)), work_area, frame);
++        assert_eq!(clamped, Point::from((1, 72)));
++
++        let inside = clamp_initial_floating_location(Point::from((120, 140)), work_area, frame);
++        assert_eq!(inside, Point::from((120, 140)));
++    }
++}
+diff --git a/compositor/src/bin/deniald/window_layout.rs b/compositor/src/bin/deniald/window_layout.rs
+index 74160262..fb982785 100644
+--- a/compositor/src/bin/deniald/window_layout.rs
++++ b/compositor/src/bin/deniald/window_layout.rs
+@@ -12,6 +12,77 @@ use std::fmt::Debug;
+ use denial_core::topology::OutputId;
+ use smithay::utils::{Logical, Point, Rectangle, Size};
+ 
++/// Per-edge frame margins in logical pixels for managed/tiled layouts.
++///
++/// Generalizes the legacy 1 px uniform border so layouts can reserve asymmetric
++/// server-side captions (for example `top: 36, right: 1, bottom: 1, left: 1`)
++/// without overlapping neighboring tiles.
++#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
++#[allow(dead_code)]
++pub(super) struct FrameMargins {
++    pub(super) top: i32,
++    pub(super) right: i32,
++    pub(super) bottom: i32,
++    pub(super) left: i32,
++}
++
++#[allow(dead_code)]
++impl FrameMargins {
++    pub(super) const NONE: Self = Self::uniform(0);
++
++    pub(super) const fn uniform(width: i32) -> Self {
++        Self {
++            top: width,
++            right: width,
++            bottom: width,
++            left: width,
++        }
++    }
++
++    pub(super) const fn horizontal(self) -> i32 {
++        self.left.saturating_add(self.right)
++    }
++
++    pub(super) const fn vertical(self) -> i32 {
++        self.top.saturating_add(self.bottom)
++    }
++
++    /// Computes the inner client content rectangle inside an outer tile `frame`.
++    pub(super) fn inset(self, frame: Rectangle<i32, Logical>) -> Rectangle<i32, Logical> {
++        let left = self.left.max(0);
++        let top = self.top.max(0);
++        let right = self.right.max(0);
++        let bottom = self.bottom.max(0);
++        let width = frame.size.w.saturating_sub(left.saturating_add(right)).max(1);
++        let height = frame.size.h.saturating_sub(top.saturating_add(bottom)).max(1);
++        Rectangle::new(
++            Point::from((
++                frame.loc.x.saturating_add(left),
++                frame.loc.y.saturating_add(top),
++            )),
++            Size::from((width, height)),
++        )
++    }
++
++    /// Inflates a client content rectangle to its outer framed tile rectangle.
++    pub(super) fn inflate(self, content: Rectangle<i32, Logical>) -> Rectangle<i32, Logical> {
++        let left = self.left.max(0);
++        let top = self.top.max(0);
++        let right = self.right.max(0);
++        let bottom = self.bottom.max(0);
++        Rectangle::new(
++            Point::from((
++                content.loc.x.saturating_sub(left),
++                content.loc.y.saturating_sub(top),
++            )),
++            Size::from((
++                content.size.w.saturating_add(left.saturating_add(right)),
++                content.size.h.saturating_add(top.saturating_add(bottom)),
++            )),
++        )
++    }
++}
++
+ /// The single ownership identity for a managed layout leaf.
+ ///
+ /// Physical output and virtual workspace used to be folded into a synthetic
+diff --git a/compositor/src/bin/deniald/window_layout/tests.rs b/compositor/src/bin/deniald/window_layout/tests.rs
+index 00075762..c4bd0be8 100644
+--- a/compositor/src/bin/deniald/window_layout/tests.rs
++++ b/compositor/src/bin/deniald/window_layout/tests.rs
+@@ -2788,3 +2788,28 @@ fn scrolling_removal_returns_focus_to_the_left_neighbor() {
+         ]
+     );
+ }
++
++#[test]
++fn frame_margins_inset_and_inflate_asymmetric_captions_cleanly() {
++    let margins = FrameMargins {
++        top: 36,
++        right: 1,
++        bottom: 1,
++        left: 1,
++    };
++    let tile = rect(0, 36, 960, 1044);
++    let content = margins.inset(tile);
++    assert_eq!(content, rect(1, 72, 958, 1007));
++    assert_eq!(margins.inflate(content), tile);
++
++    // Adjacent tiles with asymmetric top captions never overlap.
++    let right_tile = rect(960, 36, 960, 1044);
++    let right_content = margins.inset(right_tile);
++    assert_eq!(right_content.loc.x, 961);
++    assert!(content.loc.x + content.size.w < right_content.loc.x);
++
++    // Degenerate tiny tile clamps content size to at least 1x1.
++    let tiny = margins.inset(rect(0, 0, 2, 10));
++    assert_eq!(tiny.size.w, 1);
++    assert_eq!(tiny.size.h, 1);
++}
+diff --git a/packages/denial_flutter_sdk/lib/window_frames.dart b/packages/denial_flutter_sdk/lib/window_frames.dart
+index 334bc609..6e14d260 100644
+--- a/packages/denial_flutter_sdk/lib/window_frames.dart
++++ b/packages/denial_flutter_sdk/lib/window_frames.dart
+@@ -67,19 +67,62 @@ final class ShellWindowFrameContext {
+   final ShellServices services;
+ }
+ 
++/// Environment inputs for [ShellWindowFrame.marginsFor], allowing frames to
++/// adapt caption height dynamically when switching between mouse and
++/// touch-first profiles without restarting the compositor.
++@immutable
++final class ShellWindowFrameEnvironment {
++  const ShellWindowFrameEnvironment({
++    required this.touchFirst,
++    this.scale = 1.0,
++  });
++
++  /// True when the active shell profile or density favours touch targets
++  /// (e.g. 44 px captions instead of 36 px).
++  final bool touchFirst;
++
++  /// Effective logical scale factor for the target output.
++  final double scale;
++
++  @override
++  bool operator ==(Object other) =>
++      identical(this, other) ||
++      other is ShellWindowFrameEnvironment &&
++          touchFirst == other.touchFirst &&
++          scale == other.scale;
++
++  @override
++  int get hashCode => Object.hash(touchFirst, scale);
++}
++
+ /// Draws the frame of every decorated window. Windows that decorate
+ /// themselves and fullscreen windows have none.
+ @ExtensionPoint(cardinality: ContributionCardinality.zeroOrOne)
+-abstract interface class ShellWindowFrame {
++abstract class ShellWindowFrame {
++  const ShellWindowFrame();
++
+   /// What the frame takes around the content, in logical pixels per side.
+-  /// Read once when the shell starts: return the same value every time.
++  /// Used as the default by [marginsFor].
+   DenialWindowFrameMargins get margins;
+ 
+-  /// What the frame takes around a maximized window's content, read once as
+-  /// [margins]. Null draws a maximized window without a frame, except in a
+-  /// tiling layout, which keeps [margins].
++  /// Dynamic margins for [environment]. Defaults to [margins] so existing
++  /// frames continue working unchanged while touch-adaptive frames can return
++  /// taller captions on touch-first profiles.
++  DenialWindowFrameMargins marginsFor(
++    ShellWindowFrameEnvironment environment,
++  ) => margins;
++
++  /// What the frame takes around a maximized window's content. Null draws a
++  /// maximized window without a frame, except in a tiling layout, which keeps
++  /// [marginsFor].
+   DenialWindowFrameMargins? get maximizedMargins;
+ 
++  /// Dynamic maximized margins for [environment]. Defaults to
++  /// [maximizedMargins].
++  DenialWindowFrameMargins? maximizedMarginsFor(
++    ShellWindowFrameEnvironment environment,
++  ) => maximizedMargins;
++
+   /// How far outside the frame it takes presses, per side: room for resize
+   /// handles wider than a thin border. Read once as [margins]; all zero for
+   /// none. The band lies over whatever is beside the window, under the window
+diff --git a/plugins/denial_desktop/lib/src/desktop/desktop_shell.dart b/plugins/denial_desktop/lib/src/desktop/desktop_shell.dart
+index e20e6da8..ccfd9c8e 100644
+--- a/plugins/denial_desktop/lib/src/desktop/desktop_shell.dart
++++ b/plugins/denial_desktop/lib/src/desktop/desktop_shell.dart
+@@ -12,7 +12,8 @@ import 'package:denial_flutter_sdk/shell.dart';
+ import 'package:denial_flutter_sdk/shell_theme.dart';
+ import 'package:denial_flutter_sdk/system_services.dart';
+ import 'package:denial_flutter_sdk/wallpaper.dart';
+-import 'package:denial_flutter_sdk/window_frames.dart' show ShellWindowFrame;
++import 'package:denial_flutter_sdk/window_frames.dart'
++    show ShellWindowFrame, ShellWindowFrameEnvironment;
+ import 'package:flutter/material.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+@@ -99,18 +100,28 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
+ 
+   /// The window frame whose margins the metrics hold.
+   ShellWindowFrame? _windowFrame;
++  ShellWindowFrameEnvironment? _windowFrameEnvironment;
+ 
+-  /// Takes the margins of [frame], or of the desktop's own border without
+-  /// one. Returns whether the frame changed.
+-  bool _useWindowFrame(ShellWindowFrame? frame) {
+-    if (identical(frame, _windowFrame) && _windowFrameApplied) {
++  /// Takes the margins of [frame] for the active environment, or of the
++  /// desktop's own border without one. Returns whether the frame or
++  /// environment changed.
++  bool _useWindowFrame(
++    ShellWindowFrame? frame, {
++    ShellWindowFrameEnvironment environment = const ShellWindowFrameEnvironment(
++      touchFirst: false,
++    ),
++  }) {
++    if (identical(frame, _windowFrame) &&
++        environment == _windowFrameEnvironment &&
++        _windowFrameApplied) {
+       return false;
+     }
+     _windowFrame = frame;
++    _windowFrameEnvironment = environment;
+     _windowFrameApplied = true;
+     DesktopMetrics.useWindowFrameMargins(
+-      frame?.margins,
+-      maximized: frame?.maximizedMargins,
++      frame?.marginsFor(environment),
++      maximized: frame?.maximizedMarginsFor(environment),
+       reach: frame?.reach,
+     );
+     return true;
+diff --git a/plugins/denial_desktop/lib/src/desktop/window_frames/built_in_window_frame.dart b/plugins/denial_desktop/lib/src/desktop/window_frames/built_in_window_frame.dart
+index bab2f997..8a9b2d53 100644
+--- a/plugins/denial_desktop/lib/src/desktop/window_frames/built_in_window_frame.dart
++++ b/plugins/denial_desktop/lib/src/desktop/window_frames/built_in_window_frame.dart
+@@ -7,7 +7,7 @@ import 'window_frame.dart';
+ /// Denial's own window frames, which the stacking layout draws when
+ /// `layout.windowFrames` is on: a title bar with the application's icon and
+ /// title, and minimize, maximize or restore, and close buttons.
+-final class BuiltInWindowFrame implements ShellWindowFrame {
++final class BuiltInWindowFrame extends ShellWindowFrame {
+   const BuiltInWindowFrame();
+ 
+   /// The title bar, with the border above it.
+-- 
+2.56.1
+

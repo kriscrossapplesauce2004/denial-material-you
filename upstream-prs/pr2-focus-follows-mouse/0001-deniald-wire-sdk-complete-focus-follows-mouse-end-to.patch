@@ -1,0 +1,521 @@
+From ea3d95e63b8e4f6cd21aa83526c1790ce5c7342e Mon Sep 17 00:00:00 2001
+From: Doctor Logix <doctor.logix@gmail.com>
+Date: Sat, 5 Dec 2026 00:45:03 +0000
+Subject: [PATCH] deniald, wire, sdk: complete focus-follows-mouse end-to-end
+
+Completes focus-follows-mouse with no-raise pointer-enter focus
+routing (guarded against active pointer grabs, shell keyboard capture,
+exclusive layer-shell surfaces, override-redirect windows, hidden
+touch cursors, and locked sessions), adds focus_follows_mouse:bool=false
+to MouseConfiguration in protocol/denial.fbs and generated Rust/Dart
+wire code, wires compositor encode/decode + settings persistence, and
+exposes mouseFocusFollowsMouse + setMouseFocusFollowsMouse in
+packages/denial_flutter_sdk.
+---
+ compositor/src/bin/deniald/settings.rs        |  4 ++
+ compositor/src/bin/deniald/settings/tests.rs  | 37 +++++++++++++
+ .../wayland_frontend/input/flutter_route.rs   | 16 +++++-
+ .../wayland_frontend/window_management.rs     | 54 ++++++++++++++++++-
+ compositor/src/bin/deniald/wire/decode.rs     |  1 +
+ compositor/src/bin/deniald/wire/encode.rs     |  1 +
+ .../src/models/input_device_capabilities.dart | 13 +++++
+ .../lib/src/platform/denial_wire.dart         |  2 +
+ .../src/state/input_device_capabilities.dart  |  8 +++
+ protocol/denial.fbs                           |  2 +
+ .../lib/denial_denial.wire_generated.dart     | 17 ++++--
+ protocol/generated/rust/denial_generated.rs   | 17 ++++++
+ 12 files changed, 165 insertions(+), 7 deletions(-)
+
+diff --git a/compositor/src/bin/deniald/settings.rs b/compositor/src/bin/deniald/settings.rs
+index 66eee801..50b2d75e 100644
+--- a/compositor/src/bin/deniald/settings.rs
++++ b/compositor/src/bin/deniald/settings.rs
+@@ -460,6 +460,9 @@ pub(super) struct MouseSettings {
+     pub(super) acceleration_enabled: bool,
+     /// Reverses the wheel, independent of the touchpad's natural scrolling.
+     pub(super) natural_scroll_enabled: bool,
++    /// Gives the keyboard to the window the pointer moves onto, without
++    /// raising it.
++    pub(super) focus_follows_mouse: bool,
+ }
+ 
+ impl Default for MouseSettings {
+@@ -468,6 +471,7 @@ impl Default for MouseSettings {
+             speed: DEFAULT_MOUSE_SPEED,
+             acceleration_enabled: true,
+             natural_scroll_enabled: false,
++            focus_follows_mouse: false,
+         }
+     }
+ }
+diff --git a/compositor/src/bin/deniald/settings/tests.rs b/compositor/src/bin/deniald/settings/tests.rs
+index 5cb297a5..c9a13357 100644
+--- a/compositor/src/bin/deniald/settings/tests.rs
++++ b/compositor/src/bin/deniald/settings/tests.rs
+@@ -184,6 +184,7 @@ fn shell_update_preserves_native_keyboard_and_checks_revision() {
+         speed: 0.35,
+         acceleration_enabled: false,
+         natural_scroll_enabled: true,
++        focus_follows_mouse: false,
+     };
+     let update = manager
+         .prepare_mouse_update(manager.revision(), configured_mouse.clone())
+@@ -546,6 +547,7 @@ fn mouse_update_is_persistent_and_revisioned() {
+         speed: 0.55,
+         acceleration_enabled: false,
+         natural_scroll_enabled: true,
++        focus_follows_mouse: false,
+     };
+     let old_revision = manager.revision();
+     let update = manager
+@@ -1055,3 +1057,38 @@ fn mobile_default_document_seeds_the_mobile_appearance() {
+     assert!(desktop.get("apps").is_none());
+     parse_document(serde_json::to_string(&mobile).unwrap().as_bytes()).unwrap();
+ }
++
++#[test]
++fn mouse_update_persists_focus_follows_mouse_round_trip() {
++    let temporary = TemporaryDirectory::new("settings-mouse-focus");
++    let path = temporary.settings_path();
++    let mut manager = SettingsManager::load_path(path.clone()).unwrap();
++    assert!(!manager.mouse().focus_follows_mouse);
++
++    let enable = MouseSettings {
++        speed: 0.4,
++        acceleration_enabled: true,
++        natural_scroll_enabled: false,
++        focus_follows_mouse: true,
++    };
++    let update = manager
++        .prepare_mouse_update(manager.revision(), enable.clone())
++        .unwrap();
++    manager.commit(update).unwrap();
++    assert!(manager.mouse().focus_follows_mouse);
++    assert_eq!(manager.mouse().speed, 0.4);
++    let reloaded = SettingsManager::load_path(path.clone()).unwrap();
++    assert!(reloaded.mouse().focus_follows_mouse);
++
++    let disable = MouseSettings {
++        focus_follows_mouse: false,
++        ..enable
++    };
++    let update = manager
++        .prepare_mouse_update(manager.revision(), disable)
++        .unwrap();
++    manager.commit(update).unwrap();
++    assert!(!manager.mouse().focus_follows_mouse);
++    let reloaded = SettingsManager::load_path(path).unwrap();
++    assert!(!reloaded.mouse().focus_follows_mouse);
++}
+diff --git a/compositor/src/bin/deniald/wayland_frontend/input/flutter_route.rs b/compositor/src/bin/deniald/wayland_frontend/input/flutter_route.rs
+index fc0aa2e5..4ad4ddb5 100644
+--- a/compositor/src/bin/deniald/wayland_frontend/input/flutter_route.rs
++++ b/compositor/src/bin/deniald/wayland_frontend/input/flutter_route.rs
+@@ -711,11 +711,18 @@ pub(in super::super) fn route_pointer_motion(
+         pointer.frame(state);
+         return true;
+     }
+-    {
++    let entered = {
+         let frontend = state.frontend_mut();
++        let previous = frontend.routed_pointer_target;
+         frontend.pointer_location = position;
+         frontend.set_routed_pointer_target(routed_target);
+-    }
++        match routed_target {
++            RoutedPointerTarget::Client(surface_id) if previous != routed_target => {
++                Some(surface_id)
++            }
++            _ => None,
++        }
++    };
+     pointer.motion(
+         state,
+         under,
+@@ -727,6 +734,11 @@ pub(in super::super) fn route_pointer_motion(
+     );
+     pointer.frame(state);
+     deliver_routed_flutter_pointer_motion(state, routed_target);
++    // Only on entering another window, so a keyboard switch (Alt+Tab) holds
++    // until the pointer moves onto a different window.
++    if let Some(surface_id) = entered {
++        super::super::window_management::focus_window_under_pointer(state, surface_id);
++    }
+     true
+ }
+ 
+diff --git a/compositor/src/bin/deniald/wayland_frontend/window_management.rs b/compositor/src/bin/deniald/wayland_frontend/window_management.rs
+index e2797d2e..5cb5a877 100644
+--- a/compositor/src/bin/deniald/wayland_frontend/window_management.rs
++++ b/compositor/src/bin/deniald/wayland_frontend/window_management.rs
+@@ -355,6 +355,56 @@ pub(super) fn activate_window(
+     state: &mut RuntimeState,
+     window: &Window,
+     serial: smithay::utils::Serial,
++) -> bool {
++    activate_window_raising(state, window, serial, true)
++}
++
++/// Focus follows mouse: gives the keyboard to the app window the pointer has
++/// just moved onto, without raising it.
++///
++/// Nothing changes while a button is held or a move, resize or drag runs, while
++/// the shell or an exclusive overlay (a screenshot tool, a lock) holds the
++/// keyboard, or while the cursor is hidden after touch. `surface_id` is the
++/// pointer route's surface; popups, layers and the shell are not app windows
++/// and are left alone.
++#[cfg(feature = "flutter")]
++pub(super) fn focus_window_under_pointer(state: &mut RuntimeState, surface_id: u64) -> bool {
++    if state.secure_session_locked() {
++        return false;
++    }
++    let window = {
++        let Some(frontend) = state.wayland.as_ref() else {
++            return false;
++        };
++        if !frontend.settings.mouse().focus_follows_mouse
++            || !frontend.pointer_cursor_visible
++            || frontend.compositor_pointer_grab_active
++            || frontend.text_input.shell_captures_keyboard()
++            || frontend.exclusive_layer_keyboard_focus().is_some()
++            || frontend.focused_local_flutter_window().is_some()
++            || frontend.seat.get_pointer().is_some_and(|pointer| pointer.is_grabbed())
++        {
++            return false;
++        }
++        let Some(window) = frontend.window_for_id(surface_id) else {
++            return false;
++        };
++        if ManagedWindow::new(&window).is_none_or(|managed| managed.facts().override_redirect) {
++            return false;
++        }
++        window
++    };
++    if focused_window(state).as_ref() == Some(&window) {
++        return false;
++    }
++    activate_window_raising(state, &window, SERIAL_COUNTER.next_serial(), false)
++}
++
++fn activate_window_raising(
++    state: &mut RuntimeState,
++    window: &Window,
++    serial: smithay::utils::Serial,
++    raise: bool,
+ ) -> bool {
+     #[cfg(feature = "flutter")]
+     {
+@@ -408,7 +458,9 @@ pub(super) fn activate_window(
+         #[cfg(not(feature = "flutter"))]
+         let resumed = false;
+ 
+-        frontend.raise_window(window, true);
++        if raise {
++            frontend.raise_window(window, true);
++        }
+         for candidate in frontend.space.elements() {
+             let changed = candidate.set_activated(candidate == window);
+             if let Some(managed) = ManagedWindow::new(candidate) {
+diff --git a/compositor/src/bin/deniald/wire/decode.rs b/compositor/src/bin/deniald/wire/decode.rs
+index e3427647..a4a201d3 100644
+--- a/compositor/src/bin/deniald/wire/decode.rs
++++ b/compositor/src/bin/deniald/wire/decode.rs
+@@ -1066,6 +1066,7 @@ fn decode_settings_request(
+                     speed: mouse.speed(),
+                     acceleration_enabled: mouse.acceleration_enabled(),
+                     natural_scroll_enabled: mouse.natural_scroll_enabled(),
++                    focus_follows_mouse: mouse.focus_follows_mouse(),
+                 },
+             })
+         }
+diff --git a/compositor/src/bin/deniald/wire/encode.rs b/compositor/src/bin/deniald/wire/encode.rs
+index 3ee27360..7834f0b9 100644
+--- a/compositor/src/bin/deniald/wire/encode.rs
++++ b/compositor/src/bin/deniald/wire/encode.rs
+@@ -562,6 +562,7 @@ impl WireBridge {
+                 speed: mouse.speed,
+                 acceleration_enabled: mouse.acceleration_enabled,
+                 natural_scroll_enabled: mouse.natural_scroll_enabled,
++                focus_follows_mouse: mouse.focus_follows_mouse,
+             },
+         );
+         let input_devices = fb::InputDeviceCapabilities::create(
+diff --git a/packages/denial_flutter_sdk/lib/src/models/input_device_capabilities.dart b/packages/denial_flutter_sdk/lib/src/models/input_device_capabilities.dart
+index c4525a4d..1763a55c 100644
+--- a/packages/denial_flutter_sdk/lib/src/models/input_device_capabilities.dart
++++ b/packages/denial_flutter_sdk/lib/src/models/input_device_capabilities.dart
+@@ -15,6 +15,7 @@ class DenialInputDeviceCapabilities {
+     required this.mouseSpeed,
+     required this.mouseAccelerationEnabled,
+     required this.mouseNaturalScrollEnabled,
++    this.mouseFocusFollowsMouse = false,
+     required this.hasTouchpad,
+     required this.tapToClickEnabled,
+     required this.naturalScrollEnabled,
+@@ -28,6 +29,7 @@ class DenialInputDeviceCapabilities {
+       mouseSpeed = mouseSpeedDefault,
+       mouseAccelerationEnabled = true,
+       mouseNaturalScrollEnabled = false,
++      mouseFocusFollowsMouse = false,
+       hasTouchpad = false,
+       tapToClickEnabled = true,
+       naturalScrollEnabled = false,
+@@ -43,6 +45,9 @@ class DenialInputDeviceCapabilities {
+   /// Reverses the mouse wheel, independent of [naturalScrollEnabled], which
+   /// is the touchpad's.
+   final bool mouseNaturalScrollEnabled;
++
++  /// Gives keyboard focus to the window under the pointer without raising it.
++  final bool mouseFocusFollowsMouse;
+   final bool hasTouchpad;
+   final bool tapToClickEnabled;
+   final bool naturalScrollEnabled;
+@@ -59,6 +64,8 @@ class DenialInputDeviceCapabilities {
+           json['mouse_acceleration_enabled'] as bool? ?? true,
+       mouseNaturalScrollEnabled:
+           json['mouse_natural_scroll_enabled'] as bool? ?? false,
++      mouseFocusFollowsMouse:
++          json['mouse_focus_follows_mouse'] as bool? ?? false,
+       hasTouchpad: json['has_touchpad'] as bool? ?? false,
+       tapToClickEnabled: json['tap_to_click_enabled'] as bool? ?? true,
+       naturalScrollEnabled: json['natural_scroll_enabled'] as bool? ?? false,
+@@ -82,6 +89,7 @@ class DenialInputDeviceCapabilities {
+     'speed': mouseSpeed,
+     'accelerationEnabled': mouseAccelerationEnabled,
+     'naturalScrollEnabled': mouseNaturalScrollEnabled,
++    'focusFollowsMouse': mouseFocusFollowsMouse,
+   };
+ 
+   DenialInputDeviceCapabilities copyWith({
+@@ -90,6 +98,7 @@ class DenialInputDeviceCapabilities {
+     double? mouseSpeed,
+     bool? mouseAccelerationEnabled,
+     bool? mouseNaturalScrollEnabled,
++    bool? mouseFocusFollowsMouse,
+     bool? hasTouchpad,
+     bool? tapToClickEnabled,
+     bool? naturalScrollEnabled,
+@@ -104,6 +113,8 @@ class DenialInputDeviceCapabilities {
+           mouseAccelerationEnabled ?? this.mouseAccelerationEnabled,
+       mouseNaturalScrollEnabled:
+           mouseNaturalScrollEnabled ?? this.mouseNaturalScrollEnabled,
++      mouseFocusFollowsMouse:
++          mouseFocusFollowsMouse ?? this.mouseFocusFollowsMouse,
+       hasTouchpad: hasTouchpad ?? this.hasTouchpad,
+       tapToClickEnabled: tapToClickEnabled ?? this.tapToClickEnabled,
+       naturalScrollEnabled: naturalScrollEnabled ?? this.naturalScrollEnabled,
+@@ -123,6 +134,7 @@ class DenialInputDeviceCapabilities {
+             mouseSpeed == other.mouseSpeed &&
+             mouseAccelerationEnabled == other.mouseAccelerationEnabled &&
+             mouseNaturalScrollEnabled == other.mouseNaturalScrollEnabled &&
++            mouseFocusFollowsMouse == other.mouseFocusFollowsMouse &&
+             hasTouchpad == other.hasTouchpad &&
+             tapToClickEnabled == other.tapToClickEnabled &&
+             naturalScrollEnabled == other.naturalScrollEnabled &&
+@@ -138,6 +150,7 @@ class DenialInputDeviceCapabilities {
+     mouseSpeed,
+     mouseAccelerationEnabled,
+     mouseNaturalScrollEnabled,
++    mouseFocusFollowsMouse,
+     hasTouchpad,
+     tapToClickEnabled,
+     naturalScrollEnabled,
+diff --git a/packages/denial_flutter_sdk/lib/src/platform/denial_wire.dart b/packages/denial_flutter_sdk/lib/src/platform/denial_wire.dart
+index 031dfca3..61617e3d 100644
+--- a/packages/denial_flutter_sdk/lib/src/platform/denial_wire.dart
++++ b/packages/denial_flutter_sdk/lib/src/platform/denial_wire.dart
+@@ -820,6 +820,7 @@ class DenialWireCodec {
+           speed: capabilities.mouseSpeed,
+           accelerationEnabled: capabilities.mouseAccelerationEnabled,
+           naturalScrollEnabled: capabilities.mouseNaturalScrollEnabled,
++          focusFollowsMouse: capabilities.mouseFocusFollowsMouse,
+         ),
+       ),
+       requestId: requestId,
+@@ -939,6 +940,7 @@ class DenialWireCodec {
+       mouseSpeed: mouseSpeed,
+       mouseAccelerationEnabled: mouse.accelerationEnabled,
+       mouseNaturalScrollEnabled: mouse.naturalScrollEnabled,
++      mouseFocusFollowsMouse: mouse.focusFollowsMouse,
+       hasTouchpad: inputDevices.hasTouchpad,
+       tapToClickEnabled: touchpad.tapToClickEnabled,
+       naturalScrollEnabled: touchpad.naturalScrollEnabled,
+diff --git a/packages/denial_flutter_sdk/lib/src/state/input_device_capabilities.dart b/packages/denial_flutter_sdk/lib/src/state/input_device_capabilities.dart
+index 3d1194c4..8fa295e0 100644
+--- a/packages/denial_flutter_sdk/lib/src/state/input_device_capabilities.dart
++++ b/packages/denial_flutter_sdk/lib/src/state/input_device_capabilities.dart
+@@ -112,6 +112,14 @@ class InputDeviceCapabilitiesController
+     );
+   }
+ 
++  void setMouseFocusFollowsMouse(bool enabled) {
++    unawaited(
++      _configureMouse(
++        state.capabilities.copyWith(mouseFocusFollowsMouse: enabled),
++      ),
++    );
++  }
++
+   Future<void> _refresh(int generation) async {
+     try {
+       final capabilities = await _bridge.readInputDeviceCapabilities();
+diff --git a/protocol/denial.fbs b/protocol/denial.fbs
+index 5c44d7f8..47e372a0 100644
+--- a/protocol/denial.fbs
++++ b/protocol/denial.fbs
+@@ -848,6 +848,8 @@ table MouseConfiguration {
+   acceleration_enabled:bool = true;
+   // Reverses the wheel, independent of the touchpad's natural scrolling.
+   natural_scroll_enabled:bool;
++  // Gives keyboard focus to the window under the pointer without raising it.
++  focus_follows_mouse:bool = false;
+ }
+ 
+ table SettingsRequest {
+diff --git a/protocol/generated/dart/lib/denial_denial.wire_generated.dart b/protocol/generated/dart/lib/denial_denial.wire_generated.dart
+index 28fc2de2..a15b6f39 100644
+--- a/protocol/generated/dart/lib/denial_denial.wire_generated.dart
++++ b/protocol/generated/dart/lib/denial_denial.wire_generated.dart
+@@ -5777,10 +5777,11 @@ class MouseConfiguration {
+   double get speed => const fb.Float64Reader().vTableGet(_bc, _bcOffset, 4, 0.0);
+   bool get accelerationEnabled => const fb.BoolReader().vTableGet(_bc, _bcOffset, 6, true);
+   bool get naturalScrollEnabled => const fb.BoolReader().vTableGet(_bc, _bcOffset, 8, false);
++  bool get focusFollowsMouse => const fb.BoolReader().vTableGet(_bc, _bcOffset, 10, false);
+ 
+   @override
+   String toString() {
+-    return 'MouseConfiguration{speed: ${speed}, accelerationEnabled: ${accelerationEnabled}, naturalScrollEnabled: ${naturalScrollEnabled}}';
++    return 'MouseConfiguration{speed: ${speed}, accelerationEnabled: ${accelerationEnabled}, naturalScrollEnabled: ${naturalScrollEnabled}, focusFollowsMouse: ${focusFollowsMouse}}';
+   }
+ }
+ 
+@@ -5798,7 +5799,7 @@ class MouseConfigurationBuilder {
+   final fb.Builder fbBuilder;
+ 
+   void begin() {
+-    fbBuilder.startTable(3);
++    fbBuilder.startTable(4);
+   }
+ 
+   int addSpeed(double? speed) {
+@@ -5813,6 +5814,10 @@ class MouseConfigurationBuilder {
+     fbBuilder.addBool(2, naturalScrollEnabled);
+     return fbBuilder.offset;
+   }
++  int addFocusFollowsMouse(bool? focusFollowsMouse) {
++    fbBuilder.addBool(3, focusFollowsMouse);
++    return fbBuilder.offset;
++  }
+ 
+   int finish() {
+     return fbBuilder.endTable();
+@@ -5823,23 +5828,27 @@ class MouseConfigurationObjectBuilder extends fb.ObjectBuilder {
+   final double? _speed;
+   final bool? _accelerationEnabled;
+   final bool? _naturalScrollEnabled;
++  final bool? _focusFollowsMouse;
+ 
+   MouseConfigurationObjectBuilder({
+     double? speed,
+     bool? accelerationEnabled,
+     bool? naturalScrollEnabled,
++    bool? focusFollowsMouse,
+   })
+       : _speed = speed,
+         _accelerationEnabled = accelerationEnabled,
+-        _naturalScrollEnabled = naturalScrollEnabled;
++        _naturalScrollEnabled = naturalScrollEnabled,
++        _focusFollowsMouse = focusFollowsMouse;
+ 
+   /// Finish building, and store into the [fbBuilder].
+   @override
+   int finish(fb.Builder fbBuilder) {
+-    fbBuilder.startTable(3);
++    fbBuilder.startTable(4);
+     fbBuilder.addFloat64(0, _speed);
+     fbBuilder.addBool(1, _accelerationEnabled);
+     fbBuilder.addBool(2, _naturalScrollEnabled);
++    fbBuilder.addBool(3, _focusFollowsMouse);
+     return fbBuilder.endTable();
+   }
+ 
+diff --git a/protocol/generated/rust/denial_generated.rs b/protocol/generated/rust/denial_generated.rs
+index 599942cc..f72268b3 100644
+--- a/protocol/generated/rust/denial_generated.rs
++++ b/protocol/generated/rust/denial_generated.rs
+@@ -10405,6 +10405,7 @@ impl<'a> MouseConfiguration<'a> {
+   pub const VT_SPEED: flatbuffers::VOffsetT = 4;
+   pub const VT_ACCELERATION_ENABLED: flatbuffers::VOffsetT = 6;
+   pub const VT_NATURAL_SCROLL_ENABLED: flatbuffers::VOffsetT = 8;
++  pub const VT_FOCUS_FOLLOWS_MOUSE: flatbuffers::VOffsetT = 10;
+ 
+   #[inline]
+   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
+@@ -10417,6 +10418,7 @@ impl<'a> MouseConfiguration<'a> {
+   ) -> flatbuffers::WIPOffset<MouseConfiguration<'bldr>> {
+     let mut builder = MouseConfigurationBuilder::new(_fbb);
+     builder.add_speed(args.speed);
++    builder.add_focus_follows_mouse(args.focus_follows_mouse);
+     builder.add_natural_scroll_enabled(args.natural_scroll_enabled);
+     builder.add_acceleration_enabled(args.acceleration_enabled);
+     builder.finish()
+@@ -10444,6 +10446,13 @@ impl<'a> MouseConfiguration<'a> {
+     // which contains a valid value in this slot
+     unsafe { self._tab.get::<bool>(MouseConfiguration::VT_NATURAL_SCROLL_ENABLED, Some(false)).unwrap()}
+   }
++  #[inline]
++  pub fn focus_follows_mouse(&self) -> bool {
++    // Safety:
++    // Created from valid Table for this object
++    // which contains a valid value in this slot
++    unsafe { self._tab.get::<bool>(MouseConfiguration::VT_FOCUS_FOLLOWS_MOUSE, Some(false)).unwrap()}
++  }
+ }
+ 
+ impl flatbuffers::Verifiable for MouseConfiguration<'_> {
+@@ -10456,6 +10465,7 @@ impl flatbuffers::Verifiable for MouseConfiguration<'_> {
+      .visit_field::<f64>("speed", Self::VT_SPEED, false)?
+      .visit_field::<bool>("acceleration_enabled", Self::VT_ACCELERATION_ENABLED, false)?
+      .visit_field::<bool>("natural_scroll_enabled", Self::VT_NATURAL_SCROLL_ENABLED, false)?
++     .visit_field::<bool>("focus_follows_mouse", Self::VT_FOCUS_FOLLOWS_MOUSE, false)?
+      .finish();
+     Ok(())
+   }
+@@ -10464,6 +10474,7 @@ pub struct MouseConfigurationArgs {
+     pub speed: f64,
+     pub acceleration_enabled: bool,
+     pub natural_scroll_enabled: bool,
++    pub focus_follows_mouse: bool,
+ }
+ impl<'a> Default for MouseConfigurationArgs {
+   #[inline]
+@@ -10472,6 +10483,7 @@ impl<'a> Default for MouseConfigurationArgs {
+       speed: 0.0,
+       acceleration_enabled: true,
+       natural_scroll_enabled: false,
++      focus_follows_mouse: false,
+     }
+   }
+ }
+@@ -10494,6 +10506,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> MouseConfigurationBuilder<'a, '
+     self.fbb_.push_slot::<bool>(MouseConfiguration::VT_NATURAL_SCROLL_ENABLED, natural_scroll_enabled, false);
+   }
+   #[inline]
++  pub fn add_focus_follows_mouse(&mut self, focus_follows_mouse: bool) {
++    self.fbb_.push_slot::<bool>(MouseConfiguration::VT_FOCUS_FOLLOWS_MOUSE, focus_follows_mouse, false);
++  }
++  #[inline]
+   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> MouseConfigurationBuilder<'a, 'b, A> {
+     let start = _fbb.start_table();
+     MouseConfigurationBuilder {
+@@ -10514,6 +10530,7 @@ impl core::fmt::Debug for MouseConfiguration<'_> {
+       ds.field("speed", &self.speed());
+       ds.field("acceleration_enabled", &self.acceleration_enabled());
+       ds.field("natural_scroll_enabled", &self.natural_scroll_enabled());
++      ds.field("focus_follows_mouse", &self.focus_follows_mouse());
+       ds.finish()
+   }
+ }
+-- 
+2.56.1
+

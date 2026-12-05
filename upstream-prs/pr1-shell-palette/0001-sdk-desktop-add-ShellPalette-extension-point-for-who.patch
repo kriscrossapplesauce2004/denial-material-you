@@ -1,0 +1,309 @@
+From b0602e2c08f7a1cf37fb9b7dab5c5a6a374f00f5 Mon Sep 17 00:00:00 2001
+From: Doctor Logix <doctor.logix@gmail.com>
+Date: Sat, 5 Dec 2026 00:41:02 +0000
+Subject: [PATCH] sdk, desktop: add ShellPalette extension point for
+ whole-shell dynamic colour
+
+Adds the optional zeroOrOne ShellPalette extension point in
+packages/denial_flutter_sdk/lib/palette.dart, exposes
+resolvedGeneratedColorScheme on ShellThemeData (including copyWith,
+lerp, == and hashCode), and wires ReferenceDesktop / DenialShell so
+plugins can supply shell-wide Material You surfaces while preserving
+byte-identical neutral Denial defaults when no ShellPalette is selected.
+---
+ packages/denial_flutter_sdk/lib/palette.dart  |  6 +++
+ .../lib/src/palette/shell_palette.dart        | 40 +++++++++++++++++++
+ .../lib/src/theme/shell_theme.dart            | 19 +++++++--
+ .../denial_desktop/lib/denial_desktop.dart    |  6 +++
+ .../lib/src/core/denial_shell.dart            | 14 ++++++-
+ .../default_shell/default_shell_app.dart      |  4 ++
+ .../default_shell/panel_composition.dart      |  5 +++
+ plugins/denial_desktop/pubspec.yaml           |  4 ++
+ 8 files changed, 93 insertions(+), 5 deletions(-)
+ create mode 100644 packages/denial_flutter_sdk/lib/palette.dart
+ create mode 100644 packages/denial_flutter_sdk/lib/src/palette/shell_palette.dart
+
+diff --git a/packages/denial_flutter_sdk/lib/palette.dart b/packages/denial_flutter_sdk/lib/palette.dart
+new file mode 100644
+index 00000000..875116eb
+--- /dev/null
++++ b/packages/denial_flutter_sdk/lib/palette.dart
+@@ -0,0 +1,6 @@
++/// Shell-wide colour from the wallpaper: the optional, exclusive
++/// [ShellPalette] contract.
++library;
++
++export 'src/palette/shell_palette.dart' show ShellPalette, ShellPaletteColors;
++export 'src/theme/shell_color_scheme.dart' show ShellColorScheme;
+diff --git a/packages/denial_flutter_sdk/lib/src/palette/shell_palette.dart b/packages/denial_flutter_sdk/lib/src/palette/shell_palette.dart
+new file mode 100644
+index 00000000..6de2802f
+--- /dev/null
++++ b/packages/denial_flutter_sdk/lib/src/palette/shell_palette.dart
+@@ -0,0 +1,40 @@
++import 'package:denial_sdk/composition.dart';
++import 'package:flutter/material.dart';
++
++import '../theme/shell_color_scheme.dart';
++
++/// Colours the whole shell from the wallpaper. Selected when the shell is
++/// compiled; without one, Denial keeps its own neutral surfaces and only the
++/// accent follows the wallpaper.
++///
++/// The host calls [resolve] whenever the wallpaper accent, the light or dark
++/// appearance or the selection changes, and builds every shell surface from
++/// the answer: panels, cards, the dashboard, notifications, the phone's
++/// shade, recents, home and lock. It must be pure and cheap enough to run on
++/// each of those changes; cache inside the provider if it is not.
++@ExtensionPoint(cardinality: ContributionCardinality.zeroOrOne)
++abstract interface class ShellPalette {
++  /// The shell's colours for [seed] at [brightness]. [base] is the scheme
++  /// Denial would use without a palette, for the roles a palette has no
++  /// opinion on.
++  ShellPaletteColors resolve({
++    required Color seed,
++    required Brightness brightness,
++    required ShellColorScheme base,
++  });
++}
++
++/// What a [ShellPalette] answers.
++@immutable
++class ShellPaletteColors {
++  const ShellPaletteColors({required this.colors, this.materialScheme});
++
++  /// The shell's own colour roles. Its brightness must match the requested
++  /// one; the host falls back to its base scheme when it does not.
++  final ShellColorScheme colors;
++
++  /// The Material colour scheme for Material widgets in the shell, and the
++  /// source of the accent palette. Null derives one from the seed as Denial
++  /// does without a palette.
++  final ColorScheme? materialScheme;
++}
+diff --git a/packages/denial_flutter_sdk/lib/src/theme/shell_theme.dart b/packages/denial_flutter_sdk/lib/src/theme/shell_theme.dart
+index 4e2dbadb..b25dc661 100644
+--- a/packages/denial_flutter_sdk/lib/src/theme/shell_theme.dart
++++ b/packages/denial_flutter_sdk/lib/src/theme/shell_theme.dart
+@@ -114,7 +114,7 @@ class ShellThemeData {
+     this.unfocusedWindowOpacity = 1,
+     this._resolvedTextTheme,
+     this._resolvedAccentPalette,
+-    this._resolvedGeneratedColorScheme,
++    this.resolvedGeneratedColorScheme,
+   }) : accentSeed = accent;
+ 
+   final ShellColorScheme colors;
+@@ -122,7 +122,10 @@ class ShellThemeData {
+   final String fontFamily;
+   final ShellTextTheme? _resolvedTextTheme;
+   final ShellAccentPalette? _resolvedAccentPalette;
+-  final ColorScheme? _resolvedGeneratedColorScheme;
++
++  /// Optional Material colour scheme supplied by a [ShellPalette], bypassing
++  /// default seed derivation when present.
++  final ColorScheme? resolvedGeneratedColorScheme;
+ 
+   /// The roundness of everything the shell rounds inside its surfaces.
+   final double cornerRadiusScale;
+@@ -262,6 +265,7 @@ class ShellThemeData {
+   ShellThemeData copyWith({
+     ShellColorScheme? colors,
+     Color? accent,
++    ColorScheme? resolvedGeneratedColorScheme,
+     String? fontFamily,
+     double? cornerRadiusScale,
+     double? windowCornerRadiusScale,
+@@ -278,6 +282,8 @@ class ShellThemeData {
+     return ShellThemeData(
+       colors: colors ?? this.colors,
+       accent: accent ?? accentSeed,
++      resolvedGeneratedColorScheme:
++          resolvedGeneratedColorScheme ?? this.resolvedGeneratedColorScheme,
+       fontFamily: fontFamily ?? this.fontFamily,
+       cornerRadiusScale: cornerRadiusScale ?? this.cornerRadiusScale,
+       windowCornerRadiusScale:
+@@ -310,8 +316,11 @@ class ShellThemeData {
+     }
+     final colorsMatch = first.colors == second.colors;
+     final accentsMatch = first.accentSeed == second.accentSeed;
++    final schemesMatch =
++        first.resolvedGeneratedColorScheme ==
++        second.resolvedGeneratedColorScheme;
+     final fontsMatch = first.fontFamily == second.fontFamily;
+-    final colorInputsMatch = colorsMatch && accentsMatch;
++    final colorInputsMatch = colorsMatch && accentsMatch && schemesMatch;
+     double blend(double a, double b) => a + (b - a) * t;
+     return ShellThemeData(
+       colors: colorsMatch
+@@ -378,6 +387,7 @@ class ShellThemeData {
+     return other is ShellThemeData &&
+         other.colors == colors &&
+         other.accentSeed == accentSeed &&
++        other.resolvedGeneratedColorScheme == resolvedGeneratedColorScheme &&
+         other.fontFamily == fontFamily &&
+         other.cornerRadiusScale == cornerRadiusScale &&
+         other.windowCornerRadiusScale == windowCornerRadiusScale &&
+@@ -396,6 +406,7 @@ class ShellThemeData {
+   int get hashCode => Object.hash(
+     colors,
+     accentSeed,
++    resolvedGeneratedColorScheme,
+     fontFamily,
+     cornerRadiusScale,
+     windowCornerRadiusScale,
+@@ -494,7 +505,7 @@ class _ShellThemeResolution {
+       ShellTextTheme.from(theme.colors, fontFamily: theme.fontFamily);
+ 
+   late final ColorScheme generatedColorScheme =
+-      theme._resolvedGeneratedColorScheme ??
++      theme.resolvedGeneratedColorScheme ??
+       _accentColorScheme(theme.accentSeed, theme.colors);
+ 
+   late final ShellAccentPalette accentPalette =
+diff --git a/plugins/denial_desktop/lib/denial_desktop.dart b/plugins/denial_desktop/lib/denial_desktop.dart
+index f0b3b64e..d6f3fbce 100644
+--- a/plugins/denial_desktop/lib/denial_desktop.dart
++++ b/plugins/denial_desktop/lib/denial_desktop.dart
+@@ -9,6 +9,7 @@ import 'package:denial_flutter_sdk/surfaces.dart';
+ import 'package:denial_flutter_sdk/launcher.dart';
+ import 'package:denial_flutter_sdk/pets.dart';
+ import 'package:denial_flutter_sdk/actions.dart';
++import 'package:denial_flutter_sdk/palette.dart';
+ import 'package:denial_flutter_sdk/window_frames.dart';
+ import 'package:denial_sdk/composition.dart';
+ import 'package:flutter/widgets.dart';
+@@ -24,6 +25,7 @@ class ReferenceDesktop implements ShellApplication {
+     this.petHolds,
+     this.petShadows,
+     this.windowFrame,
++    this.palette,
+   });
+   final List<ShellSurface> surfaces;
+   final ShellWorkArea? workArea;
+@@ -41,6 +43,9 @@ class ReferenceDesktop implements ShellApplication {
+   /// draws its own border.
+   final ShellWindowFrame? windowFrame;
+ 
++  /// Colours the whole shell. Without one, Denial's own neutrals stay.
++  final ShellPalette? palette;
++
+   @override
+   Widget createShell() {
+     // Every frame rectangle the desktop computes follows these margins, so
+@@ -58,6 +63,7 @@ class ReferenceDesktop implements ShellApplication {
+       desktopPetHolds: petHolds,
+       desktopPetShadows: petShadows,
+       desktopWindowFrame: windowFrame,
++      desktopPalette: palette,
+     );
+   }
+ }
+diff --git a/plugins/denial_desktop/lib/src/core/denial_shell.dart b/plugins/denial_desktop/lib/src/core/denial_shell.dart
+index 3c510dea..f3fa3dcf 100644
+--- a/plugins/denial_desktop/lib/src/core/denial_shell.dart
++++ b/plugins/denial_desktop/lib/src/core/denial_shell.dart
+@@ -14,6 +14,7 @@ import 'package:denial_flutter_sdk/input.dart';
+ import '../desktop/desktop_input_layout_publisher.dart';
+ import '../diagnostics/desktop_benchmark_binding.dart';
+ import '../desktop/desktop_pet_holds.dart';
++import '../features/default_shell/panel_composition.dart';
+ import '../features/mobile/mobile_system_overlay_layer.dart';
+ import '../state/phone_desk.dart';
+ 
+@@ -116,10 +117,21 @@ class DenialShell extends ConsumerWidget {
+         ? appearance.glass.appearance == ShellGlassAppearance.light
+         : appearance.colorSchemePreference.effectiveBrightness ==
+               Brightness.light;
+-    final colors = light ? ShellColorScheme.light : ShellColorScheme.dark;
++    final base = light ? ShellColorScheme.light : ShellColorScheme.dark;
++    final palette = ref
++        .watch(desktopPaletteProvider)
++        ?.resolve(seed: accent, brightness: base.brightness, base: base);
++    // A palette answering for the other brightness is ignored rather than
++    // trusted: text contrast depends on it.
++    final themed =
++        palette != null && palette.colors.brightness == base.brightness
++        ? palette
++        : null;
++    final colors = themed?.colors ?? base;
+     final theme = ShellThemeData(
+       colors: colors,
+       accent: accent,
++      resolvedGeneratedColorScheme: themed?.materialScheme,
+       fontFamily: appearance.fontFamily,
+       cornerRadiusScale: appearance.interfaceCornerRadiusScale,
+       windowCornerRadiusScale: appearance.windowCornerRadiusScale,
+diff --git a/plugins/denial_desktop/lib/src/features/default_shell/default_shell_app.dart b/plugins/denial_desktop/lib/src/features/default_shell/default_shell_app.dart
+index a444f15b..60cc69b2 100644
+--- a/plugins/denial_desktop/lib/src/features/default_shell/default_shell_app.dart
++++ b/plugins/denial_desktop/lib/src/features/default_shell/default_shell_app.dart
+@@ -1,6 +1,7 @@
+ import 'package:denial_flutter_sdk/actions.dart';
+ import 'package:denial_flutter_sdk/surfaces.dart';
+ import 'package:denial_flutter_sdk/launcher.dart';
++import 'package:denial_flutter_sdk/palette.dart';
+ import 'package:denial_flutter_sdk/pets.dart';
+ import 'package:denial_flutter_sdk/window_frames.dart';
+ 
+@@ -39,6 +40,7 @@ class DenialShellApp extends StatelessWidget {
+     this.desktopPetHolds,
+     this.desktopPetShadows,
+     this.desktopWindowFrame,
++    this.desktopPalette,
+     super.key,
+   });
+ 
+@@ -49,6 +51,7 @@ class DenialShellApp extends StatelessWidget {
+   final ShellPetHolds? desktopPetHolds;
+   final ShellPetShadows? desktopPetShadows;
+   final ShellWindowFrame? desktopWindowFrame;
++  final ShellPalette? desktopPalette;
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -56,6 +59,7 @@ class DenialShellApp extends StatelessWidget {
+       overrides: [
+         desktopSurfacesProvider.overrideWithValue(desktopSurfaces),
+         desktopLauncherProvider.overrideWithValue(desktopLauncher),
++        desktopPaletteProvider.overrideWithValue(desktopPalette),
+         desktopActionsProvider.overrideWithValue(actions),
+         desktopPetHoldsProvider.overrideWithValue(desktopPetHolds),
+         desktopPetShadowsProvider.overrideWithValue(desktopPetShadows),
+diff --git a/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart b/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart
+index 048865db..219cee4e 100644
+--- a/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart
++++ b/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart
+@@ -1,6 +1,7 @@
+ import 'package:denial_flutter_sdk/actions.dart';
+ import 'package:denial_flutter_sdk/surfaces.dart';
+ import 'package:denial_flutter_sdk/launcher.dart';
++import 'package:denial_flutter_sdk/palette.dart';
+ import 'package:denial_flutter_sdk/pets.dart';
+ import 'package:denial_flutter_sdk/settings.dart';
+ import 'package:denial_flutter_sdk/window_frames.dart';
+@@ -44,3 +45,7 @@ final desktopWindowFrameProvider = Provider<ShellWindowFrame?>((ref) {
+   );
+   return builtIn ? const BuiltInWindowFrame() : null;
+ });
++
++/// Optional shell palette selected by the compiled application. Without one,
++/// the shell keeps Denial's neutral surfaces.
++final desktopPaletteProvider = Provider<ShellPalette?>((ref) => null);
+diff --git a/plugins/denial_desktop/pubspec.yaml b/plugins/denial_desktop/pubspec.yaml
+index b4687245..8abf80bf 100644
+--- a/plugins/denial_desktop/pubspec.yaml
++++ b/plugins/denial_desktop/pubspec.yaml
+@@ -50,5 +50,9 @@ denial_plugin:
+     label: Window frame
+     min: 0
+     max: 1
++  - contract: package:denial_flutter_sdk/palette.dart#ShellPalette
++    label: Shell palette
++    min: 0
++    max: 1
+ flutter:
+   uses-material-design: true
+-- 
+2.56.1
+

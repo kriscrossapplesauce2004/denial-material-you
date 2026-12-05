@@ -1,0 +1,25 @@
+name: denial_material_you_palette
+description: Optional companion ShellPalette bridge for Denial Material You (requires Upstream PR 1 ShellPalette contract).
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.0
+  flutter: 3.47.5
+
+dependencies:
+  denial_sdk: '0.0.0'
+  denial_flutter_sdk: '0.0.0'
+  flutter:
+    sdk: flutter
+  material_color_utilities: 0.13.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+denial_plugin:
+  schema: 1
+  name: Material You Palette
+  provides:
+    - contract: package:denial_flutter_sdk/palette.dart#ShellPalette
+      count: 1

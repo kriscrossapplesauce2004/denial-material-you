@@ -119,8 +119,11 @@ void main() {
     expect(MaterialYouPreferences.fromJson(json), prefs);
     expect(MaterialYouPreferences.fromJson(const {}).accentCursor, isTrue);
     expect(MaterialYouPreferences.fromJson(const {}).accentCursorThemeId, null);
-    // Older keys are left alone.
-    expect(prefs.copyWith(hubDocked: true).accentCursorThemeId, _spec.themeId);
+    // Unrelated keys are left alone.
+    expect(
+      prefs.copyWith(globalMenu: false).accentCursorThemeId,
+      _spec.themeId,
+    );
   });
 
   test('PNG frames survive a round trip', () {

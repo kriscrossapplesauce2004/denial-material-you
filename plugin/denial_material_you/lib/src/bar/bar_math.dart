@@ -195,3 +195,96 @@ final class AppPillOrder<W> {
     ];
   }
 }
+
+/// Parsed D-Bus menu mnemonic label (handles `_File`, `&File`, and escaped
+/// `&&` / `__`).
+final class MnemonicLabel {
+  const MnemonicLabel({required this.text, this.mnemonicIndex});
+
+  final String text;
+  final int? mnemonicIndex;
+}
+
+/// Strips D-Bus/GTK/Qt mnemonic markers (`_` or `&`) and returns the display
+/// text plus the index of the mnemonic character (if any).
+MnemonicLabel parseMnemonicLabel(String raw) {
+  final buf = StringBuffer();
+  int? index;
+  var i = 0;
+  while (i < raw.length) {
+    final ch = raw[i];
+    if ((ch == '_' || ch == '&') && i + 1 < raw.length) {
+      final next = raw[i + 1];
+      if (next == ch) {
+        buf.write(ch);
+        i += 2;
+        continue;
+      }
+      index ??= buf.length;
+      buf.write(next);
+      i += 2;
+      continue;
+    }
+    buf.write(ch);
+    i++;
+  }
+  return MnemonicLabel(text: buf.toString(), mnemonicIndex: index);
+}
+
+/// Computes how many top-level global menu triggers fit within [maxWidth],
+/// reserving [overflowButtonWidth] when at least one item must spill into `»`.
+int computeGlobalMenuVisibleCount({
+  required List<double> itemWidths,
+  required double maxWidth,
+  double gap = 2.0,
+  double overflowButtonWidth = 30.0,
+}) {
+  if (itemWidths.isEmpty || maxWidth <= 0) return 0;
+  var total = 0.0;
+  for (var i = 0; i < itemWidths.length; i++) {
+    total += itemWidths[i] + (i > 0 ? gap : 0);
+  }
+  if (total <= maxWidth) return itemWidths.length;
+
+  final budget = math.max(0.0, maxWidth - overflowButtonWidth - gap);
+  var used = 0.0;
+  var count = 0;
+  for (var i = 0; i < itemWidths.length; i++) {
+    final next = used + itemWidths[i] + (i > 0 ? gap : 0);
+    if (next > budget) break;
+    used = next;
+    count++;
+  }
+  return count;
+}
+
+/// Status-pill direct downward pull-out constants matching §7.1:
+/// `pullLength = 300 px`, `flickVelocityThreshold = 2.2 /s`, rubber-band
+/// `28 * (1 - 1 / (1 + p / 60))` past full.
+abstract final class StatusPullPhysics {
+  static const double pullLength = 300.0;
+  static const double flickThresholdPerSecond = 2.2;
+
+  /// Normalizes a downward drag distance [deltaY] into `[0.0, 1.0]` progress.
+  static double progress(double deltaY) =>
+      (deltaY / pullLength).clamp(0.0, 1.0).toDouble();
+
+  /// Computes rubber-band overshoot in logical pixels when pulled past
+  /// [pullLength] (`p = max(0, deltaY - pullLength)`).
+  static double rubberBandPx(double deltaY) {
+    final p = deltaY - pullLength;
+    if (p <= 0) return 0.0;
+    return 28.0 * (1.0 - 1.0 / (1.0 + p / 60.0));
+  }
+
+  /// Decides whether releasing a direct pull at [progress] with normalized
+  /// velocity [velocityPerSecond] (`dy / pullLength` per second) commits open.
+  static bool shouldCommitOpen({
+    required double progress,
+    required double velocityPerSecond,
+  }) {
+    if (velocityPerSecond >= flickThresholdPerSecond) return true;
+    if (velocityPerSecond <= -flickThresholdPerSecond) return false;
+    return progress >= 0.45;
+  }
+}

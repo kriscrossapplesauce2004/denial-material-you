@@ -3,118 +3,207 @@ import 'package:denial_flutter_sdk/state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'bar_math.dart';
-
-export 'bar_math.dart' show normalizeBarAppId;
-
 /// `org.gnome.Nautilus.desktop` and `org.gnome.nautilus` are the same app.
-String normalizeAppId(String id) => normalizeBarAppId(id);
+String normalizeAppId(String id) =>
+    id.trim().toLowerCase().replaceFirst(RegExp(r'\.desktop$'), '');
 
-/// What an app's notifications say about it, for its pill in the bar.
+/// Live `com.canonical.Unity.LauncherEntry.Update` signal pushed by
+/// `dmy-daemon` (`launcher_signals.rs`) or tests.
+@immutable
+class UnityLauncherSignal {
+  const UnityLauncherSignal({
+    required this.appId,
+    this.progress,
+    this.progressVisible = false,
+    this.count,
+    this.countVisible = false,
+    this.urgent = false,
+  });
+
+  final String appId;
+  final double? progress;
+  final bool progressVisible;
+  final int? count;
+  final bool countVisible;
+  final bool urgent;
+
+  double? get effectiveProgress =>
+      progressVisible && progress != null ? progress!.clamp(0.0, 1.0) : null;
+
+  int? get effectiveCount =>
+      countVisible && count != null && count! > 0 ? count : null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is UnityLauncherSignal &&
+      other.appId == appId &&
+      other.progress == progress &&
+      other.progressVisible == progressVisible &&
+      other.count == count &&
+      other.countVisible == countVisible &&
+      other.urgent == urgent;
+
+  @override
+  int get hashCode => Object.hash(
+    appId,
+    progress,
+    progressVisible,
+    count,
+    countVisible,
+    urgent,
+  );
+}
+
+/// Controller for live Unity LauncherEntry D-Bus signals. Wired by `lib/src/ipc/`
+/// when `dmy-daemon` is online; stays empty cleanly when offline.
+class UnityLauncherSignalsController
+    extends Notifier<Map<String, UnityLauncherSignal>> {
+  @override
+  Map<String, UnityLauncherSignal> build() => const {};
+
+  void updateSignal(UnityLauncherSignal signal) {
+    final key = normalizeAppId(signal.appId);
+    if (key.isEmpty) return;
+    if (signal.effectiveProgress == null &&
+        signal.effectiveCount == null &&
+        !signal.urgent) {
+      if (!state.containsKey(key)) return;
+      final next = Map<String, UnityLauncherSignal>.of(state)..remove(key);
+      state = Map.unmodifiable(next);
+      return;
+    }
+    if (state[key] == signal) return;
+    state = Map.unmodifiable({...state, key: signal});
+  }
+
+  void clearApp(String appId) {
+    final key = normalizeAppId(appId);
+    if (!state.containsKey(key)) return;
+    final next = Map<String, UnityLauncherSignal>.of(state)..remove(key);
+    state = Map.unmodifiable(next);
+  }
+
+  void clearAll() {
+    if (state.isEmpty) return;
+    state = const {};
+  }
+}
+
+final unityLauncherSignalsProvider =
+    NotifierProvider<
+      UnityLauncherSignalsController,
+      Map<String, UnityLauncherSignal>
+    >(UnityLauncherSignalsController.new);
+
+/// Combined per-app signals for top-bar `AppPills`: Unity LauncherEntry
+/// progress/count/urgent signals merged with active desktop notifications.
 @immutable
 class AppSignal {
   const AppSignal({
     this.progress,
+    this.count,
+    this.urgent = false,
     this.needsYou = false,
-    this.needsAttention = false,
     this.unreadCount = 0,
     this.hasCritical = false,
   });
 
-  /// 0 to 1 while the app reports a job in progress.
+  /// 0 to 1 while the app reports a job in progress (Unity or notification).
   final double? progress;
 
-  /// True when the app has unread items or explicitly needs user attention.
+  /// Explicit badge count from `com.canonical.Unity.LauncherEntry` (`> 0`).
+  final int? count;
+
+  /// Whether the app requests urgent attention (`tertiary` indicator dot).
+  final bool urgent;
+
+  /// The app has an unread notification.
   final bool needsYou;
 
-  /// True when the app has an urgent, incoming-call, or actionable prompt
-  /// that warrants the tertiary/error attention badge rather than a soft
-  /// primary unread dot.
-  final bool needsAttention;
-
-  /// Number of unread notifications matching this app.
+  /// Number of unread notifications for this app.
   final int unreadCount;
 
-  /// At least one unread notification has critical urgency or incoming call.
+  /// Whether any unread/active notification is critical urgency.
   final bool hasCritical;
 
-  /// Convenience flag for rendering the soft primary unread indicator dot.
-  bool get hasUnread => unreadCount > 0;
+  bool get hasUnread => unreadCount > 0 || needsYou;
+  bool get needsAttention => urgent || hasCritical;
 
   @override
   bool operator ==(Object other) =>
       other is AppSignal &&
       other.progress == progress &&
+      other.count == count &&
+      other.urgent == urgent &&
       other.needsYou == needsYou &&
-      other.needsAttention == needsAttention &&
       other.unreadCount == unreadCount &&
       other.hasCritical == hasCritical;
 
   @override
   int get hashCode =>
-      Object.hash(progress, needsYou, needsAttention, unreadCount, hasCritical);
+      Object.hash(progress, count, urgent, needsYou, unreadCount, hasCritical);
 }
 
-/// Every key an app's notifications can be found under: its desktop entry,
-/// and its name, both normalized.
 Iterable<String> _keysOf(DesktopNotification n) sync* {
   if (n.desktopEntry.isNotEmpty) yield normalizeAppId(n.desktopEntry);
   if (n.appName.isNotEmpty) yield normalizeAppId(n.appName);
 }
 
-/// Pure computation of per-app signals from notification state.
-Map<String, AppSignal> computeAppSignals(DesktopNotificationsState state) {
+/// Signals by normalized app id, merging real `com.canonical.Unity.LauncherEntry`
+/// D-Bus signals with desktop notification progress and unread counts.
+final appSignalsProvider = Provider<Map<String, AppSignal>>((ref) {
+  final state = ref.watch(desktopNotificationsProvider);
+  final unity = ref.watch(unityLauncherSignalsProvider);
   final progress = <String, double>{};
-  final attention = <String>{};
-  final critical = <String>{};
+  final counts = <String, int>{};
+  final urgentKeys = <String>{};
+
+  for (final entry in unity.entries) {
+    final p = entry.value.effectiveProgress;
+    if (p != null) progress[entry.key] = p;
+    final c = entry.value.effectiveCount;
+    if (c != null) counts[entry.key] = c;
+    if (entry.value.urgent) urgentKeys.add(entry.key);
+  }
+
   for (final n in state.active.values) {
     if (n.hasProgress) {
       final value = (n.progress / 100).clamp(0.0, 1.0);
       for (final key in _keysOf(n)) {
-        progress[key] = value;
-      }
-    }
-    final isUrgent =
-        n.urgency == DesktopNotificationUrgency.critical || n.incomingCall;
-    if (isUrgent || n.actions.isNotEmpty) {
-      for (final key in _keysOf(n)) {
-        attention.add(key);
-        if (isUrgent) critical.add(key);
+        progress.putIfAbsent(key, () => value);
       }
     }
   }
+
   final unreadCounts = <String, int>{};
+  final criticalKeys = <String>{};
   for (final record in state.history) {
     if (!record.unread) continue;
-    final n = record.notification;
-    final isUrgent =
-        n.urgency == DesktopNotificationUrgency.critical || n.incomingCall;
-    for (final key in _keysOf(n)) {
+    final isCritical =
+        record.notification.urgency == DesktopNotificationUrgency.critical;
+    for (final key in _keysOf(record.notification)) {
       unreadCounts[key] = (unreadCounts[key] ?? 0) + 1;
-      if (isUrgent) {
-        critical.add(key);
-        attention.add(key);
-      }
+      if (isCritical) criticalKeys.add(key);
     }
   }
+
+  final allKeys = {
+    ...progress.keys,
+    ...counts.keys,
+    ...urgentKeys,
+    ...unreadCounts.keys,
+  };
   return {
-    for (final key in {...progress.keys, ...unreadCounts.keys, ...attention})
+    for (final key in allKeys)
       key: AppSignal(
         progress: progress[key],
-        needsYou: (unreadCounts[key] ?? 0) > 0 || attention.contains(key),
-        needsAttention: attention.contains(key),
+        count: counts[key],
+        urgent: urgentKeys.contains(key),
+        needsYou: (unreadCounts[key] ?? 0) > 0,
         unreadCount: unreadCounts[key] ?? 0,
-        hasCritical: critical.contains(key),
+        hasCritical: criticalKeys.contains(key),
       ),
   };
-}
-
-/// Signals by normalized app id. Progress comes from live notifications that
-/// carry a progress value; "needs you" and unread counts come from live
-/// notification state.
-final appSignalsProvider = Provider<Map<String, AppSignal>>((ref) {
-  final state = ref.watch(desktopNotificationsProvider);
-  return computeAppSignals(state);
 });
 
 /// The signal for a window's app id. Matches the desktop entry exactly, or

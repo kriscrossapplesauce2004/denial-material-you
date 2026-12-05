@@ -276,3 +276,111 @@ double normalizeMediaProgress(Duration position, Duration length) {
       .clamp(0.0, 1.0)
       .toDouble();
 }
+
+/// Pure-Dart geometry snapshot for the converged Phone Two-Step Accordion
+/// (`E` in `0.0..1.0`), guaranteeing zero vertical overlap between Hero,
+/// 3x2 Toggle Grid, and Media Card and zero `< 0.86` squashing at every `E`.
+final class QsTwoStepLayout {
+  const QsTwoStepLayout({
+    required this.expansion,
+    required this.heroTop,
+    required this.heroHeight,
+    required this.togglesTop,
+    required this.togglesHeight,
+    required this.togglesScale,
+    required this.mediaTop,
+    required this.mediaHeight,
+    required this.totalHeight,
+  });
+
+  final double expansion;
+  final double heroTop;
+  final double heroHeight;
+  final double togglesTop;
+  final double togglesHeight;
+  final double togglesScale;
+  final double mediaTop;
+  final double mediaHeight;
+  final double totalHeight;
+
+  double get heroBottom => heroTop + heroHeight;
+  double get togglesBottom => togglesTop + togglesHeight;
+  double get mediaBottom => mediaTop + mediaHeight;
+
+  /// True when every section sits strictly below the previous section.
+  bool get hasZeroOverlap =>
+      togglesTop >= heroBottom - 0.001 && mediaTop >= togglesBottom - 0.001;
+}
+
+/// Computes exact vertical rects and toggle scale for the Phone Two-Step
+/// Accordion at expansion [e] (`0.0` compact -> `1.0` expanded).
+QsTwoStepLayout computeTwoStepAccordionLayout(
+  double e, {
+  double headerHeight = 56.0,
+  double mediaHeight = 112.0,
+  double gap = QsLayoutMetrics.gap,
+}) {
+  final t = e.clamp(0.0, 1.0).toDouble();
+  final heroTop = headerHeight + gap;
+  // Compact hero sits at 90% height and expands smoothly to 100%.
+  final heroHeight = QsLayoutMetrics.heroHeight * (0.90 + 0.10 * t);
+
+  const fullTogglesHeight =
+      QsLayoutMetrics.gridTileHeight * QsLayoutMetrics.gridRows +
+      QsLayoutMetrics.gap;
+  final togglesTop = heroTop + heroHeight + (t > 0.01 ? gap * t : 0.0);
+  final togglesHeight = fullTogglesHeight * t;
+  // Never squashes below 0.86 per ROADMAP §7.1 / §8.1.
+  final togglesScale = 0.86 + 0.14 * t;
+
+  final mediaTop = togglesTop + togglesHeight + gap;
+  final totalHeight =
+      mediaTop + mediaHeight + QsLayoutMetrics.horizontalPadding;
+
+  return QsTwoStepLayout(
+    expansion: t,
+    heroTop: heroTop,
+    heroHeight: heroHeight,
+    togglesTop: togglesTop,
+    togglesHeight: togglesHeight,
+    togglesScale: togglesScale,
+    mediaTop: mediaTop,
+    mediaHeight: mediaHeight,
+    totalHeight: totalHeight,
+  );
+}
+
+/// Pure-Dart `12 Hz` rate-limiting coalescer for hardware DDC/CI brightness
+/// drags so the vertical `LiquidSlider` stays butter-smooth at 120/144 Hz.
+final class DdcBrightnessCoalescer {
+  DdcBrightnessCoalescer({this.minInterval = const Duration(milliseconds: 83)});
+
+  final Duration minInterval;
+  DateTime? _lastSentAt;
+  double? _pendingLevel;
+
+  double? get pendingLevel => _pendingLevel;
+
+  /// Records a drag update at [now]. Returns the brightness level to dispatch
+  /// immediately if the `12 Hz` window elapsed, or `null` if coalesced.
+  double? submit(double level, DateTime now) {
+    final clamped = level.clamp(0.0, 1.0).toDouble();
+    final last = _lastSentAt;
+    if (last == null || now.difference(last) >= minInterval) {
+      _lastSentAt = now;
+      _pendingLevel = null;
+      return clamped;
+    }
+    _pendingLevel = clamped;
+    return null;
+  }
+
+  /// Flushes any trailing coalesced value (on drag end or timer tick).
+  double? flush(DateTime now) {
+    final value = _pendingLevel;
+    if (value == null) return null;
+    _lastSentAt = now;
+    _pendingLevel = null;
+    return value;
+  }
+}

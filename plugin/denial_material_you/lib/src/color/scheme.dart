@@ -156,7 +156,15 @@ final class MaterialYouTones {
       inverseSurface = s.inverseSurface,
       onInverseSurface = s.inverseOnSurface,
       inversePrimary = s.inversePrimary,
-      surfaceTint = s.surfaceTint;
+      surfaceTint = s.surfaceTint,
+      neutralTone6 = s.neutralPalette.get(6),
+      neutralTone10 = s.neutralPalette.get(10),
+      neutralTone14 = s.neutralPalette.get(14),
+      neutralTone22 = s.neutralPalette.get(22),
+      neutralTone80 = s.neutralPalette.get(80),
+      neutralTone92 = s.neutralPalette.get(92),
+      neutralTone96 = s.neutralPalette.get(96),
+      neutralTone98 = s.neutralPalette.get(98);
 
   /// Builds the scheme for a wallpaper seed. [contrast] runs from -1 to 1;
   /// 0 is Material's standard contrast.
@@ -235,6 +243,236 @@ final class MaterialYouTones {
   final int onSurface, onSurfaceVariant, outline, outlineVariant;
   final int shadow, scrim, inverseSurface, onInverseSurface, inversePrimary;
   final int surfaceTint;
+
+  // Neutral palette anchors used for Denial obsidian app surfaces & ANSI-16.
+  final int neutralTone6, neutralTone10, neutralTone14, neutralTone22;
+  final int neutralTone80, neutralTone92, neutralTone96, neutralTone98;
+
+  /// Denial obsidian app surface overrides (ROADMAP §4.1): deep warm obsidian
+  /// (`neutralPalette.tone(6)` dark / `tone(98)` light) paired with M3 accents.
+  ObsidianAppSurfaces obsidianAppSurfaces() => ObsidianAppSurfaces(
+    dark: dark,
+    background: dark ? neutralTone6 : neutralTone98,
+    surface: dark ? neutralTone10 : neutralTone96,
+    surfaceElevated: dark ? neutralTone14 : neutralTone92,
+    onBackground: onSurface,
+    onBackgroundMuted: onSurfaceVariant,
+    accent: primary,
+    selection: secondaryContainer,
+    tertiary: tertiary,
+    border: outlineVariant,
+  );
+
+  /// Harmonized 16-colour ANSI terminal palette locked to legible HCT tones
+  /// (ROADMAP §4.1).
+  Ansi16Palette ansi16(int seedArgb) => harmonizedAnsi16(
+    seedArgb,
+    dark: dark,
+    neutralTone6: neutralTone6,
+    neutralTone22: neutralTone22,
+    neutralTone80: neutralTone80,
+    neutralTone96: neutralTone96,
+    onSurface: onSurface,
+  );
+
+  /// All 46 Material 3 dynamic colour roles as a deterministic key -> `#RRGGBB`
+  /// map for golden-vector verification against Rust `dmy-color`.
+  Map<String, String> toHexMap() => <String, String>{
+    'primary': argbToHex(primary),
+    'onPrimary': argbToHex(onPrimary),
+    'primaryContainer': argbToHex(primaryContainer),
+    'onPrimaryContainer': argbToHex(onPrimaryContainer),
+    'primaryFixed': argbToHex(primaryFixed),
+    'primaryFixedDim': argbToHex(primaryFixedDim),
+    'onPrimaryFixed': argbToHex(onPrimaryFixed),
+    'onPrimaryFixedVariant': argbToHex(onPrimaryFixedVariant),
+    'secondary': argbToHex(secondary),
+    'onSecondary': argbToHex(onSecondary),
+    'secondaryContainer': argbToHex(secondaryContainer),
+    'onSecondaryContainer': argbToHex(onSecondaryContainer),
+    'secondaryFixed': argbToHex(secondaryFixed),
+    'secondaryFixedDim': argbToHex(secondaryFixedDim),
+    'onSecondaryFixed': argbToHex(onSecondaryFixed),
+    'onSecondaryFixedVariant': argbToHex(onSecondaryFixedVariant),
+    'tertiary': argbToHex(tertiary),
+    'onTertiary': argbToHex(onTertiary),
+    'tertiaryContainer': argbToHex(tertiaryContainer),
+    'onTertiaryContainer': argbToHex(onTertiaryContainer),
+    'tertiaryFixed': argbToHex(tertiaryFixed),
+    'tertiaryFixedDim': argbToHex(tertiaryFixedDim),
+    'onTertiaryFixed': argbToHex(onTertiaryFixed),
+    'onTertiaryFixedVariant': argbToHex(onTertiaryFixedVariant),
+    'error': argbToHex(error),
+    'onError': argbToHex(onError),
+    'errorContainer': argbToHex(errorContainer),
+    'onErrorContainer': argbToHex(onErrorContainer),
+    'surface': argbToHex(surface),
+    'surfaceDim': argbToHex(surfaceDim),
+    'surfaceBright': argbToHex(surfaceBright),
+    'surfaceContainerLowest': argbToHex(surfaceContainerLowest),
+    'surfaceContainerLow': argbToHex(surfaceContainerLow),
+    'surfaceContainer': argbToHex(surfaceContainer),
+    'surfaceContainerHigh': argbToHex(surfaceContainerHigh),
+    'surfaceContainerHighest': argbToHex(surfaceContainerHighest),
+    'onSurface': argbToHex(onSurface),
+    'onSurfaceVariant': argbToHex(onSurfaceVariant),
+    'outline': argbToHex(outline),
+    'outlineVariant': argbToHex(outlineVariant),
+    'shadow': argbToHex(shadow),
+    'scrim': argbToHex(scrim),
+    'inverseSurface': argbToHex(inverseSurface),
+    'onInverseSurface': argbToHex(onInverseSurface),
+    'inversePrimary': argbToHex(inversePrimary),
+    'surfaceTint': argbToHex(surfaceTint),
+  };
+}
+
+/// Formats an ARGB integer as uppercase `#RRGGBB`.
+String argbToHex(int argb) =>
+    '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+/// Denial obsidian app surface overrides keeping third-party apps grounded in
+/// deep warm obsidian (`neutralPalette.tone(6)` dark / `tone(98)` light) while
+/// tinting accents, selections, and borders with the wallpaper's M3 scheme.
+final class ObsidianAppSurfaces {
+  const ObsidianAppSurfaces({
+    required this.dark,
+    required this.background,
+    required this.surface,
+    required this.surfaceElevated,
+    required this.onBackground,
+    required this.onBackgroundMuted,
+    required this.accent,
+    required this.selection,
+    required this.tertiary,
+    required this.border,
+  });
+
+  final bool dark;
+  final int background;
+  final int surface;
+  final int surfaceElevated;
+  final int onBackground;
+  final int onBackgroundMuted;
+  final int accent;
+  final int selection;
+  final int tertiary;
+  final int border;
+
+  Map<String, String> toHexMap() => <String, String>{
+    'background': argbToHex(background),
+    'surface': argbToHex(surface),
+    'surfaceElevated': argbToHex(surfaceElevated),
+    'onBackground': argbToHex(onBackground),
+    'onBackgroundMuted': argbToHex(onBackgroundMuted),
+    'accent': argbToHex(accent),
+    'selection': argbToHex(selection),
+    'tertiary': argbToHex(tertiary),
+    'border': argbToHex(border),
+  };
+}
+
+/// Harmonized 16-colour ANSI terminal palette (ANSI indices 0..15).
+final class Ansi16Palette {
+  const Ansi16Palette({
+    required this.black,
+    required this.red,
+    required this.green,
+    required this.yellow,
+    required this.blue,
+    required this.magenta,
+    required this.cyan,
+    required this.white,
+    required this.brightBlack,
+    required this.brightRed,
+    required this.brightGreen,
+    required this.brightYellow,
+    required this.brightBlue,
+    required this.brightMagenta,
+    required this.brightCyan,
+    required this.brightWhite,
+  });
+
+  final int black, red, green, yellow, blue, magenta, cyan, white;
+  final int brightBlack, brightRed, brightGreen, brightYellow;
+  final int brightBlue, brightMagenta, brightCyan, brightWhite;
+
+  /// Ordered list `[color0 .. color15]`.
+  List<int> get colors => <int>[
+    black,
+    red,
+    green,
+    yellow,
+    blue,
+    magenta,
+    cyan,
+    white,
+    brightBlack,
+    brightRed,
+    brightGreen,
+    brightYellow,
+    brightBlue,
+    brightMagenta,
+    brightCyan,
+    brightWhite,
+  ];
+
+  List<String> toHexList() => [for (final c in colors) argbToHex(c)];
+}
+
+/// Computes a perceptual, seed-harmonized 16-colour ANSI terminal palette
+/// following ROADMAP §4.1:
+/// - Base HCT hues: Red (`25°`), Green (`142°`), Yellow (`88°`), Blue (`258°`),
+///   Magenta (`318°`), Cyan (`206°`)
+/// - Harmonized toward [seedArgb] via `Blend.harmonize`
+/// - Locked HCT tones: `74` normal / `84` bright (dark mode);
+///   `38` normal / `28` bright (light mode).
+Ansi16Palette harmonizedAnsi16(
+  int seedArgb, {
+  required bool dark,
+  int? neutralTone6,
+  int? neutralTone22,
+  int? neutralTone80,
+  int? neutralTone96,
+  int? onSurface,
+}) {
+  final seed = seedArgb | 0xFF000000;
+  final seedHct = Hct.fromInt(seed);
+  final normalTone = dark ? 74.0 : 38.0;
+  final brightTone = dark ? 84.0 : 28.0;
+
+  int toneHue(double baseHue, double chroma, double tone) {
+    final base = Hct.from(baseHue, chroma, tone).toInt();
+    final harmonized = Blend.harmonize(base, seed);
+    final hct = Hct.fromInt(harmonized);
+    return Hct.from(hct.hue, math.max(hct.chroma, chroma * 0.75), tone).toInt();
+  }
+
+  final n6 = neutralTone6 ?? Hct.from(seedHct.hue, 4, 6).toInt();
+  final n22 = neutralTone22 ?? Hct.from(seedHct.hue, 6, 22).toInt();
+  final n80 = neutralTone80 ?? Hct.from(seedHct.hue, 6, 80).toInt();
+  final n96 = neutralTone96 ?? Hct.from(seedHct.hue, 4, 96).toInt();
+
+  return Ansi16Palette(
+    black: dark ? n6 : n22,
+    red: toneHue(25.0, 52.0, normalTone),
+    green: toneHue(142.0, 48.0, normalTone),
+    yellow: toneHue(88.0, 48.0, normalTone),
+    blue: toneHue(258.0, 52.0, normalTone),
+    magenta: toneHue(318.0, 50.0, normalTone),
+    cyan: toneHue(206.0, 46.0, normalTone),
+    white: dark ? n80 : (onSurface ?? n22),
+    brightBlack: dark
+        ? Hct.from(seedHct.hue, 6, 46).toInt()
+        : Hct.from(seedHct.hue, 6, 54).toInt(),
+    brightRed: toneHue(25.0, 58.0, brightTone),
+    brightGreen: toneHue(142.0, 54.0, brightTone),
+    brightYellow: toneHue(88.0, 54.0, brightTone),
+    brightBlue: toneHue(258.0, 58.0, brightTone),
+    brightMagenta: toneHue(318.0, 56.0, brightTone),
+    brightCyan: toneHue(206.0, 52.0, brightTone),
+    brightWhite: dark ? (onSurface ?? n96) : n6,
+  );
 }
 
 /// Pure-Dart bundle of the generated M3 tones and every precomputed tinted

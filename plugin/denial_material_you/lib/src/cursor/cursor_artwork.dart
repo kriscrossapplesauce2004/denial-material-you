@@ -125,6 +125,59 @@ const accentCursorRoles = <AccentCursorRole>[
   AccentCursorRole('pin', 'pin', hotspotX: 55, hotspotY: 17),
 ];
 
+/// Extended Xcursor / Wayland `cursor-shape-v1` roles bundled alongside
+/// Denial's 17 core `ShellCursorKind` roles (ROADMAP §3.4 #3).
+const accentCursorExtendedRoles = <AccentCursorRole>[
+  AccentCursorRole('grab', 'grab', hotspotX: 128, hotspotY: 128),
+  AccentCursorRole('grabbing', 'grabbing', hotspotX: 128, hotspotY: 128),
+  AccentCursorRole('dnd-move', 'dnd-move', hotspotX: 55, hotspotY: 24),
+  AccentCursorRole('dnd-copy', 'dnd-copy', hotspotX: 55, hotspotY: 24),
+  AccentCursorRole('dnd-none', 'dnd-none', hotspotX: 55, hotspotY: 24),
+  AccentCursorRole('col-resize', 'col-resize', hotspotX: 128, hotspotY: 128),
+  AccentCursorRole('row-resize', 'row-resize', hotspotX: 128, hotspotY: 128),
+  AccentCursorRole('zoom-in', 'zoom-in', hotspotX: 106, hotspotY: 106),
+  AccentCursorRole('zoom-out', 'zoom-out', hotspotX: 106, hotspotY: 106),
+  AccentCursorRole('context-menu', 'context-menu', hotspotX: 55, hotspotY: 24),
+  AccentCursorRole('cell', 'cell', hotspotX: 128, hotspotY: 128),
+];
+
+/// Full cursor set combining Denial's 17 core roles with the 11 extended
+/// Wayland/Xcursor shapes (28 roles total).
+const accentCursorAllRoles = <AccentCursorRole>[
+  ...accentCursorRoles,
+  ...accentCursorExtendedRoles,
+];
+
+/// Canonical HiDPI physical pixel sizes for crisp fractional scaling (`1x`,
+/// `1.33x`, `2x`, `2.67x` at 24 px logical).
+const accentCursorHiDpiSizes = <int>[24, 32, 48, 64];
+
+/// Maps standard Wayland `wp-cursor-shape-v1` / Xcursor shape names to their
+/// bundled [AccentCursorRole].
+AccentCursorRole? accentCursorRoleForWaylandName(String name) {
+  final canonical = switch (name) {
+    'default' || 'left_ptr' => 'normal',
+    'xterm' => 'text',
+    'pointer' || 'hand2' => 'link',
+    'progress' || 'left_ptr_watch' => 'working',
+    'wait' => 'busy',
+    'crosshair' => 'precision',
+    'not-allowed' || 'no-drop' || 'crossed_circle' => 'unavailable',
+    'ns-resize' || 'sb_v_double_arrow' => 'verticalResize',
+    'ew-resize' || 'sb_h_double_arrow' => 'horizontalResize',
+    'nwse-resize' || 'bd_double_arrow' => 'diagonalNwSeResize',
+    'nesw-resize' || 'fd_double_arrow' => 'diagonalNeSwResize',
+    'all-scroll' || 'fleur' => 'move',
+    'alias' || 'dnd-link' => 'alternate',
+    'question_arrow' => 'help',
+    _ => name,
+  };
+  for (final role in accentCursorAllRoles) {
+    if (role.role == canonical) return role;
+  }
+  return null;
+}
+
 /// The colours and size one installed theme is drawn with. Colours are ARGB;
 /// alpha is ignored.
 final class AccentCursorSpec {
@@ -146,6 +199,13 @@ final class AccentCursorSpec {
     spinner: oledBlack,
     pixels: pixels,
   );
+
+  /// Generates [AccentCursorSpec]s across all [accentCursorHiDpiSizes]
+  /// (`24, 32, 48, 64` px) for fractional HiDPI displays.
+  static List<AccentCursorSpec> hiDpiSpecs({required int primary}) => [
+    for (final px in accentCursorHiDpiSizes)
+      AccentCursorSpec.fromPrimary(primary: primary, pixels: px),
+  ];
 
   static const oledBlack = 0xFF000000;
 

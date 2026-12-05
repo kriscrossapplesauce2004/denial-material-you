@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../color/theme.dart';
+import 'glossy_fill.dart';
 import 'motion.dart';
 
 /// Reveals [child] with a pouring water front synchronized to [progress] (or
@@ -157,88 +158,240 @@ class _WaterRevealClipper extends CustomClipper<Path> {
   bool shouldReclip(_WaterRevealClipper old) => old.shape != shape;
 }
 
+/// Computes the distance from [origin] to the farthest corner of [size].
+double waterMaxCornerDistance(Size size, Offset origin) {
+  final dx = math.max(origin.dx, size.width - origin.dx);
+  final dy = math.max(origin.dy, size.height - origin.dy);
+  return math.sqrt(dx * dx + dy * dy);
+}
+
+/// Builds the liquid fill path for [WaterFillSurface] at [level] in `[0, 1]`.
+Path buildWaterFillPath({
+  required Size size,
+  required double level,
+  required bool radial,
+  Offset? origin,
+}) {
+  if (level <= 0.002 || size.isEmpty) return Path();
+  if (level >= 0.998) return Path()..addRect(Offset.zero & size);
+  if (radial || origin != null) {
+    final center = origin ?? size.center(Offset.zero);
+    final maxRadius = waterMaxCornerDistance(size, center);
+    return Path()
+      ..addOval(Rect.fromCircle(center: center, radius: maxRadius * level));
+  }
+  final y = size.height * (1 - level);
+  final bulge = math.sin(level * math.pi) * 10.0;
+  return Path()
+    ..moveTo(0, y)
+    ..cubicTo(
+      size.width * 0.3,
+      y - bulge,
+      size.width * 0.7,
+      y - bulge,
+      size.width,
+      y,
+    )
+    ..lineTo(size.width, size.height)
+    ..lineTo(0, size.height)
+    ..close();
+}
+
 /// A Quick Settings tile whose active primary colour fills smoothly on
-/// [LiquidSprings.level] — either pouring up from the bottom like water
-/// (`radial: false`, matching `.qc` compact icon pills) or blooming radially
-/// from center (`radial: true`, matching `.qbig` hero Wi-Fi/BT tiles) — while
-/// its corners tighten from [offRadius] to [onRadius] on
-/// [LiquidSprings.stretch].
+/// [LiquidSprings.level] (`k=300, zeta=0.80`) — either flooding radially from
+/// the exact tap/click [pressOrigin] `(x, y)` (captured automatically or passed
+/// explicitly) or pouring upward from the bottom — while its corners tighten
+/// from [offRadius] to [onRadius] on [LiquidSprings.stretch].
 ///
-/// Zero opacity layers: uses clipped liquid fill over translucent glass tint.
-class WaterFillSurface extends StatelessWidget {
+/// Zero opacity layers: paints tactile vertical gloss ([paintGlossyOverlay])
+/// over the filled region and supports double-painted foreground text/icons
+/// (`onSurface` outside the fill, `onPrimary` clipped to the moving fill path).
+class WaterFillSurface extends StatefulWidget {
   const WaterFillSurface({
     required this.active,
     required this.child,
+    this.activeChild,
     this.offRadius = 32,
     this.onRadius = 18,
     this.offColor,
     this.onColor,
+    this.offForegroundColor,
+    this.onForegroundColor,
     this.borderColor,
     this.radial = false,
+    this.pressOrigin,
+    this.glossy = true,
+    this.doublePaintForeground = true,
     super.key,
   });
 
   final bool active;
   final Widget child;
+
+  /// Optional alternate widget painted clipped to the active liquid fill path.
+  /// When omitted and [doublePaintForeground] is true, [child] is painted twice
+  /// with `onSurface` outside and `onPrimary` inside the fill path.
+  final Widget? activeChild;
+
   final double offRadius;
   final double onRadius;
   final Color? offColor;
   final Color? onColor;
+  final Color? offForegroundColor;
+  final Color? onForegroundColor;
   final Color? borderColor;
 
-  /// When true, fills radially from center (for wide hero connection tiles);
-  /// when false (default), pours upward from the bottom like water.
+  /// When true (or when [pressOrigin] is provided), floods radially as a circle
+  /// expanding from [pressOrigin] (or the last local tap coordinate, falling
+  /// back to center); when false, pours upward from the bottom like water.
   final bool radial;
+
+  /// Optional explicit local tap/click `(x, y)` coordinate to flood from.
+  final Offset? pressOrigin;
+
+  /// Paint Denial's tactile vertical gloss overlay over the active fill.
+  final bool glossy;
+
+  /// Paint foreground text/icons twice: `onSurface` over the inactive track
+  /// and `onPrimary` clipped to the live liquid fill path.
+  final bool doublePaintForeground;
+
+  @override
+  State<WaterFillSurface> createState() => _WaterFillSurfaceState();
+}
+
+class _WaterFillSurfaceState extends State<WaterFillSurface> {
+  Offset? _lastTapOrigin;
+
+  Offset? get _effectiveOrigin =>
+      widget.pressOrigin ?? (widget.radial ? _lastTapOrigin : null);
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tokens = MaterialYouTokens.of(context);
-    final bg = offColor ?? tokens.glassTileFill;
-    final fill = onColor ?? scheme.primary;
+    final bg = widget.offColor ?? tokens.glassTileFill;
+    final fill = widget.onColor ?? scheme.primary;
+    final offFg = widget.offForegroundColor ?? scheme.onSurface;
+    final onFg = widget.onForegroundColor ?? scheme.onPrimary;
     final rim =
-        borderColor ??
-        (active
+        widget.borderColor ??
+        (widget.active
             ? Colors.white.withValues(alpha: 0.22)
             : tokens.glassRimHairline.withValues(alpha: 0.6));
+    final useRadial = widget.radial || widget.pressOrigin != null;
 
-    return SpringValue(
-      value: active ? onRadius : offRadius,
-      spring: LiquidSprings.stretch,
-      builder: (context, radius, content) {
-        final r = BorderRadius.circular(radius.clamp(8.0, 36.0));
-        return ClipRRect(
-          borderRadius: r,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: r,
-              border: Border.all(color: rim, width: 0.75),
-            ),
-            child: Stack(
-              children: [
-                Positioned.fill(child: ColoredBox(color: bg)),
-                Positioned.fill(
-                  child: SpringValue(
-                    value: active ? 1 : 0,
-                    spring: LiquidSprings.level,
-                    builder: (context, level, _) => CustomPaint(
-                      painter: _TileWaterPainter(
-                        level: level.clamp(0.0, 1.0),
-                        color: fill,
-                        radial: radial,
-                      ),
-                    ),
-                  ),
-                ),
-                content!,
-              ],
-            ),
+    Widget buildStyledForeground(Widget content, Color color) =>
+        DefaultTextStyle.merge(
+          style: TextStyle(color: color),
+          child: IconTheme.merge(
+            data: IconThemeData(color: color),
+            child: content,
           ),
         );
+
+    final Widget baseForeground = widget.doublePaintForeground
+        ? buildStyledForeground(widget.child, offFg)
+        : widget.child;
+
+    final Widget filledForeground = IgnorePointer(
+      child: ExcludeSemantics(
+        child: buildStyledForeground(widget.activeChild ?? widget.child, onFg),
+      ),
+    );
+
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) {
+        _lastTapOrigin = event.localPosition;
       },
-      child: child,
+      child: SpringValue(
+        value: widget.active ? widget.onRadius : widget.offRadius,
+        spring: LiquidSprings.stretch,
+        builder: (context, radius, content) {
+          final r = BorderRadius.circular(radius.clamp(8.0, 36.0));
+          return ClipRRect(
+            borderRadius: r,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: r,
+                border: Border.all(color: rim, width: 0.75),
+              ),
+              child: SpringValue(
+                value: widget.active ? 1 : 0,
+                spring: LiquidSprings.level,
+                builder: (context, rawLevel, _) {
+                  final level = rawLevel.clamp(0.0, 1.0);
+                  final origin = _effectiveOrigin;
+                  final showDoublePaint =
+                      (widget.doublePaintForeground ||
+                          widget.activeChild != null) &&
+                      level > 0.002;
+                  return Stack(
+                    children: [
+                      Positioned.fill(child: ColoredBox(color: bg)),
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _TileWaterPainter(
+                            level: level,
+                            color: fill,
+                            radial: useRadial,
+                            origin: origin,
+                            borderRadius: r,
+                            glossy: widget.glossy,
+                          ),
+                        ),
+                      ),
+                      content!,
+                      if (showDoublePaint)
+                        Positioned.fill(
+                          child: ClipPath(
+                            clipper: _TileWaterClipper(
+                              level: level,
+                              radial: useRadial,
+                              origin: origin,
+                            ),
+                            clipBehavior: level >= 0.998
+                                ? Clip.none
+                                : Clip.antiAlias,
+                            child: filledForeground,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          );
+        },
+        child: baseForeground,
+      ),
     );
   }
+}
+
+class _TileWaterClipper extends CustomClipper<Path> {
+  _TileWaterClipper({
+    required this.level,
+    required this.radial,
+    required this.origin,
+  });
+
+  final double level;
+  final bool radial;
+  final Offset? origin;
+
+  @override
+  Path getClip(Size size) => buildWaterFillPath(
+    size: size,
+    level: level,
+    radial: radial,
+    origin: origin,
+  );
+
+  @override
+  bool shouldReclip(_TileWaterClipper old) =>
+      old.level != level || old.radial != radial || old.origin != origin;
 }
 
 class _TileWaterPainter extends CustomPainter {
@@ -246,45 +399,44 @@ class _TileWaterPainter extends CustomPainter {
     required this.level,
     required this.color,
     required this.radial,
+    required this.origin,
+    required this.borderRadius,
+    required this.glossy,
   });
 
   final double level;
   final Color color;
   final bool radial;
+  final Offset? origin;
+  final BorderRadius borderRadius;
+  final bool glossy;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (level <= 0.002) return;
-    if (level >= 0.998) {
-      canvas.drawRect(Offset.zero & size, Paint()..color = color);
-      return;
-    }
-    if (radial) {
-      final center = size.center(Offset.zero);
-      final maxRadius =
-          math.sqrt(size.width * size.width + size.height * size.height) * 0.55;
-      canvas.drawCircle(center, maxRadius * level, Paint()..color = color);
-      return;
-    }
-    final y = size.height * (1 - level);
-    final bulge = math.sin(level * math.pi) * 10.0;
-    final path = Path()
-      ..moveTo(0, y)
-      ..cubicTo(
-        size.width * 0.3,
-        y - bulge,
-        size.width * 0.7,
-        y - bulge,
-        size.width,
-        y,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
+    if (level <= 0.002 || size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final rrect = borderRadius.toRRect(rect);
+    final path = buildWaterFillPath(
+      size: size,
+      level: level,
+      radial: radial,
+      origin: origin,
+    );
     canvas.drawPath(path, Paint()..color = color);
+    if (glossy) {
+      canvas.save();
+      canvas.clipPath(path);
+      paintGlossyOverlay(canvas, rect, rrect);
+      canvas.restore();
+    }
   }
 
   @override
   bool shouldRepaint(_TileWaterPainter old) =>
-      old.level != level || old.color != color || old.radial != radial;
+      old.level != level ||
+      old.color != color ||
+      old.radial != radial ||
+      old.origin != origin ||
+      old.borderRadius != borderRadius ||
+      old.glossy != glossy;
 }

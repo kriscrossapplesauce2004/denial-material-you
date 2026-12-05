@@ -49,29 +49,58 @@ final class AccentCursorKeys {
     required String cacheDirectory,
     required Future<String> Function(String asset) loadSvg,
     int concurrency = 4,
+    List<AccentCursorRole> roleSet = accentCursorRoles,
   }) async {
-    final cache = File('$cacheDirectory/keys-v$accentCursorFormat-$pixels.bin');
-    final cached = await _read(cache, pixels);
+    final suffix = roleSet.length == accentCursorRoles.length
+        ? ''
+        : '-r${roleSet.length}';
+    final cache = File(
+      '$cacheDirectory/keys-v$accentCursorFormat-$pixels$suffix.bin',
+    );
+    final cached = await _read(cache, pixels, roleSet);
     if (cached != null) return cached;
-    final keys = await _draw(pixels, loadSvg, concurrency);
+    final keys = await _draw(pixels, loadSvg, concurrency, roleSet);
     await _write(cache, keys);
     return keys;
+  }
+
+  /// Loads keys for every size in [sizes] (defaults to
+  /// [accentCursorHiDpiSizes]: `24, 32, 48, 64` px).
+  static Future<Map<int, AccentCursorKeys>> loadHiDpi({
+    required String cacheDirectory,
+    required Future<String> Function(String asset) loadSvg,
+    List<int> sizes = accentCursorHiDpiSizes,
+    List<AccentCursorRole> roleSet = accentCursorRoles,
+    int concurrency = 4,
+  }) async {
+    final result = <int, AccentCursorKeys>{};
+    for (final px in sizes) {
+      result[px] = await load(
+        px,
+        cacheDirectory: cacheDirectory,
+        loadSvg: loadSvg,
+        concurrency: concurrency,
+        roleSet: roleSet,
+      );
+    }
+    return result;
   }
 
   static Future<AccentCursorKeys> _draw(
     int pixels,
     Future<String> Function(String asset) loadSvg,
     int concurrency,
+    List<AccentCursorRole> roleSet,
   ) async {
     final roles = [
-      for (final role in accentCursorRoles)
+      for (final role in roleSet)
         List<AccentCursorKey?>.filled(role.frames, null),
     ];
     final jobs = <Future<void> Function()>[
-      for (var r = 0; r < accentCursorRoles.length; r++)
-        for (var f = 0; f < accentCursorRoles[r].frames; f++)
+      for (var r = 0; r < roleSet.length; r++)
+        for (var f = 0; f < roleSet[r].frames; f++)
           () async {
-            final svg = await loadSvg(accentCursorRoles[r].assetFor(f));
+            final svg = await loadSvg(roleSet[r].assetFor(f));
             final drawn = await _rasterize(svg, pixels);
             final base = await _rasterize(_blackout.recolor(svg), pixels);
             roles[r][f] = AccentCursorKey(base, _share(drawn, base));
@@ -83,11 +112,15 @@ final class AccentCursorKeys {
     ]);
   }
 
-  static Future<AccentCursorKeys?> _read(File file, int pixels) async {
+  static Future<AccentCursorKeys?> _read(
+    File file,
+    int pixels,
+    List<AccentCursorRole> roleSet,
+  ) async {
     try {
       final bytes = await file.readAsBytes();
       final size = pixels * pixels * 4;
-      final frames = accentCursorRoles.fold(0, (sum, r) => sum + r.frames);
+      final frames = roleSet.fold(0, (sum, r) => sum + r.frames);
       final header = _magic.length;
       if (bytes.length != header + frames * size * 2 ||
           String.fromCharCodes(bytes, 0, header) != _magic) {
@@ -96,7 +129,7 @@ final class AccentCursorKeys {
       var offset = header;
       Uint8List next() => Uint8List.sublistView(bytes, offset, offset += size);
       return AccentCursorKeys._(pixels, [
-        for (final role in accentCursorRoles)
+        for (final role in roleSet)
           [
             for (var f = 0; f < role.frames; f++)
               AccentCursorKey(next(), next()),

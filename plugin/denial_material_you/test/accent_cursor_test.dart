@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:denial_material_you/src/color/scheme.dart';
 import 'package:denial_material_you/src/cursor/cursor_artwork.dart';
 import 'package:denial_material_you/src/cursor/cursor_render.dart';
 import 'package:denial_material_you/src/cursor/png.dart';
@@ -56,6 +57,53 @@ void main() {
       }
     }
   });
+
+  test(
+    'every extended Wayland/Xcursor role ships with valid SVG placeholders',
+    () {
+      const requiredWayland = <String>[
+        'xterm',
+        'text',
+        'grab',
+        'grabbing',
+        'dnd-move',
+        'dnd-copy',
+        'dnd-none',
+        'col-resize',
+        'row-resize',
+        'nesw-resize',
+        'nwse-resize',
+        'zoom-in',
+        'zoom-out',
+        'context-menu',
+        'help',
+        'cell',
+      ];
+      for (final name in requiredWayland) {
+        final role = accentCursorRoleForWaylandName(name);
+        expect(role, isNotNull, reason: 'Missing Wayland cursor role: $name');
+        final file = File(_file(role!.assetFor(0)));
+        expect(file.existsSync(), isTrue, reason: file.path);
+        final svg = file.readAsStringSync();
+        expect(svg, contains('#00FF00'), reason: '${file.path} missing body');
+        expect(
+          svg,
+          contains('#0000FF'),
+          reason: '${file.path} missing outline',
+        );
+      }
+      expect(accentCursorHiDpiSizes, equals([24, 32, 48, 64]));
+      final specs = AccentCursorSpec.hiDpiSpecs(primary: 0xFF8AB4F8);
+      expect(specs.map((s) => s.pixels), equals([24, 32, 48, 64]));
+      for (final role in accentCursorAllRoles) {
+        for (final px in accentCursorHiDpiSizes) {
+          final h = role.hotspotAt(px);
+          expect(h.x, inInclusiveRange(0, px - 1));
+          expect(h.y, inInclusiveRange(0, px - 1));
+        }
+      }
+    },
+  );
 
   test('recolouring swaps each placeholder once, in one pass', () {
     const swapped = AccentCursorSpec(
@@ -120,7 +168,10 @@ void main() {
     expect(MaterialYouPreferences.fromJson(const {}).accentCursor, isTrue);
     expect(MaterialYouPreferences.fromJson(const {}).accentCursorThemeId, null);
     // Older keys are left alone.
-    expect(prefs.copyWith(hubDocked: true).accentCursorThemeId, _spec.themeId);
+    expect(
+      prefs.copyWith(colorStyle: ColorStyle.vibrant).accentCursorThemeId,
+      _spec.themeId,
+    );
   });
 
   test('PNG frames survive a round trip', () {

@@ -12,16 +12,20 @@ import 'scheme.dart';
 
 export 'scheme.dart'
     show
+        Ansi16Palette,
         ColorStyle,
         ContrastMode,
         GlassTier,
         MaterialYouTones,
         MyColorScheme,
+        ObsidianAppSurfaces,
         ShellPaletteArgb,
+        argbToHex,
         glassBackdropsFor,
         glassFloor,
         glassOpacity,
-        glassTintArgb;
+        glassTintArgb,
+        harmonizedAnsi16;
 
 /// Builds Flutter's Material 3 [ColorScheme] directly from [MaterialYouTones],
 /// matching `ColorScheme.fromSeed` byte-for-byte across every dynamic variant.

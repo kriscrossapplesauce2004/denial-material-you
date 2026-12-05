@@ -6,15 +6,20 @@ import 'package:denial_flutter_sdk/theme.dart';
 import 'package:flutter/material.dart';
 
 import '../color/theme.dart';
+import 'glass_light_field.dart';
 import 'motion.dart';
+
+export 'glass_light_field.dart';
+export 'glossy_fill.dart';
 
 /// Luminous tinted liquid glass in the wallpaper's Material 3 palette.
 ///
-/// Combines Denial's real Impeller `ShellBackdropBlur(separateChild: true)`
-/// with a translucent primary-tinted optical veil, a static directional
-/// top-left-to-bottom-right specular rim catchlight (zero per-frame GPU
-/// allocation), and layered floating elevation shadows.
-class GlassBox extends StatelessWidget {
+/// Combines Denial's real Impeller `ImageFilterConfig.glass` /
+/// `ShellBackdropBlur(separateChild: true)` with a translucent primary-tinted
+/// optical veil, a living directional specular rim catchlight driven by
+/// [GlassLightField] (zero Riverpod rebuilds; auto-sleeps when hidden/idle),
+/// and layered floating elevation shadows.
+class GlassBox extends StatefulWidget {
   const GlassBox({
     required this.child,
     this.radius,
@@ -25,6 +30,7 @@ class GlassBox extends StatelessWidget {
     this.shadow = false,
     this.showBorder = true,
     this.specularRim = true,
+    this.rimTracking = true,
     this.rimIntensity = 1.0,
     this.bottomHairlineOnly = false,
     this.opacity,
@@ -64,9 +70,12 @@ class GlassBox extends StatelessWidget {
   /// Paint the rim edge around the surface.
   final bool showBorder;
 
-  /// Paint the living directional top-left-to-bottom-right specular catchlight
-  /// rim (static painter, zero per-frame GPU allocation).
+  /// Paint the living directional specular catchlight rim.
   final bool specularRim;
+
+  /// Subscribe to [GlassLightScope] for live pointer-tracked / idle-drifting
+  /// specular rim and Impeller refraction angles.
+  final bool rimTracking;
 
   /// Scalar (`0.0` to `1.5`) tuning specular rim brilliance.
   final double rimIntensity;
@@ -81,23 +90,86 @@ class GlassBox extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
 
   @override
+  State<GlassBox> createState() => _GlassBoxState();
+}
+
+class _GlassBoxState extends State<GlassBox> {
+  GlassLightField? _field;
+  bool _registered = false;
+
+  bool get _wantsTracking =>
+      widget.specularRim && widget.rimTracking && !widget.bottomHairlineOnly;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncField(GlassLightScope.maybeOf(context));
+  }
+
+  @override
+  void didUpdateWidget(covariant GlassBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncField(_field);
+  }
+
+  void _syncField(GlassLightField? next) {
+    final shouldRegister = next != null && _wantsTracking;
+    if (_registered && (!shouldRegister || !identical(_field, next))) {
+      _field?.unregisterSurface();
+      _registered = false;
+    }
+    _field = next;
+    if (shouldRegister && !_registered) {
+      next.registerSurface();
+      _registered = true;
+    }
+  }
+
+  Offset? _globalCenter() {
+    final renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox ||
+        !renderObject.attached ||
+        !renderObject.hasSize) {
+      return null;
+    }
+    return renderObject.localToGlobal(renderObject.size.center(Offset.zero));
+  }
+
+  GlassLightSample _sampleLight() {
+    final field = _field;
+    if (field == null || !_wantsTracking) {
+      return GlassLightSample.fallback;
+    }
+    return field.sampleForCenter(_globalCenter());
+  }
+
+  @override
+  void dispose() {
+    if (_registered) {
+      _field?.unregisterSurface();
+      _registered = false;
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final shell = context.shellTheme;
     final look = MaterialYouScope.of(context);
     final scheme = look.scheme;
     final tokens = look.tokens;
     final dark = scheme.brightness == Brightness.dark;
-    final effectiveRadius = radius ?? tier.defaultRadius;
+    final effectiveRadius = widget.radius ?? widget.tier.defaultRadius;
 
-    final alpha = tint == null
-        ? look.glassOpacityFor(tier, shell.effectivePanelOpacity)
+    final alpha = widget.tint == null
+        ? look.glassOpacityFor(widget.tier, shell.effectivePanelOpacity)
         : glassOpacity(
             userOpacity: shell.effectivePanelOpacity,
-            floor: look.glassFloorFor(tier),
+            floor: look.glassFloorFor(widget.tier),
           );
 
-    final shape = borderRadius ?? BorderRadius.circular(effectiveRadius);
-    final baseColor = tint ?? look.glassFillFor(tier);
+    final shape = widget.borderRadius ?? BorderRadius.circular(effectiveRadius);
+    final baseColor = widget.tint ?? look.glassFillFor(widget.tier);
     // Subtle optical gradient: slightly brighter/primary-lifted toward the top
     // catchlight edge, tapering to the pure tinted backing below.
     final topColor = Color.lerp(
@@ -107,13 +179,15 @@ class GlassBox extends StatelessWidget {
     )!.withValues(alpha: (alpha * (dark ? 1.03 : 1.04)).clamp(0.0, 1.0));
     final bottomColor = baseColor.withValues(alpha: alpha);
 
-    Widget content = padding == null
-        ? child
-        : Padding(padding: padding!, child: child);
+    Widget content = widget.padding == null
+        ? widget.child
+        : Padding(padding: widget.padding!, child: widget.child);
 
     content = DenialSurfaceGeometry(radius: effectiveRadius, child: content);
 
-    final double intensity = rimIntensity.clamp(0.0, 1.5);
+    final double intensity = widget.rimIntensity.clamp(0.0, 1.5);
+    final lightField = _wantsTracking ? _field : null;
+
     final Widget surface = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -121,14 +195,18 @@ class GlassBox extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [topColor, bottomColor],
         ),
-        borderRadius: bottomHairlineOnly ? null : shape,
+        borderRadius: widget.bottomHairlineOnly ? null : shape,
       ),
-      child: showBorder
+      child: widget.showBorder
           ? CustomPaint(
               foregroundPainter: _SpecularRimPainter(
-                borderRadius: bottomHairlineOnly ? BorderRadius.zero : shape,
-                bottomHairlineOnly: bottomHairlineOnly,
-                specularRim: specularRim,
+                repaint: lightField,
+                sampleLight: _sampleLight,
+                borderRadius: widget.bottomHairlineOnly
+                    ? BorderRadius.zero
+                    : shape,
+                bottomHairlineOnly: widget.bottomHairlineOnly,
+                specularRim: widget.specularRim,
                 dark: dark,
                 intensity: intensity,
                 highlightColor: tokens.glassRimHighlight,
@@ -147,29 +225,34 @@ class GlassBox extends StatelessWidget {
     // `separateChild: true` (and switches internally to srcOver when `opacity`
     // is non-null). Leaving blendMode at its default keeps debug & release safe.
     final glassMode =
-        blur &&
+        widget.blur &&
         alpha < 1 &&
-        !grouped &&
-        opacity == null &&
+        !widget.grouped &&
+        widget.opacity == null &&
         shell.transparencyMode == ShellTransparencyMode.glass;
     Widget box = glassMode
         ? _EngineGlass(
             borderRadius: shape,
             config: shell.glass,
-            sigma: math.max(shell.glass.blurSigma, _mockupBlurSigma(tier)),
+            sigma: math.max(
+              shell.glass.blurSigma,
+              _mockupBlurSigma(widget.tier),
+            ),
             tint: scheme.primary,
+            lightField: lightField,
+            sampleLight: _sampleLight,
             child: surface,
           )
         : ShellBackdropBlur(
-            blur: blur && shell.backdropBlurEnabled && alpha < 1,
-            grouped: grouped,
+            blur: widget.blur && shell.backdropBlurEnabled && alpha < 1,
+            grouped: widget.grouped,
             borderRadius: shape,
             separateChild: true,
-            opacity: opacity,
+            opacity: widget.opacity,
             child: surface,
           );
 
-    if (shadow) {
+    if (widget.shadow) {
       box = DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: shape,
@@ -194,11 +277,13 @@ class GlassBox extends StatelessWidget {
   }
 }
 
-/// Static custom painter rendering `converge.html`'s living directional conic
-/// rim catchlight, top-edge inner sheen, and subtle bottom bevel with zero
-/// per-frame GPU allocation.
+/// Custom painter rendering Denial's living directional conic rim catchlight
+/// (`1.3 px` `SweepGradient` rotated by live light angle), `1 px` top inner
+/// sheen, and `1.5 px` bottom dark bevel. Repaints directly off
+/// [GlassLightField] with zero widget rebuilds.
 class _SpecularRimPainter extends CustomPainter {
   const _SpecularRimPainter({
+    required this.sampleLight,
     required this.borderRadius,
     required this.bottomHairlineOnly,
     required this.specularRim,
@@ -210,8 +295,10 @@ class _SpecularRimPainter extends CustomPainter {
     required this.topSheenColor,
     required this.bottomBevelColor,
     required this.primaryColor,
+    super.repaint,
   });
 
+  final GlassLightSample Function() sampleLight;
   final BorderRadius borderRadius;
   final bool bottomHairlineOnly;
   final bool specularRim;
@@ -230,13 +317,12 @@ class _SpecularRimPainter extends CustomPainter {
     final rect = Offset.zero & size;
 
     if (bottomHairlineOnly) {
-      // Top inner catchlight + luminous bottom specular hairline for the top bar.
       if (specularRim && intensity > 0) {
         canvas.drawLine(
           const Offset(0, 0.5),
           Offset(size.width, 0.5),
           Paint()
-            ..strokeWidth = 0.75
+            ..strokeWidth = 1.0
             ..color = topSheenColor.withValues(
               alpha: (topSheenColor.a * 0.55 * intensity).clamp(0.0, 1.0),
             ),
@@ -282,24 +368,27 @@ class _SpecularRimPainter extends CustomPainter {
       return;
     }
 
-    // 1. Directional conic specular rim catchlight (135 deg top-left primary
-    //    peak + subtle bottom-right counter-bounce, matching converge.html).
+    final sample = sampleLight();
+    final effectiveIntensity = (intensity * sample.intensity).clamp(0.0, 1.5);
+
+    // 1. Living 1.3 px directional conic specular rim catchlight rotated by
+    //    `sample.angle`: bright peak at 0°, soft falloff, counter-bounce at 180°.
     final peak = highlightColor.withValues(
-      alpha: (highlightColor.a * intensity).clamp(0.0, 1.0),
+      alpha: (highlightColor.a * effectiveIntensity).clamp(0.0, 1.0),
     );
     final soft = highlightColor.withValues(
-      alpha: (highlightColor.a * 0.22 * intensity).clamp(0.0, 1.0),
+      alpha: (highlightColor.a * 0.22 * effectiveIntensity).clamp(0.0, 1.0),
     );
     final quiet = hairlineColor.withValues(
       alpha: (hairlineColor.a * 0.55).clamp(0.0, 1.0),
     );
     final bounce = bounceColor.withValues(
-      alpha: (bounceColor.a * intensity).clamp(0.0, 1.0),
+      alpha: (bounceColor.a * effectiveIntensity).clamp(0.0, 1.0),
     );
 
     final sweep = SweepGradient(
       center: Alignment.center,
-      transform: const GradientRotation(-3 * math.pi / 4),
+      transform: GradientRotation(sample.angle),
       colors: [peak, soft, quiet, bounce, quiet, soft, peak],
       stops: const [0.0, 0.16, 0.32, 0.50, 0.68, 0.84, 1.0],
     );
@@ -308,30 +397,43 @@ class _SpecularRimPainter extends CustomPainter {
       rrect.deflate(0.65),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.25
+        ..strokeWidth = 1.3
         ..shader = sweep.createShader(rect),
     );
 
-    // 2. Subtle inner top-to-bottom bevel giving optical lens thickness.
-    final bevel = LinearGradient(
+    // 2. 1 px top inner sheen.
+    final topSheen = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
         topSheenColor.withValues(
-          alpha: (topSheenColor.a * 0.55 * intensity).clamp(0.0, 1.0),
+          alpha: (topSheenColor.a * 0.60 * effectiveIntensity).clamp(0.0, 1.0),
         ),
         Colors.transparent,
-        Colors.transparent,
-        bottomBevelColor,
       ],
-      stops: const [0.0, 0.08, 0.92, 1.0],
+      stops: const [0.0, 0.12],
+    );
+    canvas.drawRRect(
+      rrect.deflate(1.2),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..shader = topSheen.createShader(rect),
+    );
+
+    // 3. 1.5 px bottom dark bevel giving optical lens thickness.
+    final bottomBevel = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Colors.transparent, bottomBevelColor],
+      stops: const [0.88, 1.0],
     );
     canvas.drawRRect(
       rrect.deflate(1.5),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.85
-        ..shader = bevel.createShader(rect),
+        ..strokeWidth = 1.5
+        ..shader = bottomBevel.createShader(rect),
     );
   }
 
@@ -453,13 +555,15 @@ double _mockupBlurSigma(GlassTier tier) => switch (tier) {
 
 /// Denial's engine glass (refraction, rim light, dispersion from the user's
 /// glass settings) with the mockup's per-surface blur and its x1.8 saturation,
-/// so the wallpaper's colour glows up through the tint instead of greying out.
+/// fed live `(angle, intensity)` from [GlassLightField] when present.
 class _EngineGlass extends StatelessWidget {
   const _EngineGlass({
     required this.borderRadius,
     required this.config,
     required this.sigma,
     required this.tint,
+    required this.lightField,
+    required this.sampleLight,
     required this.child,
   });
 
@@ -467,48 +571,67 @@ class _EngineGlass extends StatelessWidget {
   final ShellGlassConfiguration config;
   final double sigma;
   final Color tint;
+  final GlassLightField? lightField;
+  final GlassLightSample Function() sampleLight;
   final Widget child;
+
+  Widget _buildBackdrop(double angle, double lightIntensity) {
+    final r = borderRadius;
+    final g = config;
+    return BackdropFilter(
+      filterConfig: ImageFilterConfig.glass(
+        sigmaX: sigma,
+        sigmaY: sigma,
+        topLeft: r.topLeft,
+        topRight: r.topRight,
+        bottomRight: r.bottomRight,
+        bottomLeft: r.bottomLeft,
+        downsampleScale: g.quality,
+        thickness: g.thickness,
+        refraction: g.refraction,
+        dispersion: g.dispersion,
+        saturation: math.max(g.saturation, 1.8),
+        tint: tint,
+        tintStrength: g.tintStrength,
+        brightness: g.brightness,
+        lightAngle: angle,
+        lightIntensity: lightIntensity,
+        edgeStrength: g.edgeStrength,
+        bevelWidthScale: g.bevelWidthScale,
+        refractionDepthScale: g.refractionDepthScale,
+        rimWidth: g.rimWidth,
+        rimFalloff: g.rimFalloff,
+        oppositeLightStrength: g.oppositeLightStrength,
+      ),
+      blendMode: BlendMode.src,
+      child: const SizedBox.expand(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final r = borderRadius;
     final g = config;
+    final field = lightField;
+    final Widget backdrop = field == null
+        ? _buildBackdrop(g.lightAngle * math.pi / 180, g.lightIntensity)
+        : ListenableBuilder(
+            listenable: field,
+            builder: (context, _) {
+              final sample = sampleLight();
+              return _buildBackdrop(
+                sample.angle,
+                g.lightIntensity * sample.intensity,
+              );
+            },
+          );
+
     return ClipRRect(
-      borderRadius: r,
+      borderRadius: borderRadius,
       clipBehavior: Clip.antiAlias,
       child: Stack(
         fit: StackFit.passthrough,
         children: [
-          Positioned.fill(
-            child: BackdropFilter(
-              filterConfig: ImageFilterConfig.glass(
-                sigmaX: sigma,
-                sigmaY: sigma,
-                topLeft: r.topLeft,
-                topRight: r.topRight,
-                bottomRight: r.bottomRight,
-                bottomLeft: r.bottomLeft,
-                downsampleScale: g.quality,
-                thickness: g.thickness,
-                refraction: g.refraction,
-                dispersion: g.dispersion,
-                saturation: math.max(g.saturation, 1.8),
-                tint: tint,
-                tintStrength: g.tintStrength,
-                brightness: g.brightness,
-                lightAngle: g.lightAngle * math.pi / 180,
-                lightIntensity: g.lightIntensity,
-                edgeStrength: g.edgeStrength,
-                bevelWidthScale: g.bevelWidthScale,
-                refractionDepthScale: g.refractionDepthScale,
-                rimWidth: g.rimWidth,
-                rimFalloff: g.rimFalloff,
-                oppositeLightStrength: g.oppositeLightStrength,
-              ),
-              blendMode: BlendMode.src,
-              child: const SizedBox.expand(),
-            ),
-          ),
+          Positioned.fill(child: backdrop),
           child,
         ],
       ),

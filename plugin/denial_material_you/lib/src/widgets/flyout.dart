@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/input.dart';
@@ -7,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../color/scheme.dart' show GlassTier;
+import 'bead_body.dart';
 import 'dismiss_all.dart';
-import 'glass.dart';
 import 'motion.dart';
+
+export 'bead_body.dart' show BeadBody, BeadMetricsScope, EdgeWaveReveal;
 
 /// Lets a flyout's content close it.
 class FlyoutHandle {
@@ -20,12 +23,12 @@ class FlyoutHandle {
 
 /// A panel that drops from a bar button or anchor control.
 ///
-/// Born as a bead under the anchor on [LiquidSprings.growIn] and closes back
-/// into the bead on [LiquidSprings.growOut] — zero opacity fades, zero
-/// per-frame GPU layer allocations. Sizes to its content up to [size.height]
-/// (clamped to the current monitor), publishes [BeadRevealScope] so children
-/// like `WaterReveal` and `LiquidSlider` pour in as the bead opens, and closes
-/// on outside click or Escape. Only one flyout stays open at a time.
+/// Born as a `44 × 44 px` circular bead under the anchor on
+/// [LiquidSprings.growIn] via [BeadBody] — animating true outer layout bounds
+/// and corner radii directly on `GlassBox` (zero `ClipPath` on glass, zero
+/// opacity fades). On close, child [EdgeWaveReveal] sections retract first on
+/// [LiquidSprings.growOut], followed `100 ms` later by the body shrinking back
+/// into its `44 px` bead before unmounting once `g < 0.01`.
 class BarFlyout extends StatefulWidget {
   const BarFlyout({
     required this.size,
@@ -96,16 +99,32 @@ class _BarFlyoutState extends State<BarFlyout>
   late final AnimationController _grow = AnimationController.unbounded(
     vsync: this,
   );
+  final ValueNotifier<bool> _closing = ValueNotifier<bool>(false);
   late final FlyoutHandle _handle = FlyoutHandle._(this);
+  Timer? _closeBodyTimer;
   var _open = false;
 
   bool get _reduceMotion =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
+  void _checkUnmount() {
+    if (!_open &&
+        _closing.value &&
+        _portal.isShowing &&
+        _grow.value < beadUnmountThreshold) {
+      _grow.stop();
+      _grow.value = 0;
+      _portal.hide();
+    }
+  }
+
   void open() {
     if (_open) return;
+    _closeBodyTimer?.cancel();
+    _closeBodyTimer = null;
     if (!identical(_openOne, this)) _openOne?.close();
     _openOne = this;
+    _closing.value = false;
     setState(() => _open = true);
     _portal.show();
     if (_reduceMotion) {
@@ -125,21 +144,33 @@ class _BarFlyoutState extends State<BarFlyout>
   void close() {
     if (!_open) return;
     if (identical(_openOne, this)) _openOne = null;
+    _closeBodyTimer?.cancel();
+    _closeBodyTimer = null;
     setState(() => _open = false);
+    _closing.value = true;
     if (_reduceMotion) {
       _grow.value = 0;
       _portal.hide();
       return;
     }
-    springTo(
-      _grow,
-      0,
-      velocity: _grow.velocity,
-      spring: LiquidSprings.growOut,
-      tolerance: const Tolerance(distance: 0.002, velocity: 0.02),
-      telemetryLabel: 'material_you_flyout_close',
-    ).whenCompleteOrCancel(() {
-      if (mounted && !_open) _portal.hide();
+    // Close choreography: children retract on growOut first; 100 ms later the
+    // outer bead shrinks back to 44 px and unmounts when g < 0.01.
+    _closeBodyTimer = Timer(beadCloseBodyDelay, () {
+      _closeBodyTimer = null;
+      if (!mounted || _open) return;
+      springTo(
+        _grow,
+        0,
+        velocity: _grow.velocity,
+        spring: LiquidSprings.growOut,
+        tolerance: const Tolerance(distance: 0.002, velocity: 0.02),
+        telemetryLabel: 'material_you_flyout_close',
+      ).whenCompleteOrCancel(() {
+        if (mounted && !_open && _portal.isShowing) {
+          _grow.value = 0;
+          _portal.hide();
+        }
+      });
     });
   }
 
@@ -148,6 +179,7 @@ class _BarFlyoutState extends State<BarFlyout>
   @override
   void initState() {
     super.initState();
+    _grow.addListener(_checkUnmount);
     OpenSurfaces.register(this, close);
     final key = widget.actionKey;
     if (key != null) (_named[key] ??= []).add(this);
@@ -176,10 +208,13 @@ class _BarFlyoutState extends State<BarFlyout>
 
   @override
   void dispose() {
+    _closeBodyTimer?.cancel();
     if (identical(_openOne, this)) _openOne = null;
     OpenSurfaces.unregister(this);
     _named[widget.actionKey]?.remove(this);
+    _grow.removeListener(_checkUnmount);
     _grow.dispose();
+    _closing.dispose();
     super.dispose();
   }
 
@@ -207,7 +242,11 @@ class _BarFlyoutState extends State<BarFlyout>
       output.right - _edge - width,
     );
     final beadX = anchor.center.dx - left;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final contentAlignment = switch (widget.align.x) {
+      < 0 => Alignment.topLeft,
+      > 0 => Alignment.topRight,
+      _ => Alignment.topCenter,
+    };
 
     return ShellInputRegion(
       debugLabel: widget.debugLabel,
@@ -231,81 +270,28 @@ class _BarFlyoutState extends State<BarFlyout>
                 left: left,
                 top: top,
                 width: width,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: maxHeight),
-                  child: RepaintBoundary(
-                    child: AnimatedBuilder(
-                      animation: _grow,
+                child: RepaintBoundary(
+                  child: BeadRevealScope(
+                    grow: _grow,
+                    child: BeadBody(
+                      grow: _grow,
+                      closing: _closing,
+                      targetWidth: width,
+                      maxHeight: maxHeight,
+                      anchorX: beadX,
+                      tier: widget.tier,
+                      targetCorners: BorderRadius.circular(widget.radius),
+                      contentAlignment: contentAlignment,
                       child: IgnorePointer(
                         ignoring: !_open,
-                        child: BeadRevealScope(
-                          grow: _grow,
-                          child: GlassBox(
-                            radius: widget.radius,
-                            tier: widget.tier,
-                            child: Material(
-                              type: MaterialType.transparency,
-                              child: _content ??= widget.contentBuilder(
-                                context,
-                                _handle,
-                              ),
-                            ),
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: _content ??= widget.contentBuilder(
+                            context,
+                            _handle,
                           ),
                         ),
                       ),
-                      builder: (context, child) {
-                        final t = _grow.value;
-                        final settled =
-                            _open &&
-                            !_grow.isAnimating &&
-                            (t - 1.0).abs() < 0.002;
-                        final shape = BeadShape(
-                          t: t,
-                          beadX: beadX,
-                          radius: widget.radius,
-                        );
-                        // One fixed tree shape whether growing or settled:
-                        // swapping wrappers would remount the panel content
-                        // and reset any section the user had expanded.
-                        return DecoratedBox(
-                          decoration: settled
-                              ? BoxDecoration(
-                                  borderRadius: BorderRadius.circular(
-                                    widget.radius,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: dark ? 0.44 : 0.14,
-                                      ),
-                                      blurRadius: 34,
-                                      spreadRadius: -10,
-                                      offset: const Offset(0, 12),
-                                    ),
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: dark ? 0.22 : 0.06,
-                                      ),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                )
-                              : const BoxDecoration(),
-                          child: CustomPaint(
-                            painter: settled
-                                ? null
-                                : _ShadowPainter(shape, dark: dark),
-                            child: ClipPath(
-                              clipper: shape,
-                              clipBehavior: settled
-                                  ? Clip.none
-                                  : Clip.antiAlias,
-                              child: child,
-                            ),
-                          ),
-                        );
-                      },
                     ),
                   ),
                 ),
@@ -328,67 +314,4 @@ class _BarFlyoutState extends State<BarFlyout>
       child: widget.anchorBuilder(context, _open, _toggle),
     );
   }
-}
-
-/// The panel's outline at a point of its growth: a bead under the anchor at 0,
-/// the full rounded panel at 1, and a little past it on spring overshoot.
-/// Diameter of the bead panels grow from.
-const double beadSize = 36;
-
-/// The bead a panel is born from and dies into: a [beadSize] circle on the
-/// top edge at [beadX] that grows into the full rounded rectangle at `t = 1`.
-class BeadShape extends CustomClipper<Path> {
-  BeadShape({required this.t, required this.beadX, required this.radius});
-
-  final double t;
-  final double beadX;
-  final double radius;
-
-  RRect rrect(Size size) {
-    const bead = beadSize;
-    final x = beadX
-        .clamp(bead / 2, math.max(bead / 2, size.width - bead / 2))
-        .toDouble();
-    final from = Rect.fromCenter(
-      center: Offset(x, bead / 2),
-      width: bead,
-      height: bead,
-    );
-    final rect = Rect.lerp(from, Offset.zero & size, t)!;
-    final double r = bead / 2 + (radius - bead / 2) * t.clamp(0.0, 1.0);
-    return RRect.fromRectAndRadius(rect, Radius.circular(r));
-  }
-
-  @override
-  Path getClip(Size size) => Path()..addRRect(rrect(size));
-
-  @override
-  bool shouldReclip(BeadShape old) =>
-      old.t != t || old.beadX != beadX || old.radius != radius;
-}
-
-class _ShadowPainter extends CustomPainter {
-  _ShadowPainter(this.shape, {required this.dark});
-
-  final BeadShape shape;
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (shape.t <= 0.02) return;
-    final r = shape.rrect(size).shift(const Offset(0, 10));
-    final peak = dark ? 0.40 : 0.14;
-    canvas.drawRRect(
-      r,
-      Paint()
-        ..color = Colors.black.withValues(alpha: peak * shape.t.clamp(0.0, 1.0))
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ShadowPainter old) =>
-      old.shape.t != shape.t ||
-      old.shape.beadX != shape.beadX ||
-      old.dark != dark;
 }

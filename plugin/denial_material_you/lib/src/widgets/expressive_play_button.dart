@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'glossy_fill.dart';
 import 'motion.dart';
 
 /// Iconic M3E lavender Play/Pause button seen in `design/converge.html`'s
@@ -79,13 +80,12 @@ class _ExpressivePlayButtonState extends State<ExpressivePlayButton> {
       builder: (context, r, child) {
         final radius = BorderRadius.circular(r.clamp(6.0, widget.size / 2));
         return DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: GlossyFillDecoration(
             color: effectiveBg,
             borderRadius: radius,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: _hovered ? 0.26 : 0.14),
-              width: 0.85,
-            ),
+            borderColor: Colors.white.withValues(alpha: _hovered ? 0.28 : 0.16),
+            borderWidth: 0.85,
+            glossStrength: enabled ? 1.0 : 0.0,
           ),
           child: SizedBox.square(dimension: widget.size, child: child),
         );

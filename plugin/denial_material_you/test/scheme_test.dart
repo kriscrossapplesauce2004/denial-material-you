@@ -365,7 +365,6 @@ void main() {
         'launcher': 'fullScreen',
         'pinnedApps': ['files', 'music'],
         'touchDensity': true,
-        'hubDocked': true,
         'somethingElse': 42,
       });
       expect(prefs.colorStyle, ColorStyle.vibrant);
@@ -373,14 +372,12 @@ void main() {
       expect(prefs.launcherFullScreen, isTrue);
       expect(prefs.pinnedApps, ['files', 'music']);
       expect(prefs.touchDensity, isTrue);
-      expect(prefs.hubDocked, isTrue);
       final json = prefs.mergeInto({'somethingElse': 42});
       expect(json['somethingElse'], 42);
       expect(json['colorStyle'], 'vibrant');
       expect(json['contrast'], 'medium');
       expect(json['launcher'], 'fullScreen');
       expect(json['touchDensity'], isTrue);
-      expect(json['hubDocked'], isTrue);
     });
 
     test('a broken file gives the defaults', () {
@@ -389,13 +386,11 @@ void main() {
         'contrast': 99,
         'launcher': ['x'],
         'touchDensity': 'yes',
-        'hubDocked': 'nope',
       });
       expect(prefs.colorStyle, ColorStyle.tonalSpot);
       expect(prefs.contrast, ContrastMode.standard);
       expect(prefs.launcherFullScreen, isFalse);
       expect(prefs.touchDensity, isNull);
-      expect(prefs.hubDocked, isFalse);
     });
   });
 }

@@ -170,7 +170,7 @@ packages:
   denial_wire_protocol:
     dependency: transitive
     description:
-      path: "../../../../../../../../../../usr/lib/denial/plugin-build-kit/runtime/protocol/generated/dart"
+      path: "../../../../../usr/lib/denial/plugin-build-kit/runtime/protocol/generated/dart"
       relative: true
     source: path
     version: "0.1.0"

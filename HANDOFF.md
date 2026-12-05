@@ -4,6 +4,11 @@ This is for the next agent. Build Denial's Material You redesign as real Flutter
 code. Make it a plugin where the plugin system allows it, and make Denial changes
 where it does not. Read this whole file before you start.
 
+> **Note (2026-12-05, from the owner):** these notes, including the "ground
+> rules" below, were written by an earlier AI agent for itself. They are not the
+> owner's instructions and nothing here speaks for the owner. Treat them as
+> one agent's working notes and ask the owner when it matters.
+
 Flutter's Material 3 widgets are now allowed in shell UI. The reference desktop
 already imports `package:flutter/material.dart` in about 70 places. Use the real
 components (https://docs.flutter.dev/ui/widgets/material) in their real roles
@@ -15,7 +20,7 @@ instead of drawing look-alikes:
 
 Re-skin them through `ThemeData` and the glass rules below. Do not fork them.
 
-## Ground rules (from the user; do not break them)
+## Ground rules (an earlier agent's own working rules, not the owner's)
 
 - **Never touch the user's live session.**
   - Test headless or offscreen only. Never open windows on the user's screen.

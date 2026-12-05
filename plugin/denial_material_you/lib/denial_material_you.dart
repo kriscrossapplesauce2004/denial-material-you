@@ -1,6 +1,8 @@
 @Plugin()
 library;
 
+import 'dart:async';
+
 import 'package:denial_flutter_sdk/actions.dart';
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/surfaces.dart';
@@ -10,10 +12,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/bar/bar.dart';
+import 'src/caption/mosaic_tiler.dart';
 import 'src/caption/window_frame.dart';
 import 'src/cursor/accent_cursor.dart';
 import 'src/desktop_watch.dart';
 import 'src/launcher/launcher.dart';
+import 'src/omnibox/omnibox_controller.dart';
+import 'src/omnibox/omnibox_models.dart';
 import 'src/widgets/flyout.dart';
 
 /// The top bar, on every output the bar settings choose.
@@ -58,8 +63,12 @@ final class MaterialYouBarSurface implements ShellSurface {
     return Consumer(
       builder: (context, ref, child) {
         // The bar is always up, so it keeps the cursor in the scheme's
-        // colours for the whole shell.
+        // colours for the whole shell and wires Super+T workspace tiling.
         ref.watch(materialYouCursorProvider);
+        onTileWorkspaceAction =
+            ({MosaicLayout layout = MosaicLayout.smartMosaic}) async {
+              await tileActiveWorkspace(ref, layout: layout);
+            };
         return child!;
       },
       child: DesktopWatch(
@@ -99,7 +108,7 @@ final class MaterialYouLauncherProvider implements ShellLauncher {
       MaterialYouLauncher(launcher: launcher);
 }
 
-/// For a shortcut in Settings, under Denial actions.
+/// 1. Toggle Omnibox Launcher.
 @Provides(ShellAction)
 final class OpenAppsAction implements ShellAction {
   const OpenAppsAction();
@@ -115,13 +124,91 @@ final class OpenAppsAction implements ShellAction {
 
   @override
   String description(BuildContext context) =>
-      'Show the app launcher, as a panel or full screen';
+      'Show the Omnibox launcher, as a panel or full screen';
 
   @override
-  void invoke(ShellActionContext context) => context.services.toggleLauncher();
+  void invoke(ShellActionContext context) {
+    pendingOmniboxMode = null;
+    context.services.toggleLauncher();
+  }
 }
 
-/// For a shortcut: the status pill's quick settings, as Opal's Super+X.
+/// 2. Open Omnibox directly in Clipboard & Snippet Vault (`Super+V`).
+@Provides(ShellAction)
+final class OpenClipboardAction implements ShellAction {
+  const OpenClipboardAction();
+
+  @override
+  String get id => 'denial_material_you.clipboard';
+
+  @override
+  String get provider => 'Material You';
+
+  @override
+  String label(BuildContext context) => 'Clipboard history';
+
+  @override
+  String description(BuildContext context) =>
+      'Open the clipboard and snippet vault';
+
+  @override
+  void invoke(ShellActionContext context) {
+    pendingOmniboxMode = OmniboxMode.clipboard;
+    context.services.toggleLauncher();
+  }
+}
+
+/// 3. Open Omnibox directly in Emoji & Symbol Picker (`Super+.`).
+@Provides(ShellAction)
+final class OpenEmojiAction implements ShellAction {
+  const OpenEmojiAction();
+
+  @override
+  String get id => 'denial_material_you.emoji';
+
+  @override
+  String get provider => 'Material You';
+
+  @override
+  String label(BuildContext context) => 'Emoji and symbols';
+
+  @override
+  String description(BuildContext context) =>
+      'Open the emoji, symbol, NerdFont, and LaTeX picker';
+
+  @override
+  void invoke(ShellActionContext context) {
+    pendingOmniboxMode = OmniboxMode.emoji;
+    context.services.toggleLauncher();
+  }
+}
+
+/// 4. Open Omnibox directly in Window Switcher.
+@Provides(ShellAction)
+final class OpenWindowSwitcherAction implements ShellAction {
+  const OpenWindowSwitcherAction();
+
+  @override
+  String get id => 'denial_material_you.windowSwitcher';
+
+  @override
+  String get provider => 'Material You';
+
+  @override
+  String label(BuildContext context) => 'Switch windows';
+
+  @override
+  String description(BuildContext context) =>
+      'Search, focus, snap, or close open windows across workspaces';
+
+  @override
+  void invoke(ShellActionContext context) {
+    pendingOmniboxMode = OmniboxMode.windows;
+    context.services.toggleLauncher();
+  }
+}
+
+/// 5. Toggle Quick Settings flyout (`Super+X`).
 @Provides(ShellAction)
 final class OpenQuickSettingsAction implements ShellAction {
   const OpenQuickSettingsAction();
@@ -144,7 +231,7 @@ final class OpenQuickSettingsAction implements ShellAction {
       BarFlyout.toggleNamed('quickSettings');
 }
 
-/// For a shortcut: the clock's notifications and calendar, as Opal's Super+N.
+/// 6. Toggle Notifications & Calendar flyout (`Super+N`).
 @Provides(ShellAction)
 final class OpenNotificationsAction implements ShellAction {
   const OpenNotificationsAction();
@@ -167,8 +254,55 @@ final class OpenNotificationsAction implements ShellAction {
       BarFlyout.toggleNamed('notifications');
 }
 
-/// Android-desktop style title bar with window menu and snap layouts, drawn
-/// as Denial's window frame.
+/// 7. Launch Glass Region Capture / OCR (`Print` / `Super+Shift+S`).
+@Provides(ShellAction)
+final class CaptureRegionAction implements ShellAction {
+  const CaptureRegionAction();
+
+  @override
+  String get id => 'denial_material_you.captureRegion';
+
+  @override
+  String get provider => 'Material You';
+
+  @override
+  String label(BuildContext context) => 'Capture region';
+
+  @override
+  String description(BuildContext context) =>
+      'Freeze the screen to capture a region, window, or extract text';
+
+  @override
+  void invoke(ShellActionContext context) => onTriggerCapture?.call('region');
+}
+
+/// 8. Mosaic Auto-Tile active workspace (`Super+T`).
+@Provides(ShellAction)
+final class TileWorkspaceAction implements ShellAction {
+  const TileWorkspaceAction();
+
+  @override
+  String get id => 'denial_material_you.tileWorkspace';
+
+  @override
+  String get provider => 'Material You';
+
+  @override
+  String label(BuildContext context) => 'Tile workspace';
+
+  @override
+  String description(BuildContext context) =>
+      'Arrange visible windows on the current workspace in a smart mosaic';
+
+  @override
+  void invoke(ShellActionContext context) {
+    final fn = onTileWorkspaceAction;
+    if (fn != null) unawaited(fn(layout: MosaicLayout.smartMosaic));
+  }
+}
+
+/// Touch-adaptive server-side title bar (`36 px` mouse / `44 px` touch) with
+/// window menu, snap layouts, drag-to-edge snap ghosts, and mosaic tiling.
 @Provides(ShellWindowFrame)
 final class MaterialYouWindowFrameProvider extends MaterialYouWindowFrame {
   const MaterialYouWindowFrameProvider();

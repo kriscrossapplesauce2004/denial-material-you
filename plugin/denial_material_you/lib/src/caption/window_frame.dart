@@ -6,29 +6,43 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/theme.dart';
+import '../preferences.dart';
 import 'caption_context.dart';
+import 'mosaic_tiler.dart';
+import 'snap_layout_math.dart';
+import 'snap_preview_overlay.dart';
 import 'window_caption.dart';
 
-/// The Material You window frame on Denial's own frame contract: the
-/// Android-desktop title bar on top, no side border, and an invisible band
-/// around the window to resize it by.
+/// The Material You window frame on Denial's own frame contract: touch-adaptive
+/// `36 px` (mouse) / `44 px` (touch-first) title bar on top, no side border,
+/// and an invisible `8 px` outer resize reach band.
 class MaterialYouWindowFrame implements ShellWindowFrame {
-  const MaterialYouWindowFrame();
+  const MaterialYouWindowFrame({this.touchFirst = false});
 
-  /// The title bar with a mouse. Denial reads the margins once, at start.
+  /// The title bar height with a mouse (`36 px`).
   static const double captionHeight = 36;
+
+  /// The title bar height on touch-first profiles (`44 px`).
+  static const double touchCaptionHeight = 44;
 
   /// How far outside the window a press still resizes it.
   static const double resizeReach = 8;
 
+  final bool touchFirst;
+
+  /// Computes dynamic margins for [touchFirst] profiles (`36 px` vs `44 px`).
+  static DenialWindowFrameMargins marginsForProfile({
+    required bool touchFirst,
+  }) => DenialWindowFrameMargins(top: captionHeightFor(touchFirst: touchFirst));
+
   @override
   DenialWindowFrameMargins get margins =>
-      const DenialWindowFrameMargins(top: captionHeight);
+      marginsForProfile(touchFirst: touchFirst);
 
   /// A maximized window keeps its title bar.
   @override
   DenialWindowFrameMargins get maximizedMargins =>
-      const DenialWindowFrameMargins(top: captionHeight);
+      marginsForProfile(touchFirst: touchFirst);
 
   @override
   DenialWindowFrameMargins get reach =>
@@ -69,14 +83,24 @@ class _Frame extends ConsumerWidget {
       ),
     );
 
+    final prefs = ref.watch(materialYouPreferencesProvider);
+    final density = MaterialYouScope.of(context).density;
+    final touchFirst = prefs.touchDensity ?? density.touch;
+    final captionHeight = margins.top > 0
+        ? margins.top
+        : captionHeightFor(touchFirst: touchFirst);
+
+    void snapZone(Rect share) =>
+        unawaited(bridge.placeWindow(window, DenialWindowPlace.area(share)));
+
     final caption = WindowCaptionContext(
       windowId: window.objectId,
       title: window.title,
       appId: window.appId,
       active: frame.active,
       maximized: frame.maximized,
-      touchFirst: false,
-      height: margins.top,
+      touchFirst: touchFirst,
+      height: captionHeight,
       onMinimize: () => bridge.minimizeWindow(window),
       onToggleMaximize: toggleMaximized,
       onClose: () => bridge.closeWindow(window),
@@ -86,12 +110,32 @@ class _Frame extends ConsumerWidget {
         if (!frame.active) bridge.focusWindow(window);
       },
       onMoveUpdate: (_) {},
-      onMoveEnd: () {},
+      onMoveEnd: snapDragPreviewController.endDrag,
+      onDragGlobalUpdate: (globalPos) {
+        if (!snapDragPreviewController.dragging) {
+          snapDragPreviewController.beginDrag(
+            cursor: globalPos,
+            onCommitZone: snapZone,
+          );
+        }
+        snapDragPreviewController.updateDrag(
+          cursor: globalPos,
+          screenSize: MediaQuery.sizeOf(context),
+          barHeight: density.barHeight,
+        );
+      },
       onOpenWindowMenu: (_) {},
       workspaceId: window.workspaceId,
       workspaceCount: workspaces.count,
-      onSnapZone: (share) =>
-          unawaited(bridge.placeWindow(window, DenialWindowPlace.area(share))),
+      onSnapZone: snapZone,
+      onTileWorkspace: (layout) => unawaited(
+        tileActiveWorkspace(
+          ref,
+          layout: layout,
+          monitorId: window.monitorId,
+          workspaceId: window.workspaceId,
+        ),
+      ),
       onMoveToWorkspace: (workspace) =>
           bridge.moveWindowToWorkspace(window, workspaceId: workspace),
       buildAppIcon: (context, size) => SizedBox.square(

@@ -96,16 +96,28 @@ computeSnapPopupBounds({
   );
 }
 
+/// Configurable action when middle-clicking a window title bar.
+enum CaptionMiddleClickAction { none, lower, minimize, close }
+
+/// Configurable action when scrolling the mouse wheel over a window title bar.
+enum CaptionScrollAction { none, shade, switchTab }
+
+/// Canonical server-side caption height: `36 px` with mouse/trackpad, `44 px`
+/// on touch-first profiles.
+double captionHeightFor({required bool touchFirst}) => touchFirst ? 44.0 : 36.0;
+
 /// Layout metrics for [MaterialYouWindowCaption] across pointer vs touch mode.
 ({
+  double height,
   double horizontalPadding,
   double controlExtent,
   double iconSize,
   double cornerRadius,
 })
 computeCaptionMetrics({required bool touchFirst, required bool maximized}) => (
+  height: captionHeightFor(touchFirst: touchFirst),
   horizontalPadding: touchFirst ? 8.0 : 6.0,
   controlExtent: touchFirst ? 40.0 : 32.0,
-  iconSize: touchFirst ? 18.0 : 18.0,
+  iconSize: 18.0,
   cornerRadius: maximized ? 0.0 : 14.0,
 );

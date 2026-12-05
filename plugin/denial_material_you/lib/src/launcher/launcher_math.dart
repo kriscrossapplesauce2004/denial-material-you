@@ -152,27 +152,25 @@ Map<String, List<T>> groupAlphabetically<T>(
   return groups;
 }
 
-/// Picks responsive grid columns for compact popup (5-across at 546 px) vs
-/// full-screen mode.
+/// Picks responsive grid columns for compact popup (5-across at 560 px) vs
+/// full-screen mode (8–10 columns inside the 1040 px centered grid).
 /// Target width of a full-screen launcher tile, gaps included.
-const double launcherFullScreenTileWidth = 124;
+const double launcherFullScreenTileWidth = 116;
 
 /// Fixed full-screen tile height: icon, gap and a two-line-safe label.
 const double launcherFullScreenTileHeight = 112;
 
 int launcherGridColumns(double width, {required bool fullScreen}) {
   if (fullScreen) {
-    // Adapts to the display: tiles keep their size and a wider display fits
-    // more of them, instead of stretching a fixed count of columns.
-    return (width / launcherFullScreenTileWidth).floor().clamp(4, 14);
+    return (width / launcherFullScreenTileWidth).floor().clamp(8, 10);
   }
   if (width >= 420) return 5;
   if (width >= 340) return 4;
   return 3;
 }
 
-/// Computes launcher panel (`546 px` popup) and full-screen dimensions clamped
-/// safely inside screen bounds.
+/// Computes launcher panel (`560 x 640 px` popup) and full-screen dimensions
+/// clamped safely inside screen bounds.
 ({double width, double height}) launcherDrawerBounds({
   required double screenWidth,
   required double screenHeight,
@@ -180,15 +178,15 @@ int launcherGridColumns(double width, {required bool fullScreen}) {
   required bool fullScreen,
 }) {
   if (fullScreen) {
-    // Fills the display under the bar with the mockup's 8 px margin.
+    // Fills the display under the bar with an 8 px margin.
     return (
       width: math.max(320.0, screenWidth - 16),
       height: math.max(320.0, screenHeight - barHeight - 16),
     );
   }
   return (
-    width: (screenWidth - 28).clamp(320.0, 546.0),
-    height: (screenHeight - barHeight - 24).clamp(380.0, 660.0),
+    width: (screenWidth - 16).clamp(320.0, 560.0),
+    height: (screenHeight - barHeight - 16).clamp(380.0, 640.0),
   );
 }
 
@@ -368,16 +366,6 @@ List<LauncherSuggestionItem> buildLauncherSuggestions({
   }
 
   return List<LauncherSuggestionItem>.unmodifiable(items);
-}
-
-/// Deterministic index `0..4` mapping an app ID to an expressive M3E shape.
-int launcherShapeIndexForId(String id) {
-  var hash = 2166136261;
-  for (var i = 0; i < id.length; i++) {
-    hash ^= id.codeUnitAt(i);
-    hash = (hash * 16777619) & 0x7fffffff;
-  }
-  return hash % 5;
 }
 
 /// Moves a 2D keyboard selection index cleanly inside a grid of [count] items

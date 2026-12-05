@@ -2,16 +2,20 @@ import 'dart:async';
 
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/settings.dart';
-import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/motion.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../caption/mosaic_tiler.dart';
+import '../color/scheme.dart';
 import '../color/theme.dart';
+import '../omnibox/omnibox_controller.dart';
+import '../omnibox/omnibox_models.dart';
 import '../preferences.dart';
 import '../widgets/dismiss_all.dart';
 import '../widgets/glass.dart';
@@ -20,11 +24,18 @@ import 'launcher_body.dart';
 import 'launcher_math.dart';
 
 /// Host hook assigned when the shell launcher builds, allowing the top bar
-/// launcher trigger to open/focus the application drawer.
+/// launcher trigger and `ShellAction`s to open/focus the Omnibox.
 VoidCallback? showHostLauncher;
 
+/// Optional hook for `captureRegion` / `ocr` / `pickColor` commands once the
+/// Capture overlay is wired in.
+void Function(String mode)? onTriggerCapture;
+
+/// Optional hook for toggling dark/light theme or reloading `dmy-daemon` config.
+VoidCallback? onTriggerReloadConfig;
+
 /// Set of lowercase application IDs with an active user window, used to render
-/// Material You running indicators on launcher tiles and rows.
+/// `6x3px` (`14x3px` focused) running indicator bars beneath launcher icons.
 final launcherRunningAppIdsProvider = Provider<Set<String>>((ref) {
   final windows = ref.watch(userAppWindowsProvider);
   return <String>{
@@ -33,11 +44,12 @@ final launcherRunningAppIdsProvider = Provider<Set<String>>((ref) {
   };
 });
 
-/// Material You launcher presentation implementing [ShellLauncher].
-/// A `546 px` drawer under the bar's Apps button, or one filling the display.
-/// Denial positions it and draws the glass behind it; the drawer keeps that
-/// position in step with the full-screen choice through the launcher's
-/// placement setting.
+/// Material You Omnibox Launcher implementing [ShellLauncher].
+///
+/// Opens as a `560x640px` Liquid Glass popup (`topLeft`, `8px` from left,
+/// `barThickness + 8px` from top) with true spring bead reveal, and smoothly
+/// morphs into a centered `1040px` full-screen mode **without unmounting
+/// `TextEditingController` or losing query/selection state**.
 class MaterialYouLauncher extends ConsumerStatefulWidget {
   const MaterialYouLauncher({required this.launcher, super.key});
 
@@ -52,8 +64,7 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     with SingleTickerProviderStateMixin {
   final GlobalKey<LauncherBodyState> _bodyKey = GlobalKey<LauncherBodyState>();
 
-  /// 0 is the bead under the Apps button, 1 the open drawer. The drawer stays
-  /// built while it springs back into the bead after the host hides it.
+  /// 0 is the bead under the Apps button, 1 the open Omnibox.
   late final AnimationController _grow = AnimationController.unbounded(
     vsync: this,
   );
@@ -84,6 +95,14 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     });
   }
 
+  void _applyPendingModeIfAny() {
+    final mode = pendingOmniboxMode;
+    if (mode != null) {
+      pendingOmniboxMode = null;
+      ref.read(omniboxSessionProvider).openMode(mode);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -92,6 +111,7 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     });
     showHostLauncher = widget.launcher.onEnter;
     if (widget.launcher.visible) {
+      _applyPendingModeIfAny();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _growTo(1);
@@ -105,7 +125,13 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     super.didUpdateWidget(oldWidget);
     showHostLauncher = widget.launcher.onEnter;
     if (widget.launcher.visible && !oldWidget.launcher.visible) {
-      if (!_closing) _bodyKey.currentState?.reset();
+      final mode = pendingOmniboxMode;
+      if (mode != null) {
+        pendingOmniboxMode = null;
+        ref.read(omniboxSessionProvider).openMode(mode);
+      } else if (!_closing) {
+        _bodyKey.currentState?.reset();
+      }
       _closing = false;
       _growTo(1);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -128,6 +154,72 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     super.dispose();
   }
 
+  void _executeCommand(String commandId) {
+    final prefs = ref.read(materialYouPreferencesProvider);
+    final prefsNotifier = ref.read(materialYouPreferencesProvider.notifier);
+    final power = ref.read(sessionPowerProvider.notifier);
+
+    switch (commandId) {
+      case 'system.lock':
+        power.request(SessionPowerAction.lock);
+      case 'system.sleep':
+        power.request(SessionPowerAction.suspend);
+      case 'system.reboot':
+        power.request(SessionPowerAction.reboot);
+      case 'system.shutdown':
+        power.request(SessionPowerAction.powerOff);
+      case 'theme.toggleDark':
+        final pref = ref
+            .read(shellSettingsProvider)
+            .appearance
+            .colorSchemePreference;
+        ref
+            .read(shellSettingsProvider.notifier)
+            .setColorSchemePreference(
+              pref.effectiveBrightness == Brightness.dark
+                  ? DesktopColorSchemePreference.preferLight
+                  : DesktopColorSchemePreference.preferDark,
+            );
+      case 'theme.style.tonalSpot':
+        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.tonalSpot));
+      case 'theme.style.vibrant':
+        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.vibrant));
+      case 'theme.style.expressive':
+        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.expressive));
+      case 'theme.style.fidelity':
+        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.fidelity));
+      case 'theme.style.neutral':
+        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.neutral));
+      case 'theme.style.monochrome':
+        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.monochrome));
+      case 'theme.style.rainbow':
+        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.rainbow));
+      case 'theme.style.fruitSalad':
+        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.fruitSalad));
+      case 'window.tile.mosaic':
+        unawaited(tileActiveWorkspace(ref, layout: MosaicLayout.smartMosaic));
+      case 'window.tile.masterStack':
+        unawaited(tileActiveWorkspace(ref, layout: MosaicLayout.masterStack));
+      case 'window.tile.columns':
+        unawaited(tileActiveWorkspace(ref, layout: MosaicLayout.equalColumns));
+      case 'capture.region':
+        onTriggerCapture?.call('region');
+      case 'capture.ocr':
+        onTriggerCapture?.call('ocr');
+      case 'capture.pickColor':
+        onTriggerCapture?.call('pickColor');
+      case 'daemon.reloadConfig':
+        onTriggerReloadConfig?.call();
+      default:
+        ref
+            .read(omniboxSessionProvider)
+            .router
+            .daemonBridge
+            ?.runDaemonCommand(commandId);
+    }
+    widget.launcher.onDismiss();
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = widget.launcher.visible;
@@ -138,10 +230,20 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     final prefs = ref.watch(materialYouPreferencesProvider);
     final fullScreen = prefs.launcherFullScreen;
     final windows = ref.watch(userAppWindowsProvider);
+    final foregroundId = ref.watch(
+      shellControllerProvider.select((s) => s.foregroundWindow?.windowId),
+    );
     final runningIds = ref.watch(launcherRunningAppIdsProvider);
     final media = ref.watch(mediaPlaybackProvider).value;
     final notifications = ref.watch(desktopNotificationsProvider);
     final clockNow = ref.watch(clockProvider).value ?? DateTime.now();
+    final bridge = ref.read(denialBridgeProvider);
+
+    final focusedAppIds = <String>{
+      for (final w in windows)
+        if (w.windowId == foregroundId && w.appId.isNotEmpty)
+          w.appId.toLowerCase(),
+    };
 
     final mediaSnapshot = (media != null && media.available)
         ? LauncherMediaSnapshot(
@@ -183,6 +285,19 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
           ),
     ];
 
+    final omniboxWindows = <OmniboxWindowItem>[
+      for (final w in windows)
+        if (w.appId.isNotEmpty || w.title.isNotEmpty)
+          OmniboxWindowItem(
+            windowId: w.windowId,
+            appId: w.appId,
+            title: w.title,
+            workspaceId: w.workspaceId,
+            focused: w.windowId == foregroundId,
+            minimized: w.minimized,
+          ),
+    ];
+
     final footerSubtitle = _buildFooterSubtitle(
       clockNow: clockNow,
       unreadCount: notifications.unreadCount,
@@ -192,9 +307,11 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     final data = LauncherData.of(
       widget.launcher,
       runningAppIds: runningIds,
+      focusedAppIds: focusedAppIds,
       media: mediaSnapshot,
       notifications: notificationSnapshots,
       runningWindows: windowSnapshots,
+      omniboxWindows: omniboxWindows,
       now: clockNow,
       footerSubtitle: footerSubtitle,
       onToggleMedia: mediaSnapshot == null
@@ -209,6 +326,32 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
           }
         }
       },
+      onCloseWindow: (windowId) {
+        for (final w in windows) {
+          if (w.windowId == windowId) {
+            bridge.closeWindow(w);
+            return;
+          }
+        }
+      },
+      onSnapWindow: (windowId, rightHalf) {
+        for (final w in windows) {
+          if (w.windowId == windowId) {
+            unawaited(
+              bridge.placeWindow(
+                w,
+                DenialWindowPlace.area(
+                  rightHalf
+                      ? const Rect.fromLTWH(0.5, 0, 0.5, 1)
+                      : const Rect.fromLTWH(0, 0, 0.5, 1),
+                ),
+              ),
+            );
+            return;
+          }
+        }
+      },
+      onExecuteCommand: _executeCommand,
       onActivateNotification: (notificationId, appId) {
         ref
             .read(desktopNotificationsProvider.notifier)
@@ -227,9 +370,6 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
       },
     );
 
-    // Denial places the drawer and draws its glass around the box it gives
-    // us; _keepPlacement points that box at the bar's Apps button (or the
-    // whole display), and the drawer fills it.
     return MaterialYouScope(
       child: Builder(
         builder: (context) {
@@ -248,7 +388,8 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
                 child: GlassBox(
                   radius: radius,
                   tier: GlassTier.panel,
-                  // Denial's own glass is already behind the box.
+                  // Denial's host already blurs behind the launcher box; avoid
+                  // double-glass backdrop passes.
                   blur: false,
                   borderRadius: BorderRadius.circular(radius),
                   padding: EdgeInsets.zero,
@@ -264,11 +405,13 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
                         );
                       },
                       fullScreen: fullScreen,
-                      onToggleFullScreen: () => ref
-                          .read(materialYouPreferencesProvider.notifier)
-                          .update(
-                            prefs.copyWith(launcherFullScreen: !fullScreen),
-                          ),
+                      onToggleFullScreen: () {
+                        final next = !fullScreen;
+                        ref.read(omniboxSessionProvider).setFullScreen(next);
+                        ref
+                            .read(materialYouPreferencesProvider.notifier)
+                            .update(prefs.copyWith(launcherFullScreen: next));
+                      },
                     ),
                   ),
                 ),
@@ -280,8 +423,8 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     );
   }
 
-  /// Moves Denial's launcher box to where this drawer belongs, once the
-  /// settings have loaded, and only when it is somewhere else.
+  /// Coordinates Denial's `overlays.launcher` placement cleanly: `560x640px`
+  /// popup at `topLeft` (`barHeight + 8`), or centered full-screen mode.
   void _keepPlacement({
     required Size screen,
     required double barHeight,
@@ -311,10 +454,8 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
   }
 }
 
-/// Where Denial should put the launcher box: the panel just under the bar
-/// at the Apps button's corner, or full screen with the same gap on every
-/// side. The margin is shared by both axes, so it clears the bar. Keeps the
-/// user's hover-trigger choice from [current].
+/// Computes Denial's host placement for the Omnibox (`560x640px` popup at
+/// `topLeft`, `barHeight + 8`, or centered full-screen).
 ShellPopupPlacement launcherPlacement({
   required ShellPopupPlacement current,
   required double screenWidth,
@@ -323,7 +464,6 @@ ShellPopupPlacement launcherPlacement({
   required bool fullScreen,
 }) {
   if (fullScreen) {
-    // Denial clamps an oversized box to the display minus the margin.
     return current.copyWith(
       anchor: ShellPopupAnchor.center,
       width: 100000,
@@ -341,7 +481,7 @@ ShellPopupPlacement launcherPlacement({
     anchor: ShellPopupAnchor.topLeft,
     width: bounds.width,
     height: bounds.height,
-    margin: barHeight + 10,
+    margin: barHeight + 8,
   );
 }
 

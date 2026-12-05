@@ -29,13 +29,13 @@ abstract final class LiquidSprings {
   /// Slower than [growOut] so the bead forms before sliding away (`k = 150, zeta = 1.0`).
   static final slideOut = of(LiquidTuning.slideOutK, LiquidTuning.slideOutZeta);
 
-  /// Value pour (`k = 300, zeta = 0.8`).
+  /// Value pour (`k = 460, zeta = 0.86`).
   static final level = of(LiquidTuning.levelK, LiquidTuning.levelZeta);
 
-  /// Liquid surface slosh (`k = 340, zeta = 0.2`).
+  /// Liquid surface slosh (`k = 620, zeta = 0.55`).
   static final surface = of(LiquidTuning.surfaceK, LiquidTuning.surfaceZeta);
 
-  /// Squash and stretch on input (`k = 520, zeta = 0.42`).
+  /// Squash and stretch on input (`k = 760, zeta = 0.62`).
   static final stretch = of(LiquidTuning.stretchK, LiquidTuning.stretchZeta);
 
   /// Widen under finger or pointer (`k = 620, zeta = 0.82`).

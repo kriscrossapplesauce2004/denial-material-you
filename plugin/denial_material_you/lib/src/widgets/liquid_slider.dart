@@ -348,7 +348,7 @@ class _LiquidSliderMotion extends LiquidMotionController {
     _grab.target = 0;
     _stretch.target = 0;
     _surface.target = 0;
-    _surface.kick(_fingerVelocity * 0.12);
+    _surface.kick(_fingerVelocity * 0.03);
     _fingerVelocity = 0;
     kick(reduceMotion: reduced);
   }

@@ -93,14 +93,16 @@ abstract final class LiquidTuning {
   static const double slideOutK = 150;
   static const double slideOutZeta = 1.0;
 
-  static const double levelK = 300;
-  static const double levelZeta = 0.80;
+  static const double levelK = 460;
+  static const double levelZeta = 0.86;
 
-  static const double surfaceK = 340;
-  static const double surfaceZeta = 0.20;
+  // Follows the drag quickly and settles in ~2 swings (0.2 rang 6 times
+  // for ~750 ms after release).
+  static const double surfaceK = 620;
+  static const double surfaceZeta = 0.55;
 
-  static const double stretchK = 520;
-  static const double stretchZeta = 0.42;
+  static const double stretchK = 760;
+  static const double stretchZeta = 0.62;
 
   static const double grabK = 620;
   static const double grabZeta = 0.82;
@@ -141,8 +143,8 @@ abstract final class LiquidTuning {
 
   /// Stretch impulse for an ordinary step change, and a harder kick at range
   /// limits (in logical pixels per second).
-  static const double stepKick = 240;
-  static const double limitKick = 520;
+  static const double stepKick = 330;
+  static const double limitKick = 600;
 
   /// Starting bead width as a fraction of resting control width.
   static const double beadWidthFraction = 0.66;
@@ -163,15 +165,16 @@ abstract final class LiquidTuning {
 
   /// Tilt ripple amplitude riding on the surface bulge at [timeSeconds].
   static double surfaceRipple(double bulgePx, double timeSeconds) =>
-      bulgePx.abs() * 0.4 * math.sin(timeSeconds * 26.0);
+      bulgePx.abs() * 0.15 * math.sin(timeSeconds * 26.0);
 
   /// Rubber-band stretch when pulling [pullPx] past a range boundary.
   static double rubberBand(double pullPx, {double reach = 28}) =>
       pullPx.sign * reach * (1 - 1 / (1 + pullPx.abs() / 60));
 
-  /// Smooths touch velocity (0.6 previous + 0.4 new sample).
+  /// Smooths touch velocity (0.3 previous + 0.7 new sample), so the surface
+  /// reacts from the first frames of a drag.
   static double fingerVelocity(double previous, double sample) =>
-      previous * 0.6 + sample * 0.4;
+      previous * 0.3 + sample * 0.7;
 
   /// Velocity decay factor while the finger rests so the surface rings out.
   static double fingerDecay(double dt) => math.pow(0.02, dt).toDouble();

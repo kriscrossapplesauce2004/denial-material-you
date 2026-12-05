@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:denial_material_you/src/color/scheme.dart';
 import 'package:denial_material_you/src/cursor/cursor_artwork.dart';
 import 'package:denial_material_you/src/cursor/cursor_render.dart';
 import 'package:denial_material_you/src/cursor/png.dart';
@@ -119,9 +120,9 @@ void main() {
     expect(MaterialYouPreferences.fromJson(json), prefs);
     expect(MaterialYouPreferences.fromJson(const {}).accentCursor, isTrue);
     expect(MaterialYouPreferences.fromJson(const {}).accentCursorThemeId, null);
-    // Unrelated keys are left alone.
+    // Older keys are left alone.
     expect(
-      prefs.copyWith(globalMenu: false).accentCursorThemeId,
+      prefs.copyWith(colorStyle: ColorStyle.vibrant).accentCursorThemeId,
       _spec.themeId,
     );
   });

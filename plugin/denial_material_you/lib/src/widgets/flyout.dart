@@ -112,9 +112,11 @@ class _BarFlyoutState extends State<BarFlyout>
         _closing.value &&
         _portal.isShowing &&
         _grow.value < beadUnmountThreshold) {
+      // Hide first: resetting the value notifies this listener again, and
+      // the portal must already read as hidden or it recurses forever.
+      _portal.hide();
       _grow.stop();
       _grow.value = 0;
-      _portal.hide();
     }
   }
 

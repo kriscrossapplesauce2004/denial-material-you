@@ -1,5 +1,6 @@
 import 'package:denial_flutter_sdk/controls.dart';
 import 'package:denial_flutter_sdk/services.dart';
+import 'package:denial_flutter_sdk/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,7 +30,9 @@ IconData volumeIcon(double volume) => volume <= 0.01
     ? Icons.volume_down_rounded
     : Icons.volume_up_rounded;
 
-/// Network, sound and battery in one pill. It opens quick settings.
+/// Status pill (`.spill`): Wi-Fi, Bluetooth (when connected), Volume, and
+/// Battery icon + bold tabular percentage. Opens the 392 px Quick Settings
+/// flyout anchored cleanly beneath the pill.
 class StatusPill extends ConsumerWidget {
   const StatusPill({required this.monitorId, super.key});
 
@@ -39,6 +42,11 @@ class StatusPill extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ShellServicesScope.of(context);
     final wifi = ref.watch(services.connectedWifi);
+    final btConnected = ref.watch(
+      bluetoothProvider.select(
+        (s) => s.powered && s.devices.any((d) => d.connected),
+      ),
+    );
     final volume = ref.watch(services.volume);
     final battery = ref.watch(services.battery);
     final bounds = ref.watch(services.monitorBounds(monitorId));
@@ -49,7 +57,8 @@ class StatusPill extends ConsumerWidget {
         battery.capacity != null && battery.capacity! < 15 && !battery.charging;
 
     return BarFlyout(
-      size: const Size(400, 760),
+      actionKey: 'quickSettings',
+      size: const Size(392, 760),
       monitorBounds: bounds,
       debugLabel: 'Material You quick settings',
       contentBuilder: (context, handle) =>
@@ -57,8 +66,10 @@ class StatusPill extends ConsumerWidget {
       anchorBuilder: (context, open, toggle) => BarButton(
         selected: open,
         onPressed: toggle,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         label: [
           '${strings.wifiTitle}, ${wifi?.ssid ?? strings.notConnected}',
+          if (btConnected) 'Bluetooth connected',
           '${strings.volumeTitle}, ${(volume * 100).round()}${strings.percentSign}',
           if (battery.capacity != null)
             '${strings.batteryTitle}, ${strings.batteryLine(battery.charging ? 'charging' : 'discharging', battery.capacity!)}',
@@ -75,19 +86,27 @@ class StatusPill extends ConsumerWidget {
                   size: metrics.icon,
                   color: ink,
                 ),
-                const SizedBox(width: 8),
+                if (btConnected) ...[
+                  const SizedBox(width: 7),
+                  const Icon(Icons.bluetooth_connected_rounded),
+                ],
+                const SizedBox(width: 9),
                 Icon(volumeIcon(volume)),
                 if (battery.capacity != null) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 9),
                   Icon(
                     batteryIcon(battery.capacity, battery.charging),
                     // A low battery is the one status worth colour.
                     color: low ? scheme.error : null,
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: 3),
                   Text(
                     '${battery.capacity}${strings.percentSign}',
-                    style: low ? TextStyle(color: scheme.error) : null,
+                    style: TextStyle(
+                      color: low ? scheme.error : null,
+                      fontVariations: const [FontVariation('wght', 600)],
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ],
               ],

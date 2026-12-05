@@ -6,6 +6,8 @@ import 'package:denial_flutter_sdk/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../color/scheme.dart' show GlassTier;
+import 'dismiss_all.dart';
 import 'glass.dart';
 import 'motion.dart';
 
@@ -16,11 +18,14 @@ class FlyoutHandle {
   void close() => _state.close();
 }
 
-/// A panel that drops from a bar button. It is born as a bead under the
-/// button and stretches into its shape; it closes the same way in reverse.
-/// Its height is its content's, up to what fits on the screen, so it never
-/// shows empty glass. A click outside or Escape closes it. Only one is open
-/// at a time.
+/// A panel that drops from a bar button or anchor control.
+///
+/// Born as a bead under the anchor on [LiquidSprings.growIn] and closes back
+/// into the bead on [LiquidSprings.growOut] — zero opacity fades, zero
+/// per-frame GPU layer allocations. Sizes to its content up to [size.height]
+/// (clamped to the current monitor), publishes [BeadRevealScope] so children
+/// like `WaterReveal` and `LiquidSlider` pour in as the bead opens, and closes
+/// on outside click or Escape. Only one flyout stays open at a time.
 class BarFlyout extends StatefulWidget {
   const BarFlyout({
     required this.size,
@@ -28,25 +33,51 @@ class BarFlyout extends StatefulWidget {
     required this.contentBuilder,
     required this.anchorBuilder,
     this.align = Alignment.topRight,
+    this.tier = GlassTier.panel,
+    this.radius = 28.0,
     this.debugLabel = 'Material You flyout',
+    this.actionKey,
     super.key,
   });
 
-  /// The panel's width and its greatest height. The content picks the
-  /// height under that.
+  /// Names this panel for [toggleNamed], so a shortcut can open it.
+  final String? actionKey;
+
+  /// Opens the panel named [key], or closes it if it is open. False when no
+  /// bar shows such a panel.
+  static bool toggleNamed(String key) {
+    final panels = _BarFlyoutState._named[key];
+    if (panels == null || panels.isEmpty) return false;
+    final open = panels.where((panel) => panel._open);
+    if (open.isNotEmpty) {
+      open.first.close();
+    } else {
+      panels.first.open();
+    }
+    return true;
+  }
+
+  /// The panel's width and maximum height. Content picks the actual height.
   final Size size;
 
-  /// The output the bar is on, so the panel never crosses onto another one.
+  /// The output the bar is on, so the panel never crosses onto another display.
   final Rect? monitorBounds;
 
   /// Which edge of the anchor the panel lines up with.
   final Alignment align;
+
+  /// Glass elevation tier for tint and readability floor.
+  final GlassTier tier;
+
+  /// Resting corner radius in logical pixels.
+  final double radius;
+
   final String debugLabel;
   final Widget Function(BuildContext context, FlyoutHandle handle)
   contentBuilder;
 
-  /// The button. `open` is whether the panel is showing; `toggle` opens or
-  /// closes it.
+  /// The anchor button. `open` is whether the panel is showing; `toggle` opens
+  /// or closes it.
   final Widget Function(BuildContext context, bool open, VoidCallback toggle)
   anchorBuilder;
 
@@ -57,10 +88,9 @@ class BarFlyout extends StatefulWidget {
 class _BarFlyoutState extends State<BarFlyout>
     with SingleTickerProviderStateMixin {
   static _BarFlyoutState? _openOne;
+  static final _named = <String, List<_BarFlyoutState>>{};
   static const _gap = 6.0;
   static const _edge = 8.0;
-  static const _bead = 36.0;
-  static const _radius = 28.0;
 
   final _portal = OverlayPortalController();
   late final AnimationController _grow = AnimationController.unbounded(
@@ -116,6 +146,24 @@ class _BarFlyoutState extends State<BarFlyout>
   void _toggle() => _open ? close() : open();
 
   @override
+  void initState() {
+    super.initState();
+    OpenSurfaces.register(this, close);
+    final key = widget.actionKey;
+    if (key != null) (_named[key] ??= []).add(this);
+  }
+
+  @override
+  void didUpdateWidget(covariant BarFlyout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.actionKey != widget.actionKey) {
+      _named[oldWidget.actionKey]?.remove(this);
+      final key = widget.actionKey;
+      if (key != null) (_named[key] ??= []).add(this);
+    }
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // The bar is hiding (lock, fullscreen): take the panel with it.
@@ -129,6 +177,8 @@ class _BarFlyoutState extends State<BarFlyout>
   @override
   void dispose() {
     if (identical(_openOne, this)) _openOne = null;
+    OpenSurfaces.unregister(this);
+    _named[widget.actionKey]?.remove(this);
     _grow.dispose();
     super.dispose();
   }
@@ -157,6 +207,7 @@ class _BarFlyoutState extends State<BarFlyout>
       output.right - _edge - width,
     );
     final beadX = anchor.center.dx - left;
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
     return ShellInputRegion(
       debugLabel: widget.debugLabel,
@@ -182,28 +233,80 @@ class _BarFlyoutState extends State<BarFlyout>
                 width: width,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: maxHeight),
-                  child: AnimatedBuilder(
-                    animation: _grow,
-                    child: IgnorePointer(
-                      ignoring: !_open,
-                      child: GlassBox(
-                        radius: _radius,
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: _content ??= widget.contentBuilder(
-                            context,
-                            _handle,
+                  child: RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: _grow,
+                      child: IgnorePointer(
+                        ignoring: !_open,
+                        child: BeadRevealScope(
+                          grow: _grow,
+                          child: GlassBox(
+                            radius: widget.radius,
+                            tier: widget.tier,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: _content ??= widget.contentBuilder(
+                                context,
+                                _handle,
+                              ),
+                            ),
                           ),
                         ),
                       ),
+                      builder: (context, child) {
+                        final t = _grow.value;
+                        final settled =
+                            _open &&
+                            !_grow.isAnimating &&
+                            (t - 1.0).abs() < 0.002;
+                        final shape = BeadShape(
+                          t: t,
+                          beadX: beadX,
+                          radius: widget.radius,
+                        );
+                        // One fixed tree shape whether growing or settled:
+                        // swapping wrappers would remount the panel content
+                        // and reset any section the user had expanded.
+                        return DecoratedBox(
+                          decoration: settled
+                              ? BoxDecoration(
+                                  borderRadius: BorderRadius.circular(
+                                    widget.radius,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: dark ? 0.44 : 0.14,
+                                      ),
+                                      blurRadius: 34,
+                                      spreadRadius: -10,
+                                      offset: const Offset(0, 12),
+                                    ),
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: dark ? 0.22 : 0.06,
+                                      ),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                )
+                              : const BoxDecoration(),
+                          child: CustomPaint(
+                            painter: settled
+                                ? null
+                                : _ShadowPainter(shape, dark: dark),
+                            child: ClipPath(
+                              clipper: shape,
+                              clipBehavior: settled
+                                  ? Clip.none
+                                  : Clip.antiAlias,
+                              child: child,
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                    builder: (context, child) {
-                      final shape = _BeadShape(t: _grow.value, beadX: beadX);
-                      return CustomPaint(
-                        painter: _ShadowPainter(shape),
-                        child: ClipPath(clipper: shape, child: child),
-                      );
-                    },
                   ),
                 ),
               ),
@@ -227,16 +330,22 @@ class _BarFlyoutState extends State<BarFlyout>
   }
 }
 
-/// The panel's outline at a point of its growth: a bead under the anchor at
-/// 0, the full rounded panel at 1, and a little past it on the overshoot.
-class _BeadShape extends CustomClipper<Path> {
-  _BeadShape({required this.t, required this.beadX});
+/// The panel's outline at a point of its growth: a bead under the anchor at 0,
+/// the full rounded panel at 1, and a little past it on spring overshoot.
+/// Diameter of the bead panels grow from.
+const double beadSize = 36;
+
+/// The bead a panel is born from and dies into: a [beadSize] circle on the
+/// top edge at [beadX] that grows into the full rounded rectangle at `t = 1`.
+class BeadShape extends CustomClipper<Path> {
+  BeadShape({required this.t, required this.beadX, required this.radius});
 
   final double t;
   final double beadX;
+  final double radius;
 
   RRect rrect(Size size) {
-    const bead = _BarFlyoutState._bead;
+    const bead = beadSize;
     final x = beadX
         .clamp(bead / 2, math.max(bead / 2, size.width - bead / 2))
         .toDouble();
@@ -246,8 +355,7 @@ class _BeadShape extends CustomClipper<Path> {
       height: bead,
     );
     final rect = Rect.lerp(from, Offset.zero & size, t)!;
-    final double r =
-        bead / 2 + (_BarFlyoutState._radius - bead / 2) * t.clamp(0.0, 1.0);
+    final double r = bead / 2 + (radius - bead / 2) * t.clamp(0.0, 1.0);
     return RRect.fromRectAndRadius(rect, Radius.circular(r));
   }
 
@@ -255,26 +363,32 @@ class _BeadShape extends CustomClipper<Path> {
   Path getClip(Size size) => Path()..addRRect(rrect(size));
 
   @override
-  bool shouldReclip(_BeadShape old) => old.t != t || old.beadX != beadX;
+  bool shouldReclip(BeadShape old) =>
+      old.t != t || old.beadX != beadX || old.radius != radius;
 }
 
 class _ShadowPainter extends CustomPainter {
-  _ShadowPainter(this.shape);
-  final _BeadShape shape;
+  _ShadowPainter(this.shape, {required this.dark});
+
+  final BeadShape shape;
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (shape.t <= 0.02) return;
-    final r = shape.rrect(size).shift(const Offset(0, 6));
+    final r = shape.rrect(size).shift(const Offset(0, 10));
+    final peak = dark ? 0.40 : 0.14;
     canvas.drawRRect(
       r,
       Paint()
-        ..color = Colors.black.withValues(alpha: 0.22 * shape.t.clamp(0.0, 1.0))
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+        ..color = Colors.black.withValues(alpha: peak * shape.t.clamp(0.0, 1.0))
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
     );
   }
 
   @override
   bool shouldRepaint(_ShadowPainter old) =>
-      old.shape.t != shape.t || old.shape.beadX != shape.beadX;
+      old.shape.t != shape.t ||
+      old.shape.beadX != shape.beadX ||
+      old.dark != dark;
 }

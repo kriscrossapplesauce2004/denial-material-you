@@ -40,7 +40,7 @@ Re-skin them through `ThemeData` and the glass rules below. Do not fork them.
 
 ## The design (decided; the mockup is the visual reference)
 
-The mockup is at `~/denial-material-you/design/src.html`. `build.py` builds it into
+**The mockup is `design/converge.html` (sources in `design/converge/`). Always use it. `src.html` is an older round; never use it as the reference.** The older mockup is at `~/denial-material-you/design/src.html`. `build.py` builds it into
 `denial-material-you.html` with the fonts inlined. Open the built file headless to
 look at it, using `google-chrome-stable --headless=new --screenshot`. The mockup is
 at round 2. It does not yet show every decision below, so where they disagree,
@@ -180,6 +180,34 @@ Clone `~/denial-material-you/upstream-denial` into a working copy. Follow
 - `dart analyze` and pure-Dart tests are the routine gate.
 - Widget tests need the development engine (`docs/UI_DEVELOPMENT.md`). Use them only if they can run offscreen. `plugins/denial_desktop/lib/glass_offscreen_benchmark.dart` shows that an offscreen route exists.
 - The user tests on the live desktop themselves after Apply. Never do that for them.
+
+## Accent cursor (from SmoothPixels/cursor-accent)
+
+The pointer is Bibata Modern (dark body, never the white Ice) recoloured to
+the scheme: OLED-black (`#000000`) body and spinner backing, outline the
+dark scheme's `primary`. Code is in
+`lib/src/cursor/`, artwork in `assets/cursors/bibata_modern/` (GPL-3.0, see its
+README).
+
+- `rsvg-convert` draws each frame twice per cursor size (placeholders
+  blacked out, and as drawn). The pair is cached in
+  `~/.cache/denial-material-you/cursor/`. Any colours are then painted in Dart
+  (`cursor_render.dart`, about 70 ms), so a scheme change never waits on
+  rsvg. Themes go to `~/.local/share/denial/cursors/<sha256>/` and are
+  selected with `setCursorThemeId`.
+- A colour change pours: a short-lived theme where the new colours flood out
+  from each cursor's hotspot with a soft edge and a sheen over the black
+  body. It runs on the slide-out spring (k 150, critically damped) and takes
+  about 0.66 s. The level spring finished in 0.2 s, which couldn't be seen
+  on a 2 px edge. The pour follows Denial's animation speed and is skipped
+  when that is 0. Then the still theme takes over, and old themes are
+  removed 5 s later.
+- Picking another cursor in Settings turns following off
+  (`accentCursor: false` in the plugin's preferences). Picking "Material You"
+  there turns it back on. The first run takes over only from Denial's default
+  or a plain "Bibata Modern…" theme.
+- `flutter test` cannot load here (the framework needs Denial's engine). Use
+  `dart test test/accent_cursor_test.dart`, which renders for real.
 
 ## Known loose ends in the mockup (only if you touch it)
 

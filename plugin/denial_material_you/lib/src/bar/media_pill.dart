@@ -3,14 +3,24 @@ import 'dart:async';
 import 'package:denial_flutter_sdk/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:m3e_collection/m3e_collection.dart'
+    show
+        IconButtonM3E,
+        IconButtonM3EShapeVariant,
+        IconButtonM3ESize,
+        IconButtonM3EVariant,
+        IconButtonM3EWidth;
 
 import '../widgets/flyout.dart';
+import '../widgets/media_art.dart';
+import '../widgets/motion.dart';
 import '../widgets/wavy_progress.dart';
 import 'bar.dart';
 import 'bar_button.dart';
 
-/// What is playing, with a wavy line for how far along it is. Play and pause
-/// sit in the pill; the rest opens below it.
+/// Compact airy media pill (`.mpill`): mini rounded album art, track title,
+/// inline animated `WavyProgress`, and a sleek compact `IconButtonM3E`
+/// play/pause control. Clicking the pill opens the M3E media flyout.
 class MediaPill extends ConsumerWidget {
   const MediaPill({required this.monitorId, super.key});
 
@@ -20,53 +30,104 @@ class MediaPill extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ShellServicesScope.of(context);
     final playback = ref.watch(services.media).value;
-    if (playback == null || !playback.available) return const SizedBox();
+    if (playback == null || !playback.available) return const SizedBox.shrink();
     final bounds = ref.watch(services.monitorBounds(monitorId));
     final strings = services.strings(context);
     final commands = ref.read(services.mediaCommands);
     final metrics = BarMetrics.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final title = playback.title.isEmpty ? playback.identity : playback.title;
+    final art = playback.artUrl.isEmpty ? null : playback.artUrl;
+    final artSize = (metrics.pill - 8).clamp(18.0, 28.0);
+    final buttonSize = (metrics.pill - 4).clamp(22.0, 32.0);
 
-    return Padding(
-      padding: const EdgeInsets.only(right: 2),
-      child: BarFlyout(
-        size: const Size(360, 196),
-        monitorBounds: bounds,
-        debugLabel: 'Material You media',
-        contentBuilder: (context, _) => const _MediaPanel(),
-        anchorBuilder: (context, open, toggle) => Row(
+    return BarFlyout(
+      size: const Size(364, 224),
+      monitorBounds: bounds,
+      debugLabel: 'Material You media',
+      contentBuilder: (context, _) => const _MediaPanel(),
+      anchorBuilder: (context, open, toggle) => BarButton(
+        selected: open,
+        label: '${strings.mediaNowPlaying}: $title',
+        padding: const EdgeInsets.only(left: 5, right: 3),
+        onPressed: toggle,
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox.square(
-              dimension: metrics.pill,
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                iconSize: metrics.icon,
-                tooltip: playback.playing
-                    ? strings.mediaPause
-                    : strings.mediaPlay,
-                onPressed: () => unawaited(commands.playPause()),
-                icon: Icon(
-                  playback.playing
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
-                ),
+            ClipOval(
+              child: SizedBox.square(
+                dimension: artSize,
+                child: art == null
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: const Alignment(-0.35, -0.35),
+                            radius: 0.95,
+                            colors: [
+                              scheme.tertiary.withValues(alpha: 0.85),
+                              scheme.primaryContainer,
+                            ],
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.music_note_rounded,
+                          size: artSize * 0.62,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      )
+                    : MediaArt(
+                        url: art,
+                        fallback: ColoredBox(color: scheme.secondaryContainer),
+                      ),
               ),
             ),
-            BarButton(
-              selected: open,
-              label: '${strings.mediaNowPlaying}: $title',
-              padding: const EdgeInsets.only(left: 4, right: 10),
-              onPressed: toggle,
-              child: SizedBox(
-                width: 132,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(title, style: Theme.of(context).textTheme.labelMedium),
-                    _LiveProgress(height: 6, amplitude: 1.4, stroke: 2),
-                  ],
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            const SizedBox(width: 8),
+            const SizedBox(
+              width: 68,
+              child: _LiveProgress(height: 14, amplitude: 1.8, stroke: 2.0),
+            ),
+            const SizedBox(width: 4),
+            Squash(
+              scaleX: 0.06,
+              scaleY: 0.08,
+              child: SizedBox.square(
+                dimension: buttonSize,
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: SizedBox.square(
+                    dimension: 32,
+                    child: OverflowBox(
+                      maxWidth: 48,
+                      maxHeight: 48,
+                      child: IconButtonM3E(
+                        variant: IconButtonM3EVariant.standard,
+                        size: IconButtonM3ESize.xs,
+                        shape: IconButtonM3EShapeVariant.round,
+                        isSelected: playback.playing,
+                        tooltip: playback.playing
+                            ? strings.mediaPause
+                            : strings.mediaPlay,
+                        onPressed: () => unawaited(commands.playPause()),
+                        icon: Icon(
+                          Icons.play_arrow_rounded,
+                          color: open
+                              ? scheme.onSecondaryContainer
+                              : scheme.onSurface,
+                        ),
+                        selectedIcon: Icon(
+                          Icons.pause_rounded,
+                          color: open
+                              ? scheme.onSecondaryContainer
+                              : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -126,7 +187,7 @@ class _LiveProgressState extends ConsumerState<_LiveProgress> {
       height: widget.height,
       amplitude: widget.amplitude,
       stroke: widget.stroke,
-      wavelength: 14,
+      wavelength: 13,
     );
   }
 }
@@ -148,11 +209,10 @@ class _MediaPanel extends ConsumerWidget {
     final strings = services.strings(context);
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    if (playback == null || !playback.available) return const SizedBox();
-    final art = playback.artUrl.startsWith('file://')
-        ? Uri.parse(playback.artUrl).toFilePath()
-        : null;
+    if (playback == null || !playback.available) return const SizedBox.shrink();
+    final art = playback.artUrl.isEmpty ? null : playback.artUrl;
     final now = DateTime.now();
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -160,20 +220,39 @@ class _MediaPanel extends ConsumerWidget {
         children: [
           Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+              SpringValue(
+                value: playback.playing ? 20 : 12,
+                spring: LiquidSprings.stretch,
+                builder: (context, r, child) => ClipRRect(
+                  borderRadius: BorderRadius.circular(r.clamp(8.0, 28.0)),
+                  child: child,
+                ),
                 child: SizedBox.square(
-                  dimension: 64,
+                  dimension: 68,
                   child: art == null
-                      ? ColoredBox(
-                          color: scheme.secondaryContainer,
+                      ? DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              center: const Alignment(-0.35, -0.35),
+                              radius: 1.0,
+                              colors: [
+                                scheme.tertiary.withValues(alpha: 0.88),
+                                scheme.primaryContainer,
+                              ],
+                            ),
+                          ),
                           child: Icon(
                             Icons.music_note_rounded,
-                            color: scheme.onSecondaryContainer,
+                            color: scheme.onPrimaryContainer,
                             size: 28,
                           ),
                         )
-                      : _ArtImage(path: art),
+                      : MediaArt(
+                          url: art,
+                          fallback: ColoredBox(
+                            color: scheme.secondaryContainer,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(width: 16),
@@ -203,17 +282,18 @@ class _MediaPanel extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const _LiveProgress(height: 12, amplitude: 2.5, stroke: 4),
+          const SizedBox(height: 16),
+          const _LiveProgress(height: 14, amplitude: 2.8, stroke: 3.2),
           if (playback.length > Duration.zero)
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: 6),
               child: Row(
                 children: [
                   Text(
                     _clock(playback.positionAt(now)),
                     style: text.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                   const Spacer(),
@@ -221,6 +301,7 @@ class _MediaPanel extends ConsumerWidget {
                     _clock(playback.length),
                     style: text.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -230,62 +311,59 @@ class _MediaPanel extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconButton(
-                tooltip: strings.mediaPrevious,
-                onPressed: playback.canGoPrevious
-                    ? () => unawaited(commands.previous())
-                    : null,
-                icon: const Icon(Icons.skip_previous_rounded),
+              Squash(
+                enabled: playback.canGoPrevious,
+                scaleX: 0.06,
+                scaleY: 0.08,
+                child: IconButtonM3E(
+                  tooltip: strings.mediaPrevious,
+                  variant: IconButtonM3EVariant.standard,
+                  size: IconButtonM3ESize.sm,
+                  onPressed: playback.canGoPrevious
+                      ? () => unawaited(commands.previous())
+                      : null,
+                  icon: const Icon(Icons.skip_previous_rounded),
+                ),
               ),
               const SizedBox(width: 12),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(72, 40),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      playback.playing ? 12 : 20,
-                    ),
-                  ),
-                ),
-                onPressed: () => unawaited(commands.playPause()),
-                child: Icon(
-                  playback.playing
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
-                  semanticLabel: playback.playing
+              Squash(
+                scaleX: 0.06,
+                scaleY: 0.08,
+                child: IconButtonM3E(
+                  variant: IconButtonM3EVariant.filled,
+                  size: IconButtonM3ESize.md,
+                  width: IconButtonM3EWidth.wide,
+                  shape: playback.playing
+                      ? IconButtonM3EShapeVariant.square
+                      : IconButtonM3EShapeVariant.round,
+                  isSelected: playback.playing,
+                  tooltip: playback.playing
                       ? strings.mediaPause
                       : strings.mediaPlay,
+                  onPressed: () => unawaited(commands.playPause()),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  selectedIcon: const Icon(Icons.pause_rounded),
                 ),
               ),
               const SizedBox(width: 12),
-              IconButton(
-                tooltip: strings.mediaNext,
-                onPressed: playback.canGoNext
-                    ? () => unawaited(commands.next())
-                    : null,
-                icon: const Icon(Icons.skip_next_rounded),
+              Squash(
+                enabled: playback.canGoNext,
+                scaleX: 0.06,
+                scaleY: 0.08,
+                child: IconButtonM3E(
+                  tooltip: strings.mediaNext,
+                  variant: IconButtonM3EVariant.standard,
+                  size: IconButtonM3ESize.sm,
+                  onPressed: playback.canGoNext
+                      ? () => unawaited(commands.next())
+                      : null,
+                  icon: const Icon(Icons.skip_next_rounded),
+                ),
               ),
             ],
           ),
         ],
       ),
     );
-  }
-}
-
-class _ArtImage extends ConsumerWidget {
-  const _ArtImage({required this.path});
-  final String path;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final services = ShellServicesScope.of(context);
-    final bytes = ref.watch(services.imageBytes(path)).value;
-    if (bytes == null) {
-      return ColoredBox(
-        color: Theme.of(context).colorScheme.secondaryContainer,
-      );
-    }
-    return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
   }
 }

@@ -401,7 +401,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @container frames (min-width:520px){ .fwrap{--fcols:3} }
 @container frames (min-width:820px){ .fwrap{--fcols:4} }
 @container frames (min-width:1250px){ .fwrap{--fcols:5} }
-.scr[data-short] .fcard{aspect-ratio:4/3}
+.scr[data-short] .fcard{aspect-ratio:var(--far,4/3)}
 
 /* ---------------------------------------------------------------- Apps (home grid, launcher) */
 .apps{z-index:3;container:apps / inline-size}
@@ -924,3 +924,701 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* the shade becomes a quick menu that slides in from the right, full height, like a console's */
 .scr[data-hand] .shade{top:0;bottom:0;right:0;width:360px;max-height:none;height:100%;border-radius:28px 0 0 28px;padding:calc(var(--sth) + 8px) 14px 14px;transform:translateX(104%)}
 .scr[data-hand][data-shade] .shade{transform:none}
+
+/* ================================================================ desktop: the Hub joins the shell
+   A sheet that grows out of the clock pill, a pinned column on the right, or an ordinary window.
+   It never takes a column from your windows unless you pin it. */
+.scr[data-size="expanded"] .hub{left:auto;right:8px;top:calc(var(--barh) + 6px);bottom:8px;width:404px;z-index:45;transform:scale(.06);transform-origin:top right;visibility:hidden;
+  transition:transform var(--sp-d) var(--sp-e),top var(--sp-d) var(--sp-e),right var(--sp-d) var(--sp-e),bottom var(--sp-d) var(--sp-e),width var(--sp-d) var(--sp-e),visibility 0s var(--sp-d)}
+.scr[data-size="expanded"] .hubin{border-radius:28px;transition:border-radius var(--sp-d) var(--sp-e)}
+.scr[data-size="expanded"] .hubin.lg{--glass:88%;--gblur:30px}
+.scr[data-size="expanded"][data-hubsheet] .hub{transform:none;visibility:visible;transition-delay:0s}
+.scr[data-size="expanded"][data-hubdock] .hub{top:var(--barh);right:0;bottom:0;width:var(--hubw);z-index:5;transform:none;visibility:visible;transition-delay:0s}
+.scr[data-size="expanded"][data-hubdock] .hubin{border-radius:0}
+.scr[data-size="expanded"] .hub:not(.inwin) .fab{display:none}
+.scr[data-size="expanded"] .hub:not(.inwin) .hscroll{padding-bottom:12px}
+.scr[data-size="expanded"] .hub:not(.inwin) .hhead .ttl b{font-size:26px}
+.scr[data-size="expanded"] .hubedge,.scr[data-size="expanded"] .hubtab{display:none}
+.scr[data-size="expanded"] .frames{left:0;width:calc(100% - var(--hubw))}
+.scr[data-size="expanded"][data-lfull] .apps{left:8px;width:calc(100% - var(--hubw) - 16px)}
+/* inside its own window the Hub is an opaque Material surface, and the width opens three panes */
+.scr .hub.inwin{position:absolute!important;inset:0!important;width:auto!important;transform:none!important;visibility:visible!important;z-index:auto!important;transition:none!important}
+.hub.inwin .hubin{border-radius:0!important;background:var(--surface)}
+.hub.inwin .hcal{display:none}
+
+/* the calendar card at the foot of the sheet: tap it and it pours open */
+.hcal{flex:none;margin:0 10px 10px;border-radius:22px;background:color-mix(in srgb,var(--sc-high) 92%,transparent);overflow:hidden}
+.hcal:empty{display:none}
+.hcalh{display:flex;align-items:center;gap:10px;width:100%;padding:12px 12px 12px 16px;text-align:left;border-radius:inherit;transition:background var(--fx-d)}
+.hcalh:hover{background:color-mix(in srgb,var(--on-surface) 6%,transparent)}
+.hcalh .day{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.hcalh .day b{font-size:14.5px;font-weight:700;font-stretch:108%}
+.hcalh .day .sub{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcalh .chev{color:var(--on-surface-variant);transition:rotate var(--spb-d) var(--spb-e)}
+.hcal.on .hcalh .chev{rotate:180deg}
+.hcalb{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--sp-d) var(--sp-e)}
+.hcal.on .hcalb{grid-template-rows:1fr}
+.hcalb > div{overflow:hidden;min-height:0}
+.hcalin{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px}
+.agi.tent{background:transparent;box-shadow:inset 0 0 0 1px var(--outline-variant)}
+.agi.tent i{background:repeating-linear-gradient(var(--tertiary) 0 4px,transparent 4px 7px)}
+
+/* the clock and the Hub share one pill: date, time, then the newest senders and a count */
+.cpill .hz{display:inline-flex;align-items:center;gap:6px;padding-left:10px;height:18px;box-shadow:inset 1px 0 0 color-mix(in srgb,var(--on-surface) 20%,transparent)}
+.cpill .avs{display:inline-flex;align-items:center}
+.cpill .avs .av{font-size:9.5px;font-weight:800;font-stretch:100%;margin-left:-5px}
+.cpill .avs .av:first-child{margin-left:0}
+.cpill .avs .av .ms{font-size:12px}
+.cpill .avs > .ms{font-size:17px;color:var(--on-surface-variant)}
+.cpill .hn{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--primary);color:var(--on-primary);font-size:11px;font-weight:750;display:inline-flex;align-items:center;justify-content:center}
+.cpill.ping .hz{animation:ping var(--spb-d) var(--spb-e)}
+@keyframes ping{from{transform:scale(1.4,.62)}}
+.apill .unr{position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 2px var(--sc)}
+
+/* toasts: born as a bead under the bar, act in place, then drop into the clock pill */
+#toasts{position:absolute;right:8px;top:calc(var(--barh) + 8px);width:380px;z-index:46;display:flex;flex-direction:column;pointer-events:none}
+.scr:not([data-size="expanded"]) #toasts,.scr[data-lock] #toasts{display:none}
+.tslot{display:grid;grid-template-rows:1fr;padding-bottom:8px;transition:grid-template-rows var(--sp-d) var(--sp-e),padding var(--sp-d) var(--sp-e)}
+.tslot > div{min-height:0}
+.tslot.closing{grid-template-rows:0fr;padding-bottom:0}
+.toast{position:relative;pointer-events:auto;border-radius:24px;padding:12px 12px 10px;transform-origin:top right;--glass:90%;--gblur:30px;transition:transform var(--sp-d) var(--sp-e),border-radius var(--sp-d) var(--sp-e)}
+.toast.folding{transform:translate(var(--fx),var(--fy)) scale(.04);border-radius:999px;pointer-events:none}
+.toast .tt{display:flex;gap:12px;cursor:pointer;padding-right:28px}
+.toast .tm{flex:1;min-width:0}
+.toast .htop time{color:var(--primary);font-weight:700}
+.toast .tx{position:absolute;right:6px;top:6px;--tap:30px;z-index:6}
+.toast .tacts{display:flex;gap:6px;align-items:center;margin-top:10px;padding-left:52px}
+.toast .tacts .btn{height:32px;padding:0 14px;font-size:12.5px}
+.toast .tacts .sp{flex:1}
+.toast .tacts .ib{--tap:34px}
+.toast .treply{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--sp-d) var(--sp-e);padding-left:52px}
+.toast.replying .treply{grid-template-rows:1fr}
+.toast .treply > div{overflow:hidden}
+/* in the bar the senders are solid discs: bright here means someone is waiting */
+.cpill .avs .av{background:var(--primary)!important;color:var(--on-primary)!important}
+.cpill .avs .av:nth-child(2){background:var(--tertiary)!important;color:var(--on-tertiary)!important}
+.cpill .avs .av:nth-child(3){background:var(--secondary)!important;color:var(--on-secondary)!important}
+
+/* ================================================================ top bar, a touch more like a menu bar
+   Same layout and springs. The bar is a flat, full-bleed strip with a hairline; the items on the right
+   sit bare on the glass like menu extras and only light up under the pointer or while open. */
+.topbar.lg{--glass:38%;--gblur:28px;--tintp:6%;--li:.28;padding:0 8px;gap:4px;
+  box-shadow:inset 0 -1px 0 color-mix(in srgb,#fff 9%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 6%,transparent)}
+.topbar .bp{font-size:13px;font-weight:500;letter-spacing:.1px;background:transparent}
+.topbar .bp:hover{background:color-mix(in srgb,var(--on-surface) 12%,transparent)}
+.topbar .bp[aria-expanded="true"]{background:color-mix(in srgb,var(--on-surface) 18%,transparent);color:var(--on-surface)}
+.topbar .bp .ms{font-size:17px;font-variation-settings:"FILL" 1,"wght" 500}
+.topbar .apill:not(.focus){background:transparent}
+.topbar .apill.focus{background:color-mix(in srgb,var(--on-surface) 14%,transparent)!important}
+.topbar .apill.focus .t{font-weight:650}
+.mpill .pp{background:transparent;color:var(--on-surface);width:24px;height:24px}
+.mpill .pp:hover{background:color-mix(in srgb,var(--on-surface) 14%,transparent)}
+.mpill .mt{font-size:13px}
+.spill{gap:9px!important}
+.spill b{font-weight:500;font-size:13px}
+.cpill{gap:6px!important}
+.cpill .d{color:inherit}
+.cpill .hz{margin-left:4px}
+
+/* ================================================================ desktop Start: translucent, tinted glass
+   You see the desktop through it, coloured by the wallpaper's scheme. A heavy blur and a darkened,
+   saturated backdrop keep a readability floor; inner surfaces are tints of the glass, never opaque cards. */
+.scr[data-size="expanded"] .apps{width:min(640px,calc(100% - 16px));height:min(620px,calc(100% - var(--barh) - 14px))}
+.scr[data-size="expanded"] .appsin.lg{--glass:40%;--gblur:46px;--tintp:20%;--li:.6;
+  -webkit-backdrop-filter:var(--lens,brightness(1)) blur(var(--gblur)) saturate(2) brightness(.78);backdrop-filter:var(--lens,brightness(1)) blur(var(--gblur)) saturate(2) brightness(.78);
+  box-shadow:inset 0 1px 1px color-mix(in srgb,#fff 30%,transparent),inset 0 0 40px color-mix(in srgb,var(--primary) 14%,transparent),0 30px 70px -20px rgba(0,0,0,.65)}
+.scr[data-size="expanded"][data-lfull] .appsin.lg{--glass:48%}
+.scr[data-size="expanded"] .asearch{height:48px;border-radius:24px;margin:14px 16px 4px;background:color-mix(in srgb,var(--on-surface) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 9%,transparent)}
+.scr[data-size="expanded"] .asearch:focus-within{background:color-mix(in srgb,var(--on-surface) 13%,transparent);box-shadow:inset 0 0 0 2px var(--primary)}
+.scr[data-size="expanded"] .asearch input{font-size:15px}
+.scr[data-size="expanded"] .ascroll{padding:2px 16px 12px}
+.scr[data-size="expanded"] .asec{color:var(--on-surface);text-shadow:none}
+.scr[data-size="expanded"] .atile{color:var(--on-surface);text-shadow:none}
+.scr[data-size="expanded"] .gw:not(.ev):not(.play){background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.ssec{display:flex;align-items:center;justify-content:space-between;margin:14px 6px 6px;min-height:32px}
+.ssec b{font-size:13.5px;font-weight:650;letter-spacing:.1px}
+.ssec .btn{height:30px;padding:0 8px 0 12px;font-size:12.5px;background:color-mix(in srgb,var(--on-surface) 8%,transparent);color:var(--on-surface)}
+.ssec .btn .ms{font-size:18px}
+.sgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.sgrid .atile{padding:12px 0 10px;font-size:12.5px;position:relative}
+.sgrid .aic{width:50px;height:50px;font-size:24px}
+.atile:hover,.arow:hover,.rrow:hover,.snext:hover{background:color-mix(in srgb,var(--on-surface) 10%,transparent)}
+.runs{position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--on-surface);opacity:.7}
+.srec{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.rrow{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:16px;text-align:left;min-width:0;transition:background var(--fx-d)}
+.rrow .ri{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.rrow .ri .ms{font-size:20px;font-variation-settings:"FILL" 1}
+.rrow .t{min-width:0;display:flex;flex-direction:column}
+.rrow .t b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow .t .sub{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alist{display:flex;flex-direction:column;gap:1px;padding-bottom:6px}
+.alet{font-size:12px;font-weight:700;color:var(--primary);padding:10px 12px 4px}
+.arow{display:flex;align-items:center;gap:14px;padding:6px 12px;border-radius:14px;text-align:left;font-size:14px;font-weight:500;position:relative;transition:background var(--fx-d)}
+.arow .aic{width:36px;height:36px;font-size:18px}
+.arow .runs{position:static;margin:0 0 0 auto}
+.sfoot{display:none;flex:none;align-items:center;gap:2px;padding:8px 10px 8px 8px;background:color-mix(in srgb,#000 16%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 7%,transparent)}
+.scr[data-size="expanded"] .sfoot{display:flex}
+.sfoot .sp{flex:1}
+.sfoot .ib{--tap:40px;color:var(--on-surface)}
+.snext{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border-radius:16px;text-align:left;min-width:0;transition:background var(--fx-d)}
+.snext > .ms{color:var(--tertiary);font-variation-settings:"FILL" 1}
+.snext .t{display:flex;flex-direction:column;min-width:0}
+.snext .t b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snext .t .sub{font-size:12px}
+/* headless renders can't run the SVG lens; this lets them show the blur and tint alone */
+.scr[data-nolens] .lg,.scr[data-nolens] .glass{--lens:brightness(1)!important}
+/* a clip-path makes its box a backdrop root, so the glass inside would see nothing behind it:
+   on a desktop Start is born from the Apps button by scale alone, with no clip */
+.scr[data-size="expanded"] .apps,.scr[data-size="expanded"][data-launcher] .apps{clip-path:none!important;border-radius:28px}
+/* full-screen Start: the same glass over the whole desktop, content centred on a calm measure */
+.scr[data-size="expanded"][data-lfull] .asearch{width:min(620px,calc(100% - 32px));margin:28px auto 8px;height:52px;border-radius:26px}
+.scr[data-size="expanded"][data-lfull] .ascroll > *{max-width:1040px;margin-left:auto;margin-right:auto}
+.scr[data-size="expanded"][data-lfull] .ascroll{padding:4px 32px 20px}
+.scr[data-size="expanded"][data-lfull] .sgrid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.scr[data-size="expanded"][data-lfull] .sgrid .aic{width:68px;height:68px;font-size:32px}
+.scr[data-size="expanded"][data-lfull] .sgrid .atile{padding:16px 0 12px;font-size:13.5px}
+.scr[data-size="expanded"][data-lfull] .srec{grid-template-columns:repeat(4,minmax(0,1fr))}
+.scr[data-size="expanded"][data-lfull] .ssec{margin-top:22px}
+.scr[data-size="expanded"][data-lfull] .sfoot{padding:10px max(20px,calc((100% - 1040px) / 2)) 10px max(16px,calc((100% - 1040px) / 2 - 4px))}
+.sgames{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sgames .cover{aspect-ratio:16/9}
+.scr[data-size="expanded"]:not([data-lfull]) .apps{height:min(572px,calc(100% - var(--barh) - 14px))}
+.scr[data-size="expanded"] .apps .aic{filter:drop-shadow(0 3px 8px rgba(0,0,0,.28))}
+.scr[data-size="expanded"] .sres{padding-top:8px}
+.scr[data-size="expanded"] .srow{border-radius:16px}
+.scr[data-size="expanded"] .srow:hover,.scr[data-size="expanded"] .srow.first{background:color-mix(in srgb,var(--on-surface) 11%,transparent)}
+.scr[data-size="expanded"][data-lfull] .sgrid{grid-template-columns:repeat(10,minmax(0,1fr))}
+/* clearer glass: no grey paint and no inner glow (that read as cloud). A thin clear tint of the scheme,
+   a light blur, and the backdrop darkened rather than fogged keep the text readable. */
+.scr[data-size="expanded"] .appsin.lg{--gblur:16px;
+  background:color-mix(in srgb,var(--primary) 9%,color-mix(in srgb,#fff var(--gwhite),transparent));
+  -webkit-backdrop-filter:var(--lens,brightness(1)) blur(var(--gblur)) saturate(1.4) contrast(var(--gcon)) brightness(var(--gdim));backdrop-filter:var(--lens,brightness(1)) blur(var(--gblur)) saturate(1.4) contrast(var(--gcon)) brightness(var(--gdim));
+  box-shadow:inset 0 1px 1px color-mix(in srgb,#fff 28%,transparent),0 24px 60px -20px rgba(0,0,0,.6)}
+.scr[data-size="expanded"] .sfoot{background:color-mix(in srgb,#000 10%,transparent)}
+.scr[data-size="expanded"] .apps .atile,.scr[data-size="expanded"] .apps .rrow .t,.scr[data-size="expanded"] .apps .ssec b,.scr[data-size="expanded"] .apps .snext .t{text-shadow:0 1px 3px rgba(0,0,0,.45)}
+:root[data-theme="light"] .scr[data-size="expanded"] .apps .atile,:root[data-theme="light"] .scr[data-size="expanded"] .apps .rrow .t,:root[data-theme="light"] .scr[data-size="expanded"] .apps .ssec b,:root[data-theme="light"] .scr[data-size="expanded"] .apps .snext .t{text-shadow:0 1px 3px rgba(255,255,255,.5)}
+
+/* ================================================================ phone and the other forms */
+/* Frames: a wide hero for the newest, squares for the rest; the grid never leaves a hole */
+.frame.wide{grid-column:span 2}
+.frame.wide .fbig{font-size:clamp(34px,11cqi,64px)}
+.fcard{transition:transform var(--spb-d) var(--spb-e),aspect-ratio var(--sp-d) var(--sp-e)}
+/* the phone's status bar already has the time: the Apps page leads with what is next and what is playing */
+@container apps (max-width:539px){ .glance .gw.clockw{display:none} .glance .gw.play{display:flex} .glance{grid-template-columns:1fr 1fr} }
+/* the shade is clear tinted glass too: a thin tint of the scheme, a light blur, a darkened backdrop */
+.shade.glass{background:color-mix(in srgb,var(--primary) 9%,color-mix(in srgb,#fff var(--gwhite),transparent));--gblur:18px;
+  -webkit-backdrop-filter:var(--lens,brightness(1)) blur(var(--gblur)) saturate(1.4) contrast(var(--gcon)) brightness(var(--gdim));backdrop-filter:var(--lens,brightness(1)) blur(var(--gblur)) saturate(1.4) contrast(var(--gcon)) brightness(var(--gdim))}
+.shade .qt:not(.on){background:color-mix(in srgb,var(--on-surface) 10%,transparent)}
+.shade .xsl,.shade .qmedia,.shade .qhub button{background:color-mix(in srgb,var(--on-surface) 10%,transparent)}
+
+/* ================================================================ quick settings, rebuilt */
+.qhead{align-items:center;padding:2px 2px 12px}
+.qhead .clk span{display:block;margin-top:4px}
+.qhead .clk.sm b{font-size:22px;font-weight:600;font-stretch:100%;letter-spacing:0}
+.qhead .ib{--tap:40px;color:var(--on-surface)}
+.qpages{position:relative;overflow:hidden}
+.qmain{transition:transform var(--sp-d) var(--sp-e),visibility 0s}
+.qdet{position:absolute;inset:0;transform:translateX(104%);visibility:hidden;transition:transform var(--sp-d) var(--sp-e),visibility 0s var(--sp-d);display:flex;flex-direction:column;gap:6px;overflow:auto;scrollbar-width:none}
+.qpages.det .qmain{transform:translateX(-30%);visibility:hidden;transition:transform var(--sp-d) var(--sp-e),visibility 0s var(--sp-d)}
+.qpages.det .qdet{transform:none;visibility:visible;transition-delay:0s}
+/* the top block: two connection tiles on the left, two tall bars on the right, one height */
+.qtop{display:grid;grid-template-columns:1fr 64px 64px;grid-template-rows:72px 72px;gap:8px}
+.qbig{position:relative;display:flex;border-radius:24px;overflow:hidden;background:color-mix(in srgb,var(--on-surface) 10%,transparent);transition:border-radius var(--spb-d) var(--spb-e)}
+.qbig .qt{flex:1;height:auto;border-radius:0;background:transparent!important;padding:0 6px 0 12px;min-width:0}
+.qbig .qt::before{background:var(--primary)}
+.qbig.on .qt::before{transform:scale(1)}
+.qbig.on{border-radius:20px}
+.qbig .qt .qi{width:44px;height:44px;background:color-mix(in srgb,var(--on-surface) 12%,transparent)}
+.qbig.on .qt .qi{background:color-mix(in srgb,var(--on-primary) 18%,transparent);color:var(--on-primary);border-radius:15px}
+.qbig.on .qt .t b,.qbig.on .qt .t span{color:var(--on-primary)}
+.qbig .qmore{position:relative;width:40px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--on-surface-variant);transition:background var(--fx-d)}
+.qbig.on .qmore{color:var(--on-primary);background:color-mix(in srgb,var(--primary) 100%,#000 8%)}
+.qbig .qmore:hover{background:color-mix(in srgb,var(--on-surface) 10%,transparent)}
+.qbig.on .qmore:hover{background:color-mix(in srgb,var(--primary) 100%,#000 16%)}
+/* liquid bars: the value pours up from the bottom */
+.xsl.v{grid-row:1 / span 2;height:auto;width:auto;margin:0;border-radius:24px;background:color-mix(in srgb,var(--on-surface) 10%,transparent)}
+.xsl.v .fl{left:0;right:0;top:auto;bottom:0;width:auto;height:calc(var(--v) * 100%);min-height:48px;min-width:0;border-radius:20px;transition:height var(--spf-d) var(--spf-e),border-radius var(--spb-d) var(--spb-e)}
+.xsl.v .fl::after{left:50%;right:auto;top:8px;width:22px;height:4px;margin:0 0 0 -11px}
+.xsl.v > .ms{left:50%;top:auto;bottom:14px;translate:-50% 0}
+.xsl.v .pct{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--on-surface-variant);opacity:0;transition:opacity var(--fx-d)}
+.xsl.v.drag .pct,.xsl.v:hover .pct{opacity:1}
+.xsl.v.drag .fl{border-radius:16px}
+/* six compact toggles: icon in a shape that fills like water, a short name underneath */
+.qsmall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.qc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border-radius:20px;background:color-mix(in srgb,var(--on-surface) 7%,transparent);font-size:12px;font-weight:600;transition:transform var(--spb-d) var(--spb-e),background var(--fx-d)}
+.qc:hover{background:color-mix(in srgb,var(--on-surface) 12%,transparent)}
+.qc:active{transform:scale(.94,.9)}
+.qc .qi{position:relative;overflow:hidden;width:48px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--on-surface) 12%,transparent);transition:border-radius var(--spb-d) var(--spb-e),color var(--fx-d)}
+.qc .qi::before{content:"";position:absolute;inset:auto 0 0 0;height:0;background:var(--primary);border-radius:40% 40% 0 0;transition:height var(--sp-d) var(--sp-e),border-radius var(--sp-d) var(--sp-e)}
+.qc.on .qi::before{height:100%;border-radius:0}
+.qc .qi .ms{position:relative}
+.qc.on .qi{color:var(--on-primary);border-radius:14px}
+.qc.on .qi .ms{font-variation-settings:"FILL" 1}
+.qc .l{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--on-surface-variant)}
+.qc.on .l{color:var(--on-surface)}
+/* media */
+.shade .qmedia{margin-top:8px;padding:10px;border-radius:24px}
+.qmedia .mc{display:flex;align-items:center;gap:2px}
+.qmedia .mc .ib{--tap:36px;color:var(--on-surface)}
+/* detail lists */
+.qdhead{display:flex;align-items:center;gap:6px;padding:0 4px 4px 0}
+.qdhead b{flex:1;font-size:17px;font-weight:700;font-stretch:108%}
+.qlist{display:flex;flex-direction:column;gap:2px}
+.qrow{display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:18px;text-align:left;transition:background var(--fx-d)}
+.qrow:hover{background:color-mix(in srgb,var(--on-surface) 9%,transparent)}
+.qrow.on{background:color-mix(in srgb,var(--primary) 22%,transparent)}
+.qrow .t{flex:1;min-width:0}
+.qrow .t b{display:block;font-size:14px;font-weight:600}
+.qrow > .ms:last-child{color:var(--primary)}
+.qrow .dim{color:var(--on-surface-variant)!important;font-size:17px}
+.qempty{padding:18px 12px}
+.qset{align-self:flex-start;margin-top:4px}
+
+/* ================================================================ clearer glass everywhere
+   Every shell surface uses the same recipe: a thin clear tint of the scheme, a light blur, and the
+   backdrop darkened (or brightened in light mode) instead of fogged with grey paint. */
+.glass,.lg{background:color-mix(in srgb,var(--tint) var(--ctint,9%),color-mix(in srgb,#fff var(--gwhite,0%),transparent));--gblur:18px;
+  -webkit-backdrop-filter:var(--lens,brightness(1)) blur(var(--gblur)) saturate(1.4) contrast(var(--gcon,.6)) brightness(var(--gdim,.55));backdrop-filter:var(--lens,brightness(1)) blur(var(--gblur)) saturate(1.4) contrast(var(--gcon,.6)) brightness(var(--gdim,.55));
+  box-shadow:inset 0 1px 1px color-mix(in srgb,#fff 26%,transparent),inset 0 -1px 2px color-mix(in srgb,#000 18%,transparent),0 12px 34px -14px rgba(0,0,0,.55)}
+/* the readability floor: bright and dark parts of the wallpaper are pulled into a narrow band before
+   text sits on them. Dark: the band is dark. Light: the band is lifted and lightly frosted, because
+   dark text cannot be read over a glowing picture without it. */
+:root{--gcon:.6;--gdim:.55;--gwhite:0%}
+:root[data-theme="light"]{--gcon:.45;--gdim:1.45;--gwhite:40%}
+:root:not([data-theme="light"]) .topbar.lg{--gdim:.62}
+/* the Hub on glass: rows tint instead of turning into grey cards, and an opened item hides the list
+   under it rather than painting an opaque sheet over it */
+.hi:hover .hcard{background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.scr[data-size="compact"] .hubin.lg{box-shadow:none}
+@container hub (max-width:899px){
+  .hub:not(.inwin) .hdetail{background:transparent}
+  .hub.det:not(.inwin) .hlist{visibility:hidden;transition:visibility 0s var(--sp-d)}
+}
+.hub:not(.inwin) .dcard{background:color-mix(in srgb,var(--on-surface) 9%,transparent)}
+.hub:not(.inwin) .composer{background:color-mix(in srgb,var(--on-surface) 11%,transparent)}
+.hub:not(.inwin) .hquick{background:color-mix(in srgb,var(--sc-highest) 92%,transparent)}
+.hcal{background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.toast .composer,.calpop .agi{background:color-mix(in srgb,var(--on-surface) 10%,transparent)}
+.hub:not(.inwin) .agi:not(.tent){background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.hub:not(.inwin) .hpre,.toast .hpre,.hub:not(.inwin) .sub{color:color-mix(in srgb,var(--on-surface) 78%,transparent)}
+.qtop .qbig:nth-child(1){grid-area:1 / 1}
+.qtop .qbig:nth-child(2){grid-area:2 / 1}
+.qtop .xsl.v[data-sl="bright"]{grid-area:1 / 2 / 3 / 3}
+.qtop .xsl.v[data-sl="vol"]{grid-area:1 / 3 / 3 / 4}
+/* on a desktop, quick settings is a panel beside your work: it never dims the screen */
+.scr[data-size="expanded"] .scrim{display:none}
+.qtop .xsl.v,.qtop .qbig .qt{height:auto!important}
+
+/* ================================================================ desktop, the Mac way
+   The bar names the focused app in bold and carries its menus; app switching lives in a dock. */
+.topbar .mbar{display:flex;align-items:center;gap:0;min-width:0;overflow:hidden}
+.topbar .mt{height:calc(var(--barh) - 10px);padding:0 10px;border-radius:7px;font-size:13px;font-weight:500;white-space:nowrap;transition:background var(--fx-d)}
+.topbar .mt.app{font-weight:750;font-stretch:104%}
+.topbar .mt:hover,.topbar .mt.on{background:color-mix(in srgb,var(--on-surface) 14%,transparent)}
+/* window pills sit in the middle of the bar, between the menus and the status items */
+.topbar .apills{justify-content:center}
+.topbar .mbar{flex:none}
+.topbar .wsd{padding:0 8px;background:transparent}
+.topbar .bp.appsbtn{background:transparent}
+.topbar .bp.appsbtn:hover{background:color-mix(in srgb,var(--on-surface) 12%,transparent)}
+.topbar .bp.appsbtn[aria-expanded="true"]{background:color-mix(in srgb,var(--on-surface) 18%,transparent)}
+.menu .mi.dis{color:color-mix(in srgb,var(--on-surface) 38%,transparent);pointer-events:none}
+.menu .mi.dis .ms{opacity:.45}
+.menu .mi kbd{margin-left:auto;padding-left:18px;font:500 12px var(--sans);color:var(--on-surface-variant);background:none}
+#menu[data-bar]{min-width:240px;border-radius:14px;padding:6px}
+#menu[data-bar] .mi{height:32px;border-radius:8px;font-size:13.5px}
+
+/* panels that used to run to the floor now stop above the dock */
+.scr[data-size="expanded"] .hub{bottom:calc(var(--navh) + 4px)}
+.scr[data-size="expanded"][data-hubdock] .hub{bottom:var(--navh)}
+
+/* things on the desktop */
+#desk{position:absolute;left:0;right:0;top:var(--barh);bottom:var(--navh);z-index:2;pointer-events:none;display:none}
+.scr[data-size="expanded"] #desk{display:block}
+.dwid{position:absolute;left:18px;top:16px;width:300px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.wd{pointer-events:auto;position:relative;border-radius:24px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;cursor:default;color:var(--on-surface);transition:transform var(--spb-d) var(--spb-e)}
+.wd[data-act]{cursor:pointer}
+.wd[data-act]:active{transform:scale(.97)}
+.wd .k{font-size:11.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--primary);display:flex;align-items:center;gap:6px}
+.wd .k .ms{font-size:15px}
+.wcal{grid-column:1 / -1;flex-direction:row;gap:16px;align-items:flex-start}
+.wcal .day{display:flex;flex-direction:column}
+.wcal .day b{font-size:46px;font-weight:300;font-stretch:65%;line-height:1;margin-top:2px}
+.wcal .evs{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;padding-top:2px}
+.wcal .ev{display:flex;gap:8px;font-size:12px;color:var(--on-surface-variant)}
+.wcal .ev i{width:3px;border-radius:2px;background:var(--tertiary);flex:none}
+.wcal .ev.tent i{background:repeating-linear-gradient(var(--tertiary) 0 3px,transparent 3px 6px)}
+.wcal .ev b{display:block;color:var(--on-surface);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wcal .ev span{min-width:0}
+.wwx .wtop{display:flex;justify-content:space-between;align-items:center}
+.wwx .wtop .ms{color:var(--primary);font-variation-settings:"FILL" 1}
+.wwx .deg{font-size:40px;font-weight:300;font-stretch:65%;line-height:1}
+.wwx span{font-size:12.5px}
+.wnote{background:color-mix(in srgb,var(--tertiary-container) 70%,transparent)!important;color:var(--on-tertiary-container)}
+.wnote .k{color:inherit}
+.wnote .nb{font-size:12px;line-height:1.5;overflow:hidden}
+.wnote .nb div::before{content:"·";margin-right:6px;opacity:.7}
+.dfiles{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-end;gap:8px;max-height:calc(100% - 28px)}
+.dfi{pointer-events:auto;width:92px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:12px;color:#fff;font-size:12px;font-weight:500;text-align:center;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.dfi .fic{width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--primary-container);color:var(--on-primary-container);box-shadow:0 6px 16px -6px rgba(0,0,0,.6)}
+.dfi .fic .ms{font-size:28px;font-variation-settings:"FILL" 1}
+.dfi[data-k="pdf"] .fic{background:var(--tertiary-container);color:var(--on-tertiary-container);border-radius:8px 18px 8px 8px}
+.dfi[data-k="img"] .fic{background:var(--secondary-container);color:var(--on-secondary-container);border-radius:8px}
+.dfi .fn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:0 4px;border-radius:5px}
+.dfi.sel .fic{box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 70%,transparent),0 6px 16px -6px rgba(0,0,0,.6)}
+.dfi.sel .fn{background:var(--primary);color:var(--on-primary);text-shadow:none}
+
+/* ================================================================ launchers, improved */
+.scr[data-size="expanded"]:not([data-lfull]) .apps{height:min(660px,calc(100% - var(--barh) - 14px))}
+.sugg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 4px}
+.sgc{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:18px;text-align:left;min-width:0;background:color-mix(in srgb,var(--on-surface) 8%,transparent);transition:background var(--fx-d),transform var(--spb-d) var(--spb-e)}
+.sgc:hover{background:color-mix(in srgb,var(--on-surface) 14%,transparent)}
+.sgc:active{transform:scale(.97)}
+.sgc .av,.sgc .si{width:32px;height:32px;flex:none}
+.sgc .si{border-radius:10px;display:flex;align-items:center;justify-content:center}
+.sgc .si .ms{font-size:18px;font-variation-settings:"FILL" 1}
+.sgc .si.art{background:var(--art);border-radius:50%}
+.sgc .t{min-width:0;display:flex;flex-direction:column}
+.sgc .t b{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgc .t span{font-size:11.5px;color:var(--on-surface-variant);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scr[data-lfull] .sugg{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:18px}
+.lcats{display:flex;justify-content:center;gap:8px;margin:20px 0 6px}
+.lcats .chip{height:36px;padding:0 16px 0 12px;background:color-mix(in srgb,var(--on-surface) 8%,transparent);border-color:transparent}
+.lcats .chip[aria-pressed="true"]{background:var(--secondary-container);color:var(--on-secondary-container)}
+.scr[data-size="expanded"][data-lfull] .sgrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));margin-top:8px}
+.scr[data-size="expanded"][data-lfull] .sgrid .atile{animation:born var(--spb-d) var(--spb-e) both}
+/* grouped search */
+.sres.grouped{gap:0}
+.sgh{font-size:12px;font-weight:700;color:var(--primary);padding:12px 12px 4px;letter-spacing:.2px}
+.sres.grouped .srow{padding:6px 10px}
+.sres.grouped .srow .aic,.sres.grouped .srow .av{width:36px;height:36px;font-size:18px}
+.srow .ent{font:600 11px var(--sans);padding:3px 7px;border-radius:6px;background:color-mix(in srgb,var(--on-surface) 12%,transparent);color:var(--on-surface-variant)}
+.scr[data-lfull] .sres.grouped{max-width:720px;margin:12px auto 0}
+/* the note widget gets the wider half */
+.dwid{grid-template-columns:.85fr 1.15fr;width:320px}
+/* the bar's menus, reduced and made Material: an app chip and a Window menu */
+.topbar .mt.app{display:flex;align-items:center;gap:7px;padding:0 6px 0 4px;border-radius:999px;background:color-mix(in srgb,var(--on-surface) 9%,transparent)}
+.topbar .mt.app .aic{width:22px;height:22px;font-size:13px;filter:none}
+.topbar .mt.app .aic.dsk{--ai-bg:transparent;--ai-fg:var(--on-surface);clip-path:none}
+.topbar .mt.app b{font-weight:650}
+.topbar .mt.app .chev{font-size:16px;color:var(--on-surface-variant);transition:rotate var(--spb-d) var(--spb-e)}
+.topbar .mt.app.on .chev{rotate:180deg}
+.topbar .mt{border-radius:999px;margin-left:2px}
+#menu[data-bar]{border-radius:20px;padding:8px;min-width:220px}
+#menu[data-bar] .mi{height:40px;border-radius:12px;font-size:14px}
+
+/* ================================================================ a traditional phone
+   Home in the middle, the Hub one page to its left, the app drawer rising from below, recents on the gesture bar. */
+.home{display:none}
+.scr[data-trad] .home{display:flex;flex-direction:column;padding:6px 16px 4px;z-index:3;transform:translateX(calc((1 - var(--hpage)) * 100% + var(--drag)))}
+.scr[data-trad] .hub{z-index:4;transform:translateX(calc((0 - var(--hpage)) * 100% + var(--drag)))}
+.scr[data-trad] .apps{z-index:9;transform:translateY(104%);visibility:hidden;transition:transform var(--sp-d) var(--sp-e),visibility 0s var(--sp-d)}
+.scr[data-trad][data-ph="drawer"] .apps{transform:none;visibility:visible;transition-delay:0s}
+.scr[data-trad] .apps .appsin{background:color-mix(in srgb,var(--primary) 8%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5) brightness(.5);backdrop-filter:blur(18px) saturate(1.5) brightness(.5)}
+.scr[data-trad] .glance{display:none}
+.scr[data-trad] .frames{z-index:10;transform:scale(1.1);visibility:hidden;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform var(--sp-d) var(--sp-e),visibility 0s var(--sp-d)}
+.scr[data-trad][data-ph="recents"] .frames{transform:none;visibility:visible;transition-delay:0s}
+.scr[data-trad][data-ph="recents"] .home{transform:scale(.92)}
+.scr[data-trad][data-ph="drawer"] .home{transform:scale(.96)}
+/* recents: a carousel of live cards */
+.scr[data-trad] .fwrap{display:flex;grid-template-columns:none;align-items:center;gap:16px;padding:0 17cqw;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+.scr[data-trad] .frame{flex:0 0 66cqw;scroll-snap-align:center}
+.scr[data-trad] .fcard{border-radius:28px}
+.scr[data-trad] .fbig{font-size:clamp(40px,16cqi,72px)}
+/* home */
+.hglance{display:flex;flex-direction:column;gap:4px;margin:18px 6px 14px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.5);cursor:pointer;text-align:left}
+.hglance b{font-size:24px;font-weight:450;font-stretch:105%}
+.hglance span{display:flex;align-items:center;gap:6px;font-size:14px;opacity:.92}
+.hglance span .ms{font-size:18px;font-variation-settings:"FILL" 1}
+.hwids{display:grid;grid-template-columns:1fr 1.25fr;gap:12px;margin-bottom:22px}
+.hwids > div{border-radius:26px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-height:132px;cursor:pointer;transition:transform var(--spb-d) var(--spb-e);position:relative;overflow:hidden}
+.hwids > div:active{transform:scale(.97)}
+.hwids .k{font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--primary)}
+.hw-ev b{font-size:18px;font-weight:650;line-height:1.2;margin-top:auto}
+.hw-ev .sub{font-size:13px}
+.hw-mu{background:var(--art);color:#fff}
+.hw-mu .k{color:#fff;opacity:.85}
+.hw-mu b{font-size:17px;font-weight:700;margin-top:auto;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.hw-mu .sub{color:#fff;opacity:.85;font-size:12.5px}
+.hw-mu canvas{width:100%;height:14px;margin:4px 0 2px}
+.hw-mu .mc{display:flex;align-items:center;justify-content:space-between}
+.hw-mu .mc .ib{--tap:32px;color:#fff}
+.hw-mu .pp{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.92);color:#222;display:flex;align-items:center;justify-content:center}
+.hw-mu .pp .ms{font-variation-settings:"FILL" 1}
+.hgrid,.hdock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 4px}
+.home .atile{position:relative}
+.home .atile .badge{position:absolute;top:0;right:calc(50% - 34px);height:18px;min-width:18px;font-size:10.5px}
+.hsp{flex:1}
+.hdots{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:12px}
+.hdots button{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.5);position:relative;display:flex;align-items:center;justify-content:center}
+.hdots button.on{background:#fff}
+.hdots button:has(.ms){width:auto;height:auto;background:none;color:rgba(255,255,255,.75)}
+.hdots .ms{font-size:14px}
+.hdots .nd{position:absolute;top:-1px;right:-3px;width:6px;height:6px;border-radius:50%;background:var(--error)}
+.hsearch{height:52px;border-radius:26px;display:flex;align-items:center;gap:12px;padding:0 18px;margin-bottom:16px;color:var(--on-surface);font-size:15px;text-align:left}
+.hsearch span{flex:1;color:var(--on-surface-variant)}
+.hdock{padding:10px 0 6px}
+.hdock .atile .n{display:none}
+.scr[data-short] .hwids,.scr[data-short] .hdots{display:none}
+.scr[data-short] .hglance{margin:6px 6px 8px}
+.scr[data-short] .hgrid{display:none}
+/* the gesture bar */
+.navbar[data-mode="gest"]{z-index:36}
+.gbar{width:180px;height:100%;display:flex;align-items:center;justify-content:center;touch-action:none;transition:transform var(--spb-d) var(--spb-e)}
+.gbar i{width:118px;height:5px;border-radius:3px;background:#fff;opacity:.85;box-shadow:0 0 6px rgba(0,0,0,.35);transition:width var(--spb-d) var(--spb-e),height var(--spb-d) var(--spb-e)}
+.gbar.held i{width:140px;height:6px}
+/* notifications in the phone shade */
+.qnh{display:flex;align-items:center;justify-content:space-between;margin:16px 4px 6px}
+.qnh b{font-size:14px;font-weight:700}
+.qnl{display:flex;flex-direction:column;gap:6px}
+.qn{border-radius:22px;padding:12px;background:color-mix(in srgb,var(--on-surface) 9%,transparent)}
+.qnb{display:flex;gap:12px;cursor:pointer}
+.qnb .t{flex:1;min-width:0}
+.qna{display:flex;align-items:center;gap:6px;margin-top:8px;padding-left:48px}
+.qna .btn{height:32px;padding:0 14px;font-size:12.5px}
+.qna .sp{flex:1}
+.qna .ib{--tap:32px}
+.scr[data-size="compact"] .shade{overflow:auto}
+
+/* ================================================================ the handheld as a console */
+.scr[data-hand] .home{display:block;z-index:3;transform:translateX(calc((1 - var(--page)) * 100% + var(--drag)))}
+.scr[data-hand] .frames{display:none}
+.con{position:absolute;inset:0}
+.cbg{position:absolute;left:0;right:0;top:calc(-1 * (var(--sth) + var(--tabh)));bottom:calc(-1 * var(--navh));z-index:0;pointer-events:none;
+  -webkit-mask:linear-gradient(90deg,#000 0,#000 100%);transition:clip-path var(--sp-d) var(--sp-e)}
+.cbg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.72) 0,rgba(0,0,0,.35) 48%,rgba(0,0,0,0) 75%),linear-gradient(0deg,rgba(0,0,0,.75) 0,rgba(0,0,0,0) 46%)}
+.cbg.in{clip-path:circle(0 at 30% 80%);animation:cbgin var(--sp-d) var(--sp-e) forwards}
+@keyframes cbgin{to{clip-path:circle(140% at 30% 80%)}}
+.chero{position:absolute;left:28px;top:6px;right:45%;z-index:1;color:#fff;display:flex;flex-direction:column;gap:2px;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.chero .k{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;opacity:.85}
+.chero .ct{font-size:40px;line-height:1.02;font-weight:800;font-stretch:125%;letter-spacing:-.5px}
+.chero .cm{font-size:13.5px;opacity:.9}
+.cbtns{display:flex;gap:8px;margin-top:12px}
+.cbtn{height:36px;display:flex;align-items:center;gap:8px;padding:0 16px 0 6px;border-radius:18px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:13.5px;text-shadow:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform var(--spb-d) var(--spb-e)}
+.cbtn.pri{background:#fff;color:#111}
+.cbtn b{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;background:rgba(0,0,0,.85);color:#fff}
+.cbtn b.w{background:rgba(255,255,255,.9);color:#111}
+.cbtn:active{transform:scale(.94)}
+.csys{position:absolute;right:22px;top:6px;z-index:1;display:flex;gap:8px}
+.cs{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;color:#fff;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform var(--spb-d) var(--spb-e),background var(--fx-d)}
+.cs:hover,.cs.ringed{background:rgba(255,255,255,.3)}
+.cs .badge{position:absolute;top:-3px;right:-3px;height:16px;min-width:16px;font-size:10px}
+.crow{position:absolute;left:0;right:0;bottom:8px;z-index:1;display:flex;align-items:flex-end;gap:12px;padding:0 28px;overflow-x:auto;overflow-y:visible;scrollbar-width:none;height:136px}
+.ctile{flex:none;width:92px;height:92px;border-radius:22px;position:relative;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.12);color:#fff;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transform-origin:bottom left;margin-bottom:22px;transition:transform var(--spb-d) var(--spb-e),margin var(--spb-d) var(--spb-e),box-shadow var(--fx-d)}
+.ctile.g{background:var(--cv);box-shadow:0 10px 24px -10px rgba(0,0,0,.7)}
+.ctile .aic{width:56px;height:56px;font-size:28px}
+.ctile.lib .ms{font-size:34px}
+.ctile.sel{transform:scale(1.2);margin-right:18px;box-shadow:0 0 0 3px #fff,0 16px 34px -12px rgba(0,0,0,.8)}
+.ctile .cn{position:absolute;left:0;bottom:-20px;font-size:11.5px;font-weight:700;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.6);opacity:0;transition:opacity var(--fx-d)}
+.ctile.sel .cn{opacity:1;font-size:10px}
+.ctile .crun{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#7CF29A;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
+.scr[data-hand] .ring:has(+ *) {}
+
+/* ================================================================ big motion */
+/* a wave: each child is born as a bead and springs to size, nearest first */
+.wv{animation:wv var(--spb-d) var(--spb-e) both;animation-delay:var(--wd,0ms)}
+@keyframes wv{from{transform:translateY(22px) scale(.3)}}
+/* colour changes wash across as a circle (View Transitions); no cross-fade underneath */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
+/* workspaces: the wallpaper follows the desks, slower */
+.scr[data-size="expanded"] .wall{transform:translateX(calc((var(--ws,1) - 2) * -28px))}
+/* minimising pinches a window into a bead on its way to the bar; closing squashes, then collapses */
+.win.going{border-radius:999px!important}
+@keyframes windie{0%{transform:none}22%{transform:scale(1.04,.94)}100%{transform:scale(.04,.05);border-radius:999px;filter:brightness(1.6)}}
+/* a phone's home sinks back while an app is open and comes forward when you leave it */
+.scr[data-trad][data-app] .home{transform:scale(.88)}
+.scr[data-trad][data-app] .hub{transform:translateX(calc((0 - var(--hpage)) * 100%)) scale(.88)}
+/* unlocking: the lock lifts and squashes away, what is behind it zooms into place */
+.scr.waking .lock{transition:transform var(--spb-d) var(--spb-e),visibility 0s var(--spb-d)}
+.scr.waking .wall{animation:wake var(--spb-d) var(--spb-e) both}
+.scr.waking .home,.scr.waking .wins,.scr.waking #desk,.scr.waking .topbar{animation:wake var(--spb-d) var(--spb-e) both}
+@keyframes wake{from{transform:scale(1.18)}}
+/* the console title wipes across when the selection moves */
+.chero.swap > *{animation:wipe var(--sp-d) var(--sp-e) both}
+.chero.swap > :nth-child(2){animation-delay:40ms}.chero.swap > :nth-child(3){animation-delay:80ms}.chero.swap > :nth-child(4){animation-delay:120ms}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0);transform:translateX(-36px)}to{clip-path:inset(0 -20% 0 0)}}
+
+/* ================================================================ phone, the v1 way
+   One themed icon style, a big date, icons low where thumbs are, a solid drawer sheet. */
+.scr[data-trad] .home .aic,.scr[data-trad] .apps .aic{background:var(--primary-container)!important;color:var(--on-primary-container)!important;clip-path:circle(50%)!important;width:54px;height:54px;font-size:25px}
+.scr[data-trad] .home{padding:8px 18px 10px}
+.hglance{margin:22px 4px 0}
+.hglance b{font-size:34px;font-weight:450;font-stretch:100%;letter-spacing:-.3px}
+.hglance span{font-size:13.5px;gap:6px}
+.hglance span .ms{font-size:17px}
+.hglance .dot{width:3px;height:3px;border-radius:50%;background:currentColor;margin:0 4px;opacity:.7}
+.home .atile .n{font-size:12.5px;font-weight:500}
+.hgrid{gap:16px 4px;margin-bottom:18px}
+.hdots{margin-bottom:16px}
+.hdock{padding:0 0 14px}
+.hsearch{height:56px;border-radius:28px;margin:0 2px 2px;background:var(--sc-high);color:var(--on-surface);padding:0 8px 0 20px;box-shadow:none}
+.hsearch .mic{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:var(--primary);color:var(--on-primary)}
+.hsearch .mic .ms{font-variation-settings:"FILL" 1}
+/* the drawer is a solid sheet with a handle, not glass over the wallpaper */
+.scr[data-trad] .apps{top:calc(var(--sth) + 8px)}
+.scr[data-trad] .apps .appsin{background:var(--sc-low)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:28px 28px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+.scr[data-trad] .apps .appsin::after{display:none}
+.scr[data-trad] .asearch{margin:26px 16px 6px;background:var(--sc-highest);height:52px}
+.scr[data-trad] .asearch .dhandle{position:absolute;left:50%;top:10px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--outline)}
+.scr[data-trad] .appsin{position:absolute}
+.dlabel{font-size:13px;font-weight:600;color:var(--on-surface-variant);margin:12px 4px 10px}
+.scr[data-trad] .apps .atile{color:var(--on-surface);text-shadow:none}
+.scr[data-trad] .apps .agrid{--acols:4;gap:20px 4px}
+/* recents: a chip names each card, Clear all sits underneath */
+.scr[data-trad] .fhd{justify-content:center;gap:6px;min-height:34px}
+.scr[data-trad] .fhd b{flex:none;max-width:60%}
+.scr[data-trad] .fhd{background:var(--sc-high);color:var(--on-surface);text-shadow:none;border-radius:17px;padding:0 6px 0 4px;align-self:center;width:max-content;margin:0 auto 4px}
+.scr[data-trad] .fhd .ib{color:var(--on-surface-variant)}
+.clearall{position:absolute;left:50%;bottom:22px;translate:-50% 0;height:40px;display:flex;align-items:center;gap:8px;padding:0 18px 0 14px;border-radius:20px;background:var(--sc-high);color:var(--on-surface);font-weight:600;font-size:13.5px;transition:transform var(--spb-d) var(--spb-e)}
+.clearall:active{transform:scale(.94)}
+.scr[data-trad] .fwrap{padding-bottom:60px}
+
+/* ================================================================ console, tightened
+   The tabs share the status row; the hero and the tiles sit closer, on one left edge. */
+.scr[data-hand] #handtabs{top:0;height:var(--sth)}
+.scr[data-hand] .hcap .tab{height:30px}
+.scr[data-hand] #handtabs .sh{height:26px;min-width:34px;font-size:11px}
+.scr[data-hand] .statusbar{z-index:35}
+.chero{left:24px;top:2px}
+.chero .ct{font-size:34px}
+.chero .cm{font-size:13px}
+.cbtns{margin-top:8px}
+.cbtn{height:32px;font-size:13px}
+.csys{right:20px;top:2px;gap:6px}
+.cs{width:36px;height:36px}
+.crow{padding:0 24px;gap:10px;height:118px;bottom:2px}
+.ctile{width:80px;height:80px;border-radius:20px;margin-bottom:20px}
+.ctile .aic{width:48px;height:48px;font-size:24px}
+.ctile.sel{transform:scale(1.18);margin-right:14px}
+.ctile.g{background:var(--cv);background-size:cover}
+.cover{background:var(--cv)!important;background-size:cover!important}
+.hsearch > .ms{flex:none}
+.hsearch .mic .ms{color:inherit;flex:none}
+/* console, PS5 order: the row of tiles right under the top bar, the chosen one's title and buttons beneath it */
+.crow{top:2px;bottom:auto;height:116px;align-items:flex-start;padding-top:8px}
+.ctile{margin-bottom:0;transform-origin:top left}
+.ctile .cn{bottom:auto;top:calc(100% + 4px)}
+.ctile.sel .cn{top:calc(100% + 18px);font-size:11px}
+.chero{top:142px}
+.csys{top:auto;bottom:16px}
+/* Android launch and return: home stays put, only the wallpaper zooms a touch behind the app */
+.scr[data-trad][data-app] .home{transform:translateX(calc((1 - var(--hpage)) * 100%))}
+.scr[data-trad][data-app] .hub{transform:translateX(calc((0 - var(--hpage)) * 100%))}
+.scr[data-trad][data-app] .wall{transform:scale(1.07)}
+.scr[data-trad] .win{border-radius:0}
+.rise{animation:rise var(--spb-d) var(--spb-e) both;animation-delay:var(--wd,0ms)}
+@keyframes rise{from{transform:translateY(26px) scale(.94)}}
+.aic.catch{animation:catch var(--spb-d) var(--spb-e)}
+@keyframes catch{0%{transform:scale(1.18,.86)}}
+
+/* ================================================================ embedded shells (the convergence scene's display and phone) */
+html.embed,html.embed body{background:#000;margin:0;overflow:hidden}
+.embed .page{padding:0;max-width:none;margin:0}
+.embed .intro,.embed .harness,.embed .notes,.embed .hint,.embed .conv,.embed .grip,.embed .hw{display:none!important}
+.embed .stagewrap{margin:0}
+.embed .dev{position:fixed;left:0;top:0;transform-origin:top left;display:block}
+.embed .bezel{padding:0!important;border-radius:0!important;box-shadow:none!important;background:none!important}
+.embed .scr{border-radius:0!important}
+#vcur{position:absolute;left:0;top:0;z-index:200;pointer-events:none;visibility:hidden;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));transition:transform 60ms linear}
+#vcur.on{visibility:visible}
+
+
+/* ================================================================ convergence on a real display */
+/* the display window: a backlight comes up from black, then the desktop wakes */
+#dboot{position:fixed;inset:0;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center;clip-path:circle(150% at 50% 50%);transition:clip-path 1.2s var(--sp-e)}
+#dboot i{width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,#fff 0,color-mix(in srgb,var(--primary) 70%,#fff) 30%,transparent 70%);transform:scale(0)}
+#dboot.on i{animation:boot 1s var(--spb-e) forwards}
+#dboot.on{clip-path:circle(0 at 50% 50%);transition-delay:.35s}
+@keyframes boot{40%{transform:scale(2.4)}100%{transform:scale(18)}}
+#fschip{position:fixed;left:50%;bottom:28px;z-index:9000;translate:-50% 0;height:48px;display:flex;align-items:center;gap:10px;padding:0 22px 0 16px;border-radius:24px;color:var(--on-surface);font:600 14px var(--sans);transform:scale(.1);visibility:hidden;transition:transform var(--spb-d) var(--spb-e),visibility 0s var(--spb-d)}
+#fschip.say{transform:none;visibility:visible;transition-delay:0s}
+#fschip.gone{transform:scale(.1);visibility:hidden}
+#vcur.press svg{animation:cpress .3s var(--spb-e)}
+@keyframes cpress{40%{transform:scale(.8)}}
+.rhover{outline:2px solid color-mix(in srgb,var(--primary) 70%,transparent);outline-offset:2px;border-radius:12px}
+/* the phone while connected: one sheet, one chip, then the touchpad */
+#convui{position:absolute;inset:0;z-index:90;pointer-events:none}
+#convui > *{pointer-events:auto}
+.cvwait{position:absolute;left:50%;top:calc(var(--sth) + 14px);translate:-50% 0;height:40px;display:flex;align-items:center;gap:10px;padding:0 18px 0 14px;border-radius:20px;font-weight:600;font-size:13px;color:var(--on-surface);animation:born var(--spb-d) var(--spb-e) both}
+.cvwait .ms{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.2)}}
+.cvsheet{position:absolute;left:0;right:0;bottom:0;background:var(--sc-low);color:var(--on-surface);border-radius:28px 28px 0 0;padding:14px 18px calc(var(--navh) + 14px);display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;
+  transform:translateY(104%);transition:transform var(--sp-d) var(--sp-e);box-shadow:0 -12px 40px rgba(0,0,0,.5)}
+#convui.ask .cvsheet{transform:none}
+.cvsheet .grab{width:36px;height:4px;border-radius:2px;background:var(--outline);margin-bottom:10px}
+.cvsheet .ic{width:56px;height:56px;border-radius:18px;background:var(--primary-container);color:var(--on-primary-container);display:flex;align-items:center;justify-content:center}
+.cvsheet .ic .ms{font-size:28px}
+.cvsheet > b{font-size:20px;font-weight:650;margin-top:6px}
+.cvsheet .sub{font-size:14px;margin-bottom:10px}
+.cvsheet .opt{width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:20px;background:var(--sc-high);text-align:left;transition:transform var(--spb-d) var(--spb-e),background var(--fx-d)}
+.cvsheet .opt:active{transform:scale(.96,.92)}
+.cvsheet .opt.on{background:var(--primary-container);color:var(--on-primary-container)}
+.cvsheet .opt b{display:block;font-size:15px}
+.cvsheet .opt small{font-size:12.5px;opacity:.8}
+.cvchip{position:absolute;left:50%;bottom:calc(var(--navh) + 26px);translate:-50% 0;display:flex;align-items:center;gap:10px;height:56px;padding:0 24px 0 18px;border-radius:28px;background:var(--primary);color:var(--on-primary);font-weight:650;font-size:15px;white-space:nowrap;
+  box-shadow:0 12px 30px -8px rgba(0,0,0,.6);transform:scale(.15);visibility:hidden;transition:transform var(--spb-d) var(--spb-e),visibility 0s var(--spb-d)}
+#convui.cvc .cvchip{transform:none;visibility:visible;transition-delay:0s}
+.cvchip:active{transform:scale(.94,.88)!important}
+.cvpad{position:absolute;left:0;right:0;top:var(--sth);bottom:0;background:#0d0c11;color:#fff;display:flex;flex-direction:column;padding:16px 16px calc(var(--navh) + 12px);gap:14px;clip-path:circle(0 at 50% 100%);transition:clip-path var(--sp-d) var(--sp-e)}
+#convui.pad .cvpad{clip-path:circle(150% at 50% 100%)}
+.cvpad .pt{display:flex;align-items:center;gap:12px}
+.cvpad .pt .ms{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--primary-container);color:var(--on-primary-container)}
+.cvpad .pt b{display:block;font-size:16px}
+.cvpad .pt small{font-size:12px;color:rgba(255,255,255,.65)}
+.cvpad .pz{flex:1;border-radius:28px;background:linear-gradient(160deg,#1a1820,#121118);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);position:relative;overflow:hidden;touch-action:none;cursor:crosshair}
+.cvpad .fing{position:absolute;width:60px;height:60px;margin:-30px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--primary) 80%,#fff) 0,color-mix(in srgb,var(--primary) 30%,transparent) 55%,transparent 72%);transform:scale(0);transition:transform var(--spb-d) var(--spb-e)}
+.cvpad .fing.on{transform:scale(1)}
+.cvpad .fing.tap{animation:ftap .4s var(--spb-e)}
+@keyframes ftap{40%{transform:scale(.6)}}
+.cvpad .pb{display:flex;gap:10px}
+.cvpad .pb button{flex:1;height:52px;border-radius:26px;background:rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14px;transition:transform var(--spb-d) var(--spb-e)}
+.cvpad .pb button:active{transform:scale(.94)}
+#hconv[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+
+/* ================================================================ convergence on one page: phone and display side by side */
+#dev2{position:absolute;transform-origin:top left;display:flex;flex-direction:column;align-items:center;gap:14px}
+#dev2 .bz{background:var(--body,#141418);padding:12px;border-radius:18px;box-shadow:0 0 0 1px var(--edge,#2a2a30),0 0 0 3px #08080a,0 30px 80px -20px rgba(0,0,0,.6);transform-origin:center}
+#dev2 iframe{display:block;width:1440px;height:900px;border:0;border-radius:8px;background:#000;pointer-events:none}
+#dev2 .lbl{display:flex;align-items:center;gap:18px;font-size:22px;color:var(--on-surface-variant)}
+#dev2 .lbl > span{display:flex;align-items:center;gap:10px}
+#dev2 .lbl .tbtn{height:52px;font-size:19px;padding:0 24px;border-radius:26px}
+#dev2.on .bz{animation:dev2in var(--spb-d) var(--spb-e) both}
+@keyframes dev2in{from{transform:translateX(-30%) scale(.4);border-radius:999px}}
+#dev2.off .bz{animation:dev2out var(--sp-d) var(--sp-e) both}
+@keyframes dev2out{to{transform:translateX(-40%) scale(.06);border-radius:999px}}
+.cvcar .cvclone{position:fixed!important;margin:0;z-index:1;box-shadow:0 40px 80px -20px rgba(0,0,0,.7)}
+.cvcar .cvclone.go{transition:left .62s var(--sp-e),top .62s var(--sp-e),width .62s var(--sp-e),height .62s var(--sp-e),transform .62s var(--sp-e),border-radius .62s var(--sp-e);animation:lean .62s var(--sp-e)}
+@keyframes lean{40%{rotate:2deg}}
+
+/* ---------------------------------------------------------------- window switcher
+   The real windows fly into cards on one glass shelf. Primary means "this one" and nothing else. */
+#swbg{position:absolute;inset:0;z-index:1;pointer-events:none;visibility:hidden;transition:visibility 0s var(--sp-d)}
+#swbg.on{visibility:visible;transition-delay:0s}
+.swscrim{position:absolute;inset:0;background:color-mix(in srgb,var(--surface-dim) 0%,transparent);transition:background var(--sp-d) var(--sp-e)}
+#swbg.on .swscrim{background:color-mix(in srgb,var(--surface-dim) 56%,transparent)}
+.swshelf{position:absolute;--glass:62%;--gblur:30px;--tintp:8%;transition:left var(--spb-d) var(--spb-e),top var(--spb-d) var(--spb-e),width var(--spb-d) var(--spb-e),height var(--spb-d) var(--spb-e),border-radius var(--spb-d) var(--spb-e)}
+#swbg:not(.on) .swshelf{transition-duration:var(--sp-d);transition-timing-function:var(--sp-e)}
+#swfg{position:absolute;inset:0;z-index:1000;pointer-events:none;visibility:hidden}
+#swfg.on{visibility:visible;pointer-events:auto}
+.win.swin{transform-origin:50% 50%;box-shadow:0 0 0 1px color-mix(in srgb,var(--on-surface) 10%,transparent),0 30px 60px -20px rgba(0,0,0,.6)}
+.win.swin > *{pointer-events:none}
+.swring{position:absolute;box-shadow:0 0 0 3px var(--primary);pointer-events:none;
+  transition:left var(--sp-d) var(--sp-e),top var(--sp-d) var(--sp-e),width var(--sp-d) var(--sp-e),height var(--sp-d) var(--sp-e)}
+.swring.bead{animation:swbead var(--spb-d) var(--spb-e) both}
+@keyframes swbead{from{transform:scale(.2);border-radius:50%}}
+.swc{position:absolute;display:flex;flex-direction:column}
+.swhit{display:block;width:100%;flex:none;border-radius:14px;cursor:pointer}
+.swhit:active{transform:scale(.97);transition:transform var(--spf-d) var(--spf-e)}
+.swx{--tap:32px;position:absolute;top:6px;right:6px;background:color-mix(in srgb,var(--sc-highest) 88%,transparent);color:var(--on-surface);
+  transform:scale(0);transition:transform var(--spb-d) var(--spb-e)}
+.swx .ms{font-size:18px}
+.swx:hover{color:var(--on-error-container);background:var(--error-container)}
+.scr[data-input="mouse"] .swc:hover .swx{transform:none}
+.swl{display:flex;align-items:center;justify-content:center;gap:8px;height:36px;padding-top:10px;min-width:0;color:var(--on-surface-variant);font-size:13px;font-weight:500;transition:color var(--fx-d) var(--fx-e)}
+.swl .aic{width:20px;height:20px;font-size:12px}
+.swl .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.swl .swmin{font-size:11.5px;font-weight:500;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--on-surface) 8%,transparent);color:var(--on-surface-variant)}
+.swc.sel .swl{color:var(--on-surface);font-weight:650}

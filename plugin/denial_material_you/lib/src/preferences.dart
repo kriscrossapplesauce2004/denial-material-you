@@ -73,9 +73,16 @@ class MaterialYouPreferencesController
     extends Notifier<MaterialYouPreferences> {
   MaterialYouPreferencesStore? _store;
   var _edited = false;
+  var _loaded = Completer<void>();
+
+  /// Completes once the saved preferences are in [state], or when there is
+  /// nothing to load. Code that writes on its own, not on a user's tap,
+  /// waits for this so it never acts on the defaults.
+  Future<void> get loaded => _loaded.future;
 
   @override
   MaterialYouPreferences build() {
+    final loaded = _loaded = Completer<void>();
     final file = MaterialYouPreferencesStore.defaultFile();
     if (file != null) {
       final store = _store = MaterialYouPreferencesStore(file);
@@ -86,8 +93,11 @@ class MaterialYouPreferencesController
               // A choice made while the file loaded wins over the file.
               if (!_edited && ref.mounted) state = value;
             })
-            .catchError((Object _) {}),
+            .catchError((Object _) {})
+            .whenComplete(loaded.complete),
       );
+    } else {
+      loaded.complete();
     }
     return const MaterialYouPreferences();
   }

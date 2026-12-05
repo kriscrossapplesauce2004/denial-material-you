@@ -11,9 +11,20 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.3.2
+  m3e_collection: ^0.3.7
+  m3e_design: ^0.2.1
+  material_new_shapes: ^1.0.0
   # The exact version Flutter itself pins, so the scheme maths matches
   # ColorScheme.fromSeed byte for byte.
   material_color_utilities: 0.13.0
+  # Names the generated cursor theme's folder; Denial wants a SHA-256 there.
+  crypto: ^3.0.6
+flutter:
+  assets:
+    # Bibata Modern, recoloured at run time; see its README.
+    - assets/cursors/bibata_modern/
+    - assets/cursors/bibata_modern/left_ptr_watch/
+    - assets/cursors/bibata_modern/wait/
 dev_dependencies:
   flutter_lints: ^6.0.0
   test: any
@@ -29,4 +40,6 @@ denial_plugin:
     - contract: package:denial_flutter_sdk/launcher.dart#ShellLauncher
       count: 1
     - contract: package:denial_flutter_sdk/actions.dart#ShellAction
+      count: 3
+    - contract: package:denial_flutter_sdk/window_frames.dart#ShellWindowFrame
       count: 1

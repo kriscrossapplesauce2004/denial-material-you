@@ -6,7 +6,7 @@
   <header class="intro">
     <div>
       <h1>Denial, <em>one shell</em></h1>
-      <p>One layout that pours from a keyboard phone to a handheld to a desktop. Drag the width, or the corner of the device, and watch the Hub, the frames and the apps rearrange themselves. Everything here works: reply from the Hub, open frames, snap windows, lock it.</p>
+      <p>One layout that pours from a keyboard phone to a handheld to a desktop. Drag the width, or the corner of the device, and watch the Hub, the frames and the apps rearrange themselves. Everything here works: reply from the Hub or straight from a toast, open frames, snap and tile windows, right-click the desktop, lock it.</p>
     </div>
     <div class="seed" id="seedchip"><i></i><span>seed</span></div>
   </header>
@@ -30,8 +30,10 @@
       <div class="chips" id="variants"></div>
       <div class="seg" id="themes" role="group" aria-label="Theme"></div>
       <span class="grow"></span>
+      <button class="tbtn" id="hswitch"><span data-i="tab"></span>Switch windows</button>
       <button class="tbtn" id="hlock"><span data-i="lock"></span>Lock</button>
       <button class="tbtn" id="haod"><span data-i="dark_mode"></span>Always-on</button>
+      <button class="tbtn" id="hconv"><span data-i="connected_tv"></span><span class="l">Connect a display</span></button>
     </div>
   </section>
 
@@ -54,6 +56,7 @@
             <div class="calpop glass" id="calpop"></div>
             <div class="pop glass" id="snappop"></div>
             <div class="pop menu glass" id="menu"></div>
+            <div id="toasts" aria-live="polite"></div>
             <div class="snack" id="snack"></div>
             <div class="lock" id="lock"></div>
             <div class="ring" id="ring"></div>

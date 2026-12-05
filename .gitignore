@@ -1,0 +1,14 @@
+# Nested Denial source trees & local worktrees
+denial-dev/
+denial-work
+denial-captions/
+focus-follows-mouse/
+
+# Local plugin SDK overrides & Flutter/Dart build outputs
+plugin/*/pubspec_overrides.yaml
+**/.dart_tool/
+**/build/
+**/.flutter-plugins*
+
+# Rust build outputs
+/target/

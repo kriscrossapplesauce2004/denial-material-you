@@ -1,20 +1,43 @@
+import 'dart:async';
+
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/popups.dart';
+import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/motion.dart';
+import 'package:denial_flutter_sdk/shell.dart';
 import 'package:denial_flutter_sdk/state.dart';
-import 'package:denial_flutter_sdk/theme.dart';
+import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../color/scheme.dart' show glassOpacity;
 import '../color/theme.dart';
 import '../preferences.dart';
+import '../widgets/dismiss_all.dart';
+import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import 'launcher_body.dart';
+import 'launcher_math.dart';
 
-/// The launcher. As a panel it fills the place Denial gives it, whose glass
-/// Denial draws; full screen it covers the output it was opened on. The
-/// button beside the search box switches between them, and the choice is
-/// remembered.
+/// Host hook assigned when the shell launcher builds, allowing the top bar
+/// launcher trigger to open/focus the application drawer.
+VoidCallback? showHostLauncher;
+
+/// Set of lowercase application IDs with an active user window, used to render
+/// Material You running indicators on launcher tiles and rows.
+final launcherRunningAppIdsProvider = Provider<Set<String>>((ref) {
+  final windows = ref.watch(userAppWindowsProvider);
+  return <String>{
+    for (final w in windows)
+      if (w.appId.isNotEmpty) w.appId.toLowerCase(),
+  };
+});
+
+/// Material You launcher presentation implementing [ShellLauncher].
+/// A `546 px` drawer under the bar's Apps button, or one filling the display.
+/// Denial positions it and draws the glass behind it; the drawer keeps that
+/// position in step with the full-screen choice through the launcher's
+/// placement setting.
 class MaterialYouLauncher extends ConsumerStatefulWidget {
   const MaterialYouLauncher({required this.launcher, super.key});
 
@@ -25,190 +48,314 @@ class MaterialYouLauncher extends ConsumerStatefulWidget {
       _MaterialYouLauncherState();
 }
 
-class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher> {
-  final _body = GlobalKey<LauncherBodyState>();
-  ShellPopupHandle? _fullScreen;
-  final _fullFocus = FocusNode(debugLabel: 'Full-screen launcher search');
+class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
+    with SingleTickerProviderStateMixin {
+  final GlobalKey<LauncherBodyState> _bodyKey = GlobalKey<LauncherBodyState>();
+
+  /// 0 is the bead under the Apps button, 1 the open drawer. The drawer stays
+  /// built while it springs back into the bead after the host hides it.
+  late final AnimationController _grow = AnimationController.unbounded(
+    vsync: this,
+  );
+  var _closing = false;
+
+  bool get _reduceMotion =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  void _growTo(double target) {
+    if (_reduceMotion) {
+      _grow.value = target;
+      if (target == 0 && mounted) setState(() => _closing = false);
+      return;
+    }
+    springTo(
+      _grow,
+      target,
+      velocity: _grow.velocity,
+      spring: target > 0 ? LiquidSprings.growIn : LiquidSprings.growOut,
+      tolerance: const Tolerance(distance: 0.002, velocity: 0.02),
+      telemetryLabel: target > 0
+          ? 'material_you_launcher_open'
+          : 'material_you_launcher_close',
+    ).whenCompleteOrCancel(() {
+      if (mounted && target == 0 && !widget.launcher.visible) {
+        setState(() => _closing = false);
+      }
+    });
+  }
 
   @override
-  void didUpdateWidget(MaterialYouLauncher old) {
-    super.didUpdateWidget(old);
-    if (!old.launcher.visible && widget.launcher.visible) {
-      _body.currentState?.reset();
-      if (ref.read(materialYouPreferencesProvider).launcherFullScreen) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _openFullScreen();
-        });
-      }
+  void initState() {
+    super.initState();
+    OpenSurfaces.register(this, () {
+      if (widget.launcher.visible) widget.launcher.onDismiss();
+    });
+    showHostLauncher = widget.launcher.onEnter;
+    if (widget.launcher.visible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _growTo(1);
+        widget.launcher.searchFocusNode.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant MaterialYouLauncher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    showHostLauncher = widget.launcher.onEnter;
+    if (widget.launcher.visible && !oldWidget.launcher.visible) {
+      if (!_closing) _bodyKey.currentState?.reset();
+      _closing = false;
+      _growTo(1);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.launcher.searchFocusNode.requestFocus();
+      });
+    } else if (!widget.launcher.visible && oldWidget.launcher.visible) {
+      _closing = true;
+      _growTo(0);
+      widget.launcher.onExit();
     }
   }
 
   @override
   void dispose() {
-    _fullScreen?.close();
-    _fullFocus.dispose();
+    OpenSurfaces.unregister(this);
+    if (identical(showHostLauncher, widget.launcher.onEnter)) {
+      showHostLauncher = null;
+    }
+    _grow.dispose();
     super.dispose();
   }
 
-  /// The output under the panel, so the full-screen grid opens there.
-  Rect? _outputRect() {
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    final centre = box.localToGlobal(box.size.center(Offset.zero));
-    final outputs =
-        ref.read(displayLayoutProvider)?.outputs ?? const <DisplayOutput>[];
-    for (final output in outputs) {
-      if (!output.inputOnly && output.logicalRect.contains(centre)) {
-        return output.logicalRect;
-      }
-    }
-    return outputs.isEmpty ? null : outputs.first.logicalRect;
-  }
-
-  void _openFullScreen() {
-    final rect = _outputRect();
-    final data = LauncherData.of(widget.launcher);
-    widget.launcher.onDismiss();
-    // The launcher key pressed again while it is open closes it.
-    if (_fullScreen case final open?) {
-      open.close();
-      _fullScreen = null;
-      return;
-    }
-    final popups = ref.read(shellPopupControllerProvider.notifier);
-    late final ShellPopupHandle handle;
-    void close() {
-      handle.close();
-      if (identical(_fullScreen, handle)) _fullScreen = null;
-    }
-
-    handle = _fullScreen = popups.show(
-      debugLabel: 'Full-screen launcher',
-      keyName: 'denial_material_you.fullscreen_launcher',
-      barrierColor: Colors.transparent,
-      builder: (context, _) => _FullScreenLauncher(
-        rect: rect,
-        data: LauncherData(
-          applications: data.applications,
-          recentIds: data.recentIds,
-          buildIcon: data.buildIcon,
-          strings: data.strings,
-          linkCursor: data.linkCursor,
-          textCursor: data.textCursor,
-          onLaunch: (id) {
-            close();
-            data.onLaunch(id);
-          },
-        ),
-        focusNode: _fullFocus,
-        onClose: close,
-        onSmaller: () {
-          close();
-          _setFullScreen(false);
-          showHostLauncher?.call();
-        },
-      ),
-    );
-  }
-
-  void _setFullScreen(bool value) {
-    final controller = ref.read(materialYouPreferencesProvider.notifier);
-    controller.update(
-      ref
-          .read(materialYouPreferencesProvider)
-          .copyWith(launcherFullScreen: value),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final shell = context.shellTheme;
+    final visible = widget.launcher.visible;
+    if (!visible && !_closing) {
+      return const SizedBox.shrink();
+    }
+
+    final prefs = ref.watch(materialYouPreferencesProvider);
+    final fullScreen = prefs.launcherFullScreen;
+    final windows = ref.watch(userAppWindowsProvider);
+    final runningIds = ref.watch(launcherRunningAppIdsProvider);
+    final media = ref.watch(mediaPlaybackProvider).value;
+    final notifications = ref.watch(desktopNotificationsProvider);
+    final clockNow = ref.watch(clockProvider).value ?? DateTime.now();
+
+    final mediaSnapshot = (media != null && media.available)
+        ? LauncherMediaSnapshot(
+            title: media.title,
+            artist: media.artistLabel,
+            playing: media.playing,
+            identity: media.identity,
+          )
+        : null;
+
+    final notificationSnapshots = <LauncherNotificationSnapshot>[
+      for (final record in notifications.history)
+        if (record.unread)
+          LauncherNotificationSnapshot(
+            id: record.notification.id,
+            title: record.notification.summary,
+            body: record.notification.body,
+            appName: record.notification.appName,
+            desktopEntry: record.notification.desktopEntry,
+          ),
+      for (final record in notifications.history)
+        if (!record.unread)
+          LauncherNotificationSnapshot(
+            id: record.notification.id,
+            title: record.notification.summary,
+            body: record.notification.body,
+            appName: record.notification.appName,
+            desktopEntry: record.notification.desktopEntry,
+          ),
+    ];
+
+    final windowSnapshots = <LauncherWindowSnapshot>[
+      for (final w in windows)
+        if (w.appId.isNotEmpty || w.title.isNotEmpty)
+          LauncherWindowSnapshot(
+            windowId: w.windowId,
+            appId: w.appId,
+            title: w.title,
+          ),
+    ];
+
+    final footerSubtitle = _buildFooterSubtitle(
+      clockNow: clockNow,
+      unreadCount: notifications.unreadCount,
+      runningCount: windows.length,
+    );
+
+    final data = LauncherData.of(
+      widget.launcher,
+      runningAppIds: runningIds,
+      media: mediaSnapshot,
+      notifications: notificationSnapshots,
+      runningWindows: windowSnapshots,
+      now: clockNow,
+      footerSubtitle: footerSubtitle,
+      onToggleMedia: mediaSnapshot == null
+          ? null
+          : () => unawaited(ref.read(mediaPlayerServiceProvider).playPause()),
+      onFocusWindow: (windowId) {
+        for (final w in windows) {
+          if (w.windowId == windowId) {
+            ref.read(shellControllerProvider.notifier).focusWindow(w);
+            widget.launcher.onDismiss();
+            return;
+          }
+        }
+      },
+      onActivateNotification: (notificationId, appId) {
+        ref
+            .read(desktopNotificationsProvider.notifier)
+            .invokeDefaultAction(notificationId);
+        if (appId != null && appId.isNotEmpty) {
+          final lower = appId.toLowerCase();
+          for (final app in widget.launcher.applications) {
+            if (app.id.toLowerCase() == lower ||
+                app.id.toLowerCase().contains(lower)) {
+              widget.launcher.onLaunch(app.id);
+              return;
+            }
+          }
+        }
+        widget.launcher.onDismiss();
+      },
+    );
+
+    // Denial places the drawer and draws its glass around the box it gives
+    // us; _keepPlacement points that box at the bar's Apps button (or the
+    // whole display), and the drawer fills it.
     return MaterialYouScope(
       child: Builder(
         builder: (context) {
-          final look = MaterialYouScope.of(context);
-          final fill = look.scheme.surfaceContainer.withValues(
-            alpha: glassOpacity(
-              userOpacity: shell.effectivePanelOpacity,
-              floor: look.glassFloor,
-            ),
+          final density = MaterialYouScope.of(context).density;
+          _keepPlacement(
+            screen: MediaQuery.sizeOf(context),
+            barHeight: density.barHeight,
+            fullScreen: fullScreen,
           );
-          return MouseRegion(
-            onEnter: (_) => widget.launcher.onEnter(),
-            onExit: (_) => widget.launcher.onExit(),
-            child: DecoratedBox(
-              // Denial blurs behind the panel with this same radius.
-              decoration: BoxDecoration(
-                color: fill,
-                borderRadius: BorderRadius.circular(shell.panelRadius),
-                border: Border.all(
-                  color: look.scheme.onSurface.withValues(alpha: 0.12),
-                  width: 0.75,
+          final radius = context.shellTheme.panelRadius;
+          return IgnorePointer(
+            ignoring: !visible,
+            child: BeadRevealScope(
+              grow: _grow,
+              child: SizedBox.expand(
+                child: GlassBox(
+                  radius: radius,
+                  tier: GlassTier.panel,
+                  // Denial's own glass is already behind the box.
+                  blur: false,
+                  borderRadius: BorderRadius.circular(radius),
+                  padding: EdgeInsets.zero,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(radius),
+                    child: LauncherBody(
+                      key: _bodyKey,
+                      data: data,
+                      searchFocusNode: widget.launcher.searchFocusNode,
+                      onDismissed: () {
+                        unawaited(
+                          Future<void>.microtask(widget.launcher.onDismiss),
+                        );
+                      },
+                      fullScreen: fullScreen,
+                      onToggleFullScreen: () => ref
+                          .read(materialYouPreferencesProvider.notifier)
+                          .update(
+                            prefs.copyWith(launcherFullScreen: !fullScreen),
+                          ),
+                    ),
+                  ),
                 ),
-              ),
-              child: LauncherBody(
-                key: _body,
-                data: LauncherData.of(widget.launcher),
-                fullScreen: false,
-                searchFocusNode: widget.launcher.searchFocusNode,
-                onClose: widget.launcher.onDismiss,
-                onToggleFullScreen: () {
-                  _setFullScreen(true);
-                  _openFullScreen();
-                },
               ),
             ),
           );
         },
       ),
     );
+  }
+
+  /// Moves Denial's launcher box to where this drawer belongs, once the
+  /// settings have loaded, and only when it is somewhere else.
+  void _keepPlacement({
+    required Size screen,
+    required double barHeight,
+    required bool fullScreen,
+  }) {
+    if (ref.read(shellSettingsSyncStatusProvider).phase !=
+        ShellSettingsSyncPhase.ready) {
+      return;
+    }
+    final current = ref.read(shellSettingsProvider).overlays.launcher;
+    final wanted = launcherPlacement(
+      current: current,
+      screenWidth: screen.width,
+      screenHeight: screen.height,
+      barHeight: barHeight,
+      fullScreen: fullScreen,
+    );
+    if (wanted == current) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final settings = ref.read(shellSettingsProvider);
+      if (settings.overlays.launcher == wanted) return;
+      ref
+          .read(shellSettingsProvider.notifier)
+          .setOverlayPlacement(ShellOverlaySurface.launcher, wanted);
+    });
   }
 }
 
-/// Opens Denial's launcher panel. The bar sets it, since only surfaces get
-/// the shell's services; null before any bar has mounted.
-VoidCallback? showHostLauncher;
-
-class _FullScreenLauncher extends StatelessWidget {
-  const _FullScreenLauncher({
-    required this.rect,
-    required this.data,
-    required this.focusNode,
-    required this.onClose,
-    required this.onSmaller,
-  });
-
-  final Rect? rect;
-  final LauncherData data;
-  final FocusNode focusNode;
-  final VoidCallback onClose;
-  final VoidCallback onSmaller;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = MaterialYouScope(
-      child: Builder(
-        builder: (context) {
-          final scheme = Theme.of(context).colorScheme;
-          // No blur at full screen: a near-solid surface reads better over
-          // windows, and costs nothing while the popup fades.
-          return ColoredBox(
-            color: scheme.surfaceContainerLowest.withValues(alpha: 0.94),
-            child: LauncherBody(
-              data: data,
-              fullScreen: true,
-              searchFocusNode: focusNode,
-              onClose: onClose,
-              onToggleFullScreen: onSmaller,
-            ),
-          );
-        },
-      ),
-    );
-    final r = rect;
-    if (r == null) return content;
-    return Stack(
-      children: [Positioned.fromRect(rect: r, child: content)],
+/// Where Denial should put the launcher box: the panel just under the bar
+/// at the Apps button's corner, or full screen with the same gap on every
+/// side. The margin is shared by both axes, so it clears the bar. Keeps the
+/// user's hover-trigger choice from [current].
+ShellPopupPlacement launcherPlacement({
+  required ShellPopupPlacement current,
+  required double screenWidth,
+  required double screenHeight,
+  required double barHeight,
+  required bool fullScreen,
+}) {
+  if (fullScreen) {
+    // Denial clamps an oversized box to the display minus the margin.
+    return current.copyWith(
+      anchor: ShellPopupAnchor.center,
+      width: 100000,
+      height: 100000,
+      margin: barHeight + 8,
     );
   }
+  final bounds = launcherDrawerBounds(
+    screenWidth: screenWidth,
+    screenHeight: screenHeight,
+    barHeight: barHeight,
+    fullScreen: false,
+  );
+  return current.copyWith(
+    anchor: ShellPopupAnchor.topLeft,
+    width: bounds.width,
+    height: bounds.height,
+    margin: barHeight + 10,
+  );
+}
+
+String _buildFooterSubtitle({
+  required DateTime clockNow,
+  required int unreadCount,
+  required int runningCount,
+}) {
+  final clock = formatLauncherClock(clockNow);
+  if (unreadCount > 0) {
+    return '$clock · $unreadCount unread';
+  }
+  if (runningCount > 0) {
+    return '$clock · $runningCount open';
+  }
+  return clock;
 }

@@ -1,0 +1,18 @@
+[package]
+name = "dmyctl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+dmy-color.workspace = true
+dmy-daemon = { path = "../dmy-daemon" }
+dmy-proto.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

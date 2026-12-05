@@ -5,13 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/theme.dart';
 import '../widgets/glass.dart';
-import 'app_menu_bar.dart';
 import 'app_pills.dart';
 import 'bar_button.dart';
 import 'bar_math.dart';
 import 'clock_pill.dart';
+import 'global_menu_bar.dart';
 import 'media_pill.dart';
+import 'recording_pill.dart';
 import 'status_pill.dart';
+import 'tray_host.dart';
 import 'workspaces.dart';
 
 /// The bar's height: 36 with a mouse. A thicker bar chosen in Settings, as
@@ -86,10 +88,21 @@ class MaterialYouBar extends StatelessWidget {
                 opacity: fade,
                 child: const SizedBox.expand(),
               ),
-              // The foreground fades with the glass, painted separately so
-              // the glass keeps sampling the wallpaper.
-              FadeTransition(
-                opacity: fade,
+              // Zero-saveLayer slide choreography: keeps Impeller backdrop
+              // blur intact at every frame without allocating an Opacity layer.
+              AnimatedBuilder(
+                animation: fade,
+                builder: (context, child) {
+                  final v = fade.value.clamp(0.0, 1.0);
+                  if (v <= 0.01) return const SizedBox.shrink();
+                  return IgnorePointer(
+                    ignoring: v < 0.5,
+                    child: Transform.translate(
+                      offset: Offset(0, -(1.0 - v) * thickness),
+                      child: child,
+                    ),
+                  );
+                },
                 child: _BarContent(monitorId: monitorId),
               ),
             ],
@@ -111,7 +124,6 @@ class _BarContent extends ConsumerWidget {
     final metrics = BarMetrics.of(context);
     final workspaces = ref.watch(services.workspacesEnabled);
     final tray = ref.watch(services.trayVisible);
-    final scheme = Theme.of(context).colorScheme;
 
     return Padding(
       padding: EdgeInsets.symmetric(
@@ -134,7 +146,7 @@ class _BarContent extends ConsumerWidget {
                   onPressed: services.toggleLauncher,
                   child: const Icon(Icons.apps_rounded),
                 ),
-                FocusedAppMenuBar(monitorId: monitorId),
+                GlobalMenuBar(monitorId: monitorId),
               ],
             ),
           ),
@@ -151,22 +163,9 @@ class _BarContent extends ConsumerWidget {
                   WorkspaceDots(monitorId: monitorId),
                   SizedBox(width: metrics.gap),
                 ],
+                const RecordingPill(),
                 MediaPill(monitorId: monitorId),
-                if (tray)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 180),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: services.buildSystemTray(
-                          context,
-                          horizontal: true,
-                          foregroundColor: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
+                if (tray) const CollapsibleTrayHost(),
                 SizedBox(width: metrics.gap),
                 StatusPill(monitorId: monitorId),
                 SizedBox(width: metrics.gap),

@@ -8,54 +8,91 @@ import 'preferences_model.dart';
 
 export 'preferences_model.dart';
 
-/// `$XDG_CONFIG_HOME/denial/plugins/denial_material_you.json`, next to the
-/// other plugins' files. Writes are atomic and keep unknown keys; a file that
-/// cannot be read is left alone rather than replaced.
+/// Persists plugin preferences to `$XDG_CONFIG_HOME/denial/material-you.toml`
+/// (migrating any legacy `$XDG_CONFIG_HOME/denial/plugins/denial_material_you.json`
+/// on first read). Also supports direct `.json` files when constructed with a
+/// JSON path in tests. All writes are atomic via temporary rename.
 final class MaterialYouPreferencesStore {
-  MaterialYouPreferencesStore(this.file);
+  MaterialYouPreferencesStore(this.file, {this.legacyJsonFile});
 
   final File file;
+  final File? legacyJsonFile;
   int _sequence = 0;
 
-  static File? defaultFile() {
+  bool get _isToml => file.path.toLowerCase().endsWith('.toml');
+
+  static String? _configRoot() {
     final env = Platform.environment;
     final configured = env['XDG_CONFIG_HOME'];
     final home = env['HOME'];
-    final root = configured != null && configured.startsWith('/')
-        ? configured
-        : home != null && home.startsWith('/')
-        ? '$home/.config'
-        : null;
+    if (configured != null && configured.startsWith('/')) return configured;
+    if (home != null && home.startsWith('/')) return '$home/.config';
+    return null;
+  }
+
+  /// Canonical declarative TOML configuration path (`material-you.toml`).
+  static File? defaultTomlFile() {
+    final root = _configRoot();
+    return root == null ? null : File('$root/denial/material-you.toml');
+  }
+
+  /// Legacy JSON path preserved for automatic one-time migration.
+  static File? defaultFile() {
+    final root = _configRoot();
     return root == null
         ? null
         : File('$root/denial/plugins/denial_material_you.json');
   }
 
-  Future<Map<String, Object?>?> _readJson() async {
+  Future<Map<String, Object?>?> _readJsonFile(File target) async {
     try {
-      final value = jsonDecode(await file.readAsString());
+      final value = jsonDecode(await target.readAsString());
       return value is Map<String, Object?> ? value : null;
     } on FileSystemException catch (error) {
-      // A missing file is a fresh start; anything else is not ours to fix.
       return error.osError?.errorCode == 2 ? <String, Object?>{} : null;
     } on FormatException {
       return null;
     }
   }
 
-  Future<MaterialYouPreferences> read() async =>
-      MaterialYouPreferences.fromJson(await _readJson() ?? const {});
+  Future<MaterialYouPreferences> read() async {
+    if (_isToml) {
+      try {
+        if (await file.exists()) {
+          return MaterialYouPreferences.fromToml(await file.readAsString());
+        }
+      } on FileSystemException {
+        return const MaterialYouPreferences();
+      }
+      final legacy = legacyJsonFile;
+      if (legacy != null && await legacy.exists()) {
+        final migrated = MaterialYouPreferences.fromJson(
+          await _readJsonFile(legacy) ?? const {},
+        );
+        unawaited(write(migrated).catchError((Object _) {}));
+        return migrated;
+      }
+      return const MaterialYouPreferences();
+    }
+    return MaterialYouPreferences.fromJson(
+      await _readJsonFile(file) ?? const {},
+    );
+  }
 
   Future<void> write(MaterialYouPreferences preferences) async {
-    final existing = await _readJson();
-    if (existing == null) return;
     await file.parent.create(recursive: true);
     final temp = File('${file.path}.$pid.${_sequence++}.tmp');
     try {
-      await temp.writeAsString(
-        '${const JsonEncoder.withIndent('  ').convert(preferences.mergeInto(existing))}\n',
-        flush: true,
-      );
+      if (_isToml) {
+        await temp.writeAsString(preferences.toToml(), flush: true);
+      } else {
+        final existing = await _readJsonFile(file);
+        if (existing == null) return;
+        await temp.writeAsString(
+          '${const JsonEncoder.withIndent('  ').convert(preferences.mergeInto(existing))}\n',
+          flush: true,
+        );
+      }
       await temp.rename(file.path);
     } finally {
       if (await temp.exists()) await temp.delete();
@@ -63,7 +100,12 @@ final class MaterialYouPreferencesStore {
   }
 }
 
-/// One shared copy for every output's bar and the launcher.
+/// Optional callback hook wired by the daemon IPC layer once connected so
+/// preference changes broadcast to `dmy-daemon` over Unix socket.
+final preferencesSyncHookProvider =
+    Provider<void Function(MaterialYouPreferences)?>((_) => null);
+
+/// One shared copy for every output's bar, panels, overlays, and launcher.
 final materialYouPreferencesProvider =
     NotifierProvider<MaterialYouPreferencesController, MaterialYouPreferences>(
       MaterialYouPreferencesController.new,
@@ -76,21 +118,23 @@ class MaterialYouPreferencesController
   var _loaded = Completer<void>();
 
   /// Completes once the saved preferences are in [state], or when there is
-  /// nothing to load. Code that writes on its own, not on a user's tap,
-  /// waits for this so it never acts on the defaults.
+  /// nothing to load.
   Future<void> get loaded => _loaded.future;
 
   @override
   MaterialYouPreferences build() {
     final loaded = _loaded = Completer<void>();
-    final file = MaterialYouPreferencesStore.defaultFile();
-    if (file != null) {
-      final store = _store = MaterialYouPreferencesStore(file);
+    final tomlFile = MaterialYouPreferencesStore.defaultTomlFile();
+    final legacyFile = MaterialYouPreferencesStore.defaultFile();
+    if (tomlFile != null) {
+      final store = _store = MaterialYouPreferencesStore(
+        tomlFile,
+        legacyJsonFile: legacyFile,
+      );
       unawaited(
         store
             .read()
             .then((value) {
-              // A choice made while the file loaded wins over the file.
               if (!_edited && ref.mounted) state = value;
             })
             .catchError((Object _) {})
@@ -102,11 +146,20 @@ class MaterialYouPreferencesController
     return const MaterialYouPreferences();
   }
 
+  /// Applies an external hot-reload update (e.g. from `dmy-daemon` `inotify`)
+  /// without echoing a redundant file write.
+  void applyExternal(MaterialYouPreferences next) {
+    if (next == state) return;
+    _edited = true;
+    state = next;
+  }
+
   void update(MaterialYouPreferences next) {
     if (next == state) return;
     _edited = true;
     state = next;
     final store = _store;
     if (store != null) unawaited(store.write(next).catchError((Object _) {}));
+    ref.read(preferencesSyncHookProvider)?.call(next);
   }
 }

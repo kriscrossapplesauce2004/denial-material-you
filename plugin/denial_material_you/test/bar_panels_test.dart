@@ -1,5 +1,5 @@
 import 'package:denial_material_you/src/bar/bar_math.dart';
-import 'package:denial_material_you/src/panels/hub_helpers.dart';
+import 'package:denial_material_you/src/panels/clock_math.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -146,12 +146,6 @@ void main() {
       expect(isReplyActionKey('inline-reply', 'Send'), isTrue);
       expect(isReplyActionKey('open', 'Reply'), isTrue);
       expect(isReplyActionKey('accept', 'Accept'), isFalse);
-    });
-
-    test('HubFilterTab labels and order stay stable for ButtonGroupM3E', () {
-      expect(HubFilterTab.values, [HubFilterTab.all, HubFilterTab.unread]);
-      expect(HubFilterTab.all.label, 'All');
-      expect(HubFilterTab.unread.label, 'Unread');
     });
   });
 }

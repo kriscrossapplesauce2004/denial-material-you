@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/models.dart';
@@ -76,9 +75,7 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     springTo(
       _grow,
       target,
-      velocity: target > 0
-          ? math.max(_grow.velocity, LiquidSprings.growInKick)
-          : _grow.velocity,
+      velocity: _grow.velocity,
       spring: target > 0 ? LiquidSprings.growIn : LiquidSprings.growOut,
       tolerance: const Tolerance(distance: 0.002, velocity: 0.02),
       telemetryLabel: target > 0

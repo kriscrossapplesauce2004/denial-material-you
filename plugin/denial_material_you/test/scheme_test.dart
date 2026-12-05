@@ -310,26 +310,15 @@ void main() {
   });
 
   group('LiquidSpring and LiquidTuning', () {
-    test('growIn starts fast, barely overshoots and settles quickly', () {
+    test('growIn overshoots (~10%) and settles cleanly', () {
       final s = LiquidTuning.growIn(0)..target = 1;
-      s.kick(LiquidTuning.growInKick);
       var peak = 0.0;
-      var t80 = -1.0;
-      var lastOutside = 0.0;
-      for (var i = 1; i <= 120; i++) {
+      for (var i = 0; i < 120; i++) {
         s.step(1 / 60);
-        final t = i / 60;
-        if (t80 < 0 && s.value >= 0.8) t80 = t;
-        if ((s.value - 1).abs() > 0.01) lastOutside = t;
         if (s.value > peak) peak = s.value;
       }
-      // Most of the way there within ~6 frames, not easing in.
-      expect(t80, lessThan(0.12));
-      // A hint of overshoot, not a wobble.
-      expect(peak, greaterThan(1.0));
-      expect(peak, lessThan(1.03));
-      // Within 1% by ~300 ms.
-      expect(lastOutside, lessThan(0.3));
+      expect(peak, greaterThan(1.06));
+      expect(peak, lessThan(1.16));
       expect(s.resting(0.002), isTrue);
     });
 

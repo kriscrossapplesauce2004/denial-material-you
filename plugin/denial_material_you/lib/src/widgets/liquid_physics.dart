@@ -84,15 +84,8 @@ abstract final class LiquidTuning {
   static const double slideInK = 520;
   static const double slideInZeta = 0.74;
 
-  // Front-loaded and nearly critically damped: quick to get going, about 1%
-  // overshoot, settled in roughly 250 ms. (230 / 0.6 started slowly and then
-  // wobbled ~9% for 400 ms.)
-  static const double growInK = 520;
-  static const double growInZeta = 0.82;
-
-  /// Starting velocity (progress per second) when opening from rest, so
-  /// panels start fast instead of easing in.
-  static const double growInKick = 5;
+  static const double growInK = 230;
+  static const double growInZeta = 0.60;
 
   static const double growOutK = 420;
   static const double growOutZeta = 1.0;

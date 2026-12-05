@@ -88,10 +88,10 @@ final class BeadFrame {
 
 /// Computes the extra vertical stretch when [grow] overshoots `1.0`.
 ///
-/// `overshootStretch(g) = max(0, g - 1.0) * targetHeight * 0.15`
+/// `overshootStretch(g) = max(0, g - 1.0) * targetHeight * 0.28`
 double beadOvershootStretch(double grow, double targetHeight) {
   if (grow <= 1.0 || targetHeight <= 0) return 0.0;
-  return (grow - 1.0) * targetHeight * 0.15;
+  return (grow - 1.0) * targetHeight * 0.28;
 }
 
 /// Computes the true unclipped outer shell geometry at spring progress [grow].

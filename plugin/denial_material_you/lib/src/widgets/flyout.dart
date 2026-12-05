@@ -136,7 +136,7 @@ class _BarFlyoutState extends State<BarFlyout>
     springTo(
       _grow,
       1,
-      velocity: math.max(_grow.velocity, LiquidSprings.growInKick),
+      velocity: _grow.velocity,
       spring: LiquidSprings.growIn,
       tolerance: const Tolerance(distance: 0.002, velocity: 0.02),
       telemetryLabel: 'material_you_flyout_open',

@@ -20,12 +20,8 @@ abstract final class LiquidSprings {
     damping: 2 * zeta * math.sqrt(k),
   );
 
-  /// Bead to resting shape, about 1% overshoot (`k = 520, zeta = 0.82`).
-  /// Openers add [growInKick] so the motion starts fast instead of easing in.
+  /// Bead to resting shape, about 10% overshoot (`k = 230, zeta = 0.6`).
   static final growIn = of(LiquidTuning.growInK, LiquidTuning.growInZeta);
-
-  /// Starting velocity (progress per second) for opening from rest.
-  static const double growInKick = LiquidTuning.growInKick;
 
   /// Resting shape back into bead, quickly (`k = 420, zeta = 1.0`).
   static final growOut = of(LiquidTuning.growOutK, LiquidTuning.growOutZeta);

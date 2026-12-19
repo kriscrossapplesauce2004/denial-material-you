@@ -75,36 +75,36 @@ _realAssets = <GoogleIconRole, _AssetSpec>{
   GoogleIconRole.photos: (
     file: 'photos.png',
     fullBleedCircle: false,
-    pad: 0.13,
+    pad: 0.16,
   ),
-  GoogleIconRole.store: (file: 'store.png', fullBleedCircle: false, pad: 0.15),
-  GoogleIconRole.mail: (file: 'mail.png', fullBleedCircle: false, pad: 0.15),
-  GoogleIconRole.maps: (file: 'maps.png', fullBleedCircle: false, pad: 0.13),
-  GoogleIconRole.drive: (file: 'drive.png', fullBleedCircle: false, pad: 0.14),
-  GoogleIconRole.disks: (file: 'drive.png', fullBleedCircle: false, pad: 0.14),
-  GoogleIconRole.meet: (file: 'meet.png', fullBleedCircle: false, pad: 0.15),
+  GoogleIconRole.store: (file: 'store.png', fullBleedCircle: false, pad: 0.21),
+  GoogleIconRole.mail: (file: 'mail.png', fullBleedCircle: false, pad: 0.18),
+  GoogleIconRole.maps: (file: 'maps.png', fullBleedCircle: false, pad: 0.16),
+  GoogleIconRole.drive: (file: 'drive.png', fullBleedCircle: false, pad: 0.18),
+  GoogleIconRole.disks: (file: 'drive.png', fullBleedCircle: false, pad: 0.18),
+  GoogleIconRole.meet: (file: 'meet.png', fullBleedCircle: false, pad: 0.18),
   GoogleIconRole.developer: (
     file: 'developer.png',
     fullBleedCircle: false,
-    pad: 0.18,
+    pad: 0.21,
   ),
 
   // Real Android / Google APK icons
   GoogleIconRole.messages: (
     file: 'messages.png',
     fullBleedCircle: false,
-    pad: 0.08,
+    pad: 0.14,
   ),
   GoogleIconRole.contacts: (
     file: 'contacts.png',
     fullBleedCircle: false,
-    pad: 0.08,
+    pad: 0.14,
   ),
   GoogleIconRole.clock: (file: 'clock.png', fullBleedCircle: true, pad: 0.0),
   GoogleIconRole.calculator: (
     file: 'calculator.png',
     fullBleedCircle: false,
-    pad: 0.06,
+    pad: 0.14,
   ),
 };
 
@@ -134,11 +134,19 @@ Widget? buildGooglePackIcon({
         child: Transform.scale(scale: 1.04, child: image),
       );
     }
+    final opticalShift = role == GoogleIconRole.store
+        ? Offset(size * 0.035, 0)
+        : Offset.zero;
     return SizedBox.square(
       dimension: size,
       child: ColoredBox(
         color: _G.white,
-        child: Padding(padding: EdgeInsets.all(size * asset.pad), child: image),
+        child: Padding(
+          padding: EdgeInsets.all(size * asset.pad),
+          child: opticalShift == Offset.zero
+              ? image
+              : Transform.translate(offset: opticalShift, child: image),
+        ),
       ),
     );
   }

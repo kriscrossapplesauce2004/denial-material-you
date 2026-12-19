@@ -463,7 +463,11 @@ REAL_ASSETS = (
 PNG_APPS = ROOT / "256x256" / "apps"
 PNG_APPS.mkdir(parents=True, exist_ok=True)
 
-REAL_PNG_MAP: dict[str, tuple[str, list[str]]] = {
+# (source_png, aliases, wrap_white_circle, content_scale, optical_dx_frac, optical_dy_frac)
+# Full-bleed ChromeOS/Android circle icons stay untouched (wrap=False);
+# non-circular Google marks get composited onto a crisp 256x256 antialiased
+# white circular adaptive disc with balanced optical margins.
+REAL_PNG_MAP: dict[str, tuple[str, list[str], bool, float, float, float]] = {
     "google-chrome": (
         "chrome.png",
         [
@@ -473,34 +477,99 @@ REAL_PNG_MAP: dict[str, tuple[str, list[str]]] = {
             "chromium",
             "dev.opal.Browser",
         ],
+        False,
+        1.0,
+        0.0,
+        0.0,
     ),
-    "google-files": ("files.png", ALIASES["google-files"]),
-    "android-settings": ("settings.png", ALIASES["android-settings"]),
-    "android-terminal": ("terminal.png", ALIASES["android-terminal"]),
-    "google-photos": ("photos.png", ALIASES["google-photos"]),
-    "google-calendar": ("calendar.png", ALIASES["google-calendar"]),
-    "google-clock": ("clock.png", ALIASES["google-clock"]),
-    "google-calculator": ("calculator.png", ALIASES["google-calculator"]),
-    "google-play": ("store.png", ALIASES["google-play"]),
-    "google-video": ("media.png", ALIASES["google-video"]),
-    "youtube-music": ("youtube.png", ALIASES["youtube-music"]),
-    "google-camera": ("camera.png", ALIASES["google-camera"]),
-    "android-screenshot": ("screenshot.png", ALIASES["android-screenshot"]),
-    "google-recorder": ("recorder.png", ALIASES["google-recorder"]),
-    "google-messages": ("messages.png", ALIASES["google-messages"]),
-    "google-contacts": ("contacts.png", ALIASES["google-contacts"]),
-    "google-mail": ("mail.png", ALIASES["google-mail"]),
-    "google-maps": ("maps.png", ALIASES["google-maps"]),
-    "android-monitor": ("diagnostics.png", ALIASES["android-monitor"]),
-    "android-storage": ("drive.png", ALIASES["android-storage"]),
-    "android-update": ("update.png", ALIASES["android-update"]),
-    "android-developer": ("developer.png", ALIASES["android-developer"]),
+    "google-files": ("files.png", ALIASES["google-files"], False, 1.0, 0.0, 0.0),
+    "android-settings": ("settings.png", ALIASES["android-settings"], False, 1.0, 0.0, 0.0),
+    "android-terminal": ("terminal.png", ALIASES["android-terminal"], False, 1.0, 0.0, 0.0),
+    "google-photos": ("photos.png", ALIASES["google-photos"], True, 0.68, 0.0, 0.0),
+    "google-calendar": ("calendar.png", ALIASES["google-calendar"], True, 0.62, 0.0, 0.0),
+    "google-clock": ("clock.png", ALIASES["google-clock"], False, 1.0, 0.0, 0.0),
+    "google-calculator": ("calculator.png", ALIASES["google-calculator"], True, 0.72, 0.0, 0.0),
+    "google-play": ("store.png", ALIASES["google-play"], True, 0.58, 0.035, 0.0),
+    "google-video": ("media.png", ALIASES["google-video"], False, 1.0, 0.0, 0.0),
+    "youtube-music": ("youtube.png", ALIASES["youtube-music"], True, 0.68, 0.0, 0.0),
+    "google-camera": ("camera.png", ALIASES["google-camera"], False, 1.0, 0.0, 0.0),
+    "android-screenshot": ("screenshot.png", ALIASES["android-screenshot"], False, 1.0, 0.0, 0.0),
+    "google-recorder": ("recorder.png", ALIASES["google-recorder"], False, 1.0, 0.0, 0.0),
+    "google-messages": ("messages.png", ALIASES["google-messages"], True, 0.72, 0.0, 0.01),
+    "google-contacts": ("contacts.png", ALIASES["google-contacts"], True, 0.72, 0.0, 0.0),
+    "google-mail": ("mail.png", ALIASES["google-mail"], True, 0.64, 0.0, 0.0),
+    "google-maps": ("maps.png", ALIASES["google-maps"], True, 0.68, 0.0, 0.0),
+    "android-monitor": ("diagnostics.png", ALIASES["android-monitor"], False, 1.0, 0.0, 0.0),
+    "android-storage": ("drive.png", ALIASES["android-storage"], True, 0.64, 0.0, -0.01),
+    "android-update": ("update.png", ALIASES["android-update"], False, 1.0, 0.0, 0.0),
+    "android-developer": ("developer.png", ALIASES["android-developer"], True, 0.58, 0.0, 0.0),
 }
 
 
-def main() -> None:
-    import shutil
+def _fit_resize(im, max_dim: int):
+    from PIL import Image
 
+    w, h = im.size
+    if w <= 0 or h <= 0:
+        return im
+    factor = max_dim / max(w, h)
+    nw = max(1, int(round(w * factor)))
+    nh = max(1, int(round(h * factor)))
+    return im.resize((nw, nh), Image.Resampling.LANCZOS)
+
+
+def make_adaptive_circle_png(
+    src: Path,
+    dst: Path,
+    *,
+    wrap_white: bool,
+    scale: float,
+    dx_frac: float,
+    dy_frac: float,
+    size: int = 256,
+) -> None:
+    from PIL import Image, ImageDraw
+
+    im = Image.open(src).convert("RGBA")
+    bbox = im.getbbox()
+    if bbox:
+        im = im.crop(bbox)
+
+    # 4x supersampled antialiased circular mask (94% diameter -> 3% outer margin).
+    ss = size * 4
+    pad_ss = int(round(ss * 0.03))
+    mask_hi = Image.new("L", (ss, ss), 0)
+    ImageDraw.Draw(mask_hi).ellipse(
+        (pad_ss, pad_ss, ss - pad_ss - 1, ss - pad_ss - 1), fill=255
+    )
+    mask = mask_hi.resize((size, size), Image.Resampling.LANCZOS)
+
+    if not wrap_white:
+        # Full-bleed circular icon scaled cleanly to exact 94% disc diameter.
+        target = int(round(size * 0.94))
+        im = _fit_resize(im, target)
+        canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        x = (size - im.width) // 2
+        y = (size - im.height) // 2
+        canvas.alpha_composite(im, (x, y))
+        out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        out.paste(canvas, (0, 0), mask)
+        out.save(dst, "PNG", optimize=True)
+        return
+
+    # Crisp solid white circular disc with icon composited centered on top.
+    disc = Image.new("RGBA", (size, size), (255, 255, 255, 255))
+    im = _fit_resize(im, int(round(size * scale)))
+    x = (size - im.width) // 2 + int(round(size * dx_frac))
+    y = (size - im.height) // 2 + int(round(size * dy_frac))
+    disc.alpha_composite(im, (x, y))
+
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.paste(disc, (0, 0), mask)
+    out.save(dst, "PNG", optimize=True)
+
+
+def main() -> None:
     for p in APPS.glob("*.svg"):
         p.unlink()
     for p in PNG_APPS.glob("*.png"):
@@ -509,12 +578,19 @@ def main() -> None:
     png_bases = set(REAL_PNG_MAP.keys())
     png_count = 0
     png_links = 0
-    for base, (src_file, aliases) in REAL_PNG_MAP.items():
+    for base, (src_file, aliases, wrap_white, scale, dx, dy) in REAL_PNG_MAP.items():
         src = REAL_ASSETS / src_file
         if not src.exists():
             continue
         dst = PNG_APPS / f"{base}.png"
-        shutil.copy2(src, dst)
+        make_adaptive_circle_png(
+            src,
+            dst,
+            wrap_white=wrap_white,
+            scale=scale,
+            dx_frac=dx,
+            dy_frac=dy,
+        )
         png_count += 1
         for name in aliases:
             link = PNG_APPS / f"{name}.png"
@@ -540,7 +616,7 @@ def main() -> None:
             svg_links += 1
 
     print(
-        f"Generated {png_count} real ChromeOS/Googlebook PNGs (+{png_links} aliases) "
+        f"Generated {png_count} adaptive 256x256 ChromeOS/Googlebook PNGs (+{png_links} aliases) "
         f"and {svg_count} fallback SVGs (+{svg_links} aliases)"
     )
 

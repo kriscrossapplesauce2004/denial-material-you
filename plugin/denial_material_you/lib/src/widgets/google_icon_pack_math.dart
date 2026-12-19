@@ -50,6 +50,9 @@ String normalizeGoogleIconKey(String rawId) {
       break;
     }
   }
+  if (s.startsWith('waydroid.')) {
+    s = s.substring('waydroid.'.length);
+  }
   if (s.endsWith('.desktop')) {
     s = s.substring(0, s.length - '.desktop'.length);
   }

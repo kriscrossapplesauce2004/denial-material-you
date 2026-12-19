@@ -22,6 +22,7 @@ dependencies:
 flutter:
   assets:
     - assets/launcher-google.png
+    - assets/icons/
     # Bibata Modern, recoloured at run time; see its README.
     - assets/cursors/bibata_modern/
     - assets/cursors/bibata_modern/left_ptr_watch/

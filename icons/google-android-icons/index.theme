@@ -1,9 +1,16 @@
 [Icon Theme]
 Name=Google Android Material
-Comment=Google & Android adaptive Material You icon pack for Denial and Linux desktops
+Comment=Real ChromeOS, Googlebook OS, and Android icon pack for Denial and Linux desktops
 Inherits=Papirus-Dark,Papirus,breeze-dark,Adwaita,hicolor
 Example=system-file-manager
-Directories=scalable/apps
+Directories=256x256/apps,scalable/apps
+
+[256x256/apps]
+Context=Applications
+Size=256
+MinSize=16
+MaxSize=512
+Type=Scalable
 
 [scalable/apps]
 Context=Applications

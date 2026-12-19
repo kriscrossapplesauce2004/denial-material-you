@@ -4,6 +4,7 @@ library;
 
 /// Canonical Google / Android adaptive icon roles shipped by the built-in pack.
 enum GoogleIconRole {
+  chrome,
   settings,
   files,
   terminal,
@@ -27,6 +28,8 @@ enum GoogleIconRole {
   contacts,
   mail,
   maps,
+  drive,
+  meet,
   systemMonitor,
   disks,
   archive,
@@ -55,6 +58,13 @@ String normalizeGoogleIconKey(String rawId) {
 
 /// Exact normalized ID matches checked before substring heuristics.
 const Map<String, GoogleIconRole> _exactMatches = <String, GoogleIconRole>{
+  // Browser (real flat Googlebook OS Chrome)
+  'google-chrome': GoogleIconRole.chrome,
+  'com.google.chrome': GoogleIconRole.chrome,
+  'google-chrome-stable': GoogleIconRole.chrome,
+  'chromium': GoogleIconRole.chrome,
+  'dev.opal.browser': GoogleIconRole.chrome,
+
   // Settings
   'org.denialwm.settings': GoogleIconRole.settings,
   'org.denialwm.welcome': GoogleIconRole.settings,
@@ -313,8 +323,6 @@ const Map<String, GoogleIconRole> _exactMatches = <String, GoogleIconRole>{
 
 /// Apps whose iconic third-party brand marks should always stay intact.
 const Set<String> _preserveThirdPartyTokens = <String>{
-  'chrome',
-  'chromium',
   'firefox',
   'brave',
   'vivaldi',

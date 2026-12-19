@@ -457,21 +457,92 @@ ALIASES: dict[str, list[str]] = {
 }
 
 
+REAL_ASSETS = (
+    ROOT.parent.parent / "plugin" / "denial_material_you" / "assets" / "icons"
+)
+PNG_APPS = ROOT / "256x256" / "apps"
+PNG_APPS.mkdir(parents=True, exist_ok=True)
+
+REAL_PNG_MAP: dict[str, tuple[str, list[str]]] = {
+    "google-chrome": (
+        "chrome.png",
+        [
+            "google-chrome",
+            "com.google.Chrome",
+            "google-chrome-stable",
+            "chromium",
+            "dev.opal.Browser",
+        ],
+    ),
+    "google-files": ("files.png", ALIASES["google-files"]),
+    "android-settings": ("settings.png", ALIASES["android-settings"]),
+    "android-terminal": ("terminal.png", ALIASES["android-terminal"]),
+    "google-photos": ("photos.png", ALIASES["google-photos"]),
+    "google-calendar": ("calendar.png", ALIASES["google-calendar"]),
+    "google-clock": ("clock.png", ALIASES["google-clock"]),
+    "google-calculator": ("calculator.png", ALIASES["google-calculator"]),
+    "google-play": ("store.png", ALIASES["google-play"]),
+    "google-video": ("media.png", ALIASES["google-video"]),
+    "youtube-music": ("youtube.png", ALIASES["youtube-music"]),
+    "google-camera": ("camera.png", ALIASES["google-camera"]),
+    "android-screenshot": ("screenshot.png", ALIASES["android-screenshot"]),
+    "google-recorder": ("recorder.png", ALIASES["google-recorder"]),
+    "google-messages": ("messages.png", ALIASES["google-messages"]),
+    "google-contacts": ("contacts.png", ALIASES["google-contacts"]),
+    "google-mail": ("mail.png", ALIASES["google-mail"]),
+    "google-maps": ("maps.png", ALIASES["google-maps"]),
+    "android-monitor": ("diagnostics.png", ALIASES["android-monitor"]),
+    "android-storage": ("drive.png", ALIASES["android-storage"]),
+    "android-update": ("update.png", ALIASES["android-update"]),
+    "android-developer": ("developer.png", ALIASES["android-developer"]),
+}
+
+
 def main() -> None:
+    import shutil
+
     for p in APPS.glob("*.svg"):
         p.unlink()
+    for p in PNG_APPS.glob("*.png"):
+        p.unlink()
+
+    png_bases = set(REAL_PNG_MAP.keys())
+    png_count = 0
+    png_links = 0
+    for base, (src_file, aliases) in REAL_PNG_MAP.items():
+        src = REAL_ASSETS / src_file
+        if not src.exists():
+            continue
+        dst = PNG_APPS / f"{base}.png"
+        shutil.copy2(src, dst)
+        png_count += 1
+        for name in aliases:
+            link = PNG_APPS / f"{name}.png"
+            if link == dst:
+                continue
+            if link.exists() or link.is_symlink():
+                link.unlink()
+            link.symlink_to(f"{base}.png")
+            png_links += 1
+
+    svg_count = 0
+    svg_links = 0
     for base, svg in ICONS.items():
+        if base in png_bases:
+            continue
         (APPS / f"{base}.svg").write_text(svg, encoding="utf-8")
-    link_count = 0
-    for base, names in ALIASES.items():
-        target = f"{base}.svg"
-        for name in names:
+        svg_count += 1
+        for name in ALIASES.get(base, []):
             link = APPS / f"{name}.svg"
             if link.exists() or link.is_symlink():
                 link.unlink()
-            link.symlink_to(target)
-            link_count += 1
-    print(f"Generated {len(ICONS)} base SVGs and {link_count} app aliases in {APPS}")
+            link.symlink_to(f"{base}.svg")
+            svg_links += 1
+
+    print(
+        f"Generated {png_count} real ChromeOS/Googlebook PNGs (+{png_links} aliases) "
+        f"and {svg_count} fallback SVGs (+{svg_links} aliases)"
+    )
 
 
 if __name__ == "__main__":

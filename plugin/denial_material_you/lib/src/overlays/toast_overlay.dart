@@ -11,6 +11,7 @@ import '../bar/clock_pill.dart';
 import '../color/scheme.dart' show GlassTier;
 import '../panels/clock_math.dart';
 import '../widgets/glass.dart';
+import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import 'toast_math.dart';
 
@@ -225,8 +226,9 @@ class _FoldingToastCardState extends ConsumerState<_FoldingToastCard>
 
   void _startTimer() {
     _autoTimer?.cancel();
-    if (widget.folding || _hovered || _replyFocus.hasFocus || _replyOpen)
+    if (widget.folding || _hovered || _replyFocus.hasFocus || _replyOpen) {
       return;
+    }
     _autoTimer = Timer(ToastLayout.autoTimeout, () {
       if (mounted && !_hovered && !_replyFocus.hasFocus && !_replyOpen) {
         widget.onRequestFold();
@@ -482,6 +484,7 @@ class _FoldingToastCardState extends ConsumerState<_FoldingToastCard>
                         children: [
                           Expanded(
                             child: TextField(
+                              contextMenuBuilder: shellTextMenu,
                               controller: _replyController,
                               focusNode: _replyFocus,
                               onSubmitted: (_) => _submitReply(),

@@ -1,4 +1,4 @@
-import 'package:denial_material_you/src/denial_settings.dart';
+import 'package:denial_material_you/src/settings_id.dart';
 import 'package:test/test.dart';
 
 void main() {

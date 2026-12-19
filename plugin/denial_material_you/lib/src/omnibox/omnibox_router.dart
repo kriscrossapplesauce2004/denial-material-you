@@ -457,6 +457,16 @@ class OmniboxRouter {
         if (results.length > limit) {
           results.removeRange(limit, results.length);
         }
+        // Always last, so Enter still opens the best local match.
+        results.add(
+          OmniboxResult(
+            id: 'web:$q',
+            kind: OmniboxResultKind.web,
+            title: q,
+            subtitle: 'Search the web',
+            score: 0,
+          ),
+        );
     }
 
     sw.stop();

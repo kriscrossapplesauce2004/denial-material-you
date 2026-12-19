@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../color/theme.dart';
 import '../widgets/glass.dart';
+import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import 'mobile_contracts.dart';
 
@@ -747,6 +748,7 @@ class _LiquidGlassAppDrawerState extends State<LiquidGlassAppDrawer> {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: SearchBar(
+              contextMenuBuilder: shellTextMenu,
               controller: _searchController,
               hintText: 'Search apps…',
               leading: Icon(Icons.search_rounded, color: scheme.primary),

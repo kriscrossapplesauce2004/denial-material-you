@@ -1,0 +1,13 @@
+[Icon Theme]
+Name=Google Android Material
+Comment=Google & Android adaptive Material You icon pack for Denial and Linux desktops
+Inherits=Papirus-Dark,Papirus,breeze-dark,Adwaita,hicolor
+Example=system-file-manager
+Directories=scalable/apps
+
+[scalable/apps]
+Context=Applications
+Size=96
+MinSize=16
+MaxSize=512
+Type=Scalable

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1543" height="1600" viewBox="0 0 1543 1600" preserveAspectRatio="none">
+ <defs>
+  <radialGradient id="paper" cx=".55" cy=".21" r=".82"><stop stop-color="#e7e2e6"/><stop offset=".43" stop-color="#e2e2e7"/><stop offset="1" stop-color="#bfd5e2"/></radialGradient>
+  <linearGradient id="glass" x2="0" y2="1">
+   <stop stop-color="#88bbdc"/><stop offset=".079" stop-color="#aa9bda"/><stop offset=".142" stop-color="#d67391"/><stop offset=".205" stop-color="#ec723b"/><stop offset=".275" stop-color="#f1cf2e"/><stop offset=".36" stop-color="#9acd69"/><stop offset=".402" stop-color="#75c6ad"/><stop offset=".493" stop-color="#5984ec"/><stop offset=".59" stop-color="#91b1e1"/><stop offset=".7" stop-color="#b1cedf"/><stop offset=".93" stop-color="#cadae3"/>
+  </linearGradient>
+  <linearGradient id="spark" x2="0" y2="1"><stop stop-color="#80a8dc"/><stop offset=".32" stop-color="#8d5eac"/><stop offset=".52" stop-color="#f5993c"/><stop offset=".75" stop-color="#ffdc6d"/><stop offset="1" stop-color="#b98cd5"/></linearGradient>
+  <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#b298e3"/><stop offset=".39" stop-color="#e38476"/><stop offset=".6" stop-color="#ce7cca"/><stop offset=".83" stop-color="#c396cf"/><stop offset="1" stop-color="#b161a3"/></linearGradient>
+  <filter id="soft" x="-.3" width="1.6" y="-.3" height="1.6"><feGaussianBlur stdDeviation="22"/></filter>
+  <filter id="fog" x="-.5" width="2" y="-.5" height="2"><feGaussianBlur stdDeviation="53"/></filter>
+  <filter id="glow" x="-.4" width="1.8" y="-.4" height="1.8"><feGaussianBlur stdDeviation="4"/></filter>
+  <path id="beam" d="M-32 1070 Q568 836 1212 -10 L1300 -10 C985 499 797 875 865 1608 H-32Z"/>
+  <clipPath id="crop"><use href="#beam"/></clipPath>
+ </defs>
+ <path fill="url(#paper)" d="M0 0H1543V1600H0Z"/>
+ <use href="#beam" fill="#9696b4" opacity=".48" filter="url(#soft)"/>
+ <g clip-path="url(#crop)">
+  <use href="#beam" fill="url(#glass)"/>
+  <g filter="url(#fog)" fill="none">
+   <path stroke="#7dafef" stroke-width="105" d="M810 1550 Q730 1200 862 766"/>
+   <path stroke="#66d4cc" stroke-width="68" d="M849 1550 Q763 1040 1010 590"/>
+   <path stroke="#6b9fe8" stroke-width="100" d="M-20 1110 Q210 1002 560 799"/>
+   <path stroke="#e9df4d" stroke-width="65" d="M317 918Q460 825 790 506"/>
+   <path stroke="#8cb9e5" stroke-width="65" d="M-30 1075 Q130 1010 333 885"/>
+  </g>
+  <g filter="url(#soft)" fill="none">
+   <path stroke="#efd188" stroke-width="19" d="M842 1560 Q783 980 1030 543"/>
+   <path stroke="#ec9a65" stroke-width="45" d="M945 900 Q972 686 1138 332"/>
+   <path stroke="#85d8df" stroke-width="22" d="M-10 1100 Q279 954 518 748"/>
+  </g>
+ </g>
+ <g filter="url(#glow)" fill="none">
+  <path stroke="url(#spark)" stroke-width="8" d="M-32 1070 Q568 836 1212 -10"/>
+  <path stroke="url(#edge)" stroke-width="13" d="M1300 -10 C985 499 797 875 865 1608"/>
+ </g>
+</svg>

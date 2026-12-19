@@ -1,39 +1,174 @@
+import 'dart:io';
+
 import 'package:denial_material_you/src/color/scheme.dart';
 import 'package:denial_material_you/src/panels/qs_math.dart';
+import 'package:denial_material_you/src/preferences_model.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('QsLayoutMetrics (desk-qs.png 60/40 hero geometry)', () {
-    test('outer sheet and hero split proportions match Converge spec', () {
-      expect(QsLayoutMetrics.panelWidth, 392.0);
-      expect(QsLayoutMetrics.panelRadius, 28.0);
-      expect(QsLayoutMetrics.contentWidth, 360.0);
-      expect(QsLayoutMetrics.heroHeight, inInclusiveRange(152.0, 160.0));
-      expect(QsLayoutMetrics.heroHeight, 158.0);
+  test('tile order, visibility and sizes survive a TOML round trip', () {
+    final prefs = const MaterialYouPreferences().copyWith(
+      quickTiles: [DenialQuickTiles.dnd, 'some_plugin.vpn'],
+      compactTiles: ['some_plugin.vpn'],
+      hiddenTiles: [DenialQuickTiles.airplaneMode],
+    );
+    expect(MaterialYouPreferences.fromToml(prefs.toToml()), prefs);
+    expect(MaterialYouPreferences.fromJson(prefs.mergeInto({})), prefs);
+  });
+  test(
+    'saved tiles move to Denial IDs, without duplicates or dropped ones',
+    () {
+      final prefs = MaterialYouPreferences.fromJson({
+        'quick_settings': {
+          'tiles': ['record', 'sound', 'dnd', 'builtin:dnd', 'a_plugin.tile'],
+          'compact_tiles': ['power', 'touch'],
+        },
+      });
+      expect(prefs.quickTiles, [
+        DenialQuickTiles.screenRecording,
+        DenialQuickTiles.dnd,
+        'a_plugin.tile',
+      ]);
+      expect(prefs.compactTiles, [DenialQuickTiles.powerProfile]);
+      expect(MaterialYouPreferences.fromJson({}).quickTiles, isEmpty);
+    },
+  );
 
-      // Left connectivity pills (~60%) + gap + right 2 vertical sliders (~40%).
-      expect(
-        QsLayoutMetrics.heroConnectivityWidth +
-            QsLayoutMetrics.gap +
-            QsLayoutMetrics.heroSlidersColumnWidth,
-        QsLayoutMetrics.contentWidth,
-      );
-      expect(
-        QsLayoutMetrics.heroConnectivityRatio,
-        inInclusiveRange(0.55, 0.65),
-      );
-      expect(QsLayoutMetrics.heroSlidersRatio, inInclusiveRange(0.35, 0.45));
-    });
+  group('Same tiles as stock Denial', () {
+    final stock = File(
+      '/usr/lib/denial/plugin-build-kit/runtime/plugins/denial_desktop/lib/src/'
+      'state/mobile_quick_tile_layout.dart',
+    );
+    test('every stock tile is in the panel or left out on purpose', () {
+      final ids = {
+        for (final m in RegExp(
+          r"'(builtin:\w+)'",
+        ).allMatches(stock.readAsStringSync()))
+          m[1]!,
+      };
+      expect(ids, isNotEmpty);
+      expect({
+        ...DenialQuickTiles.grid,
+        ...DenialQuickTiles.fixed,
+        ...DenialQuickTiles.notOffered,
+      }, ids);
+    }, skip: stock.existsSync() ? false : 'Denial is not installed');
 
-    test('3x2 toggle grid and media card metrics stay aligned', () {
-      expect(QsLayoutMetrics.gridColumns, 3);
-      expect(QsLayoutMetrics.gridRows, 2);
-      expect(QsLayoutMetrics.gridTileCount, 6);
-      expect(QsLayoutMetrics.gridTileHeight, inInclusiveRange(82.0, 88.0));
-      expect(QsLayoutMetrics.gridTileRadius, 20.0);
-      expect(QsLayoutMetrics.mediaCardRadius, 20.0);
-      expect(QsLayoutMetrics.mediaArtSize, 56.0);
+    test('the grid keeps the stock order', () {
+      final panel = File(
+        '${stock.parent.parent.path}/widgets/shade/quick_settings_panel.dart',
+      ).readAsStringSync();
+      final body = panel.substring(
+        panel.indexOf('class _QuickSettingsTilesSection'),
+      );
+      const names = {
+        'mobileData': DenialQuickTiles.mobileData,
+        'powerProfile': DenialQuickTiles.powerProfile,
+        'dnd': DenialQuickTiles.dnd,
+        'autoRotate': DenialQuickTiles.autoRotate,
+        'screenRecording': DenialQuickTiles.screenRecording,
+        'airplaneMode': DenialQuickTiles.airplaneMode,
+        'flashlight': DenialQuickTiles.flashlight,
+      };
+      final order = [
+        for (final m in RegExp(
+          r'id: MobileQuickTileIds\.(\w+)',
+        ).allMatches(body))
+          if (names[m[1]] case final id?) id,
+      ];
+      expect(DenialQuickTiles.grid, order);
+    }, skip: stock.existsSync() ? false : 'Denial is not installed');
+  });
+
+  group('resolveQsTiles', () {
+    const available = ['builtin:mobile_data', 'builtin:dnd', 'p.tile'];
+    test('an untouched layout shows everything in stock order', () {
+      final r = resolveQsTiles(
+        saved: const [],
+        compact: const [],
+        hidden: const [],
+        available: available,
+      );
+      expect(r.order, available);
+      expect(r.compact, {'builtin:dnd', 'p.tile'});
     });
+    test('hidden tiles stay out, new ones join, absent ones keep a place', () {
+      final r = resolveQsTiles(
+        saved: const ['builtin:flashlight', 'p.tile'],
+        compact: const [],
+        hidden: const ['builtin:dnd'],
+        available: available,
+      );
+      expect(r.order, ['builtin:flashlight', 'p.tile', 'builtin:mobile_data']);
+      expect(r.compact, isEmpty);
+    });
+  });
+
+  group('Quick Settings layout', () {
+    test('matches the reference panel geometry', () {
+      expect(QsLayoutMetrics.panelWidth, 408);
+      expect(QsLayoutMetrics.contentWidth, 372);
+      expect(QsLayoutMetrics.sliderTrackHeight, 34);
+      expect(QsLayoutMetrics.roundButtonSize, 34);
+      expect(
+        QsLayoutMetrics.sliderTrackHeight,
+        lessThan(QsLayoutMetrics.sliderHeight),
+      );
+      expect(QsLayoutMetrics.gridColumns, 4);
+      expect(QsLayoutMetrics.gridTileHeight, 60);
+      expect(QsLayoutMetrics.heroTileHeight, 60);
+    });
+    test('rows fill left to right with no rebalancing', () {
+      final six = packQsTileRows(
+        const ['a', 'b', 'c', 'd', 'e', 'f'],
+        const {'a', 'b', 'c', 'd', 'e', 'f'},
+      );
+      expect(six.map((r) => r.tiles.length).toList(), [4, 2]);
+
+      final five = packQsTileRows(
+        const ['a', 'b', 'c', 'd', 'e'],
+        const {'a', 'b', 'c', 'd', 'e'},
+      );
+      expect(five.map((r) => r.tiles.length).toList(), [4, 1]);
+    });
+    test('a wide tile takes two columns and stays wide in a mixed row', () {
+      final rows = packQsTileRows(
+        const ['w', 'a', 'b', 'c'],
+        const {'a', 'b', 'c'},
+      );
+      expect(rows.first.tiles.map((t) => t.span).toList(), [2, 1, 1]);
+      expect(rows.first.renderCompact, isFalse);
+      expect(rows.last.tiles.single.key, 'c');
+    });
+    test('accordion height follows the packed rows', () {
+      expect(computeTwoStepAccordionLayout(1, tiles: []).togglesHeight, 0);
+      expect(
+        computeTwoStepAccordionLayout(
+          1,
+          tiles: DenialQuickTiles.grid,
+          compact: DenialQuickTiles.grid,
+        ).togglesHeight,
+        2 * QsLayoutMetrics.gridTileHeight + QsLayoutMetrics.gridGap,
+      );
+    });
+  });
+
+  group('Edit tiles', () {
+    test('every tile appears in exactly one section', () {
+      final listed = [for (final (_, keys) in qsTileSections) ...keys];
+      expect(listed.toSet().length, listed.length);
+      expect(listed.toSet(), DenialQuickTiles.grid.toSet());
+    });
+    test(
+      'moving a tile lands after a later tile and before an earlier one',
+      () {
+        const order = ['a', 'b', 'c', 'd'];
+        expect(moveQsTile(order, 'a', 'c'), ['b', 'c', 'a', 'd']);
+        expect(moveQsTile(order, 'd', 'b'), ['a', 'd', 'b', 'c']);
+        expect(moveQsTile(order, 'b', 'b'), order);
+        expect(moveQsTile(order, 'x', 'b'), order);
+      },
+    );
   });
 
   group('formatQsHeaderStatus', () {
@@ -105,64 +240,6 @@ void main() {
         batteryCharging: false,
       );
       expect(fallback.subtitle, 'Plugged in');
-    });
-  });
-
-  group('Connectivity subtitles', () {
-    test('formatWifiSubtitle handles available, connected, off, and busy', () {
-      expect(
-        formatWifiSubtitle(
-          deviceAvailable: true,
-          wirelessEnabled: true,
-          connectedSsid: 'Home network',
-        ),
-        'Home network',
-      );
-      expect(
-        formatWifiSubtitle(deviceAvailable: true, wirelessEnabled: true),
-        'Not connected',
-      );
-      expect(
-        formatWifiSubtitle(deviceAvailable: true, wirelessEnabled: false),
-        'Off',
-      );
-      expect(
-        formatWifiSubtitle(deviceAvailable: false, wirelessEnabled: false),
-        'Unavailable',
-      );
-      expect(
-        formatWifiSubtitle(
-          deviceAvailable: true,
-          wirelessEnabled: true,
-          busy: true,
-        ),
-        'Working…',
-      );
-    });
-
-    test('formatBluetoothSubtitle formats single and multi-device lists', () {
-      expect(formatBluetoothSubtitle(available: true, powered: false), 'Off');
-      expect(
-        formatBluetoothSubtitle(available: false, powered: false),
-        'Unavailable',
-      );
-      expect(formatBluetoothSubtitle(available: true, powered: true), 'On');
-      expect(
-        formatBluetoothSubtitle(
-          available: true,
-          powered: true,
-          connectedNames: const ['Studio Buds'],
-        ),
-        'Studio Buds',
-      );
-      expect(
-        formatBluetoothSubtitle(
-          available: true,
-          powered: true,
-          connectedNames: const ['Studio Buds', 'Desk Keyboard'],
-        ),
-        'Studio Buds +1',
-      );
     });
   });
 

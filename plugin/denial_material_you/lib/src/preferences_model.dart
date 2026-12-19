@@ -4,7 +4,22 @@
 /// legacy `denial_material_you.json` keys.
 library;
 
+import 'bar/shelf_components_math.dart';
 import 'color/scheme.dart';
+
+export 'bar/shelf_components_math.dart'
+    show
+        ShelfZone,
+        ShelfZones,
+        allShelfComponentIds,
+        defaultZoneForComponent,
+        deriveShelfZonesFromLegacy,
+        insertShelfComponentInZone,
+        moveShelfComponent,
+        removeShelfComponentInZone,
+        repeatableShelfComponents,
+        sanitizeShelfZones,
+        shelfZonePresets;
 
 /// Default whole-system Chameleon sync targets.
 const List<String> defaultSyncTargets = [
@@ -34,6 +49,66 @@ const List<String> defaultPinnedApps = [
 /// Valid tile layout identifiers for `[windowing].default_tile_layout`.
 const Set<String> validTileLayouts = {'mosaic', 'master-stack', 'columns'};
 
+/// Denial's own quick settings tiles, under the IDs its stock shell saves.
+/// `qs_test.dart` compares this list with the installed stock shell.
+abstract final class DenialQuickTiles {
+  static const mobileData = 'builtin:mobile_data';
+  static const powerProfile = 'builtin:power_profile';
+  static const dnd = 'builtin:dnd';
+  static const autoRotate = 'builtin:auto_rotate';
+  static const screenRecording = 'builtin:screen_recording';
+  static const airplaneMode = 'builtin:airplane_mode';
+  static const flashlight = 'builtin:flashlight';
+
+  /// The tiles of the grid, in stock order.
+  static const grid = [
+    mobileData,
+    powerProfile,
+    dnd,
+    autoRotate,
+    screenRecording,
+    airplaneMode,
+    flashlight,
+  ];
+
+  /// Always in the panel, above the grid.
+  static const fixed = {
+    'builtin:wifi',
+    'builtin:bluetooth',
+    'builtin:brightness',
+    'builtin:volume',
+  };
+
+  /// Not offered. Desktop view, trigger points and saturation use state only
+  /// the stock shell can reach; media has its own place in the bar.
+  static const notOffered = {
+    'builtin:desktop_mode',
+    'builtin:trigger_points',
+    'builtin:saturation',
+    'builtin:media',
+  };
+}
+
+/// Tile keys from before the grid used Denial's IDs. Null ones are gone.
+const _oldTileKeys = <String, String?>{
+  'dnd': DenialQuickTiles.dnd,
+  'power': DenialQuickTiles.powerProfile,
+  'record': DenialQuickTiles.screenRecording,
+  'screenshot': null,
+  'touch': null,
+  'sound': null,
+  'appearance': null,
+  'desktop': null,
+  'search': null,
+  'lock': null,
+  'dark': null,
+};
+
+List<String> _readTiles(Object? input) => List.unmodifiable({
+  for (final key in _stringListOrNull(input) ?? const <String>[])
+    if (_oldTileKeys.containsKey(key)) ?_oldTileKeys[key] else key,
+});
+
 final class MaterialYouPreferences {
   const MaterialYouPreferences({
     // [palette]
@@ -50,7 +125,33 @@ final class MaterialYouPreferences {
     this.globalMenu = true,
     this.hoverWindowPreviews = true,
     this.showMediaWave = true,
+    this.shelfAlignment = 'center',
+    this.shelfIconSize = 'default',
+    this.shelfShowPhone = true,
+    this.shelfShowWorkspaces = true,
+    this.shelfIconSpacing = 'normal',
+    this.shelfIconShape = 'circle',
+    this.shelfIndicatorStyle = 'dash',
+    this.shelfLauncherStyle = 'pill',
+    this.shelfShowLauncher = true,
+    this.shelfShowDivider = true,
+    this.shelfShowLabels = false,
+    this.shelfShowBadges = true,
+    this.shelfShowClock = false,
+    this.shelfShowDesktop = false,
+    this.shelfAutoHide = 'never',
+    this.shelfHoverEffect = 'scale',
+    this.shelfLaunchAnimation = 'bounce',
+    this.shelfMotionPreset = 'fluid',
+    this.shelfClickAction = 'toggle',
+    this.shelfScrollAction = 'cycle',
+    this.shelfLeft = const <String>[],
+    this.shelfCenter = ShelfZones.defaultShelfCenterItems,
+    this.shelfRight = const <String>[],
     // [quick_settings]
+    this.quickTiles = const [],
+    this.compactTiles = const [],
+    this.hiddenTiles = const [],
     this.statusSubtitles = false,
     this.tintedMediaCard = false,
     this.phoneTwoStepPull = true,
@@ -104,6 +205,58 @@ final class MaterialYouPreferences {
         'mosaic';
     final layout = validTileLayouts.contains(rawLayout) ? rawLayout : 'mosaic';
 
+    final alignment = _oneOf(
+      _stringOrNull(bar['shelf_alignment']) ??
+          _stringOrNull(json['shelfAlignment']),
+      shelfAlignments,
+    );
+    final showLauncher =
+        _boolOrNull(bar['shelf_show_launcher']) ??
+        _boolOrNull(json['shelfShowLauncher']) ??
+        true;
+    final showPhone =
+        _boolOrNull(bar['shelf_show_phone']) ??
+        _boolOrNull(json['shelfShowPhone']) ??
+        true;
+    final showWorkspaces =
+        _boolOrNull(bar['shelf_show_workspaces']) ??
+        _boolOrNull(json['shelfShowWorkspaces']) ??
+        true;
+    final showClock =
+        _boolOrNull(bar['shelf_show_clock']) ??
+        _boolOrNull(json['shelfShowClock']) ??
+        false;
+    final showDesktop =
+        _boolOrNull(bar['shelf_show_desktop']) ??
+        _boolOrNull(json['shelfShowDesktop']) ??
+        false;
+
+    final rawLeft =
+        _stringListOrNull(bar['shelf_left']) ??
+        _stringListOrNull(json['shelfLeft']);
+    final rawCenter =
+        _stringListOrNull(bar['shelf_center']) ??
+        _stringListOrNull(json['shelfCenter']);
+    final rawRight =
+        _stringListOrNull(bar['shelf_right']) ??
+        _stringListOrNull(json['shelfRight']);
+    final hasExplicitZones =
+        rawLeft != null || rawCenter != null || rawRight != null;
+    final zones = hasExplicitZones
+        ? sanitizeShelfZones(
+            left: rawLeft ?? const [],
+            center: rawCenter ?? const [],
+            right: rawRight ?? const [],
+          )
+        : deriveShelfZonesFromLegacy(
+            alignment: alignment,
+            showLauncher: showLauncher,
+            showPhone: showPhone,
+            showWorkspaces: showWorkspaces,
+            showClock: showClock,
+            showDesktop: showDesktop,
+          );
+
     return MaterialYouPreferences(
       // [palette]
       colorStyle: ColorStyle.parse(palette['style'] ?? json['colorStyle']),
@@ -151,7 +304,86 @@ final class MaterialYouPreferences {
           _boolOrNull(bar['show_media_wave']) ??
           _boolOrNull(json['showMediaWave']) ??
           true,
+      shelfAlignment: alignment,
+      shelfIconSize: _oneOf(
+        _stringOrNull(bar['shelf_icon_size']) ??
+            _stringOrNull(json['shelfIconSize']),
+        shelfIconSizes,
+      ),
+      shelfShowPhone: showPhone,
+      shelfShowWorkspaces: showWorkspaces,
+      shelfIconSpacing: _oneOf(
+        _stringOrNull(bar['shelf_icon_spacing']) ??
+            _stringOrNull(json['shelfIconSpacing']),
+        shelfIconSpacings,
+      ),
+      shelfIconShape: _oneOf(
+        _stringOrNull(bar['shelf_icon_shape']) ??
+            _stringOrNull(json['shelfIconShape']),
+        shelfIconShapes,
+      ),
+      shelfIndicatorStyle: _oneOf(
+        _stringOrNull(bar['shelf_indicator_style']) ??
+            _stringOrNull(json['shelfIndicatorStyle']),
+        shelfIndicatorStyles,
+      ),
+      shelfLauncherStyle: _oneOf(
+        _stringOrNull(bar['shelf_launcher_style']) ??
+            _stringOrNull(json['shelfLauncherStyle']),
+        shelfLauncherStyles,
+      ),
+      shelfShowLauncher: showLauncher,
+      shelfShowDivider:
+          _boolOrNull(bar['shelf_show_divider']) ??
+          _boolOrNull(json['shelfShowDivider']) ??
+          true,
+      shelfShowLabels:
+          _boolOrNull(bar['shelf_show_labels']) ??
+          _boolOrNull(json['shelfShowLabels']) ??
+          false,
+      shelfShowBadges:
+          _boolOrNull(bar['shelf_show_badges']) ??
+          _boolOrNull(json['shelfShowBadges']) ??
+          true,
+      shelfShowClock: showClock,
+      shelfShowDesktop: showDesktop,
+      shelfAutoHide: _oneOf(
+        _stringOrNull(bar['shelf_auto_hide']) ??
+            _stringOrNull(json['shelfAutoHide']),
+        shelfAutoHideModes,
+      ),
+      shelfHoverEffect: _oneOf(
+        _stringOrNull(bar['shelf_hover_effect']) ??
+            _stringOrNull(json['shelfHoverEffect']),
+        shelfHoverEffects,
+      ),
+      shelfLaunchAnimation: _oneOf(
+        _stringOrNull(bar['shelf_launch_animation']) ??
+            _stringOrNull(json['shelfLaunchAnimation']),
+        shelfLaunchAnimations,
+      ),
+      shelfMotionPreset: _oneOf(
+        _stringOrNull(bar['shelf_motion_preset']) ??
+            _stringOrNull(json['shelfMotionPreset']),
+        shelfMotionPresets,
+      ),
+      shelfClickAction: _oneOf(
+        _stringOrNull(bar['shelf_click_action']) ??
+            _stringOrNull(json['shelfClickAction']),
+        shelfClickActions,
+      ),
+      shelfScrollAction: _oneOf(
+        _stringOrNull(bar['shelf_scroll_action']) ??
+            _stringOrNull(json['shelfScrollAction']),
+        shelfScrollActions,
+      ),
+      shelfLeft: zones.left,
+      shelfCenter: zones.center,
+      shelfRight: zones.right,
       // [quick_settings]
+      quickTiles: _readTiles(qs['tiles']),
+      compactTiles: _readTiles(qs['compact_tiles']),
+      hiddenTiles: _readTiles(qs['hidden_tiles']),
       statusSubtitles:
           _boolOrNull(qs['status_subtitles']) ??
           _boolOrNull(json['statusSubtitles']) ??
@@ -290,7 +522,71 @@ final class MaterialYouPreferences {
   final bool hoverWindowPreviews;
   final bool showMediaWave;
 
+  /// `center`, `start`, or `end`.
+  final String shelfAlignment;
+
+  /// `compact`, `small`, `default`, `large`, or `xlarge`.
+  final String shelfIconSize;
+
+  /// The phone button after the launcher button.
+  final bool shelfShowPhone;
+  final bool shelfShowWorkspaces;
+
+  /// `tight`, `normal`, `relaxed`, or `airy`.
+  final String shelfIconSpacing;
+
+  /// `circle`, `squircle`, `rounded`, `bare`, or `tinted`.
+  final String shelfIconShape;
+
+  /// `dash`, `dot`, `pill`, `halo`, or `none`.
+  final String shelfIndicatorStyle;
+
+  /// `pill`, `circle`, or `icon`.
+  final String shelfLauncherStyle;
+
+  final bool shelfShowLauncher;
+  final bool shelfShowDivider;
+  final bool shelfShowLabels;
+  final bool shelfShowBadges;
+  final bool shelfShowClock;
+  final bool shelfShowDesktop;
+
+  /// `never`, `auto`, or `intellihide`.
+  final String shelfAutoHide;
+
+  /// `scale`, `magnify`, `lift`, `glow`, `tilt`, or `none`.
+  final String shelfHoverEffect;
+
+  /// `bounce`, `pulse`, `wiggle`, or `none`.
+  final String shelfLaunchAnimation;
+
+  /// `fluid`, `snappy`, `bouncy`, or `reduced`.
+  final String shelfMotionPreset;
+
+  /// `toggle`, `cycle`, or `preview`.
+  final String shelfClickAction;
+
+  /// `cycle`, `workspace`, or `none`.
+  final String shelfScrollAction;
+
+  /// Ordered modular components placed in the left, centre, and right zones of
+  /// the edge-to-edge taskbar.
+  final List<String> shelfLeft;
+  final List<String> shelfCenter;
+  final List<String> shelfRight;
+
+  ShelfZones get shelfZones => sanitizeShelfZones(
+    left: shelfLeft,
+    center: shelfCenter,
+    right: shelfRight,
+  );
+
   // [quick_settings]
+  /// Tiles in the user's order. Available tiles in neither this list nor
+  /// [hiddenTiles] follow it, so new Denial and plugin tiles show up.
+  final List<String> quickTiles;
+  final List<String> compactTiles;
+  final List<String> hiddenTiles;
   final bool statusSubtitles;
   final bool tintedMediaCard;
   final bool phoneTwoStepPull;
@@ -347,6 +643,33 @@ final class MaterialYouPreferences {
     bool? globalMenu,
     bool? hoverWindowPreviews,
     bool? showMediaWave,
+    String? shelfAlignment,
+    String? shelfIconSize,
+    bool? shelfShowPhone,
+    bool? shelfShowWorkspaces,
+    String? shelfIconSpacing,
+    String? shelfIconShape,
+    String? shelfIndicatorStyle,
+    String? shelfLauncherStyle,
+    bool? shelfShowLauncher,
+    bool? shelfShowDivider,
+    bool? shelfShowLabels,
+    bool? shelfShowBadges,
+    bool? shelfShowClock,
+    bool? shelfShowDesktop,
+    String? shelfAutoHide,
+    String? shelfHoverEffect,
+    String? shelfLaunchAnimation,
+    String? shelfMotionPreset,
+    String? shelfClickAction,
+    String? shelfScrollAction,
+    List<String>? shelfLeft,
+    List<String>? shelfCenter,
+    List<String>? shelfRight,
+    ShelfZones? shelfZones,
+    List<String>? quickTiles,
+    List<String>? compactTiles,
+    List<String>? hiddenTiles,
     bool? statusSubtitles,
     bool? tintedMediaCard,
     bool? phoneTwoStepPull,
@@ -387,6 +710,32 @@ final class MaterialYouPreferences {
     globalMenu: globalMenu ?? this.globalMenu,
     hoverWindowPreviews: hoverWindowPreviews ?? this.hoverWindowPreviews,
     showMediaWave: showMediaWave ?? this.showMediaWave,
+    shelfAlignment: shelfAlignment ?? this.shelfAlignment,
+    shelfIconSize: shelfIconSize ?? this.shelfIconSize,
+    shelfShowPhone: shelfShowPhone ?? this.shelfShowPhone,
+    shelfShowWorkspaces: shelfShowWorkspaces ?? this.shelfShowWorkspaces,
+    shelfIconSpacing: shelfIconSpacing ?? this.shelfIconSpacing,
+    shelfIconShape: shelfIconShape ?? this.shelfIconShape,
+    shelfIndicatorStyle: shelfIndicatorStyle ?? this.shelfIndicatorStyle,
+    shelfLauncherStyle: shelfLauncherStyle ?? this.shelfLauncherStyle,
+    shelfShowLauncher: shelfShowLauncher ?? this.shelfShowLauncher,
+    shelfShowDivider: shelfShowDivider ?? this.shelfShowDivider,
+    shelfShowLabels: shelfShowLabels ?? this.shelfShowLabels,
+    shelfShowBadges: shelfShowBadges ?? this.shelfShowBadges,
+    shelfShowClock: shelfShowClock ?? this.shelfShowClock,
+    shelfShowDesktop: shelfShowDesktop ?? this.shelfShowDesktop,
+    shelfAutoHide: shelfAutoHide ?? this.shelfAutoHide,
+    shelfHoverEffect: shelfHoverEffect ?? this.shelfHoverEffect,
+    shelfLaunchAnimation: shelfLaunchAnimation ?? this.shelfLaunchAnimation,
+    shelfMotionPreset: shelfMotionPreset ?? this.shelfMotionPreset,
+    shelfClickAction: shelfClickAction ?? this.shelfClickAction,
+    shelfScrollAction: shelfScrollAction ?? this.shelfScrollAction,
+    shelfLeft: shelfZones?.left ?? shelfLeft ?? this.shelfLeft,
+    shelfCenter: shelfZones?.center ?? shelfCenter ?? this.shelfCenter,
+    shelfRight: shelfZones?.right ?? shelfRight ?? this.shelfRight,
+    quickTiles: quickTiles ?? this.quickTiles,
+    compactTiles: compactTiles ?? this.compactTiles,
+    hiddenTiles: hiddenTiles ?? this.hiddenTiles,
     statusSubtitles: statusSubtitles ?? this.statusSubtitles,
     tintedMediaCard: tintedMediaCard ?? this.tintedMediaCard,
     phoneTwoStepPull: phoneTwoStepPull ?? this.phoneTwoStepPull,
@@ -453,8 +802,34 @@ final class MaterialYouPreferences {
         'global_menu': globalMenu,
         'hover_window_previews': hoverWindowPreviews,
         'show_media_wave': showMediaWave,
+        'shelf_alignment': shelfAlignment,
+        'shelf_icon_size': shelfIconSize,
+        'shelf_show_phone': shelfShowPhone,
+        'shelf_show_workspaces': shelfShowWorkspaces,
+        'shelf_icon_spacing': shelfIconSpacing,
+        'shelf_icon_shape': shelfIconShape,
+        'shelf_indicator_style': shelfIndicatorStyle,
+        'shelf_launcher_style': shelfLauncherStyle,
+        'shelf_show_launcher': shelfShowLauncher,
+        'shelf_show_divider': shelfShowDivider,
+        'shelf_show_labels': shelfShowLabels,
+        'shelf_show_badges': shelfShowBadges,
+        'shelf_show_clock': shelfShowClock,
+        'shelf_show_desktop': shelfShowDesktop,
+        'shelf_auto_hide': shelfAutoHide,
+        'shelf_hover_effect': shelfHoverEffect,
+        'shelf_launch_animation': shelfLaunchAnimation,
+        'shelf_motion_preset': shelfMotionPreset,
+        'shelf_click_action': shelfClickAction,
+        'shelf_scroll_action': shelfScrollAction,
+        'shelf_left': shelfLeft,
+        'shelf_center': shelfCenter,
+        'shelf_right': shelfRight,
       },
       'quick_settings': {
+        'tiles': quickTiles,
+        'compact_tiles': compactTiles,
+        'hidden_tiles': hiddenTiles,
         'status_subtitles': statusSubtitles,
         'tinted_media_card': tintedMediaCard,
         'phone_two_step_pull': phoneTwoStepPull,
@@ -514,8 +889,34 @@ final class MaterialYouPreferences {
       ..writeln('global_menu = $globalMenu')
       ..writeln('hover_window_previews = $hoverWindowPreviews')
       ..writeln('show_media_wave = $showMediaWave')
+      ..writeln('shelf_alignment = "$shelfAlignment"')
+      ..writeln('shelf_icon_size = "$shelfIconSize"')
+      ..writeln('shelf_show_phone = $shelfShowPhone')
+      ..writeln('shelf_show_workspaces = $shelfShowWorkspaces')
+      ..writeln('shelf_icon_spacing = "$shelfIconSpacing"')
+      ..writeln('shelf_icon_shape = "$shelfIconShape"')
+      ..writeln('shelf_indicator_style = "$shelfIndicatorStyle"')
+      ..writeln('shelf_launcher_style = "$shelfLauncherStyle"')
+      ..writeln('shelf_show_launcher = $shelfShowLauncher')
+      ..writeln('shelf_show_divider = $shelfShowDivider')
+      ..writeln('shelf_show_labels = $shelfShowLabels')
+      ..writeln('shelf_show_badges = $shelfShowBadges')
+      ..writeln('shelf_show_clock = $shelfShowClock')
+      ..writeln('shelf_show_desktop = $shelfShowDesktop')
+      ..writeln('shelf_auto_hide = "$shelfAutoHide"')
+      ..writeln('shelf_hover_effect = "$shelfHoverEffect"')
+      ..writeln('shelf_launch_animation = "$shelfLaunchAnimation"')
+      ..writeln('shelf_motion_preset = "$shelfMotionPreset"')
+      ..writeln('shelf_click_action = "$shelfClickAction"')
+      ..writeln('shelf_scroll_action = "$shelfScrollAction"')
+      ..writeln('shelf_left = ${_tomlStringList(shelfLeft)}')
+      ..writeln('shelf_center = ${_tomlStringList(shelfCenter)}')
+      ..writeln('shelf_right = ${_tomlStringList(shelfRight)}')
       ..writeln()
       ..writeln('[quick_settings]')
+      ..writeln('tiles = ${_tomlStringList(quickTiles)}')
+      ..writeln('compact_tiles = ${_tomlStringList(compactTiles)}')
+      ..writeln('hidden_tiles = ${_tomlStringList(hiddenTiles)}')
       ..writeln('status_subtitles = $statusSubtitles')
       ..writeln('tinted_media_card = $tintedMediaCard')
       ..writeln('phone_two_step_pull = $phoneTwoStepPull')
@@ -577,6 +978,32 @@ final class MaterialYouPreferences {
       other.globalMenu == globalMenu &&
       other.hoverWindowPreviews == hoverWindowPreviews &&
       other.showMediaWave == showMediaWave &&
+      other.shelfAlignment == shelfAlignment &&
+      other.shelfIconSize == shelfIconSize &&
+      other.shelfShowPhone == shelfShowPhone &&
+      other.shelfShowWorkspaces == shelfShowWorkspaces &&
+      other.shelfIconSpacing == shelfIconSpacing &&
+      other.shelfIconShape == shelfIconShape &&
+      other.shelfIndicatorStyle == shelfIndicatorStyle &&
+      other.shelfLauncherStyle == shelfLauncherStyle &&
+      other.shelfShowLauncher == shelfShowLauncher &&
+      other.shelfShowDivider == shelfShowDivider &&
+      other.shelfShowLabels == shelfShowLabels &&
+      other.shelfShowBadges == shelfShowBadges &&
+      other.shelfShowClock == shelfShowClock &&
+      other.shelfShowDesktop == shelfShowDesktop &&
+      other.shelfAutoHide == shelfAutoHide &&
+      other.shelfHoverEffect == shelfHoverEffect &&
+      other.shelfLaunchAnimation == shelfLaunchAnimation &&
+      other.shelfMotionPreset == shelfMotionPreset &&
+      other.shelfClickAction == shelfClickAction &&
+      other.shelfScrollAction == shelfScrollAction &&
+      _sameList(other.shelfLeft, shelfLeft) &&
+      _sameList(other.shelfCenter, shelfCenter) &&
+      _sameList(other.shelfRight, shelfRight) &&
+      _sameList(other.quickTiles, quickTiles) &&
+      _sameList(other.compactTiles, compactTiles) &&
+      _sameList(other.hiddenTiles, hiddenTiles) &&
       other.statusSubtitles == statusSubtitles &&
       other.tintedMediaCard == tintedMediaCard &&
       other.phoneTwoStepPull == phoneTwoStepPull &&
@@ -619,6 +1046,32 @@ final class MaterialYouPreferences {
     globalMenu,
     hoverWindowPreviews,
     showMediaWave,
+    shelfAlignment,
+    shelfIconSize,
+    shelfShowPhone,
+    shelfShowWorkspaces,
+    shelfIconSpacing,
+    shelfIconShape,
+    shelfIndicatorStyle,
+    shelfLauncherStyle,
+    shelfShowLauncher,
+    shelfShowDivider,
+    shelfShowLabels,
+    shelfShowBadges,
+    shelfShowClock,
+    shelfShowDesktop,
+    shelfAutoHide,
+    shelfHoverEffect,
+    shelfLaunchAnimation,
+    shelfMotionPreset,
+    shelfClickAction,
+    shelfScrollAction,
+    Object.hashAll(shelfLeft),
+    Object.hashAll(shelfCenter),
+    Object.hashAll(shelfRight),
+    Object.hashAll(quickTiles),
+    Object.hashAll(compactTiles),
+    Object.hashAll(hiddenTiles),
     statusSubtitles,
     tintedMediaCard,
     phoneTwoStepPull,
@@ -840,6 +1293,45 @@ Map<String, Object?> _mapOrEmpty(Object? value) =>
     value is Map<String, Object?> ? value : const {};
 
 bool? _boolOrNull(Object? value) => value is bool ? value : null;
+
+/// Allowed `[bar] shelf_alignment` values; the first is the default.
+const shelfAlignments = <String>['center', 'start', 'end'];
+
+/// Allowed `[bar] shelf_icon_size` values; the first is the default.
+const shelfIconSizes = <String>['default', 'compact', 'small', 'large', 'xlarge'];
+
+/// Allowed `[bar] shelf_icon_spacing` values; the first is the default.
+const shelfIconSpacings = <String>['normal', 'tight', 'relaxed', 'airy'];
+
+/// Allowed `[bar] shelf_icon_shape` values; the first is the default.
+const shelfIconShapes = <String>['circle', 'squircle', 'rounded', 'bare', 'tinted'];
+
+/// Allowed `[bar] shelf_indicator_style` values; the first is the default.
+const shelfIndicatorStyles = <String>['dash', 'dot', 'pill', 'halo', 'none'];
+
+/// Allowed `[bar] shelf_launcher_style` values; the first is the default.
+const shelfLauncherStyles = <String>['pill', 'circle', 'icon'];
+
+/// Allowed `[bar] shelf_auto_hide` values; the first is the default.
+const shelfAutoHideModes = <String>['never', 'auto', 'intellihide'];
+
+/// Allowed `[bar] shelf_hover_effect` values; the first is the default.
+const shelfHoverEffects = <String>['scale', 'magnify', 'lift', 'glow', 'tilt', 'none'];
+
+/// Allowed `[bar] shelf_launch_animation` values; the first is the default.
+const shelfLaunchAnimations = <String>['bounce', 'pulse', 'wiggle', 'none'];
+
+/// Allowed `[bar] shelf_motion_preset` values; the first is the default.
+const shelfMotionPresets = <String>['fluid', 'snappy', 'bouncy', 'reduced'];
+
+/// Allowed `[bar] shelf_click_action` values; the first is the default.
+const shelfClickActions = <String>['toggle', 'cycle', 'preview'];
+
+/// Allowed `[bar] shelf_scroll_action` values; the first is the default.
+const shelfScrollActions = <String>['cycle', 'workspace', 'none'];
+
+String _oneOf(String? value, List<String> allowed) =>
+    allowed.contains(value) ? value! : allowed.first;
 
 String? _stringOrNull(Object? value) => value is String ? value : null;
 

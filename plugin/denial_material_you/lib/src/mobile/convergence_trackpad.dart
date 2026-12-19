@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../color/theme.dart';
 import '../widgets/glass.dart';
+import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import 'mobile_contracts.dart';
 
@@ -399,6 +400,7 @@ class _GlassHapticTrackpadState extends State<GlassHapticTrackpad> {
                   ? Padding(
                       padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                       child: TextField(
+                        contextMenuBuilder: shellTextMenu,
                         controller: _remoteTextController,
                         focusNode: _remoteFocusNode,
                         style: TextStyle(

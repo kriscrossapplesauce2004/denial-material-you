@@ -343,6 +343,29 @@ pub struct BarConfig {
     pub global_menu: bool,
     pub hover_window_previews: bool,
     pub show_media_wave: bool,
+    pub shelf_alignment: String,
+    pub shelf_icon_size: String,
+    pub shelf_show_phone: bool,
+    pub shelf_show_workspaces: bool,
+    pub shelf_icon_spacing: String,
+    pub shelf_icon_shape: String,
+    pub shelf_indicator_style: String,
+    pub shelf_launcher_style: String,
+    pub shelf_show_launcher: bool,
+    pub shelf_show_divider: bool,
+    pub shelf_show_labels: bool,
+    pub shelf_show_badges: bool,
+    pub shelf_show_clock: bool,
+    pub shelf_show_desktop: bool,
+    pub shelf_auto_hide: String,
+    pub shelf_hover_effect: String,
+    pub shelf_launch_animation: String,
+    pub shelf_motion_preset: String,
+    pub shelf_click_action: String,
+    pub shelf_scroll_action: String,
+    pub shelf_left: Vec<String>,
+    pub shelf_center: Vec<String>,
+    pub shelf_right: Vec<String>,
 }
 
 impl Default for BarConfig {
@@ -351,6 +374,34 @@ impl Default for BarConfig {
             global_menu: true,
             hover_window_previews: true,
             show_media_wave: true,
+            shelf_alignment: "center".to_string(),
+            shelf_icon_size: "default".to_string(),
+            shelf_show_phone: true,
+            shelf_show_workspaces: true,
+            shelf_icon_spacing: "normal".to_string(),
+            shelf_icon_shape: "circle".to_string(),
+            shelf_indicator_style: "dash".to_string(),
+            shelf_launcher_style: "pill".to_string(),
+            shelf_show_launcher: true,
+            shelf_show_divider: true,
+            shelf_show_labels: false,
+            shelf_show_badges: true,
+            shelf_show_clock: false,
+            shelf_show_desktop: false,
+            shelf_auto_hide: "never".to_string(),
+            shelf_hover_effect: "scale".to_string(),
+            shelf_launch_animation: "bounce".to_string(),
+            shelf_motion_preset: "fluid".to_string(),
+            shelf_click_action: "toggle".to_string(),
+            shelf_scroll_action: "cycle".to_string(),
+            shelf_left: Vec::new(),
+            shelf_center: vec![
+                "launcher".to_string(),
+                "phone".to_string(),
+                "workspaces".to_string(),
+                "apps".to_string(),
+            ],
+            shelf_right: Vec::new(),
         }
     }
 }
@@ -358,6 +409,9 @@ impl Default for BarConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct QuickSettingsConfig {
+    pub tiles: Vec<String>,
+    pub compact_tiles: Vec<String>,
+    pub hidden_tiles: Vec<String>,
     pub status_subtitles: bool,
     pub tinted_media_card: bool,
     pub phone_two_step_pull: bool,
@@ -367,6 +421,10 @@ pub struct QuickSettingsConfig {
 impl Default for QuickSettingsConfig {
     fn default() -> Self {
         Self {
+            // Empty: every tile Denial offers, in its own order.
+            tiles: Vec::new(),
+            compact_tiles: Vec::new(),
+            hidden_tiles: Vec::new(),
             status_subtitles: false,
             tinted_media_card: false,
             phone_two_step_pull: true,
@@ -503,6 +561,19 @@ pub fn format_hex_rgb(argb: u32) -> String {
     format!("#{:06X}", argb & 0x00FF_FFFF)
 }
 
+fn validate_choice(key: &str, raw: &str, allowed: &[&str]) -> Result<String, ConfigError> {
+    let normalized = raw.trim().to_ascii_lowercase();
+    if allowed.iter().any(|&v| v == normalized) {
+        Ok(normalized)
+    } else {
+        Err(ConfigError::InvalidValue {
+            key: key.to_string(),
+            value: raw.to_string(),
+            reason: format!("expected one of {}", allowed.join("|")),
+        })
+    }
+}
+
 impl MaterialYouConfig {
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.schema != CONFIG_SCHEMA_VERSION {
@@ -621,6 +692,125 @@ impl MaterialYouConfig {
             "bar.global_menu" => next.bar.global_menu = parse_bool(raw_value)?,
             "bar.hover_window_previews" => next.bar.hover_window_previews = parse_bool(raw_value)?,
             "bar.show_media_wave" => next.bar.show_media_wave = parse_bool(raw_value)?,
+            "bar.shelf_alignment" => {
+                next.bar.shelf_alignment =
+                    validate_choice(key, raw_value, &["center", "start", "end"])?;
+            }
+            "bar.shelf_icon_size" => {
+                next.bar.shelf_icon_size = validate_choice(
+                    key,
+                    raw_value,
+                    &["compact", "small", "default", "large", "xlarge"],
+                )?;
+            }
+            "bar.shelf_show_phone" => next.bar.shelf_show_phone = parse_bool(raw_value)?,
+            "bar.shelf_show_workspaces" => {
+                next.bar.shelf_show_workspaces = parse_bool(raw_value)?;
+            }
+            "bar.shelf_icon_spacing" => {
+                next.bar.shelf_icon_spacing =
+                    validate_choice(key, raw_value, &["tight", "normal", "relaxed", "airy"])?;
+            }
+            "bar.shelf_icon_shape" => {
+                next.bar.shelf_icon_shape = validate_choice(
+                    key,
+                    raw_value,
+                    &["circle", "squircle", "rounded", "bare", "tinted"],
+                )?;
+            }
+            "bar.shelf_indicator_style" => {
+                next.bar.shelf_indicator_style = validate_choice(
+                    key,
+                    raw_value,
+                    &["dash", "dot", "pill", "halo", "none"],
+                )?;
+            }
+            "bar.shelf_launcher_style" => {
+                next.bar.shelf_launcher_style =
+                    validate_choice(key, raw_value, &["pill", "circle", "icon"])?;
+            }
+            "bar.shelf_show_launcher" => next.bar.shelf_show_launcher = parse_bool(raw_value)?,
+            "bar.shelf_show_divider" => next.bar.shelf_show_divider = parse_bool(raw_value)?,
+            "bar.shelf_show_labels" => next.bar.shelf_show_labels = parse_bool(raw_value)?,
+            "bar.shelf_show_badges" => next.bar.shelf_show_badges = parse_bool(raw_value)?,
+            "bar.shelf_show_clock" => next.bar.shelf_show_clock = parse_bool(raw_value)?,
+            "bar.shelf_show_desktop" => next.bar.shelf_show_desktop = parse_bool(raw_value)?,
+            "bar.shelf_auto_hide" => {
+                next.bar.shelf_auto_hide =
+                    validate_choice(key, raw_value, &["never", "auto", "intellihide"])?;
+            }
+            "bar.shelf_hover_effect" => {
+                next.bar.shelf_hover_effect = validate_choice(
+                    key,
+                    raw_value,
+                    &["scale", "magnify", "lift", "glow", "tilt", "none"],
+                )?;
+            }
+            "bar.shelf_launch_animation" => {
+                next.bar.shelf_launch_animation =
+                    validate_choice(key, raw_value, &["bounce", "pulse", "wiggle", "none"])?;
+            }
+            "bar.shelf_motion_preset" => {
+                next.bar.shelf_motion_preset =
+                    validate_choice(key, raw_value, &["fluid", "snappy", "bouncy", "reduced"])?;
+            }
+            "bar.shelf_click_action" => {
+                next.bar.shelf_click_action =
+                    validate_choice(key, raw_value, &["toggle", "cycle", "preview"])?;
+            }
+            "bar.shelf_scroll_action" => {
+                next.bar.shelf_scroll_action =
+                    validate_choice(key, raw_value, &["cycle", "workspace", "none"])?;
+            }
+            "bar.shelf_left" | "bar.shelf_center" | "bar.shelf_right" => {
+                const ALLOWED: &[&str] = &[
+                    "launcher",
+                    "phone",
+                    "workspaces",
+                    "apps",
+                    "clock",
+                    "quick_settings",
+                    "notifications",
+                    "media",
+                    "show_desktop",
+                    "divider",
+                ];
+                let mut items = Vec::new();
+                for part in raw_value
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    let item = validate_choice(key, part, ALLOWED)?;
+                    if item == "divider" || !items.iter().any(|prev| prev == &item) {
+                        items.push(item);
+                    }
+                }
+                match key {
+                    "bar.shelf_left" => next.bar.shelf_left = items,
+                    "bar.shelf_center" => next.bar.shelf_center = items,
+                    _ => next.bar.shelf_right = items,
+                }
+            }
+            "quick_settings.tiles"
+            | "quick_settings.compact_tiles"
+            | "quick_settings.hidden_tiles" => {
+                let mut ids = Vec::new();
+                for id in raw_value
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|id| !id.is_empty())
+                {
+                    if !ids.iter().any(|prev| prev == id) {
+                        ids.push(id.to_owned());
+                    }
+                }
+                match key {
+                    "quick_settings.tiles" => next.quick_settings.tiles = ids,
+                    "quick_settings.hidden_tiles" => next.quick_settings.hidden_tiles = ids,
+                    _ => next.quick_settings.compact_tiles = ids,
+                }
+            }
             "quick_settings.status_subtitles" => {
                 next.quick_settings.status_subtitles = parse_bool(raw_value)?
             }
@@ -737,6 +927,22 @@ mod tests {
     }
 
     #[test]
+    fn preserves_custom_tiles_when_rewriting_other_settings() {
+        let mut cfg: MaterialYouConfig = toml::from_str(
+            "[quick_settings]\ntiles = ['lock', 'touch', 'power']\ncompact_tiles = ['touch']",
+        )
+        .unwrap();
+        cfg.set_key_str("palette.style", "vibrant").unwrap();
+        let saved = toml::to_string_pretty(&cfg).unwrap();
+        let restored: MaterialYouConfig = toml::from_str(&saved).unwrap();
+        assert_eq!(restored.quick_settings.tiles, ["lock", "touch", "power"]);
+        assert_eq!(restored.quick_settings.compact_tiles, ["touch"]);
+        cfg.set_key_str("quick_settings.tiles", "sound, lock, sound")
+            .unwrap();
+        assert_eq!(cfg.quick_settings.tiles, ["sound", "lock"]);
+    }
+
+    #[test]
     fn set_and_get_keys_validate_ranges() {
         let mut cfg = MaterialYouConfig::default();
         cfg.set_key_str("palette.style", "vibrant").unwrap();
@@ -752,5 +958,36 @@ mod tests {
                 .is_err()
         );
         assert!(cfg.set_key_str("unknown.key", "1").is_err());
+    }
+
+    #[test]
+    fn taskbar_customization_keys_roundtrip_and_validate() {
+        let mut cfg = MaterialYouConfig::default();
+        cfg.set_key_str("bar.shelf_hover_effect", "magnify")
+            .unwrap();
+        cfg.set_key_str("bar.shelf_launch_animation", "pulse")
+            .unwrap();
+        cfg.set_key_str("bar.shelf_motion_preset", "bouncy")
+            .unwrap();
+        cfg.set_key_str("bar.shelf_auto_hide", "intellihide")
+            .unwrap();
+        cfg.set_key_str("bar.shelf_icon_shape", "squircle").unwrap();
+        cfg.set_key_str("bar.shelf_indicator_style", "halo")
+            .unwrap();
+        cfg.set_key_str("bar.shelf_left", "launcher").unwrap();
+        cfg.set_key_str("bar.shelf_center", "apps").unwrap();
+        cfg.set_key_str("bar.shelf_right", "workspaces, clock, clock")
+            .unwrap();
+
+        let serialized = toml::to_string_pretty(&cfg).unwrap();
+        let restored: MaterialYouConfig = toml::from_str(&serialized).unwrap();
+        assert_eq!(cfg, restored);
+        assert_eq!(cfg.get_key("bar.shelf_hover_effect").unwrap(), "magnify");
+        assert_eq!(cfg.bar.shelf_left, ["launcher"]);
+        assert_eq!(cfg.bar.shelf_center, ["apps"]);
+        assert_eq!(cfg.bar.shelf_right, ["workspaces", "clock"]);
+
+        assert!(cfg.set_key_str("bar.shelf_left", "launcher, nope").is_err());
+        assert!(cfg.set_key_str("bar.shelf_hover_effect", "nope").is_err());
     }
 }

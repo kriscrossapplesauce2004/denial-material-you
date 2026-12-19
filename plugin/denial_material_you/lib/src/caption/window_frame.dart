@@ -1,37 +1,63 @@
 import 'dart:async';
 
-import 'package:denial_flutter_sdk/state.dart' show denialBridgeProvider;
+import 'package:denial_flutter_sdk/shell.dart' show userAppWindowsProvider;
+import 'package:denial_flutter_sdk/state.dart'
+    show denialBridgeProvider, displayLayoutProvider;
 import 'package:denial_flutter_sdk/window_frames.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../bar/bar_math.dart' show formatAppDisplayName, normalizeBarAppId;
 import '../color/theme.dart';
 import '../preferences.dart';
+import '../widgets/motion.dart';
 import 'caption_context.dart';
 import 'mosaic_tiler.dart';
 import 'snap_layout_math.dart';
 import 'snap_preview_overlay.dart';
 import 'window_caption.dart';
 
-/// The Material You window frame on Denial's own frame contract: touch-adaptive
-/// `36 px` (mouse) / `44 px` (touch-first) title bar on top, no side border,
-/// and an invisible `8 px` outer resize reach band.
+/// Material You + Googlebook OS window frame on Denial's frame contract:
+/// - `2 px` integer active/inactive accent border around all 4 sides (matches
+///   `deniald`'s integer margin rounding so compositor content rects and
+///   Flutter padding align pixel-for-pixel on both SSD and client-title-bar
+///   windows)
+/// - Touch-adaptive `38 px` (mouse: `36 px` bar + `2 px` top border) / `46 px`
+///   (touch: `44 px` bar + `2 px` top border) top chrome on SSD windows,
+///   keeping the bar edge-to-edge when maximized
+/// - Invisible `10 px` outer resize reach band around floating windows.
 class MaterialYouWindowFrame implements ShellWindowFrame {
   const MaterialYouWindowFrame({this.touchFirst = false});
 
-  /// The title bar height with a mouse (`36 px`).
-  static const double captionHeight = 36;
+  /// Outer focus border thickness on floating windows (left, right, bottom,
+  /// and above the title bar). Must stay an integer logical pixel value so
+  /// `deniald`'s `round() as i32` matches Flutter's `Padding` exactly.
+  static const double borderWidth = 2.0;
 
-  /// The title bar height on touch-first profiles (`44 px`).
-  static const double touchCaptionHeight = 44;
+  /// The total top frame height with a mouse (`36 px` caption + `2 px` border).
+  static const double captionHeight = 38;
+
+  /// The total top frame height on touch-first profiles (`44 px` + `2 px`).
+  static const double touchCaptionHeight = 46;
 
   /// How far outside the window a press still resizes it.
-  static const double resizeReach = 8;
+  static const double resizeReach = 10;
 
   final bool touchFirst;
 
-  /// Computes dynamic margins for [touchFirst] profiles (`36 px` vs `44 px`).
+  /// Computes floating margins (`left/right/bottom: 2 px`, `top: 38 / 46`).
   static DenialWindowFrameMargins marginsForProfile({
+    required bool touchFirst,
+  }) => DenialWindowFrameMargins(
+    left: borderWidth,
+    top: captionHeightFor(touchFirst: touchFirst) + borderWidth,
+    right: borderWidth,
+    bottom: borderWidth,
+  );
+
+  /// Maximized windows stay edge-to-edge (no side/bottom border) and keep the
+  /// title bar (`36 / 44 px`) on SSD windows.
+  static DenialWindowFrameMargins maximizedMarginsForProfile({
     required bool touchFirst,
   }) => DenialWindowFrameMargins(top: captionHeightFor(touchFirst: touchFirst));
 
@@ -39,10 +65,9 @@ class MaterialYouWindowFrame implements ShellWindowFrame {
   DenialWindowFrameMargins get margins =>
       marginsForProfile(touchFirst: touchFirst);
 
-  /// A maximized window keeps its title bar.
   @override
   DenialWindowFrameMargins get maximizedMargins =>
-      marginsForProfile(touchFirst: touchFirst);
+      maximizedMarginsForProfile(touchFirst: touchFirst);
 
   @override
   DenialWindowFrameMargins get reach =>
@@ -72,120 +97,281 @@ class _Frame extends ConsumerWidget {
     final window = frame.window;
     final services = frame.services;
     final workspaces = ref.watch(services.workspace(window.monitorId));
+    final apps = ref.watch(services.applications);
+    final allWindows = ref.watch(userAppWindowsProvider);
+    final displayOutputs =
+        ref.watch(displayLayoutProvider)?.outputs ?? const [];
     final margins = frame.margins;
+    final topBorder = margins.left;
+    final hasTitleBar = margins.top > topBorder + 1.0;
 
-    void toggleMaximized() => unawaited(
-      bridge.placeWindow(
-        window,
-        frame.maximized
-            ? const DenialWindowPlace.restore()
-            : const DenialWindowPlace.maximized(),
-      ),
-    );
-
+    final look = MaterialYouScope.of(context);
+    final density = look.density;
+    final sys = look.sys;
     final prefs = ref.watch(materialYouPreferencesProvider);
-    final density = MaterialYouScope.of(context).density;
     final touchFirst = prefs.touchDensity ?? density.touch;
-    final captionHeight = margins.top > 0
-        ? margins.top
-        : captionHeightFor(touchFirst: touchFirst);
 
-    void snapZone(Rect share) =>
-        unawaited(bridge.placeWindow(window, DenialWindowPlace.area(share)));
-
-    final caption = WindowCaptionContext(
-      windowId: window.objectId,
-      title: window.title,
-      appId: window.appId,
-      active: frame.active,
-      maximized: frame.maximized,
-      touchFirst: touchFirst,
-      height: captionHeight,
-      onMinimize: () => bridge.minimizeWindow(window),
-      onToggleMaximize: toggleMaximized,
-      onClose: () => bridge.closeWindow(window),
-      // The compositor takes the drag over and moves the window itself.
-      onMoveStart: () => bridge.beginWindowMove(window),
-      onActivate: () {
-        if (!frame.active) bridge.focusWindow(window);
-      },
-      onMoveUpdate: (_) {},
-      onMoveEnd: snapDragPreviewController.endDrag,
-      onDragGlobalUpdate: (globalPos) {
-        if (!snapDragPreviewController.dragging) {
-          snapDragPreviewController.beginDrag(
-            cursor: globalPos,
-            onCommitZone: snapZone,
-          );
+    // Only build the full title-bar caption context when this window actually
+    // has a server-side title bar (`margins.top > margins.left`).
+    WindowCaptionContext? caption;
+    if (hasTitleBar) {
+      final normalizedId = normalizeBarAppId(window.appId);
+      String? catalogName;
+      String? launchableId;
+      if (normalizedId.isNotEmpty) {
+        for (final app in apps) {
+          if (normalizeBarAppId(app.appId) == normalizedId ||
+              normalizeBarAppId(app.id) == normalizedId) {
+            catalogName = app.name;
+            launchableId = app.id;
+            break;
+          }
         }
-        snapDragPreviewController.updateDrag(
-          cursor: globalPos,
-          screenSize: MediaQuery.sizeOf(context),
-          barHeight: density.barHeight,
-        );
-      },
-      onOpenWindowMenu: (_) {},
-      workspaceId: window.workspaceId,
-      workspaceCount: workspaces.count,
-      onSnapZone: snapZone,
-      onTileWorkspace: (layout) => unawaited(
-        tileActiveWorkspace(
-          ref,
-          layout: layout,
-          monitorId: window.monitorId,
-          workspaceId: window.workspaceId,
+      }
+      final resolvedAppName = formatAppDisplayName(
+        catalogName: catalogName,
+        appId: window.appId,
+        windowTitle: window.title,
+      );
+
+      final siblings = <DenialWindow>[
+        if (normalizedId.isNotEmpty)
+          for (final w in allWindows)
+            if (normalizeBarAppId(w.appId) == normalizedId) w,
+      ];
+      final siblingModels = <CaptionSiblingWindow>[
+        for (final w in siblings)
+          CaptionSiblingWindow(
+            objectId: w.objectId,
+            title: w.title.trim().isNotEmpty ? w.title.trim() : resolvedAppName,
+            current: w.objectId == window.objectId,
+            minimized: w.minimized,
+          ),
+      ];
+
+      final otherWorkspaceWindows = <DenialWindow>[
+        for (final w in allWindows)
+          if (w.objectId != window.objectId &&
+              !w.minimized &&
+              w.monitorId == window.monitorId &&
+              w.workspaceId == window.workspaceId)
+            w,
+      ];
+
+      final outputs = <CaptionOutputTarget>[
+        for (final out in displayOutputs)
+          if (!out.inputOnly)
+            CaptionOutputTarget(
+              monitorId: out.monitorId,
+              label: out.name.trim().isNotEmpty
+                  ? out.name.trim()
+                  : 'Display ${out.monitorId + 1}',
+              current: out.monitorId == window.monitorId,
+            ),
+      ];
+
+      void toggleMaximized() => unawaited(
+        bridge.placeWindow(
+          window,
+          frame.maximized
+              ? const DenialWindowPlace.restore()
+              : const DenialWindowPlace.maximized(),
         ),
-      ),
-      onMoveToWorkspace: (workspace) =>
-          bridge.moveWindowToWorkspace(window, workspaceId: workspace),
-      buildAppIcon: (context, size) => SizedBox.square(
-        dimension: size,
-        child: services.buildApplicationIcon(context, window.appId),
-      ),
-    );
+      );
+
+      void toggleFullscreen() => unawaited(
+        bridge.placeWindow(
+          window,
+          window.fullscreen
+              ? const DenialWindowPlace.restore()
+              : const DenialWindowPlace.fullscreen(),
+        ),
+      );
+
+      void snapZone(Rect share) =>
+          unawaited(bridge.placeWindow(window, DenialWindowPlace.area(share)));
+
+      void centerWindow() => snapZone(
+        Rect.fromLTWH(
+          centeredWindowFraction.left,
+          centeredWindowFraction.top,
+          centeredWindowFraction.width,
+          centeredWindowFraction.height,
+        ),
+      );
+
+      void focusSibling(int objectId) {
+        for (final w in siblings) {
+          if (w.objectId == objectId) {
+            bridge.focusWindow(w);
+            return;
+          }
+        }
+      }
+
+      void cycleSibling(double deltaY) {
+        if (siblings.length <= 1 || deltaY.abs() < 4) return;
+        final index = siblings.indexWhere((w) => w.objectId == window.objectId);
+        if (index < 0) return;
+        final step = deltaY > 0 ? 1 : -1;
+        final next = siblings[(index + step) % siblings.length];
+        bridge.focusWindow(next);
+      }
+
+      final titleBarHeight = (margins.top - topBorder).clamp(
+        24.0,
+        double.infinity,
+      );
+
+      caption = WindowCaptionContext(
+        windowId: window.objectId,
+        title: window.title,
+        appId: window.appId,
+        appName: resolvedAppName,
+        active: frame.active,
+        maximized: frame.maximized,
+        fullscreen: window.fullscreen,
+        touchFirst: touchFirst,
+        height: titleBarHeight,
+        onMinimize: () => bridge.minimizeWindow(window),
+        onToggleMaximize: toggleMaximized,
+        onToggleFullscreen: toggleFullscreen,
+        onCenterWindow: centerWindow,
+        onMinimizeOthers: otherWorkspaceWindows.isNotEmpty
+            ? () {
+                for (final other in otherWorkspaceWindows) {
+                  bridge.minimizeWindow(other);
+                }
+              }
+            : null,
+        onNewWindow: launchableId != null
+            ? () => unawaited(
+                services.launchApplication(
+                  launchableId!,
+                  monitorId: window.monitorId,
+                ),
+              )
+            : null,
+        onNavigateBack: () => bridge.navigateBack(window),
+        onClose: () => bridge.closeWindow(window),
+        onMoveStart: () => bridge.beginWindowMove(window),
+        onMoveStartAt: (globalPos) {
+          snapDragPreviewController.recordCaptionGrab(
+            windowId: window.windowId,
+            globalCursor: globalPos,
+          );
+          bridge.beginWindowMove(window);
+        },
+        onActivate: () {
+          if (!frame.active) bridge.focusWindow(window);
+        },
+        onMoveUpdate: (_) {},
+        onMoveEnd: snapDragPreviewController.endDrag,
+        onDragGlobalUpdate: (globalPos) {
+          if (!snapDragPreviewController.dragging) {
+            snapDragPreviewController.beginDrag(
+              cursor: globalPos,
+              onCommitZone: snapZone,
+            );
+          }
+          snapDragPreviewController.updateDrag(
+            cursor: globalPos,
+            screenSize: MediaQuery.sizeOf(context),
+            barHeight: density.barHeight,
+          );
+        },
+        onOpenWindowMenu: (_) {},
+        workspaceId: window.workspaceId,
+        workspaceCount: workspaces.count,
+        onSnapZone: snapZone,
+        onTileWorkspace: (layout) => unawaited(
+          tileActiveWorkspace(
+            ref,
+            layout: layout,
+            monitorId: window.monitorId,
+            workspaceId: window.workspaceId,
+          ),
+        ),
+        onMoveToWorkspace: (workspace) => bridge.moveWindowToWorkspace(
+          window,
+          workspaceId: workspace,
+          follow: true,
+        ),
+        onMoveToWorkspaceQuiet: (workspace) => bridge.moveWindowToWorkspace(
+          window,
+          workspaceId: workspace,
+          follow: false,
+        ),
+        outputs: outputs,
+        onMoveToOutput: outputs.length > 1
+            ? (monitorId) =>
+                  bridge.moveWindowToOutput(window, monitorId: monitorId)
+            : null,
+        siblingWindows: siblingModels,
+        onFocusSibling: siblings.length > 1 ? focusSibling : null,
+        middleClickAction: CaptionMiddleClickAction.minimize,
+        scrollAction: siblings.length > 1
+            ? CaptionScrollAction.switchTab
+            : CaptionScrollAction.none,
+        onScroll: siblings.length > 1 ? cycleSibling : null,
+        buildAppIcon: (context, size) => SizedBox.square(
+          dimension: size,
+          child: services.buildApplicationIcon(context, window.appId),
+        ),
+      );
+    }
 
     // Only the margins are painted: a see-through window shows what lies
-    // under its content. The bar's colour fills behind the content's rounded
-    // upper corners so they meet the title bar instead of leaving a notch.
+    // under its content. All-around focus border paints on left/right/bottom/top
+    // margins for both SSD and client-title-bar windows. Note: Denial's host
+    // keeps plugin-framed windows and their shadows square (`outline: 0.0`),
+    // so keeping the outer border square aligns flush with client content.
     return IgnorePointer(
       ignoring: !frame.interactive,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (margins.top > 0)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: margins.top,
-              child: MaterialYouWindowCaption(caption: caption),
-            ),
-          if (margins.top > 0 && !frame.maximized) ...[
-            for (final left in const [true, false])
-              Positioned(
-                left: left ? 0 : null,
-                right: left ? null : 0,
-                top: margins.top,
-                width: _contentCorner,
-                height: _contentCorner,
-                child: ColoredBox(color: _barColor(context, frame.active)),
-              ),
-          ],
-          if (!frame.maximized) ..._topEdgeResize(window),
-        ],
+      child: SpringValue(
+        value: frame.active ? 1.0 : 0.0,
+        spring: LiquidSprings.layout,
+        builder: (context, activeT, _) {
+          final k = activeT.clamp(0.0, 1.0);
+          final activeBorder = Color.lerp(
+            sys.controlOn,
+            sys.onPanel,
+            sys.dark ? 0.12 : 0.08,
+          )!.withValues(alpha: sys.dark ? 0.82 : 0.72);
+          final inactiveBorder = sys.onPanel.withValues(
+            alpha: sys.dark ? 0.14 : 0.18,
+          );
+          final borderColor = Color.lerp(inactiveBorder, activeBorder, k)!;
+
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (caption != null)
+                Positioned(
+                  left: margins.left,
+                  right: margins.right,
+                  top: topBorder,
+                  height: (margins.top - topBorder).clamp(0.0, double.infinity),
+                  child: MaterialYouWindowCaption(caption: caption),
+                ),
+              // Crisp outer Material You focus border painted strictly on the
+              // frame margins (never over translucent window content).
+              if (!frame.maximized && margins.left > 0)
+                IgnorePointer(
+                  child: CustomPaint(
+                    painter: _WindowBorderPainter(
+                      color: borderColor,
+                      strokeWidth: margins.left,
+                      radius: 0.0,
+                    ),
+                  ),
+                ),
+              if (hasTitleBar && !frame.maximized) ..._topEdgeResize(window),
+            ],
+          );
+        },
       ),
     );
-  }
-
-  /// Denial's window radius, plus a pixel for rounding to whole pixels.
-  static const _contentCorner = 15.0;
-
-  /// The title bar's own colour, as [MaterialYouWindowCaption] paints it.
-  static Color _barColor(BuildContext context, bool active) {
-    final scheme = Theme.of(context).colorScheme;
-    return active
-        ? scheme.surfaceContainerLow
-        : Color.lerp(scheme.surfaceContainerLow, scheme.surface, 0.45)!;
   }
 
   /// A thin band along the top of the title bar resizes, as on every desktop.
@@ -201,13 +387,53 @@ class _Frame extends ConsumerWidget {
   ];
 }
 
+class _WindowBorderPainter extends CustomPainter {
+  const _WindowBorderPainter({
+    required this.color,
+    required this.strokeWidth,
+    required this.radius,
+  });
+
+  final Color color;
+  final double strokeWidth;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final inset = strokeWidth / 2;
+    final rect = Rect.fromLTWH(
+      inset,
+      inset,
+      (size.width - strokeWidth).clamp(0.0, double.infinity),
+      (size.height - strokeWidth).clamp(0.0, double.infinity),
+    );
+    final rrect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular((radius - inset).clamp(0.0, double.infinity)),
+    );
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WindowBorderPainter old) =>
+      old.color != color ||
+      old.strokeWidth != strokeWidth ||
+      old.radius != radius;
+}
+
 /// The invisible band around the window where a press resizes it.
 class _Reach extends StatelessWidget {
   const _Reach({required this.frame});
 
   final ShellWindowFrameContext frame;
 
-  static const _corner = 16.0;
+  static const _corner = 18.0;
 
   @override
   Widget build(BuildContext context) {

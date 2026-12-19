@@ -164,7 +164,24 @@ final class MaterialYouTones {
       neutralTone80 = s.neutralPalette.get(80),
       neutralTone92 = s.neutralPalette.get(92),
       neutralTone96 = s.neutralPalette.get(96),
-      neutralTone98 = s.neutralPalette.get(98);
+      neutralTone98 = s.neutralPalette.get(98),
+      accent4 = s.primaryPalette.get(4),
+      accent10 = s.primaryPalette.get(10),
+      accent12 = s.primaryPalette.get(12),
+      accent18 = s.primaryPalette.get(18),
+      accent20 = s.primaryPalette.get(20),
+      accent40 = s.primaryPalette.get(40),
+      accent56 = s.primaryPalette.get(56),
+      secondary20 = s.secondaryPalette.get(20),
+      secondary30 = s.secondaryPalette.get(30),
+      secondary80 = s.secondaryPalette.get(80),
+      secondary90 = s.secondaryPalette.get(90),
+      accent70 = s.primaryPalette.get(70),
+      accent80 = s.primaryPalette.get(80),
+      accent88 = s.primaryPalette.get(88),
+      accent92 = s.primaryPalette.get(92),
+      accent94 = s.primaryPalette.get(94),
+      accent97 = s.primaryPalette.get(97);
 
   /// Builds the scheme for a wallpaper seed. [contrast] runs from -1 to 1;
   /// 0 is Material's standard contrast.
@@ -247,6 +264,17 @@ final class MaterialYouTones {
   // Neutral palette anchors used for Denial obsidian app surfaces & ANSI-16.
   final int neutralTone6, neutralTone10, neutralTone14, neutralTone22;
   final int neutralTone80, neutralTone92, neutralTone96, neutralTone98;
+
+  /// Fixed tones of the primary (accent) palette. The system surfaces (Quick
+  /// Settings, notifications, menus, window headers, launcher) are drawn from
+  /// these, as on the reference desktop, rather than from the neutral
+  /// surface roles.
+  final int accent4, accent10, accent12, accent18, accent20, accent40;
+  final int accent56, accent70, accent80, accent88, accent92, accent94;
+
+  /// The launcher sheet's tint: the primary hue at its most colourful tone.
+  final int secondary20, secondary30, secondary80, secondary90;
+  final int accent97;
 
   /// Denial obsidian app surface overrides (ROADMAP §4.1): deep warm obsidian
   /// (`neutralPalette.tone(6)` dark / `tone(98)` light) paired with M3 accents.

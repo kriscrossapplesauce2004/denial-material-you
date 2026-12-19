@@ -4,19 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/theme.dart';
-import '../widgets/glass.dart';
-import 'app_pills.dart';
 import 'bar_button.dart';
 import 'bar_math.dart';
 import 'clock_pill.dart';
 import 'global_menu_bar.dart';
-import 'media_pill.dart';
 import 'recording_pill.dart';
 import 'status_pill.dart';
 import 'tray_host.dart';
 import 'workspaces.dart';
 
-/// The bar's height: 36 with a mouse. A thicker bar chosen in Settings, as
+export 'shelf.dart';
+
+/// The bar's height: 32 with a mouse. A thicker bar chosen in Settings, as
 /// on a touch screen (44+), is kept, and everything inside grows with it.
 double barThickness(ShellLayoutSettings layout) =>
     barThicknessFor(layout.systemBarThickness);
@@ -50,12 +49,12 @@ class _MetricsScope extends InheritedWidget {
 
 enum _BarZone { left, center, right }
 
-/// Full-width luminous glass strip along the top of the screen in the exact
-/// 3-zone Converge layout:
-/// - **Left**: Apps Grid pill + Focused App Menu Bar (`[App] [v] | Window`)
-/// - **Center**: Genuinely centered Live App Pills (never colliding with sides)
-/// - **Right**: Workspace stretch dots, Media pill, compact System Tray,
-///   Status pill (Quick Settings), and Clock + Hub merged pill.
+/// Feather-light, transparent edge-to-edge top status bar.
+///
+/// At rest the center is completely empty: only the crisp clock/date sits on
+/// the left and the minimal bell + status cluster + battery capsule sit on the
+/// right. Right-clicking empty bar space shows or hides Denial's app menu,
+/// workspaces, and collapsible system tray.
 class MaterialYouBar extends StatelessWidget {
   const MaterialYouBar({
     required this.monitorId,
@@ -78,34 +77,10 @@ class MaterialYouBar extends StatelessWidget {
         metrics: metrics,
         child: MaterialYouScope(
           touch: metrics.touch,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              GlassBox(
-                radius: 0,
-                tier: GlassTier.bar,
-                bottomHairlineOnly: true,
-                opacity: fade,
-                child: const SizedBox.expand(),
-              ),
-              // Zero-saveLayer slide choreography: keeps Impeller backdrop
-              // blur intact at every frame without allocating an Opacity layer.
-              AnimatedBuilder(
-                animation: fade,
-                builder: (context, child) {
-                  final v = fade.value.clamp(0.0, 1.0);
-                  if (v <= 0.01) return const SizedBox.shrink();
-                  return IgnorePointer(
-                    ignoring: v < 0.5,
-                    child: Transform.translate(
-                      offset: Offset(0, -(1.0 - v) * thickness),
-                      child: child,
-                    ),
-                  );
-                },
-                child: _BarContent(monitorId: monitorId),
-              ),
-            ],
+          child: _BarContent(
+            monitorId: monitorId,
+            fade: fade,
+            thickness: thickness,
           ),
         ),
       ),
@@ -113,68 +88,150 @@ class MaterialYouBar extends StatelessWidget {
   }
 }
 
-class _BarContent extends ConsumerWidget {
-  const _BarContent({required this.monitorId});
+class _BarContent extends ConsumerStatefulWidget {
+  const _BarContent({
+    required this.monitorId,
+    required this.fade,
+    required this.thickness,
+  });
 
   final int monitorId;
+  final Animation<double> fade;
+  final double thickness;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_BarContent> createState() => _BarContentState();
+}
+
+class _BarContentState extends ConsumerState<_BarContent> {
+  bool _showTools = false;
+
+  void _toggleTools() => setState(() => _showTools = !_showTools);
+
+  @override
+  Widget build(BuildContext context) {
+    final monitorId = widget.monitorId;
     final services = ShellServicesScope.of(context);
     final metrics = BarMetrics.of(context);
     final workspaces = ref.watch(services.workspacesEnabled);
     final tray = ref.watch(services.trayVisible);
 
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: metrics.horizontalPadding,
-        vertical: 4,
-      ),
-      child: CustomMultiChildLayout(
-        delegate: _BarThreeZoneDelegate(minGap: 8),
-        children: [
-          LayoutId(
-            id: _BarZone.left,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BarButton(
-                  label: 'Apps',
-                  tooltip: 'Apps',
-                  minWidth: metrics.pill,
-                  padding: EdgeInsets.zero,
-                  onPressed: services.toggleLauncher,
-                  child: const Icon(Icons.apps_rounded),
+    final barStrip = Stack(
+      fit: StackFit.expand,
+      children: [
+        // Right-click on empty bar shows the app menu, workspaces and tray.
+        // No double-click: that fired by accident.
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onSecondaryTap: _toggleTools,
+            child: const SizedBox.expand(),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: metrics.touch ? metrics.horizontalPadding : 10,
+          ),
+          child: CustomMultiChildLayout(
+            delegate: _BarThreeZoneDelegate(minGap: 8),
+            children: [
+              LayoutId(
+                id: _BarZone.left,
+                child: DateTimePill(monitorId: monitorId),
+              ),
+              if (_showTools)
+                LayoutId(
+                  id: _BarZone.center,
+                  child: GlobalMenuBar(monitorId: monitorId, onScrim: true),
                 ),
-                GlobalMenuBar(monitorId: monitorId),
-              ],
+              LayoutId(
+                id: _BarZone.right,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_showTools) ...[
+                      if (workspaces) ...[
+                        WorkspaceDots(monitorId: monitorId, onScrim: true),
+                        SizedBox(width: metrics.gap),
+                      ],
+                      if (tray) ...[
+                        const CollapsibleTrayHost(onScrim: true),
+                        const SizedBox(width: 2),
+                      ],
+                      BarButton(
+                        onScrim: true,
+                        selected: true,
+                        minWidth: metrics.pill,
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        label: 'Hide desktop controls',
+                        tooltip: 'Hide app menu, workspaces, and tray',
+                        onPressed: _toggleTools,
+                        child: const Icon(
+                          Icons.close_rounded,
+                          size: 14.5,
+                          color: Colors.white,
+                          shadows: barScrimShadows,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    const RecordingPill(),
+                    ClockPill(monitorId: monitorId),
+                    const SizedBox(width: 2),
+                    StatusPill(monitorId: monitorId),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FadeTransition(
+          opacity: widget.fade,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0.0, 0.55, 1.0],
+                colors: _showTools
+                    ? const [
+                        Color(0x72000000),
+                        Color(0x3E000000),
+                        Color(0x00000000),
+                      ]
+                    : const [
+                        Color(0x4A000000),
+                        Color(0x22000000),
+                        Color(0x00000000),
+                      ],
+              ),
             ),
           ),
-          LayoutId(
-            id: _BarZone.center,
-            child: AppPills(monitorId: monitorId),
-          ),
-          LayoutId(
-            id: _BarZone.right,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (workspaces) ...[
-                  WorkspaceDots(monitorId: monitorId),
-                  SizedBox(width: metrics.gap),
-                ],
-                const RecordingPill(),
-                MediaPill(monitorId: monitorId),
-                if (tray) const CollapsibleTrayHost(),
-                SizedBox(width: metrics.gap),
-                StatusPill(monitorId: monitorId),
-                SizedBox(width: metrics.gap),
-                ClockPill(monitorId: monitorId),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+        AnimatedBuilder(
+          animation: widget.fade,
+          builder: (context, child) {
+            final v = widget.fade.value.clamp(0.0, 1.0);
+            if (v <= 0.01) return const SizedBox.shrink();
+            return IgnorePointer(
+              ignoring: v < 0.5,
+              child: Transform.translate(
+                offset: Offset(0, -(1.0 - v) * widget.thickness),
+                child: child,
+              ),
+            );
+          },
+          child: barStrip,
+        ),
+      ],
     );
   }
 }

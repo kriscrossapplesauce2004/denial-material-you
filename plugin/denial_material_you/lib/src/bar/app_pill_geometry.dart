@@ -92,19 +92,21 @@ final class AppPillGeometryRegistry extends ChangeNotifier {
   }
 }
 
-/// Payload carried when dragging an `AppPill` onto a `WorkspaceDots` dot to
-/// move the window(s) to that workspace.
+/// Shelf drags reorder a pin or move an open window group to a workspace.
+/// The launcher's pin ID can differ from the app ID reported by a window.
 @immutable
 final class AppPillDragData {
   const AppPillDragData({
     required this.monitorId,
     required this.windowIds,
+    this.pinId,
     required this.appId,
     required this.label,
   });
 
   final int monitorId;
   final List<int> windowIds;
+  final String? pinId;
   final String appId;
   final String label;
 }

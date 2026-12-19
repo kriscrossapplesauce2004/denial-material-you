@@ -8,7 +8,9 @@ import 'bar_button.dart';
 /// Compact horizontal system tray host with a collapsible `‹` drawer toggle
 /// so tray icons beyond 4 slots (`~112 px`) never crowd the top bar.
 class CollapsibleTrayHost extends StatefulWidget {
-  const CollapsibleTrayHost({super.key});
+  const CollapsibleTrayHost({this.onScrim = false, super.key});
+
+  final bool onScrim;
 
   /// Compact inline width holding up to ~4 tray icons.
   static const double compactMaxWidth = 112.0;
@@ -28,12 +30,16 @@ class _CollapsibleTrayHostState extends State<CollapsibleTrayHost> {
     final services = ShellServicesScope.of(context);
     final metrics = BarMetrics.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final foreground = widget.onScrim
+        ? Colors.white.withValues(alpha: 0.92)
+        : scheme.onSurfaceVariant;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         BarButton(
           surface: BarButtonSurface.bare,
+          onScrim: widget.onScrim,
           minWidth: metrics.pill - 4,
           padding: const EdgeInsets.symmetric(horizontal: 4),
           label: _expanded ? 'Collapse system tray' : 'Expand system tray',
@@ -44,7 +50,8 @@ class _CollapsibleTrayHostState extends State<CollapsibleTrayHost> {
                 ? Icons.chevron_right_rounded
                 : Icons.chevron_left_rounded,
             size: 16,
-            color: scheme.onSurfaceVariant,
+            color: foreground,
+            shadows: widget.onScrim ? barScrimShadows : null,
           ),
         ),
         SpringValue(
@@ -68,7 +75,7 @@ class _CollapsibleTrayHostState extends State<CollapsibleTrayHost> {
               child: services.buildSystemTray(
                 context,
                 horizontal: true,
-                foregroundColor: scheme.onSurfaceVariant,
+                foregroundColor: foreground,
               ),
             ),
           ),

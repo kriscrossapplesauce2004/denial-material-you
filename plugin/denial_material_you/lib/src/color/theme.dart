@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
+import 'package:flutter/cupertino.dart'
+    show CupertinoLocalizations, DefaultCupertinoLocalizations;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3e_design/m3e_design.dart' as m3e;
@@ -140,9 +142,9 @@ ShellColorScheme buildShellColorScheme(
   ShellColorScheme base,
 ) => shellColorSchemeFromTones(myScheme.tones, base);
 
-/// Roboto Flex ships inside the SDK as `RobotoFlex`.
-const _font = 'RobotoFlex';
-const _fontPackage = 'denial_flutter_sdk';
+/// Google Sans Flex, bundled with this plugin (SIL OFL 1.1).
+const _font = 'GoogleSansFlex';
+const _fontPackage = 'denial_material_you';
 
 /// Touch-vs-pointer density metrics aligned to the 4 px / 8 px grid.
 @immutable
@@ -168,8 +170,8 @@ final class MaterialYouDensity {
   double get qsSliderWidth => touch ? 68 : 64;
   double get sliderHeight => touch ? 52 : 44;
 
-  /// Canonical shell radii (`28` floating sheets, `24` hero cards, `20` tiles).
-  double get panelRadius => 28;
+  /// Canonical shell radii (`32` floating sheets, `24` hero cards, `20` tiles).
+  double get panelRadius => 32;
   double get heroTileRadius => 24;
   double get tileRadius => 20;
   double get menuRadius => 20;
@@ -199,7 +201,7 @@ final class MaterialYouTokens extends ThemeExtension<MaterialYouTokens> {
     required this.glassRimHairline,
     required this.glassInnerTopSheen,
     required this.glassInnerBottomBevel,
-    this.panelRadius = 28,
+    this.panelRadius = 32,
     this.heroTileRadius = 24,
     this.tileRadius = 20,
     this.menuRadius = 20,
@@ -376,7 +378,7 @@ final class MaterialYouTokens extends ThemeExtension<MaterialYouTokens> {
 TextStyle tabularFigures(TextStyle style) =>
     style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
-/// Roboto Flex type scale with real variable-font axes (`wght`, `wdth`,
+/// Google Sans Flex type scale with real variable-font axes (`wght`, `wdth`,
 /// `opsz`). Never references unsupported font axes.
 TextTheme materialYouTextTheme(ColorScheme scheme) {
   TextStyle rf({
@@ -1012,6 +1014,98 @@ final class MaterialYouLook {
   /// Final opacity for [tier] given Denial's panel opacity setting.
   double glassOpacityFor(GlassTier tier, double userOpacity) =>
       myScheme.resolvedOpacity(tier, userOpacity);
+
+  /// Solid system surface colours (panels, tiles, menus, headers, shelf).
+  SystemRoles get sys => SystemRoles.from(myScheme.tones);
+}
+
+/// Solid system surfaces taken from fixed accent tones, measured from the
+/// reference desktop: in dark mode the panel sits at tone 20, controls that
+/// are off at tone 12 (darker than the panel), controls that are on at tone
+/// 70, menus at 18 and window headers at 12. The shelf is a near-black
+/// neutral. No glass, no gradients.
+@immutable
+final class SystemRoles {
+  const SystemRoles({
+    required this.dark,
+    required this.panel,
+    required this.onPanel,
+    required this.onPanelVariant,
+    required this.control,
+    required this.controlOn,
+    required this.onControlOn,
+    required this.menu,
+    required this.header,
+    required this.headerInactive,
+    required this.window,
+    required this.launcher,
+    required this.launcherField,
+    required this.launcherThumb,
+    required this.onLauncher,
+    required this.shelf,
+    required this.shelfButton,
+    required this.onShelf,
+  });
+
+  factory SystemRoles.from(MaterialYouTones t) {
+    final dark = t.dark;
+    return SystemRoles(
+      dark: dark,
+      panel: Color(dark ? t.accent20 : t.accent88),
+      onPanel: Color(dark ? 0xFFFFFFFF : t.accent10),
+      onPanelVariant: Color(dark ? t.accent80 : t.accent40),
+      control: Color(dark ? t.accent12 : t.accent97),
+      controlOn: Color(dark ? t.accent70 : t.accent40),
+      onControlOn: Color(dark ? t.accent10 : 0xFFFFFFFF),
+      menu: Color(dark ? t.accent18 : t.accent94),
+      header: Color(dark ? t.accent12 : t.accent92),
+      headerInactive: Color(dark ? t.accent4 : t.accent97),
+      window: Color(dark ? t.accent10 : t.accent97),
+      launcher: Color(dark ? t.secondary30 : t.secondary80),
+      launcherField: Color(dark ? t.secondary20 : t.secondary90),
+      launcherThumb: Color(dark ? t.accent80 : t.accent40),
+      onLauncher: Color(dark ? 0xFFFFFFFF : t.accent10),
+      shelf: Color(dark ? t.neutralTone6 : t.neutralTone96),
+      shelfButton: Color(dark ? t.neutralTone14 : t.neutralTone92),
+      onShelf: Color(dark ? t.neutralTone92 : t.neutralTone10),
+    );
+  }
+
+  final bool dark;
+
+  /// Quick Settings, notifications and other flyout panels.
+  final Color panel;
+  final Color onPanel;
+  final Color onPanelVariant;
+
+  /// Tiles, slider tracks and round buttons that are off (darker than
+  /// [panel] in dark mode).
+  final Color control;
+
+  /// Tiles, slider fills and selected status chips that are on.
+  final Color controlOn;
+  final Color onControlOn;
+
+  /// Context and app menus.
+  final Color menu;
+
+  /// Focused and unfocused window title bars.
+  final Color header;
+  final Color headerInactive;
+
+  /// Window body behind app content.
+  final Color window;
+
+  /// The app launcher's solid sheet, its search pill and its scroll thumb.
+  final Color launcher;
+  final Color launcherField;
+  final Color launcherThumb;
+  final Color onLauncher;
+
+  /// The taskbar at the bottom and its grey launcher buttons.
+  final Color shelf;
+  final Color shelfButton;
+  final Color onShelf;
 }
 
 /// Seed, style, contrast, brightness, and density in; a cached look out.
@@ -1073,18 +1167,22 @@ class MaterialYouScope extends ConsumerWidget {
     );
     return _LookScope(
       look: look,
-      child: Theme(
-        data: look.theme,
-        child: DefaultTextStyle(
-          style: look.theme.textTheme.bodyMedium!.copyWith(
-            color: look.scheme.onSurface,
-          ),
-          child: IconTheme(
-            data: IconThemeData(
-              color: look.scheme.onSurfaceVariant,
-              size: look.density.barIconSize,
+      child: Localizations.override(
+        context: context,
+        delegates: _materialStrings,
+        child: Theme(
+          data: _withShellMenus(look.theme, look.sys),
+          child: DefaultTextStyle(
+            style: look.theme.textTheme.bodyMedium!.copyWith(
+              color: look.scheme.onSurface,
             ),
-            child: child,
+            child: IconTheme(
+              data: IconThemeData(
+                color: look.scheme.onSurfaceVariant,
+                size: look.density.barIconSize,
+              ),
+              child: child,
+            ),
           ),
         ),
       ),
@@ -1101,6 +1199,30 @@ class MaterialYouScope extends ConsumerWidget {
       context.dependOnInheritedWidgetOfExactType<_LookScope>()?.look;
 }
 
+/// Denial's own strings come from `package:material_ui`, whose types Flutter's
+/// `material.dart` widgets don't look up. Without these a `TextField` throws.
+const _materialStrings = <LocalizationsDelegate<dynamic>>[
+  _AnyLocale<MaterialLocalizations>(DefaultMaterialLocalizations.load),
+  _AnyLocale<CupertinoLocalizations>(DefaultCupertinoLocalizations.load),
+];
+
+/// Flutter's default delegates only accept English locales; in any other the
+/// strings would be missing again.
+class _AnyLocale<T> extends LocalizationsDelegate<T> {
+  const _AnyLocale(this._load);
+
+  final Future<T> Function(Locale) _load;
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<T> load(Locale locale) => _load(locale);
+
+  @override
+  bool shouldReload(_AnyLocale<T> old) => false;
+}
+
 class _LookScope extends InheritedWidget {
   const _LookScope({required this.look, required super.child});
 
@@ -1109,4 +1231,63 @@ class _LookScope extends InheritedWidget {
   @override
   bool updateShouldNotify(_LookScope oldWidget) =>
       !identical(look, oldWidget.look);
+}
+
+/// Googlebook / M3 Expressive menus: a solid dark-accent sheet with 16 px
+/// corners, roomy icon-and-label rows and a soft state layer.
+ThemeData _withShellMenus(ThemeData theme, SystemRoles sys) {
+  final fg = WidgetStateProperty.resolveWith<Color>(
+    (states) => states.contains(WidgetState.disabled)
+        ? sys.onPanel.withValues(alpha: 0.45)
+        : sys.onPanel,
+  );
+  return theme.copyWith(
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(sys.menu),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        shadowColor: const WidgetStatePropertyAll(Colors.black),
+        elevation: const WidgetStatePropertyAll(6),
+        shape: const WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+          ),
+        ),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 8),
+        ),
+        minimumSize: const WidgetStatePropertyAll(Size(220, 0)),
+      ),
+    ),
+    menuButtonTheme: MenuButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: fg,
+        iconColor: fg,
+        iconSize: const WidgetStatePropertyAll(20),
+        backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+        overlayColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) {
+            return sys.onPanel.withValues(alpha: 0.12);
+          }
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.focused)) {
+            return sys.onPanel.withValues(alpha: 0.08);
+          }
+          return null;
+        }),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 18),
+        ),
+        shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(
+            fontSize: 15,
+            height: 1.2,
+            fontVariations: [FontVariation('wght', 420)],
+          ),
+        ),
+      ),
+    ),
+  );
 }

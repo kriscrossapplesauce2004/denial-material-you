@@ -4,7 +4,7 @@ publish_to: none
 version: 0.1.0
 environment:
   sdk: ^3.13.0
-  flutter: 3.47.5
+  flutter: 3.50.3
 dependencies:
   denial_sdk: '0.0.0'
   denial_flutter_sdk: '0.0.0'
@@ -21,10 +21,17 @@ dependencies:
   crypto: ^3.0.6
 flutter:
   assets:
+    - assets/launcher-google.png
     # Bibata Modern, recoloured at run time; see its README.
     - assets/cursors/bibata_modern/
     - assets/cursors/bibata_modern/left_ptr_watch/
     - assets/cursors/bibata_modern/wait/
+  # Google Sans Flex (SIL OFL 1.1, see assets/fonts/OFL.txt). Variable:
+  # wght, wdth, opsz, GRAD, ROND, slnt.
+  fonts:
+    - family: GoogleSansFlex
+      fonts:
+        - asset: assets/fonts/GoogleSansFlex.ttf
 dev_dependencies:
   flutter_lints: ^6.0.0
   test: any
@@ -34,12 +41,17 @@ denial_plugin:
   name: Material You
   provides:
     - contract: package:denial_flutter_sdk/surfaces.dart#ShellSurface
-      count: 1
+      count: 4
     - contract: package:denial_flutter_sdk/surfaces.dart#ShellWorkArea
-      count: 1
+      count: 2
     - contract: package:denial_flutter_sdk/launcher.dart#ShellLauncher
       count: 1
     - contract: package:denial_flutter_sdk/actions.dart#ShellAction
-      count: 6
+      count: 7
     - contract: package:denial_flutter_sdk/window_frames.dart#ShellWindowFrame
       count: 1
+  requires:
+    - contract: package:denial_flutter_sdk/dashboard.dart#ShellQuickTile
+      label: Quick settings tiles
+      min: 0
+      max: null

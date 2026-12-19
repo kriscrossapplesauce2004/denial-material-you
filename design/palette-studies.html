@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Denial · Material You</title>
+<style>
+@font-face{font-family:Flex;src:local("Roboto Flex"),url("file:///usr/lib/denial/flutter/data/flutter_assets/packages/denial_flutter_sdk/assets/fonts/roboto_flex/RobotoFlex.ttf")}
+*{box-sizing:border-box}
+body{--bg:#eef6f8;--accent:#b3ecf2;--fg:#102f37;--sub:#456369;--mark:#007683;background:var(--bg);color:var(--fg);margin:0;font:500 16px Flex,system-ui,sans-serif}
+body[data-palette=bloom]{--bg:#fff2fa;--accent:#ffc9e9;--fg:#411632;--sub:#77546b;--mark:#a33379}
+body[data-palette=moss]{--bg:#f1f7e9;--accent:#c6edac;--fg:#21351c;--sub:#53694a;--mark:#477531}
+header,main,footer{width:min(94%,1660px);margin:auto}
+header,footer,.group,.brand,button{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{padding:28px 0}
+.brand{font-size:24px;font-weight:670;gap:10px;letter-spacing:-1px}
+.brand svg{width:38px;height:38px;color:var(--mark)}
+small{font-size:14px;color:var(--sub)}
+main{display:grid;grid-template-columns:clamp(235px,21vw,340px) 1fr;gap:3vw;align-items:center;min-height:calc(100svh - 186px)}
+h1{font-size:clamp(52px,5.6vw,96px);line-height:.93;font-weight:630;font-variation-settings:'opsz' 84;letter-spacing:-.055em;margin:0 0 34px}
+h1 span{display:block;color:var(--mark)}
+button{border:0;font:inherit;color:inherit;background:transparent;cursor:pointer;justify-content:flex-start;gap:15px;border-radius:32px}
+button:focus-visible{outline:3px solid var(--mark);outline-offset:3px}
+button:hover{background:color-mix(in srgb,var(--accent) 50%,transparent)}
+nav{display:grid;gap:5px}
+nav button{padding:0 21px;height:54px}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.8}
+nav [aria-pressed=true]{background:var(--accent);font-weight:670}
+figure{margin:0;min-width:0}
+.stage{position:relative;overflow:hidden;background:#09161f;aspect-ratio:1440/820;border-radius:32px;isolation:isolate}
+.stage img{position:absolute;width:100%;display:block;transform-origin:0 0;pointer-events:none}
+.stage.zoom img{width:auto;height:120%;top:50%;left:50%;transform:translate(var(--center),var(--middle))}
+.stage.zoom{background:var(--fg) center/cover}
+.stage.zoom:before{content:'';position:absolute;inset:0;backdrop-filter:blur(24px) brightness(.6)}
+.stage.zoom img{clip-path:inset(7.073% var(--right) var(--bottom) var(--left) round 2.08% / 3.66%)}
+figcaption{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:20px 5px 0}
+#note{color:var(--sub);line-height:1.45;max-width:50ch;margin:0}
+.group{gap:6px}
+.group button{padding:5px;border:2px solid transparent}
+.group button[aria-pressed=true]{border-color:var(--fg)}
+.group span{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%)}
+#name{margin-right:6px;font-size:15px}
+footer{border-top:1px solid color-mix(in srgb,var(--fg) 15%, transparent);padding:20px 0;margin-top:24px;gap:12px}
+a{color:var(--mark);text-underline-offset:4px;font-size:14px}
+@media(max-width:960px){
+main{display:block;min-height:0}h1{font-size:clamp(42px,8vw,66px);margin:14px 0 24px}h1 span{display:inline}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 20px}nav button{gap:7px;padding:0 13px;height:46px;font-size:14px}
+.stage{border-radius:20px}figcaption{align-items:flex-start;flex-direction:column-reverse;padding:14px 0;gap:12px}
+}
+@media(max-width:600px){
+header{padding:18px 0}.brand{font-size:20px}nav{display:grid;grid-template-columns:1fr 1fr}
+.stage.zoom{aspect-ratio:1/1.25}.stage.zoom img{height:122%}.stage.zoom.launcher{aspect-ratio:1/1.08}
+footer{flex-wrap:wrap}#note{font-size:15px}small{font-size:13px}
+}
+.stage.zoom.shelf img{width:220%;height:auto;clip-path:inset(92.195% 0 0 0)}
+@media(max-width:600px){.stage.zoom.shelf{aspect-ratio:1.6}}
+</style>
+<header>
+<div class="brand"><svg viewBox="-24 -24 48 48" aria-hidden="true"><g id="petals" fill="currentColor"></g><circle r="7" fill="var(--bg)"/></svg>Denial</div>
+<small>Desktop design study</small>
+</header>
+<main>
+<aside>
+<h1>Material <span>You</span></h1>
+<nav aria-label="Mockup view">
+<button><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M9 21h6M12 18v3"/></svg>Desktop</button>
+<button><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><circle cx="17.5" cy="6.5" r="3.5"/><circle cx="6.5" cy="17.5" r="3.5"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Launcher</button>
+<button><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 15h2"/></svg>Calendar</button>
+<button><svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Quick Settings</button>
+<button><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="5"/><path d="M7 12h.1M11 12h2M17 12h.1" stroke-width="3"/></svg>Shelf</button>
+</nav>
+</aside>
+<figure>
+<div class="stage"><img src="expressive-sky.png" alt="Denial desktop study"></div>
+<figcaption>
+<p id="note" aria-live="polite"></p>
+<div class="group" role="group" aria-label="Wallpaper palette">
+<strong id="name"></strong>
+<button aria-label="Sky" title="Sky"><span style="--a:#316881;--b:#d6e9ff"></span></button>
+<button aria-label="Tide" title="Tide"><span style="--a:#245865;--b:#88e5f2"></span></button>
+<button aria-label="Bloom" title="Bloom"><span style="--a:#813f74;--b:#ffb4db"></span></button>
+<button aria-label="Moss" title="Moss"><span style="--a:#436e40;--b:#b2e080"></span></button>
+</div>
+</figcaption>
+</figure>
+</main>
+<footer><small>Concept artwork · Sample apps and notifications</small><a href="expressive.png">Open full image ↗</a></footer>
+<script>
+const $=s=>document.querySelector(s)
+$('#petals').innerHTML=Array.from({length:10},(_,i)=>'<ellipse cy="-10" rx="6" ry="13" transform="rotate('+36*i+')"/>').join('')
+const notes=[
+  'Time and status sit at the top. The bottom shelf keeps your apps within reach.',
+  'Jump back into a recent app or narrow your search to windows, emoji or commands.',
+  'Check notifications, browse the month and turn on Do not disturb from one panel.',
+  'Adjust brightness and volume at the top. The four shortcuts below the tiles control theme, touch, desktop and search.',
+  'Pins sit left of the divider. A line marks each running app. Right-click an app to pin or unpin it.'
+]
+const stage=$('.stage'), image=$('.stage img')
+const palettes=[...document.querySelectorAll('.group button')]
+const views=[...document.querySelectorAll('nav button')]
+let current=0
+function show(index){
+  current=index
+  const sky=document.body.dataset.palette==='sky'
+  if(sky)image.src=$('footer a').href=index===1||index===2?'expressive-day.png':'expressive-sky.png'
+  views.forEach((button,i)=>button.setAttribute('aria-pressed',i===index))
+  stage.className='stage'+(index?' zoom':'')+(index===1?' launcher':index===4?' shelf':'')
+  // Bounds of each panel in the 1440 by 820 reference renders.
+  const [x,w,end]=[[0,1440,820],[16,492,617],[552,392,683],[988,436,559],[0,1440,820]][index]
+  const center=(x+w/2)/14.4, width=w/14.4
+  stage.style.setProperty('--middle',-((index===4?756:58)+end)/16.4+'%')
+  stage.style.setProperty('--bottom',(820-end)/8.2+'%')
+  stage.style.setProperty('--center',-center+'%')
+  stage.style.setProperty('--left',center-width/2+'%')
+  stage.style.setProperty('--right',Math.max(0,100-center-width/2)+'%')
+  $('#note').textContent=notes[index]
+  image.alt=views[index].textContent+' design in '+$('#name').textContent
+}
+function paint(index){
+  const name=palettes[index].getAttribute('aria-label')
+  document.body.dataset.palette=name.toLowerCase()
+  $('#name').textContent=name
+  palettes.forEach((button,i)=>button.setAttribute('aria-pressed',i===index))
+  image.src=$('footer a').href=['expressive-sky.png','expressive.png','expressive-bloom.png','expressive-moss.png'][index]
+  stage.style.backgroundImage=name==='Sky'?'linear-gradient(130deg,#c9dfef,#e4dce5 40%,#91b3e9 58%,#e5e8fa)':'url("wallpapers/Material You '+name+'.jpg")'
+  show(current)
+}
+views.forEach((button,i)=>button.onclick=()=>show(i))
+palettes.forEach((button,i)=>button.onclick=()=>paint(i))
+const params=new URLSearchParams(location.search)
+current=['desktop','launcher','calendar','quick','shelf'].indexOf(params.get('view'))
+if(current<0)current=matchMedia('(max-width:600px)').matches?3:0
+paint(Math.max(0,['sky','tide','bloom','moss'].indexOf(params.get('palette'))))
+</script>
+</html>

@@ -26,6 +26,7 @@ enum OmniboxResultKind {
   file,
   clipboard,
   emoji,
+  web,
 }
 
 /// Secondary action shown in the `Ctrl+Enter` glass action menu.

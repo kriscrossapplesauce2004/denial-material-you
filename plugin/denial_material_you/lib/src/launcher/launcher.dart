@@ -1,24 +1,24 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell.dart';
-import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
-import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:denial_flutter_sdk/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../bar/bar.dart' show shelfHeight;
 import '../caption/mosaic_tiler.dart';
-import '../color/scheme.dart';
 import '../color/theme.dart';
 import '../omnibox/omnibox_controller.dart';
 import '../omnibox/omnibox_models.dart';
 import '../preferences.dart';
 import '../widgets/dismiss_all.dart';
-import '../widgets/glass.dart';
 import '../widgets/motion.dart';
 import 'launcher_body.dart';
 import 'launcher_math.dart';
@@ -37,12 +37,9 @@ final launcherRunningAppIdsProvider = Provider<Set<String>>((ref) {
   };
 });
 
-/// Material You Omnibox Launcher implementing [ShellLauncher].
-///
-/// Opens as a `560x640px` Liquid Glass popup (`topLeft`, `8px` from left,
-/// `barThickness + 8px` from top) with true spring bead reveal, and smoothly
-/// morphs into a centered `1040px` full-screen mode **without unmounting
-/// `TextEditingController` or losing query/selection state**.
+/// The Googlebook launcher: a solid sheet in the middle of the screen, just
+/// above the shelf, with a search pill and every app in six columns. The
+/// desktop dims behind it. Typing searches the Omnibox.
 class MaterialYouLauncher extends ConsumerStatefulWidget {
   const MaterialYouLauncher({required this.launcher, super.key});
 
@@ -57,11 +54,15 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     with SingleTickerProviderStateMixin {
   final GlobalKey<LauncherBodyState> _bodyKey = GlobalKey<LauncherBodyState>();
 
-  /// 0 is the bead under the Apps button, 1 the open Omnibox.
+  /// 0 is behind the shelf, 1 open.
   late final AnimationController _grow = AnimationController.unbounded(
     vsync: this,
   );
+  final _portal = OverlayPortalController()..show();
   var _closing = false;
+
+  /// Quick, and settles without bouncing: the sheet travels its full height.
+  static final _rise = LiquidSprings.of(300, 0.95);
 
   bool get _reduceMotion =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -76,7 +77,7 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
       _grow,
       target,
       velocity: _grow.velocity,
-      spring: target > 0 ? LiquidSprings.growIn : LiquidSprings.growOut,
+      spring: target > 0 ? _rise : LiquidSprings.growOut,
       tolerance: const Tolerance(distance: 0.002, velocity: 0.02),
       telemetryLabel: target > 0
           ? 'material_you_launcher_open'
@@ -104,7 +105,16 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     });
     showHostLauncher = widget.launcher.onEnter;
     if (widget.launcher.visible) {
-      _applyPendingModeIfAny();
+      // Denial builds the launcher anew for each opening, so start it clean.
+      // After the frame: listeners can't rebuild during this one.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (pendingOmniboxMode == null) {
+          ref.read(omniboxSessionProvider).reset();
+        } else {
+          _applyPendingModeIfAny();
+        }
+      });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _growTo(1);
@@ -128,7 +138,8 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
       _closing = false;
       _growTo(1);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.launcher.searchFocusNode.requestFocus();
+        if (!mounted) return;
+        widget.launcher.searchFocusNode.requestFocus();
       });
     } else if (!widget.launcher.visible && oldWidget.launcher.visible) {
       _closing = true;
@@ -212,15 +223,11 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
       return const SizedBox.shrink();
     }
 
-    final prefs = ref.watch(materialYouPreferencesProvider);
-    final fullScreen = prefs.launcherFullScreen;
     final windows = ref.watch(userAppWindowsProvider);
     final foregroundId = ref.watch(
       shellControllerProvider.select((s) => s.foregroundWindow?.windowId),
     );
     final runningIds = ref.watch(launcherRunningAppIdsProvider);
-    final media = ref.watch(mediaPlaybackProvider).value;
-    final notifications = ref.watch(desktopNotificationsProvider);
     final clockNow = ref.watch(clockProvider).value ?? DateTime.now();
     final bridge = ref.read(denialBridgeProvider);
 
@@ -229,46 +236,6 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
         if (w.windowId == foregroundId && w.appId.isNotEmpty)
           w.appId.toLowerCase(),
     };
-
-    final mediaSnapshot = (media != null && media.available)
-        ? LauncherMediaSnapshot(
-            title: media.title,
-            artist: media.artistLabel,
-            playing: media.playing,
-            identity: media.identity,
-          )
-        : null;
-
-    final notificationSnapshots = <LauncherNotificationSnapshot>[
-      for (final record in notifications.history)
-        if (record.unread)
-          LauncherNotificationSnapshot(
-            id: record.notification.id,
-            title: record.notification.summary,
-            body: record.notification.body,
-            appName: record.notification.appName,
-            desktopEntry: record.notification.desktopEntry,
-          ),
-      for (final record in notifications.history)
-        if (!record.unread)
-          LauncherNotificationSnapshot(
-            id: record.notification.id,
-            title: record.notification.summary,
-            body: record.notification.body,
-            appName: record.notification.appName,
-            desktopEntry: record.notification.desktopEntry,
-          ),
-    ];
-
-    final windowSnapshots = <LauncherWindowSnapshot>[
-      for (final w in windows)
-        if (w.appId.isNotEmpty || w.title.isNotEmpty)
-          LauncherWindowSnapshot(
-            windowId: w.windowId,
-            appId: w.appId,
-            title: w.title,
-          ),
-    ];
 
     final omniboxWindows = <OmniboxWindowItem>[
       for (final w in windows)
@@ -283,25 +250,12 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
           ),
     ];
 
-    final footerSubtitle = _buildFooterSubtitle(
-      clockNow: clockNow,
-      unreadCount: notifications.unreadCount,
-      runningCount: windows.length,
-    );
-
     final data = LauncherData.of(
       widget.launcher,
       runningAppIds: runningIds,
       focusedAppIds: focusedAppIds,
-      media: mediaSnapshot,
-      notifications: notificationSnapshots,
-      runningWindows: windowSnapshots,
       omniboxWindows: omniboxWindows,
       now: clockNow,
-      footerSubtitle: footerSubtitle,
-      onToggleMedia: mediaSnapshot == null
-          ? null
-          : () => unawaited(ref.read(mediaPlayerServiceProvider).playPause()),
       onFocusWindow: (windowId) {
         for (final w in windows) {
           if (w.windowId == windowId) {
@@ -337,84 +291,108 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
         }
       },
       onExecuteCommand: _executeCommand,
-      onActivateNotification: (notificationId, appId) {
-        ref
-            .read(desktopNotificationsProvider.notifier)
-            .invokeDefaultAction(notificationId);
-        if (appId != null && appId.isNotEmpty) {
-          final lower = appId.toLowerCase();
-          for (final app in widget.launcher.applications) {
-            if (app.id.toLowerCase() == lower ||
-                app.id.toLowerCase().contains(lower)) {
-              widget.launcher.onLaunch(app.id);
-              return;
-            }
-          }
-        }
+      onSearchWeb: (query) {
+        bridge.launchApplication([
+          'xdg-open',
+          Uri.https('www.google.com', '/search', {'q': query}).toString(),
+        ]);
         widget.launcher.onDismiss();
       },
     );
 
-    return MaterialYouScope(
-      child: Builder(
-        builder: (context) {
-          final density = MaterialYouScope.of(context).density;
-          _keepPlacement(
-            screen: MediaQuery.sizeOf(context),
-            barHeight: density.barHeight,
-            fullScreen: fullScreen,
-          );
-          final radius = context.shellTheme.panelRadius;
-          return IgnorePointer(
-            ignoring: !visible,
-            child: BeadRevealScope(
-              grow: _grow,
-              child: SizedBox.expand(
-                child: GlassBox(
-                  radius: radius,
-                  tier: GlassTier.panel,
-                  // Denial's host already blurs behind the launcher box; avoid
-                  // double-glass backdrop passes.
-                  blur: false,
-                  borderRadius: BorderRadius.circular(radius),
-                  padding: EdgeInsets.zero,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(radius),
-                    child: LauncherBody(
-                      key: _bodyKey,
-                      data: data,
-                      searchFocusNode: widget.launcher.searchFocusNode,
-                      onDismissed: () {
-                        unawaited(
-                          Future<void>.microtask(widget.launcher.onDismiss),
-                        );
-                      },
-                      fullScreen: fullScreen,
-                      onToggleFullScreen: () {
-                        final next = !fullScreen;
-                        ref.read(omniboxSessionProvider).setFullScreen(next);
-                        ref
-                            .read(materialYouPreferencesProvider.notifier)
-                            .update(prefs.copyWith(launcherFullScreen: next));
-                      },
-                    ),
+    final layout = ref.watch(displayLayoutProvider);
+    final output = layout?.systemBarOutput;
+    final scale = output == null ? 1.0 : layout!.shellScaleOf(output.monitorId);
+    final screen =
+        output?.logicalRect ?? Offset.zero & MediaQuery.sizeOf(context);
+    final size = screen.size / scale;
+    _keepPlacement(screen: size);
+
+    // The sheet rises from behind the shelf and dims the desktop, which
+    // Denial's own launcher box can't do, so it has its own layer and
+    // Denial's box has nothing to show.
+    return OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: (context) => Stack(
+        children: [
+          Positioned.fromRect(
+            rect: screen,
+            child: FittedBox(
+              fit: BoxFit.fill,
+              child: SizedBox.fromSize(
+                size: size,
+                child: MaterialYouScope(
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        right: 0,
+                        bottom: shelfHeight,
+                        child: IgnorePointer(
+                          child: AnimatedBuilder(
+                            animation: _grow,
+                            builder: (context, _) => ColoredBox(
+                              color: Colors.black.withValues(
+                                alpha:
+                                    LauncherSheetMetrics.dim *
+                                    _grow.value.clamp(0.0, 1.0),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned.fromRect(
+                        rect: launcherSheetRect(size),
+                        child: IgnorePointer(
+                          ignoring: !visible,
+                          child: ShellInputRegion(
+                            debugLabel: 'Material You launcher',
+                            active: visible,
+                            keyboardPolicy: visible
+                                ? ShellKeyboardPolicy.capture
+                                : ShellKeyboardPolicy.none,
+                            child: MouseRegion(
+                              // Keeps the launcher open when hovering the
+                              // screen edge opened it.
+                              onEnter: (_) => widget.launcher.onEnter(),
+                              child: BeadRevealScope(
+                                grow: _grow,
+                                child: _LauncherSheet(
+                                  grow: _grow,
+                                  child: LauncherBody(
+                                    key: _bodyKey,
+                                    data: data,
+                                    searchFocusNode:
+                                        widget.launcher.searchFocusNode,
+                                    onDismissed: () {
+                                      unawaited(
+                                        Future<void>.microtask(
+                                          widget.launcher.onDismiss,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ],
       ),
+      child: _ClearHostBox(visible: visible),
     );
   }
 
-  /// Coordinates Denial's `overlays.launcher` placement cleanly: `560x640px`
-  /// popup at `topLeft` (`barHeight + 8`), or centered full-screen mode.
-  void _keepPlacement({
-    required Size screen,
-    required double barHeight,
-    required bool fullScreen,
-  }) {
+  /// Keeps Denial's `overlays.launcher` box the size of the sheet.
+  void _keepPlacement({required Size screen}) {
     if (ref.read(shellSettingsSyncStatusProvider).phase !=
         ShellSettingsSyncPhase.ready) {
       return;
@@ -424,8 +402,6 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
       current: current,
       screenWidth: screen.width,
       screenHeight: screen.height,
-      barHeight: barHeight,
-      fullScreen: fullScreen,
     );
     if (wanted == current) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -439,48 +415,124 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
   }
 }
 
-/// Computes Denial's host placement for the Omnibox (`560x640px` popup at
-/// `topLeft`, `barHeight + 8`, or centered full-screen).
+/// Where the sheet sits on a [screen]: in the middle, just above the shelf.
+Rect launcherSheetRect(Size screen) {
+  const side = LauncherSheetMetrics.sideMargin;
+  const bottom = shelfHeight + LauncherSheetMetrics.aboveShelf;
+  final width = math.max(
+    0.0,
+    math.min(LauncherSheetMetrics.width, screen.width - 2 * side),
+  );
+  final height = math.max(
+    0.0,
+    math.min(LauncherSheetMetrics.height, screen.height - 2 * bottom),
+  );
+  final left = (screen.width - width) / 2;
+  return Rect.fromLTWH(left, screen.height - bottom - height, width, height);
+}
+
+/// Denial's own launcher box. Nothing is drawn in it, but it keeps the
+/// sheet's size so Denial's stock launcher fits there too.
 ShellPopupPlacement launcherPlacement({
   required ShellPopupPlacement current,
   required double screenWidth,
   required double screenHeight,
-  required double barHeight,
-  required bool fullScreen,
 }) {
-  if (fullScreen) {
-    return current.copyWith(
-      anchor: ShellPopupAnchor.center,
-      width: 100000,
-      height: 100000,
-      margin: barHeight + 8,
-    );
-  }
-  final bounds = launcherDrawerBounds(
-    screenWidth: screenWidth,
-    screenHeight: screenHeight,
-    barHeight: barHeight,
-    fullScreen: false,
-  );
+  final sheet = launcherSheetRect(Size(screenWidth, screenHeight));
   return current.copyWith(
-    anchor: ShellPopupAnchor.topLeft,
-    width: bounds.width,
-    height: bounds.height,
-    margin: barHeight + 8,
+    anchor: ShellPopupAnchor.bottomCenter,
+    width: sheet.width,
+    height: sheet.height,
+    margin: shelfHeight + 12,
   );
 }
 
-String _buildFooterSubtitle({
-  required DateTime clockNow,
-  required int unreadCount,
-  required int runningCount,
-}) {
-  final clock = formatLauncherClock(clockNow);
-  if (unreadCount > 0) {
-    return '$clock · $unreadCount unread';
+/// Fills Denial's launcher box and turns off the blur Denial puts behind it.
+/// If Denial ever builds the box another way this does nothing.
+class _ClearHostBox extends LeafRenderObjectWidget {
+  const _ClearHostBox({required this.visible});
+
+  /// Denial rebuilds its blur when this changes.
+  final bool visible;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderClearHostBox();
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      renderObject.markNeedsLayout();
+}
+
+class _RenderClearHostBox extends RenderBox {
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+
+  @override
+  void performLayout() {
+    // The blur sits a few levels up, inside the same panel.
+    RenderObject? box = parent;
+    for (var i = 0; i < 12 && box != null; i++, box = box.parent) {
+      if (box is RenderBackdropFilter) {
+        box.enabled = false;
+        return;
+      }
+    }
   }
-  if (runningCount > 0) {
-    return '$clock · $runningCount open';
+}
+
+/// The solid sheet. It rises from behind the shelf, so it is cut off at the shelf's top edge.
+class _LauncherSheet extends StatelessWidget {
+  const _LauncherSheet({required this.grow, required this.child});
+
+  final Animation<double> grow;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final sys = MaterialYouScope.of(context).sys;
+    final sheet = Material(
+      color: sys.launcher,
+      child: SizedBox.expand(child: child),
+    );
+    return ClipRect(
+      clipper: const _AboveShelf(),
+      child: AnimatedBuilder(
+        animation: grow,
+        builder: (context, child) => FractionalTranslation(
+          translation: Offset(0, 1 - grow.value),
+          child: Transform.translate(
+            offset: Offset(
+              0,
+              LauncherSheetMetrics.aboveShelf * (1 - grow.value),
+            ),
+            child: child,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(LauncherSheetMetrics.radius),
+          child: sheet,
+        ),
+      ),
+    );
   }
-  return clock;
+}
+
+/// Everything from well above the sheet down to the shelf.
+class _AboveShelf extends CustomClipper<Rect> {
+  const _AboveShelf();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    0,
+    -LauncherSheetMetrics.aboveShelf,
+    size.width,
+    size.height + LauncherSheetMetrics.aboveShelf,
+  );
+
+  @override
+  bool shouldReclip(_AboveShelf oldClipper) => false;
 }

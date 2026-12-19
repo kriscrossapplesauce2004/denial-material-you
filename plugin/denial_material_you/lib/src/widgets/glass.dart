@@ -36,10 +36,16 @@ class GlassBox extends StatefulWidget {
     this.opacity,
     this.padding,
     this.blur = true,
+    this.solidFill,
     super.key,
   });
 
   final Widget child;
+
+  /// An opaque fill that replaces the glass entirely: no blur, gradient,
+  /// rim or sheen. System panels (Quick Settings, notifications, menus) use
+  /// this; the shadow still applies.
+  final Color? solidFill;
 
   /// False when a host already blurs behind this box; avoids a second,
   /// costly backdrop pass over the same pixels.
@@ -184,6 +190,26 @@ class _GlassBoxState extends State<GlassBox> {
         : Padding(padding: widget.padding!, child: widget.child);
 
     content = DenialSurfaceGeometry(radius: effectiveRadius, child: content);
+
+    if (widget.solidFill case final fill?) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: shape,
+          boxShadow: widget.shadow
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: dark ? 0.36 : 0.12),
+                    blurRadius: 24,
+                    spreadRadius: -6,
+                    offset: const Offset(0, 8),
+                  ),
+                ]
+              : null,
+        ),
+        child: content,
+      );
+    }
 
     final double intensity = widget.rimIntensity.clamp(0.0, 1.5);
     final lightField = _wantsTracking ? _field : null;

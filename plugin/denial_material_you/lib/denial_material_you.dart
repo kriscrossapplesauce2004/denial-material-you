@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 
 import 'package:denial_flutter_sdk/actions.dart';
+import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/surfaces.dart';
 import 'package:denial_flutter_sdk/window_frames.dart';
@@ -12,19 +13,25 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/bar/bar.dart';
+import 'src/bar/media_card.dart';
 import 'src/caption/mosaic_tiler.dart';
+import 'src/caption/snap_preview_overlay.dart';
 import 'src/caption/window_frame.dart';
 import 'src/cursor/accent_cursor.dart';
 import 'src/desktop_watch.dart';
 import 'src/launcher/launcher.dart';
 import 'src/omnibox/omnibox_controller.dart';
 import 'src/omnibox/omnibox_models.dart';
+import 'src/panels/qs_catalog.dart';
 import 'src/widgets/flyout.dart';
 
 /// The top bar, on every output the bar settings choose.
 @Provides(ShellSurface)
 final class MaterialYouBarSurface implements ShellSurface {
-  const MaterialYouBarSurface();
+  const MaterialYouBarSurface({this.quickTiles = const []});
+
+  /// The quick settings tiles of every plugin, injected by Denial.
+  final List<ShellQuickTile> quickTiles;
 
   @override
   String get id => 'denial_material_you.bar';
@@ -60,6 +67,7 @@ final class MaterialYouBarSurface implements ShellSurface {
   Widget build(BuildContext context, {required ShellSurfaceContext surface}) {
     final services = surface.services;
     showHostLauncher = services.toggleLauncher;
+    shellQuickTiles = quickTiles;
     return Consumer(
       builder: (context, ref, child) {
         // The bar is always up, so it keeps the cursor in the scheme's
@@ -81,6 +89,93 @@ final class MaterialYouBarSurface implements ShellSurface {
       ),
     );
   }
+}
+
+/// Mirror the status strip's output and fullscreen rules at the bottom.
+@Provides(ShellSurface)
+final class MaterialYouShelfSurface implements ShellSurface {
+  const MaterialYouShelfSurface();
+  @override
+  String get id => 'denial_material_you.shelf';
+  @override
+  ShellSurfaceLayer get layer => ShellSurfaceLayer.desktopControls;
+  @override
+  ShellSurfacePlacement? place(ShellSurfaceEnvironment environment) {
+    final status = const MaterialYouBarSurface().place(environment);
+    if (status == null) return null;
+    return ShellSurfacePlacement(
+      bounds: ShellSurfacePlacement.edgeBounds(
+        environment.output.logicalRect,
+        PanelEdge.bottom,
+        shelfHeight,
+      ),
+      visible: status.visible,
+      occupiesDesktop: true,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, {required ShellSurfaceContext surface}) =>
+      MaterialYouShelf(
+        monitorId: surface.environment.output.monitorId,
+        services: surface.services,
+      );
+}
+
+@Provides(ShellSurface)
+final class MaterialYouMediaCardSurfaceProvider implements ShellSurface {
+  const MaterialYouMediaCardSurfaceProvider();
+
+  static const _inner = MaterialYouMediaCardSurface();
+
+  @override
+  String get id => _inner.id;
+
+  @override
+  ShellSurfaceLayer get layer => _inner.layer;
+
+  @override
+  ShellSurfacePlacement? place(ShellSurfaceEnvironment environment) =>
+      _inner.place(environment);
+
+  @override
+  Widget build(BuildContext context, {required ShellSurfaceContext surface}) =>
+      _inner.build(context, surface: surface);
+}
+
+@Provides(ShellSurface)
+final class MaterialYouSnapOverlaySurfaceProvider implements ShellSurface {
+  const MaterialYouSnapOverlaySurfaceProvider();
+
+  static const _inner = MaterialYouSnapOverlaySurface();
+
+  @override
+  String get id => _inner.id;
+
+  @override
+  ShellSurfaceLayer get layer => _inner.layer;
+
+  @override
+  ShellSurfacePlacement? place(ShellSurfaceEnvironment environment) =>
+      _inner.place(environment);
+
+  @override
+  Widget build(BuildContext context, {required ShellSurfaceContext surface}) =>
+      _inner.build(context, surface: surface);
+}
+
+@Provides(ShellWorkArea)
+final class MaterialYouShelfWorkArea implements ShellWorkArea {
+  const MaterialYouShelfWorkArea();
+  @override
+  ShellWorkAreaReservation? reserve(ShellLayoutSettings settings) =>
+      settings.systemBarSide == PanelEdge.hidden
+      ? null
+      : ShellWorkAreaReservation(
+          edge: PanelEdge.bottom,
+          thickness: shelfHeight,
+          outputNames: settings.systemBarOutputNames,
+        );
 }
 
 /// Keeps maximised windows below the bar. The bar always sits at the top.
@@ -251,6 +346,29 @@ final class TileWorkspaceAction implements ShellAction {
     final fn = onTileWorkspaceAction;
     if (fn != null) unawaited(fn(layout: MosaicLayout.smartMosaic));
   }
+}
+
+/// 7. Open the live Customise Taskbar studio.
+@Provides(ShellAction)
+final class CustomiseTaskbarAction implements ShellAction {
+  const CustomiseTaskbarAction();
+
+  @override
+  String get id => 'denial_material_you.customiseTaskbar';
+
+  @override
+  String get provider => 'Material You';
+
+  @override
+  String label(BuildContext context) => 'Customise taskbar';
+
+  @override
+  String description(BuildContext context) =>
+      'Adjust taskbar layout, icons, auto-hide and animations';
+
+  @override
+  void invoke(ShellActionContext context) =>
+      ShelfCustomizerRegistry.toggleAny();
 }
 
 /// Touch-adaptive server-side title bar (`36 px` mouse / `44 px` touch) with

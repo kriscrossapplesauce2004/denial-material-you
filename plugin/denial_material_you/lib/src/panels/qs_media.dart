@@ -11,12 +11,7 @@ import '../widgets/motion.dart';
 import '../widgets/wavy_progress.dart';
 import 'qs_math.dart';
 
-/// Bottom embedded media card matching `desk-qs.png`:
-/// - `20 px` corner-radius translucent inner card
-/// - `48 px` rounded-squircle blurred album art on the left
-/// - Bold title, subtle artist subtitle, and real M3E wavy progress in center
-/// - Previous `IconButtonM3E`, expressive morphing lavender squircle<->circle
-///   Play/Pause button, and Next `IconButtonM3E` on the right.
+/// Playback appears below the controls only when a media session exists.
 class QsMediaCard extends ConsumerStatefulWidget {
   const QsMediaCard({super.key});
 
@@ -49,126 +44,142 @@ class _QsMediaCardState extends ConsumerState<QsMediaCard> {
       _timer = null;
     }
 
+    if (!hasMedia) return const SizedBox.shrink();
+
     final commands = ref.read(services.mediaCommands);
     final strings = services.strings(context);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+
     final dark = scheme.brightness == Brightness.dark;
-
-    final artUrl = hasMedia && playback.artUrl.isNotEmpty
-        ? playback.artUrl
-        : null;
-    final progress = hasMedia
-        ? normalizeMediaProgress(
-            playback.positionAt(DateTime.now()),
-            playback.length,
-          )
-        : 0.0;
-
-    final title = !hasMedia
-        ? 'No media playing'
-        : playback.title.isEmpty
-        ? playback.identity
-        : playback.title;
-    final subtitle = !hasMedia
-        ? 'Start playback to control here'
-        : playback.artistLabel;
+    final artUrl = playback.artUrl.isEmpty ? null : playback.artUrl;
+    final progress = normalizeMediaProgress(
+      playback.positionAt(DateTime.now()),
+      playback.length,
+    );
+    final title = playback.title.isEmpty ? playback.identity : playback.title;
+    final subtitle = playback.artistLabel;
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(top: QsLayoutMetrics.sectionGap),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: dark ? 0.10 : 0.08),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(
+              scheme.onSurface.withValues(alpha: dark ? 0.10 : 0.06),
+              scheme.tertiaryContainer.withValues(alpha: dark ? 0.34 : 0.38),
+              0.68,
+            )!,
+            Color.lerp(
+              scheme.onSurface.withValues(alpha: dark ? 0.07 : 0.05),
+              scheme.primaryContainer.withValues(alpha: dark ? 0.22 : 0.24),
+              0.55,
+            )!,
+          ],
+        ),
         borderRadius: BorderRadius.circular(QsLayoutMetrics.mediaCardRadius),
         border: Border.all(
-          color: scheme.onSurface.withValues(alpha: dark ? 0.10 : 0.08),
+          color: scheme.tertiary.withValues(alpha: dark ? 0.22 : 0.18),
           width: 0.75,
         ),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(QsLayoutMetrics.mediaArtRadius),
-            child: SizedBox.square(
-              dimension: QsLayoutMetrics.mediaArtSize,
-              child: artUrl == null
-                  ? _TintedArtSquircle(active: hasMedia)
-                  : MediaArt(
-                      url: artUrl,
-                      fallback: const _TintedArtSquircle(active: true),
-                    ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: hasMedia
-                        ? scheme.onSurface
-                        : scheme.onSurfaceVariant,
-                  ),
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(
+                  QsLayoutMetrics.mediaArtRadius,
                 ),
-                if (subtitle.isNotEmpty)
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                const SizedBox(height: 6),
-                WavyProgress(
-                  value: progress,
-                  moving: playing,
-                  height: 12,
-                  amplitude: 2.2,
-                  wavelength: 16,
-                  stroke: 2.8,
+                child: SizedBox.square(
+                  dimension: QsLayoutMetrics.mediaArtSize,
+                  child: artUrl == null
+                      ? const _TintedArtSquircle(active: true)
+                      : MediaArt(
+                          url: artUrl,
+                          fallback: const _TintedArtSquircle(active: true),
+                        ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                        fontSize: 13.5,
+                        height: 1.25,
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(
+                          fontSize: 11.5,
+                          height: 1.25,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              Squash(
+                enabled: playback.canGoPrevious,
+                child: IconButtonM3E(
+                  tooltip: strings.mediaPrevious,
+                  variant: IconButtonM3EVariant.standard,
+                  size: IconButtonM3ESize.xs,
+                  onPressed: playback.canGoPrevious
+                      ? () => unawaited(commands.previous())
+                      : null,
+                  icon: const Icon(Icons.skip_previous_rounded, size: 19),
+                ),
+              ),
+              _ExpressiveMediaPlayButton(
+                playing: playing,
+                enabled: (playback.canPlay || playback.canPause),
+                tooltip: playing ? strings.mediaPause : strings.mediaPlay,
+                onPressed: (playback.canPlay || playback.canPause)
+                    ? () => unawaited(commands.playPause())
+                    : null,
+              ),
+              Squash(
+                enabled: playback.canGoNext,
+                child: IconButtonM3E(
+                  tooltip: strings.mediaNext,
+                  variant: IconButtonM3EVariant.standard,
+                  size: IconButtonM3ESize.xs,
+                  onPressed: playback.canGoNext
+                      ? () => unawaited(commands.next())
+                      : null,
+                  icon: const Icon(Icons.skip_next_rounded, size: 19),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 4),
-          Squash(
-            enabled: hasMedia && playback.canGoPrevious,
-            child: IconButtonM3E(
-              tooltip: strings.mediaPrevious,
-              variant: IconButtonM3EVariant.standard,
-              size: IconButtonM3ESize.xs,
-              onPressed: hasMedia && playback.canGoPrevious
-                  ? () => unawaited(commands.previous())
-                  : null,
-              icon: const Icon(Icons.skip_previous_rounded),
-            ),
-          ),
-          _ExpressiveMediaPlayButton(
-            playing: playing,
-            enabled: hasMedia && (playback.canPlay || playback.canPause),
-            tooltip: playing ? strings.mediaPause : strings.mediaPlay,
-            onPressed: hasMedia && (playback.canPlay || playback.canPause)
-                ? () => unawaited(commands.playPause())
-                : null,
-          ),
-          Squash(
-            enabled: hasMedia && playback.canGoNext,
-            child: IconButtonM3E(
-              tooltip: strings.mediaNext,
-              variant: IconButtonM3EVariant.standard,
-              size: IconButtonM3ESize.xs,
-              onPressed: hasMedia && playback.canGoNext
-                  ? () => unawaited(commands.next())
-                  : null,
-              icon: const Icon(Icons.skip_next_rounded),
-            ),
+          const SizedBox(height: 10),
+          WavyProgress(
+            value: progress,
+            activeColor: scheme.tertiary,
+            moving: playing,
+            height: 10,
+            amplitude: 1.9,
+            wavelength: 15,
+            stroke: 2.4,
           ),
         ],
       ),
@@ -196,10 +207,10 @@ class _ExpressiveMediaPlayButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final bg = enabled
-        ? scheme.primary
+        ? scheme.tertiary
         : scheme.onSurface.withValues(alpha: 0.12);
     final fg = enabled
-        ? scheme.onPrimary
+        ? scheme.onTertiary
         : scheme.onSurfaceVariant.withValues(alpha: 0.55);
 
     return Semantics(
@@ -211,21 +222,21 @@ class _ExpressiveMediaPlayButton extends StatelessWidget {
         child: Squash(
           enabled: enabled,
           child: SpringValue(
-            value: playing ? 14.0 : 22.0,
+            value: playing ? 12.0 : 19.0,
             spring: LiquidSprings.stretch,
             builder: (context, radius, child) => Material(
               color: bg,
-              borderRadius: BorderRadius.circular(radius.clamp(12.0, 22.0)),
+              borderRadius: BorderRadius.circular(radius.clamp(10.0, 19.0)),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onPressed,
-                child: SizedBox.square(dimension: 44, child: child),
+                child: SizedBox.square(dimension: 38, child: child),
               ),
             ),
             child: Center(
               child: Icon(
                 playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                size: 24,
+                size: 21,
                 color: fg,
               ),
             ),

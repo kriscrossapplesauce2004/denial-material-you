@@ -1,11 +1,9 @@
 import 'package:denial_flutter_sdk/services.dart';
-import 'package:denial_flutter_sdk/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:m3e_collection/m3e_collection.dart'
-    show IconButtonM3E, IconButtonM3ESize, IconButtonM3EVariant;
 
+import '../color/theme.dart';
 import '../denial_settings.dart';
 import '../widgets/flyout.dart';
 import '../widgets/motion.dart';
@@ -13,26 +11,15 @@ import '../widgets/water_reveal.dart';
 import 'qs_details.dart';
 import 'qs_hero.dart';
 import 'qs_math.dart';
-import 'qs_media.dart';
 import 'qs_tiles.dart';
 
-export 'qs_hero.dart' show LevelBar, QsTile;
+export 'qs_hero.dart' show QsRoundButton;
 export 'qs_math.dart' show QsLayoutMetrics;
 
-enum _QsPage { main, wifi, bluetooth, sound }
+enum _QsPage { main, wifi, bluetooth, sound, edit }
 
-/// Quick Settings panel rebuilt to exact `design/converge.html` (`desk-qs.png`)
-/// geometry (`392 px` wide, `28 px` glass sheet):
-/// 1. Bold Roboto Flex battery / desktop status header + 3 circular M3E
-///    buttons (`Settings`, `Lock`, `Power`) with inline `SpringHeight` power
-///    confirmation bar.
-/// 2. Signature 60/40 hero split: stacked Wi-Fi & Bluetooth split pills beside
-///    2 tall vertical liquid sliders (Brightness & Volume with tap-to-mute).
-/// 3. 3x2 water-reveal quick toggle grid with inline Appearance style/contrast
-///    picker.
-/// 4. Bottom media card with blurred squircle art, wavy M3E progress, and
-///    expressive morphing play/pause squircle.
-/// 5. Smooth `SpringHeight` + horizontal spring slide pushed detail pages.
+/// Quick Settings with optional playback controls, connectivity, level
+/// sliders, grouped shortcuts and session actions.
 class QuickSettingsPanel extends StatefulWidget {
   const QuickSettingsPanel({
     required this.monitorId,
@@ -68,11 +55,15 @@ class _QuickSettingsPanelState extends State<QuickSettingsPanel> {
         handle: widget.handle,
         open: _go,
       ),
+      _QsPage.edit => QsEditPage(onBack: back),
       _QsPage.wifi => QsWifiPage(onBack: back),
       _QsPage.bluetooth => QsBluetoothPage(onBack: back),
       _QsPage.sound => QsSoundPage(onBack: back),
     };
 
+    // BarFlyout -> BeadBody already supplies the live Impeller GlassBox,
+    // optical gradient, and directional specular rim; leave the panel content
+    // transparent so we never smother the glass or double-blur.
     return CallbackShortcuts(
       bindings: {
         // Backspace steps back out of a pushed detail page.
@@ -123,7 +114,7 @@ class _QsSlidePage extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Main Quick Settings page.
 
-class _MainPage extends ConsumerStatefulWidget {
+class _MainPage extends ConsumerWidget {
   const _MainPage({
     required this.monitorId,
     required this.handle,
@@ -135,202 +126,175 @@ class _MainPage extends ConsumerStatefulWidget {
   final ValueChanged<_QsPage> open;
 
   @override
-  ConsumerState<_MainPage> createState() => _MainPageState();
-}
-
-class _MainPageState extends ConsumerState<_MainPage> {
-  var _powerOpen = false;
-  String? _powerProfile;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final services = ShellServicesScope.of(context);
-    final battery = ref.watch(services.battery);
-    final strings = services.strings(context);
-    final header = formatQsHeaderStatus(
-      batteryCapacity: battery.capacity,
-      batteryCharging: battery.charging,
-      powerProfile: _powerProfile,
-      percentSign: strings.percentSign,
-    );
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         QsLayoutMetrics.horizontalPadding,
-        14,
+        17,
         QsLayoutMetrics.horizontalPadding,
-        16,
+        QsLayoutMetrics.horizontalPadding,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _QsHeaderRow(
-            status: header,
-            powerOpen: _powerOpen,
+          _QsToolbar(
+            handle: handle,
             onSettings: () {
-              widget.handle.close();
-              openDenialSettings(ref, services, monitorId: widget.monitorId);
+              handle.close();
+              openDenialSettings(ref, services, monitorId: monitorId);
             },
-            onLock: () {
-              widget.handle.close();
-              ref
-                  .read(sessionPowerProvider.notifier)
-                  .request(SessionPowerAction.lock);
-            },
-            onTogglePower: () => setState(() => _powerOpen = !_powerOpen),
+            onEdit: () => open(_QsPage.edit),
           ),
-          const SizedBox(height: 12),
-          SpringHeight(
-            spring: LiquidSprings.layout,
-            child: _powerOpen
-                ? QsInlinePowerBar(
-                    handle: widget.handle,
-                    onDismiss: () => setState(() => _powerOpen = false),
-                  )
-                : const SizedBox.shrink(),
-          ),
+          const SizedBox(height: 10),
           QsHeroSection(
-            monitorId: widget.monitorId,
-            onOpenWifi: () => widget.open(_QsPage.wifi),
-            onOpenBluetooth: () => widget.open(_QsPage.bluetooth),
-            onOpenSound: () => widget.open(_QsPage.sound),
+            monitorId: monitorId,
+            onOpenWifi: () => open(_QsPage.wifi),
+            onOpenBluetooth: () => open(_QsPage.bluetooth),
+            onOpenSound: () => open(_QsPage.sound),
           ),
-          const SizedBox(height: QsLayoutMetrics.gap),
-          WaterReveal(
+          const SizedBox(height: QsLayoutMetrics.sectionGap),
+          const WaterReveal(
             start: 0.22,
             span: 0.50,
-            child: QsToggleGridSection(
-              onOpenSound: () => widget.open(_QsPage.sound),
-              onPowerProfileChanged: (profile) {
-                if (profile != _powerProfile && mounted) {
-                  setState(() => _powerProfile = profile);
-                }
-              },
-            ),
+            child: QsToggleGridSection(),
           ),
-          const SizedBox(height: QsLayoutMetrics.gap),
-          const WaterReveal(start: 0.34, span: 0.50, child: QsMediaCard()),
         ],
       ),
     );
   }
 }
 
-class _QsHeaderRow extends StatelessWidget {
-  const _QsHeaderRow({
-    required this.status,
-    required this.powerOpen,
+/// Edit and Settings on the left, the power menu on the right: bare icons,
+/// with only a hover circle behind them.
+class _QsToolbar extends StatelessWidget {
+  const _QsToolbar({
+    required this.handle,
     required this.onSettings,
-    required this.onLock,
-    required this.onTogglePower,
+    required this.onEdit,
   });
 
-  final QsHeaderStatus status;
-  final bool powerOpen;
+  final FlyoutHandle handle;
   final VoidCallback onSettings;
-  final VoidCallback onLock;
-  final VoidCallback onTogglePower;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final headlineColor = status.isLowBattery ? scheme.error : scheme.onSurface;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+    return SizedBox(
+      height: QsLayoutMetrics.headerHeight,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  status.headline,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.headlineMedium?.copyWith(
-                    fontSize: 30,
-                    height: 1.05,
-                    color: headlineColor,
-                    fontVariations: const [
-                      FontVariation('wght', 430),
-                      FontVariation('opsz', 32),
-                    ],
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  status.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall?.copyWith(
-                    fontSize: 12.5,
-                    color: status.isLowBattery
-                        ? scheme.error
-                        : scheme.onSurfaceVariant,
-                    fontVariations: const [FontVariation('wght', 520)],
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(width: 5),
+          _BareIconButton(
+            icon: const _EditTilesIcon(),
+            tooltip: 'Edit tiles',
+            onPressed: onEdit,
           ),
-          const SizedBox(width: 8),
-          _HeaderIconButton(
+          const SizedBox(width: 6),
+          _BareIconButton(
+            icon: const Icon(Icons.settings_rounded, size: 22),
             tooltip: 'Settings',
-            icon: Icons.settings_outlined,
             onPressed: onSettings,
           ),
-          const SizedBox(width: 6),
-          _HeaderIconButton(
-            tooltip: 'Lock',
-            icon: Icons.lock_outline_rounded,
-            onPressed: onLock,
-          ),
-          const SizedBox(width: 6),
-          _HeaderIconButton(
-            tooltip: 'Power',
-            icon: Icons.power_settings_new_rounded,
-            selected: powerOpen,
-            onPressed: onTogglePower,
-          ),
+          const Spacer(),
+          QsPowerMenuButton(handle: handle),
         ],
       ),
     );
   }
 }
 
-class _HeaderIconButton extends StatelessWidget {
-  const _HeaderIconButton({
-    required this.tooltip,
+class _BareIconButton extends StatelessWidget {
+  const _BareIconButton({
     required this.icon,
+    required this.tooltip,
     required this.onPressed,
-    this.selected = false,
   });
 
+  final Widget icon;
   final String tooltip;
-  final IconData icon;
   final VoidCallback onPressed;
-  final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    // Plain icons, as in the mockup; only the open power row fills.
-    return Squash(
-      child: IconButtonM3E(
-        tooltip: tooltip,
-        variant: selected
-            ? IconButtonM3EVariant.filled
-            : IconButtonM3EVariant.standard,
-        size: IconButtonM3ESize.sm,
-        isSelected: selected,
-        onPressed: onPressed,
-        icon: Icon(icon, size: 22),
+    final sys = MaterialYouScope.of(context).sys;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          type: MaterialType.transparency,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            hoverColor: sys.onPanel.withValues(alpha: 0.08),
+            child: SizedBox.square(
+              dimension: QsLayoutMetrics.headerHeight,
+              child: Center(
+                child: IconTheme.merge(
+                  data: IconThemeData(color: sys.onPanel),
+                  child: icon,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
+}
+
+/// Three tiles and a pencil, traced from the reference; Material's icon font
+/// has no such glyph.
+class _EditTilesIcon extends StatelessWidget {
+  const _EditTilesIcon();
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size(23, 20),
+    painter: _EditTilesPainter(IconTheme.of(context).color!),
+  );
+}
+
+class _EditTilesPainter extends CustomPainter {
+  const _EditTilesPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()..color = color;
+    const corner = Radius.circular(1.2);
+    for (final tile in const [
+      Rect.fromLTRB(0, 0, 7.8, 8),
+      Rect.fromLTRB(9.9, 0, 22, 8),
+      Rect.fromLTRB(0, 10, 11.1, 17.6),
+    ]) {
+      canvas.drawRRect(RRect.fromRectAndRadius(tile, corner), fill);
+    }
+    // The pencil, with a notch where its end cap meets the shaft.
+    final pencil = Path()
+      ..moveTo(13.2, 17)
+      ..lineTo(19.6, 10.6)
+      ..quadraticBezierTo(20.6, 9.7, 21.6, 10.6)
+      ..lineTo(22.4, 11.4)
+      ..quadraticBezierTo(23.3, 12.4, 22.4, 13.4)
+      ..lineTo(16, 19.8)
+      ..lineTo(13.2, 19.8)
+      ..close();
+    final notch = Path()
+      ..addOval(Rect.fromCircle(center: const Offset(20.3, 12.7), radius: 0.9));
+    canvas.drawPath(
+      Path.combine(PathOperation.difference, pencil, notch),
+      fill,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_EditTilesPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

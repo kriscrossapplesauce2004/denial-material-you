@@ -67,9 +67,10 @@ DragSnapTarget? detectDragSnapZone({
   required double screenWidth,
   required double screenHeight,
   required double barHeight,
-  double edgeThreshold = 12.0,
-  double topExtraThreshold = 8.0,
-  double cornerBand = 72.0,
+  double edgeThreshold = 16.0,
+  double topExtraThreshold = 12.0,
+  double cornerBand = 96.0,
+  bool enableTopCenterSnapBar = true,
 }) {
   if (screenWidth <= 0 || screenHeight <= 0) return null;
 
@@ -125,15 +126,17 @@ DragSnapTarget? detectDragSnapZone({
     );
   }
 
-  // 3. Top edge -> Top-center 4-layout SnapBar OR Maximize
+  // 3. Top edge -> Top-center 4-layout SnapBar (optional) OR Maximize
   if (nearTop) {
-    final centerMin = screenWidth * 0.32;
-    final centerMax = screenWidth * 0.68;
-    if (cursorX >= centerMin && cursorX <= centerMax) {
-      return const DragSnapTarget(
-        kind: DragSnapZoneKind.topCenterSnapBar,
-        label: 'Snap layouts',
-      );
+    if (enableTopCenterSnapBar) {
+      final centerMin = screenWidth * 0.32;
+      final centerMax = screenWidth * 0.68;
+      if (cursorX >= centerMin && cursorX <= centerMax) {
+        return const DragSnapTarget(
+          kind: DragSnapZoneKind.topCenterSnapBar,
+          label: 'Snap layouts',
+        );
+      }
     }
     return const DragSnapTarget(
       kind: DragSnapZoneKind.maximize,
@@ -145,17 +148,100 @@ DragSnapTarget? detectDragSnapZone({
   return null;
 }
 
+/// Fallback edge-push snap detector for windows dragged without an exact
+/// caption pointer grab (e.g. CSD apps like Chrome or `Super+Drag`).
+DragSnapTarget? detectWindowEdgeSnapZone({
+  required double windowLeft,
+  required double windowTop,
+  required double windowWidth,
+  required double windowHeight,
+  required double screenWidth,
+  required double screenHeight,
+  required double barHeight,
+  double edgePush = 36.0,
+  double topBand = 8.0,
+  double cornerBand = 120.0,
+}) {
+  if (screenWidth <= 0 || screenHeight <= 0) return null;
+  final windowRight = windowLeft + windowWidth;
+  final windowBottom = windowTop + windowHeight;
+
+  final pushedLeft = windowLeft <= -edgePush;
+  final pushedRight = windowRight >= screenWidth + edgePush;
+  final nearTop = windowTop <= barHeight + topBand;
+  final nearTopCorner = windowTop <= barHeight + cornerBand;
+  final nearBottomCorner = windowBottom >= screenHeight - cornerBand * 0.5;
+
+  if (pushedLeft && !pushedRight) {
+    if (nearTopCorner && !nearBottomCorner) {
+      return const DragSnapTarget(
+        kind: DragSnapZoneKind.topLeftQuad,
+        label: 'Top-left quarter',
+        normalizedZone: SnapZoneFraction(0, 0, 0.5, 0.5),
+      );
+    }
+    if (nearBottomCorner && !nearTopCorner) {
+      return const DragSnapTarget(
+        kind: DragSnapZoneKind.bottomLeftQuad,
+        label: 'Bottom-left quarter',
+        normalizedZone: SnapZoneFraction(0, 0.5, 0.5, 0.5),
+      );
+    }
+    return const DragSnapTarget(
+      kind: DragSnapZoneKind.leftHalf,
+      label: 'Left half',
+      normalizedZone: SnapZoneFraction(0, 0, 0.5, 1),
+    );
+  }
+
+  if (pushedRight && !pushedLeft) {
+    if (nearTopCorner && !nearBottomCorner) {
+      return const DragSnapTarget(
+        kind: DragSnapZoneKind.topRightQuad,
+        label: 'Top-right quarter',
+        normalizedZone: SnapZoneFraction(0.5, 0, 0.5, 0.5),
+      );
+    }
+    if (nearBottomCorner && !nearTopCorner) {
+      return const DragSnapTarget(
+        kind: DragSnapZoneKind.bottomRightQuad,
+        label: 'Bottom-right quarter',
+        normalizedZone: SnapZoneFraction(0.5, 0.5, 0.5, 0.5),
+      );
+    }
+    return const DragSnapTarget(
+      kind: DragSnapZoneKind.rightHalf,
+      label: 'Right half',
+      normalizedZone: SnapZoneFraction(0.5, 0, 0.5, 1),
+    );
+  }
+
+  if (nearTop && windowWidth < screenWidth * 0.96) {
+    return const DragSnapTarget(
+      kind: DragSnapZoneKind.maximize,
+      label: 'Maximise',
+      normalizedZone: SnapZoneFraction(0, 0, 1, 1),
+    );
+  }
+
+  return null;
+}
+
 /// Converts a normalized [SnapZoneFraction] into a padded screen-space preview
-/// rectangle below [barHeight].
+/// rectangle between [barHeight] (top) and [bottomInset] (bottom dock/shelf).
 ({double left, double top, double width, double height})
 computeSnapGhostPixelRect({
   required SnapZoneFraction zone,
   required double screenWidth,
   required double screenHeight,
   required double barHeight,
+  double bottomInset = 0.0,
   double inset = 8.0,
 }) {
-  final workH = (screenHeight - barHeight).clamp(1.0, double.infinity);
+  final workH = (screenHeight - barHeight - bottomInset).clamp(
+    1.0,
+    double.infinity,
+  );
   final left = zone.left * screenWidth + inset;
   final top = barHeight + zone.top * workH + inset;
   final width = (zone.width * screenWidth - inset * 2).clamp(

@@ -4,80 +4,132 @@
 library;
 
 import '../color/scheme.dart' show ColorStyle;
+import '../preferences_model.dart' show DenialQuickTiles;
 
-/// Exact geometry tokens matching `design/converge.html` (`desk-qs.png`).
+/// Geometry measured from the reference desktop's Quick Settings panel: a
+/// solid 408 px sheet, two level rows, the paired radio tiles and a strict
+/// 4-column grid of pill tiles. Tiles never change shape when switched on.
 abstract final class QsLayoutMetrics {
   /// Floating Quick Settings panel width on desktop.
-  static const double panelWidth = 392.0;
+  static const double panelWidth = 408.0;
 
   /// Floating Quick Settings panel outer corner radius.
-  static const double panelRadius = 28.0;
+  static const double panelRadius = 32.0;
 
-  /// Horizontal inner padding inside the glass sheet.
-  static const double horizontalPadding = 16.0;
+  /// Horizontal inner padding.
+  static const double horizontalPadding = 18.0;
 
-  /// Inner content width (`392 - 2 * 16 = 360`).
+  /// Inner content width (`408 - 2 * 18 = 372`).
   static const double contentWidth = panelWidth - horizontalPadding * 2;
 
-  /// Shared spacing across hero columns, stacked pills, and 3x2 toggle grid.
-  static const double gap = 10.0;
+  /// Gap between tiles, in both directions.
+  static const double gap = 9;
+  static const double sectionGap = 14;
+  static const double gridGap = gap;
 
-  /// Height of each stacked connectivity split pill (Wi-Fi / Bluetooth).
-  static const double heroTileHeight = 74.0;
+  /// Height of the header row (edit, settings, power).
+  static const double headerHeight = 40;
 
-  /// Fixed shared height of the 60/40 hero split (`74 * 2 + 10 = 158`).
-  static const double heroHeight = heroTileHeight * 2 + gap;
+  /// A level row: a 34 px track with a 42 px thumb standing clear of it.
+  static const double sliderHeight = 44;
+  static const double sliderTrackHeight = 34;
+  static const double sliderRowGap = 8;
 
-  /// Width of each vertical liquid pill slider (Brightness / Volume).
-  static const double heroSliderWidth = 64.0;
+  /// The round button beside each level row (theme, sound output).
+  static const double roundButtonSize = sliderTrackHeight;
 
-  /// Combined width of the two right-hand vertical sliders plus their gap.
-  static const double heroSlidersColumnWidth = heroSliderWidth * 2 + gap;
+  static const double heroTileHeight = 60;
+  static const double heroHeight =
+      2 * sliderHeight + sliderRowGap + sectionGap + heroTileHeight;
+  static const double sliderRadius = 12;
+  static const double gridTileHeight = 60;
+  static const double compactTileHeight = gridTileHeight;
 
-  /// Left connectivity column width inside the 360 px content area (`212 px`,
-  /// ~59% of content width).
-  static const double heroConnectivityWidth =
-      contentWidth - heroSlidersColumnWidth - gap;
+  /// Icon container inside a wide tile: a circle while off, a rounded square
+  /// while on.
+  static const double iconChipSize = 44;
+  static const double iconChipOnRadius = 14;
 
-  /// Resting corner radius of an inactive connectivity pill.
-  static const double heroTileOffRadius = 24.0;
+  /// Radius for expanded controls and detail cards.
+  static const double gridTileRadius = 18.0;
 
-  /// Tightened corner radius of an active connectivity pill.
-  static const double heroTileOnRadius = 20.0;
-
-  /// Outer corner radius of the vertical liquid sliders.
-  static const double sliderRadius = 24.0;
-
-  /// Height of each tile in the 3x2 Quick Toggle grid.
-  static const double gridTileHeight = 84.0;
-
-  /// Corner radius of each Quick Toggle tile.
-  static const double gridTileRadius = 20.0;
-
-  /// Columns in the Quick Toggle grid.
-  static const int gridColumns = 3;
-
-  /// Rows in the Quick Toggle grid.
-  static const int gridRows = 2;
-
-  /// Total tiles in the 3x2 Quick Toggle grid.
-  static const int gridTileCount = gridColumns * gridRows;
+  /// Columns in the tile grid; compact tiles span 1 and wide tiles span 2.
+  static const int gridColumns = 4;
 
   /// Corner radius of the embedded media card.
   static const double mediaCardRadius = 20.0;
 
   /// Size of the rounded-squircle album artwork inside the media card.
-  static const double mediaArtSize = 56.0;
+  static const double mediaArtSize = 48.0;
 
   /// Corner radius of the rounded-squircle album artwork.
   static const double mediaArtRadius = 12.0;
+}
 
-  /// Fraction of [contentWidth] occupied by the left connectivity column.
-  static double get heroConnectivityRatio =>
-      heroConnectivityWidth / contentWidth;
+/// A single placed tile inside a Quick Settings row.
+final class QsTilePlacement {
+  const QsTilePlacement({required this.key, required this.span});
 
-  /// Fraction of [contentWidth] occupied by the two right sliders (with gap).
-  static double get heroSlidersRatio => heroSlidersColumnWidth / contentWidth;
+  final String key;
+
+  /// Columns taken in the 4-column grid (`1` compact, `2` wide).
+  final int span;
+
+  @override
+  bool operator ==(Object other) =>
+      other is QsTilePlacement && other.key == key && other.span == span;
+
+  @override
+  int get hashCode => Object.hash(key, span);
+}
+
+/// A row produced by [packQsTileRows].
+final class QsPackedRow {
+  const QsPackedRow({required this.tiles, required this.allCompact});
+
+  final List<QsTilePlacement> tiles;
+  final bool allCompact;
+
+  int get totalSpan => tiles.fold(0, (sum, tile) => sum + tile.span);
+
+  /// Compact tiles are always icon-only, whatever else shares the row.
+  bool get renderCompact => allCompact;
+}
+
+/// Packs ordered tile keys into rows of [QsLayoutMetrics.gridColumns]
+/// columns. Wide tiles take two columns, compact tiles one. Rows fill left to
+/// right in order; a short last row stays left-aligned on the same grid
+/// (cells never stretch to fill it).
+List<QsPackedRow> packQsTileRows(
+  List<String> keys,
+  Iterable<String> compactKeys,
+) {
+  final compact = compactKeys is Set<String>
+      ? compactKeys
+      : compactKeys.toSet();
+  final rows = <List<QsTilePlacement>>[];
+  var current = <QsTilePlacement>[];
+  var used = 0;
+
+  for (final key in keys) {
+    final span = compact.contains(key) ? 1 : 2;
+    if (current.isNotEmpty && used + span > QsLayoutMetrics.gridColumns) {
+      rows.add(current);
+      current = <QsTilePlacement>[];
+      used = 0;
+    }
+    current.add(QsTilePlacement(key: key, span: span));
+    used += span;
+  }
+  if (current.isNotEmpty) rows.add(current);
+
+  return [
+    for (final row in rows)
+      QsPackedRow(
+        tiles: List.unmodifiable(row),
+        allCompact: row.every((t) => t.span == 1),
+      ),
+  ];
 }
 
 /// Top-left header readout (battery percentage or desktop power profile).
@@ -156,39 +208,6 @@ QsHeaderStatus formatQsHeaderStatus({
   );
 }
 
-/// Formats the subtitle for the hero Wi-Fi split pill.
-String formatWifiSubtitle({
-  required bool deviceAvailable,
-  required bool wirelessEnabled,
-  String? connectedSsid,
-  bool busy = false,
-}) {
-  if (busy) return 'Working…';
-  if (!deviceAvailable) return 'Unavailable';
-  if (!wirelessEnabled) return 'Off';
-  final ssid = connectedSsid?.trim() ?? '';
-  return ssid.isEmpty ? 'Not connected' : ssid;
-}
-
-/// Formats the subtitle for the hero Bluetooth split pill.
-String formatBluetoothSubtitle({
-  required bool available,
-  required bool powered,
-  List<String> connectedNames = const [],
-  bool busy = false,
-}) {
-  if (busy) return 'Working…';
-  if (!available) return 'Unavailable';
-  if (!powered) return 'Off';
-  final names = [
-    for (final name in connectedNames)
-      if (name.trim().isNotEmpty) name.trim(),
-  ];
-  if (names.isEmpty) return 'On';
-  if (names.length == 1) return names.first;
-  return '${names.first} +${names.length - 1}';
-}
-
 /// Remembers the last non-zero volume level so tapping the bottom volume icon
 /// cleanly toggles mute and restores the prior listening level.
 final class QsVolumeMuteMemory {
@@ -220,8 +239,8 @@ final class QsVolumeMuteMemory {
 /// Inline power bar actions shown when the header Power button expands.
 enum QsPowerChoice {
   lock('Lock', false),
-  logout('Log out', true),
-  suspend('Suspend', false),
+  logout('Sign out', true),
+  suspend('Sleep', false),
   reboot('Restart', true),
   powerOff('Shut down', true);
 
@@ -229,14 +248,13 @@ enum QsPowerChoice {
 
   final String label;
 
-  /// Destructive actions always present an inline `ButtonM3E` confirmation
-  /// step so a single tap never abruptly restarts or powers off the desktop.
+  /// Actions that end the session take a second click in the power menu.
   final bool alwaysConfirm;
 
   String get confirmPrompt => switch (this) {
     lock => 'Lock screen now?',
-    logout => 'Log out now? Open apps will close.',
-    suspend => 'Suspend this device now?',
+    logout => 'Sign out now? Open apps will close.',
+    suspend => 'Sleep now?',
     reboot => 'Restart now? Open apps will close.',
     powerOff => 'Shut down now? Open apps will close.',
   };
@@ -279,7 +297,7 @@ double normalizeMediaProgress(Duration position, Duration length) {
 
 /// Pure-Dart geometry snapshot for the converged Phone Two-Step Accordion
 /// (`E` in `0.0..1.0`), guaranteeing zero vertical overlap between Hero,
-/// 3x2 Toggle Grid, and Media Card and zero `< 0.86` squashing at every `E`.
+/// 2x2 Toggle Grid, and Media Card and zero `< 0.86` squashing at every `E`.
 final class QsTwoStepLayout {
   const QsTwoStepLayout({
     required this.expansion,
@@ -318,6 +336,8 @@ QsTwoStepLayout computeTwoStepAccordionLayout(
   double e, {
   double headerHeight = 56.0,
   double mediaHeight = 112.0,
+  List<String> tiles = const [],
+  List<String> compact = const [],
   double gap = QsLayoutMetrics.gap,
 }) {
   final t = e.clamp(0.0, 1.0).toDouble();
@@ -325,9 +345,19 @@ QsTwoStepLayout computeTwoStepAccordionLayout(
   // Compact hero sits at 90% height and expands smoothly to 100%.
   final heroHeight = QsLayoutMetrics.heroHeight * (0.90 + 0.10 * t);
 
-  const fullTogglesHeight =
-      QsLayoutMetrics.gridTileHeight * QsLayoutMetrics.gridRows +
-      QsLayoutMetrics.gap;
+  // Match the balanced row packer so layout height always equals rendered rows.
+  final rows = packQsTileRows(tiles, compact);
+  final fullTogglesHeight = rows.isEmpty
+      ? 0.0
+      : rows.fold<double>(
+              0.0,
+              (sum, row) =>
+                  sum +
+                  (row.renderCompact
+                      ? QsLayoutMetrics.compactTileHeight
+                      : QsLayoutMetrics.gridTileHeight),
+            ) +
+            QsLayoutMetrics.gridGap * (rows.length - 1);
   final togglesTop = heroTop + heroHeight + (t > 0.01 ? gap * t : 0.0);
   final togglesHeight = fullTogglesHeight * t;
   // Never squashes below 0.86 per ROADMAP §7.1 / §8.1.
@@ -383,4 +413,63 @@ final class DdcBrightnessCoalescer {
     _pendingLevel = null;
     return value;
   }
+}
+
+/// Headings of the Edit tiles page for Denial's own tiles, in order. Tiles
+/// from plugins follow under their own heading.
+const qsTileSections = <(String, List<String>)>[
+  (
+    'Connectivity',
+    [DenialQuickTiles.mobileData, DenialQuickTiles.airplaneMode],
+  ),
+  (
+    'Utilities',
+    [
+      DenialQuickTiles.dnd,
+      DenialQuickTiles.powerProfile,
+      DenialQuickTiles.screenRecording,
+      DenialQuickTiles.flashlight,
+      DenialQuickTiles.autoRotate,
+    ],
+  ),
+];
+
+/// The user's tiles completed with the [available] ones they have not placed
+/// or hidden yet. Saved tiles that are unavailable now keep their place in
+/// [order]. New tiles start compact, except mobile data, which is wide in
+/// Denial too.
+({List<String> order, Set<String> compact}) resolveQsTiles({
+  required List<String> saved,
+  required List<String> compact,
+  required List<String> hidden,
+  required List<String> available,
+}) {
+  final added = [
+    for (final id in available)
+      if (!saved.contains(id) && !hidden.contains(id)) id,
+  ];
+  return (
+    order: [
+      for (final id in saved)
+        if (!hidden.contains(id)) id,
+      ...added,
+    ],
+    compact: {
+      ...compact,
+      for (final id in added)
+        if (id != DenialQuickTiles.mobileData) id,
+    },
+  );
+}
+
+/// Moves [key] onto [target]'s place in [order]: dropped on a later tile it
+/// lands after it, on an earlier tile before it. Unknown keys leave the
+/// order as it was.
+List<String> moveQsTile(List<String> order, String key, String target) {
+  final from = order.indexOf(key);
+  final to = order.indexOf(target);
+  if (from < 0 || to < 0 || from == to) return List.of(order);
+  return List.of(order)
+    ..removeAt(from)
+    ..insert(to, key);
 }

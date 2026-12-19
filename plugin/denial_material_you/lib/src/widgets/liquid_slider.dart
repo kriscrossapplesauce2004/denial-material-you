@@ -36,11 +36,17 @@ class LiquidSlider extends StatefulWidget {
     this.axis = Axis.vertical,
     this.muted = false,
     this.showPercentOnInteract = true,
+    this.splitTrack = false,
     this.radius = 24,
     this.rubberReach = 12,
     this.step = 0.05,
+    this.colors,
     super.key,
   });
+
+  /// Solid colours for the flat system look: no gradient, rim or glass.
+  /// Null keeps the liquid glass look.
+  final LiquidSliderColors? colors;
 
   /// Normalized level in `[0, 1]`.
   final double value;
@@ -52,6 +58,7 @@ class LiquidSlider extends StatefulWidget {
   final Axis axis;
   final bool muted;
   final bool showPercentOnInteract;
+  final bool splitTrack;
   final double radius;
   final double rubberReach;
   final double step;
@@ -177,6 +184,8 @@ class _LiquidSliderState extends State<LiquidSlider>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tokens = MaterialYouTokens.of(context);
+    final flat = widget.colors;
+    final fill = flat?.fill ?? scheme.primary;
     final textStyle = Theme.of(context).textTheme.labelMedium;
     final percent = (_motion.levelTarget * 100).round();
     final dark = scheme.brightness == Brightness.dark;
@@ -240,26 +249,30 @@ class _LiquidSliderState extends State<LiquidSlider>
                       axis: widget.axis,
                       icon: widget.icon,
                       radius: widget.radius,
+                      splitTrack: widget.splitTrack && !vertical,
                       showPercent:
                           widget.showPercentOnInteract &&
                           (_hovered || _dragging),
                       hovered: _hovered,
-                      trackColor: tokens.glassTileFill,
-                      fillColor: scheme.primary,
-                      fillHighlightColor: Color.lerp(
-                        scheme.primary,
-                        dark ? Colors.white : scheme.primaryContainer,
-                        dark ? 0.14 : 0.12,
-                      )!,
+                      flat: flat != null,
+                      trackColor: flat?.track ?? tokens.glassTileFill,
+                      fillColor: fill,
+                      fillHighlightColor: flat != null
+                          ? fill
+                          : Color.lerp(
+                              fill,
+                              dark ? Colors.white : scheme.primaryContainer,
+                              dark ? .14 : .12,
+                            )!,
                       mutedFillColor: scheme.outline,
                       rimColor: Colors.white.withValues(
-                        alpha: dark ? 0.14 : 0.32,
+                        alpha: dark ? 0.14 : 0.34,
                       ),
                       rimGrabColor: Colors.white.withValues(
-                        alpha: dark ? 0.34 : 0.65,
+                        alpha: dark ? 0.34 : 0.68,
                       ),
-                      inkOnTrack: scheme.onSurface,
-                      inkOnFill: scheme.onPrimary,
+                      inkOnTrack: flat?.onTrack ?? scheme.onSurface,
+                      inkOnFill: flat?.onFill ?? scheme.onPrimary,
                       labelStyle: textStyle,
                     ),
                   ),
@@ -398,12 +411,30 @@ class _LiquidSliderMotion extends LiquidMotionController {
   }
 }
 
+/// Solid slider colours (see [LiquidSlider.colors]).
+@immutable
+final class LiquidSliderColors {
+  const LiquidSliderColors({
+    required this.track,
+    required this.fill,
+    required this.onTrack,
+    required this.onFill,
+  });
+
+  final Color track;
+  final Color fill;
+  final Color onTrack;
+  final Color onFill;
+}
+
 class _LiquidSliderPainter extends CustomPainter {
   _LiquidSliderPainter({
     required this.motion,
+    required this.flat,
     required this.axis,
     required this.icon,
     required this.radius,
+    required this.splitTrack,
     required this.showPercent,
     required this.hovered,
     required this.trackColor,
@@ -418,9 +449,11 @@ class _LiquidSliderPainter extends CustomPainter {
   }) : super(repaint: motion);
 
   final _LiquidSliderMotion motion;
+  final bool flat;
   final Axis axis;
   final IconData icon;
   final double radius;
+  final bool splitTrack;
   final bool showPercent;
   final bool hovered;
   final Color trackColor;
@@ -571,7 +604,10 @@ class _LiquidSliderPainter extends CustomPainter {
             body.center.dx - glyph.width / 2,
             body.bottom - 14 - glyph.height,
           )
-        : Offset(body.left + 14, body.center.dy - glyph.height / 2);
+        : Offset(
+            splitTrack ? body.right - 14 - glyph.width : body.left + 14,
+            body.center.dy - glyph.height / 2,
+          );
     glyph.paint(canvas, iconOffset);
 
     if (showPercent) {
@@ -589,7 +625,10 @@ class _LiquidSliderPainter extends CustomPainter {
       )..layout();
       final Offset textOffset = axis == Axis.vertical
           ? Offset(body.center.dx - tp.width / 2, body.top + 12)
-          : Offset(body.right - 14 - tp.width, body.center.dy - tp.height / 2);
+          : Offset(
+              splitTrack ? body.left + 14 : body.right - 14 - tp.width,
+              body.center.dy - tp.height / 2,
+            );
       tp.paint(canvas, textOffset);
     }
   }
@@ -614,6 +653,116 @@ class _LiquidSliderPainter extends CustomPainter {
       final left = stretch < 0 ? stretch * 0.5 : 0.0;
       final right = stretch > 0 ? size.width + stretch * 0.5 : size.width;
       body = Rect.fromLTRB(left, dy, right, dy + h);
+    }
+
+    if (splitTrack) {
+      // M3 Expressive split-track capsule with translucent glass inactive
+      // segment, luminous active gradient, live mute desaturation, and a crisp
+      // vertical capsule thumb separated by a clean optical gap.
+      final level = motion.level.clamp(0.0, 1.0);
+      final muteT = motion.muteValue.clamp(0.0, 1.0);
+      final activeBase = Color.lerp(fillColor, mutedFillColor, muteT)!;
+      final activeTop = Color.lerp(fillHighlightColor, mutedFillColor, muteT)!;
+      final activeShader = LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [activeBase, activeTop],
+      ).createShader(body);
+      final thumbWidth = 3.5 + grab * 1.25;
+      final gapHalf = 4.5 + grab * 0.5;
+      final thumbMargin = 6.0;
+      final x =
+          body.left + thumbMargin + (body.width - thumbMargin * 2) * level;
+      // The flat look lets the thumb stand well clear of the track, as on
+      // the reference desktop (34 px track, 42 px thumb).
+      final inset = flat ? 5.0 : 4.0;
+      final track = Rect.fromLTRB(
+        body.left,
+        body.top + inset,
+        body.right,
+        body.bottom - inset,
+      );
+      final outerR = Radius.circular(track.height / 2);
+      const innerR = Radius.circular(5);
+      final rimMix = math.max(hovered ? 0.35 : 0.0, grab.clamp(0.0, 1.0));
+      final trackRim = Color.lerp(
+        rimColor.withValues(alpha: rimColor.a * 0.72),
+        rimGrabColor.withValues(alpha: rimGrabColor.a * 0.78),
+        rimMix,
+      )!;
+
+      final activeRight = math.max(track.left, x - gapHalf);
+      if (activeRight > track.left + 2) {
+        final activeRect = Rect.fromLTRB(
+          track.left,
+          track.top,
+          activeRight,
+          track.bottom,
+        );
+        final activeRRect = RRect.fromRectAndCorners(
+          activeRect,
+          topLeft: outerR,
+          bottomLeft: outerR,
+          topRight: innerR,
+          bottomRight: innerR,
+        );
+        canvas.save();
+        canvas.clipRRect(activeRRect);
+        canvas.drawRect(activeRect, Paint()..shader = activeShader);
+        _paintGlyphs(canvas, body, inkOnFill);
+        canvas.restore();
+        if (!flat) {
+          canvas.drawRRect(
+            activeRRect.deflate(0.45),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.75
+              ..color = Colors.white.withValues(alpha: hovered ? 0.28 : 0.16),
+          );
+        }
+      }
+
+      final inactiveLeft = math.min(track.right, x + gapHalf);
+      if (track.right > inactiveLeft + 2) {
+        final inactiveRect = Rect.fromLTRB(
+          inactiveLeft,
+          track.top,
+          track.right,
+          track.bottom,
+        );
+        final inactiveRRect = RRect.fromRectAndCorners(
+          inactiveRect,
+          topLeft: innerR,
+          bottomLeft: innerR,
+          topRight: outerR,
+          bottomRight: outerR,
+        );
+        canvas.save();
+        canvas.clipRRect(inactiveRRect);
+        canvas.drawRect(inactiveRect, Paint()..color = trackColor);
+        _paintGlyphs(canvas, body, inkOnTrack.withValues(alpha: 0.86));
+        canvas.restore();
+        if (!flat) {
+          canvas.drawRRect(
+            inactiveRRect.deflate(0.45),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.75
+              ..color = trackRim,
+          );
+        }
+      }
+
+      final thumbRect = Rect.fromCenter(
+        center: Offset(x, body.center.dy),
+        width: thumbWidth,
+        height: body.height - (flat ? 2 : 6),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(thumbRect, Radius.circular(thumbWidth / 2)),
+        Paint()..color = activeBase,
+      );
+      return;
     }
 
     final outerRadius = math.min(radius, math.min(body.width, body.height) / 2);
@@ -677,6 +826,8 @@ class _LiquidSliderPainter extends CustomPainter {
       old.axis != axis ||
       old.icon != icon ||
       old.radius != radius ||
+      old.splitTrack != splitTrack ||
+      old.flat != flat ||
       old.showPercent != showPercent ||
       old.hovered != hovered ||
       old.trackColor != trackColor ||

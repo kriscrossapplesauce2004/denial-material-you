@@ -1,0 +1,34 @@
+diff --git a/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart b/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart
+index e83267aa..96653df0 100644
+--- a/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart
++++ b/plugins/denial_desktop/lib/src/features/default_shell/panel_composition.dart
+@@ -42,19 +42,20 @@ final desktopPetShadowsProvider = Provider<ShellPetShadows?>((ref) => null);
+ final pluginWindowFrameProvider = Provider<ShellWindowFrame?>((ref) => null);
+ 
+ /// The frame the desktop draws around decorated windows now: a plugin's when
+-/// the application has one, else Denial's own while the stacking layout has
+-/// `layout.windowFrames` on. Null draws the desktop's plain border.
++/// the application has one, else Denial's own — while the stacking layout has
++/// `layout.windowFrames` on. In tiling/scrolling layouts or when window frames
++/// are off, returns null so the desktop draws its plain border without title
++/// bars.
+ final desktopWindowFrameProvider = Provider<ShellWindowFrame?>((ref) {
+-  final plugin = ref.watch(pluginWindowFrameProvider);
+-  if (plugin != null) {
+-    return plugin;
+-  }
+-  final builtIn = ref.watch(
++  final showFrames = ref.watch(
+     shellSettingsProvider.select(
+       (settings) =>
+           settings.layout.windowFrames &&
+           settings.layout.windowLayout == DesktopWindowLayout.stacking,
+     ),
+   );
+-  return builtIn ? const BuiltInWindowFrame() : null;
+-});
++  if (!showFrames) {
++    return null;
++  }
++  return ref.watch(pluginWindowFrameProvider) ?? const BuiltInWindowFrame();
++}, dependencies: [pluginWindowFrameProvider]);

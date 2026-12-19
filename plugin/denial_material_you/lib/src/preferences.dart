@@ -18,6 +18,7 @@ final class MaterialYouPreferencesStore {
   final File file;
   final File? legacyJsonFile;
   int _sequence = 0;
+  Future<void> _pending = Future.value();
 
   bool get _isToml => file.path.toLowerCase().endsWith('.toml');
 
@@ -79,7 +80,14 @@ final class MaterialYouPreferencesStore {
     );
   }
 
-  Future<void> write(MaterialYouPreferences preferences) async {
+  // Preserve edit order when tile moves and Undo happen faster than fsync.
+  Future<void> write(MaterialYouPreferences preferences) {
+    final task = _pending.then((_) => _write(preferences));
+    _pending = task.catchError((Object _) {});
+    return task;
+  }
+
+  Future<void> _write(MaterialYouPreferences preferences) async {
     await file.parent.create(recursive: true);
     final temp = File('${file.path}.$pid.${_sequence++}.tmp');
     try {

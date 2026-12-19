@@ -83,8 +83,9 @@ double fzyScore(String lowerNeedle, String haystack) {
 
 double _charBonus(int prev, int curr) {
   if (prev == 47 || prev == 92) return _scoreMatchSlash; // '/' or '\'
-  if (prev == 32 || prev == 45 || prev == 95)
+  if (prev == 32 || prev == 45 || prev == 95) {
     return _scoreMatchWord; // ' ', '-', '_'
+  }
   if (prev == 46) return _scoreMatchDot; // '.'
   if (curr >= 65 && curr <= 90 && prev >= 97 && prev <= 122) {
     return _scoreMatchCapital;

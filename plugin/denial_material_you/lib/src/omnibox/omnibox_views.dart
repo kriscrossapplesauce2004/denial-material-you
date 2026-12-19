@@ -512,6 +512,7 @@ class _OmniboxResultRow extends StatelessWidget {
             : Icons.insert_drive_file_rounded,
       OmniboxResultKind.clipboard => Icons.content_paste_rounded,
       OmniboxResultKind.emoji => Icons.emoji_emotions_rounded,
+      OmniboxResultKind.web => Icons.travel_explore_rounded,
     };
     return Container(
       width: 32,

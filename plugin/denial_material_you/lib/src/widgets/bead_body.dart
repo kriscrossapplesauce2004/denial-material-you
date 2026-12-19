@@ -65,6 +65,7 @@ class BeadBody extends StatefulWidget {
     this.specularRim = true,
     this.rimIntensity = 1.0,
     this.blur = true,
+    this.solidFill,
     super.key,
   });
 
@@ -96,6 +97,9 @@ class BeadBody extends StatefulWidget {
   final bool specularRim;
   final double rimIntensity;
   final bool blur;
+
+  /// Opaque fill instead of glass; see [GlassBox.solidFill].
+  final Color? solidFill;
   final Widget child;
 
   @override
@@ -221,6 +225,7 @@ class _BeadBodyState extends State<BeadBody> {
                 specularRim: widget.specularRim,
                 rimIntensity: widget.rimIntensity,
                 blur: widget.blur,
+                solidFill: widget.solidFill,
                 child: ClipRRect(
                   borderRadius: liveCorners,
                   clipBehavior: settled ? Clip.none : Clip.antiAlias,

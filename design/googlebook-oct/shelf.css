@@ -1,0 +1,41 @@
+/* The app strip scrolls independently of the launcher. */
+nav {
+ position:absolute;inset:auto 0 0;height:76px;padding:0 12px;gap:8px;
+ background:color-mix(in srgb,var(--shelf) 87%,transparent);
+ backdrop-filter:blur(34px) saturate(1.35);
+ box-shadow:inset 0 1px #ffffff52,0 -2px 14px #17242e0b;
+}
+nav button{position:relative;flex:none;width:62px;height:62px;border-radius:22px;transition:background .18s, transform .18s}
+nav button:focus-visible{outline-offset:-2px}
+nav button:hover{background:color-mix(in srgb,var(--active) 10%,transparent);box-shadow:none}
+#launcher{height:52px;width:52px;border-radius:18px;color:var(--active);background:color-mix(in srgb,var(--active) 16%,var(--shelf))}
+#launcher svg{width:31px}
+#launcher:is(:hover,[aria-expanded=true]){background:var(--active);color:var(--on);border-radius:50%}
+#strip{display:flex;align-items:center;gap:8px;overflow:auto hidden;scrollbar-width:none;padding:0 9px;height:100%;scroll-snap-type:x proximity}
+#strip button{scroll-snap-align:nearest}
+#strip em{height:32px;width:2px;border-radius:2px;margin:0 7px;flex:none;background:var(--ink);opacity:.32}
+#earlier,#later{display:none;width:38px;height:48px}
+nav.overflow :is(#earlier,#later){display:flex}
+nav.overflow #strip{flex:1}
+nav button:disabled{opacity:.25;cursor:default}
+nav .icon{box-shadow:0 2px 5px #2238511c,0 1px 2px #22385112;transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+nav button:hover .icon{transform:translateY(-2px)}
+nav button:active .icon{transform:scale(.94)}
+#strip button[aria-current]{background:color-mix(in srgb,var(--active) 19%,var(--shelf))}
+#strip button:after{content:'';position:absolute;bottom:-3px;width:0;height:4px;border-radius:6px;background:var(--active);transition:width .2s}
+#strip .running:after{width:8px}
+#strip button[aria-current]:after{width:23px}
+#strip .badge{position:absolute;top:1px;right:0;background:#b3261e;color:white;border-radius:12px;padding:0 6px;font:650 13px/20px GoogleSans,sans-serif;box-shadow:0 0 0 2px var(--shelf)}
+#strip .dragging{opacity:.42}
+#strip [data-insert]:before{content:'';position:absolute;inset:9px auto 9px -6px;border-radius:3px;width:4px;background:var(--active)}
+#strip [data-insert=after]:before{left:auto;right:-6px}
+#strip button>*{pointer-events:none}
+#panel.appMenu{top:auto;bottom:88px;width:254px;border-radius:26px;padding:9px;background:var(--shelf);box-shadow:0 4px 25px #1228412b}
+.app-heading{display:flex;align-items:center;gap:12px;padding:9px 9px 14px}
+.app-heading small{display:block;opacity:.73;font-size:14px}
+#panel.appMenu button{justify-content:start;width:100%;border-radius:10px;background:color-mix(in srgb,var(--tile) 70%,var(--shelf));padding:14px 15px;font-size:16px;gap:13px;margin-top:3px}
+#panel.appMenu button:first-of-type{border-radius:18px 18px 8px 8px}
+#panel.appMenu button:last-child{border-radius:8px 8px 18px 18px}
+#panel.appMenu i{font-size:21px}
+#panel.appMenu button:focus-visible{outline-offset:-3px}
+@media(prefers-reduced-motion:reduce){nav button,nav .icon,#strip button:after{transition:none}}

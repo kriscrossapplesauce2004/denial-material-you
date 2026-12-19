@@ -1,22 +1,92 @@
+import 'dart:math' as math;
+
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../color/theme.dart';
 import '../panels/clock_math.dart';
 import '../panels/clock_panel.dart';
 import '../widgets/flyout.dart';
 import '../widgets/motion.dart';
+import 'bar.dart';
 import 'bar_button.dart';
 
-/// Top-bar Clock Pill:
-/// - Tabular `EEE d MMM  HH:mm` readout
-/// - Subtle `• N` unread badge in `primary` pill when `unread > 0` (hidden when
-///   `0`, zero Hub sender avatars)
-/// - Exposes [ClockPill.ping], [ClockPill.centerOf], and [ClockPill.isOpenFor]
-///   so `ToastOverlay` folds toasts directly into the pill center and triggers
-///   its spring squash impact.
+class DateTimePill extends ConsumerWidget {
+  const DateTimePill({required this.monitorId, super.key});
+
+  final int monitorId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final services = ShellServicesScope.of(context);
+    final metrics = BarMetrics.of(context);
+    final sys = MaterialYouScope.of(context).sys;
+    final now = ref.watch(services.clock).value ?? DateTime.now();
+    final time = formatBarClockTime(now);
+    final date = formatBarClockDate(now);
+    final fontSize = metrics.touch ? 14.0 : 13.0;
+    return BarFlyout(
+      size: const Size(PanelShellMetrics.width, 760),
+      radius: PanelShellMetrics.panelRadius,
+      solidFill: sys.panel,
+      monitorBounds: ref.watch(services.monitorBounds(monitorId)),
+      align: Alignment.topLeft,
+      actionKey: 'calendar',
+      debugLabel: 'Material You calendar',
+      contentBuilder: (context, handle) => CalendarPanel(handle: handle),
+      anchorBuilder: (context, open, toggle) {
+        final primaryInk = open ? sys.onControlOn : Colors.white;
+        final secondaryInk = open
+            ? sys.onControlOn.withValues(alpha: 0.88)
+            : Colors.white.withValues(alpha: 0.92);
+        final shadows = open ? null : barScrimShadows;
+        return BarButton(
+          label: '$time $date',
+          selected: open,
+          onScrim: true,
+          padding: EdgeInsets.symmetric(horizontal: metrics.touch ? 10 : 8),
+          onPressed: toggle,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                time,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  height: 1.1,
+                  letterSpacing: -0.1,
+                  fontWeight: FontWeight.w600,
+                  fontVariations: const [FontVariation('wght', 580)],
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: primaryInk,
+                  shadows: shadows,
+                ),
+              ),
+              SizedBox(width: metrics.touch ? 8 : 7),
+              Text(
+                date,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  height: 1.1,
+                  letterSpacing: 0.05,
+                  fontWeight: FontWeight.w500,
+                  fontVariations: const [FontVariation('wght', 500)],
+                  color: secondaryInk,
+                  shadows: shadows,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The notification bell owns the destination for folding toasts.
 class ClockPill extends ConsumerStatefulWidget {
   const ClockPill({required this.monitorId, super.key});
 
@@ -120,7 +190,7 @@ class _ClockPillState extends ConsumerState<ClockPill>
   @override
   Widget build(BuildContext context) {
     final services = ShellServicesScope.of(context);
-    final now = ref.watch(services.clock).value ?? DateTime.now();
+
     final bounds = ref.watch(services.monitorBounds(widget.monitorId));
     final notifState = ref.watch(desktopNotificationsProvider);
     final unread = notifState.unreadCount;
@@ -134,18 +204,30 @@ class _ClockPillState extends ConsumerState<ClockPill>
     _lastUnread = unread;
     _publishCenter();
 
-    final scheme = Theme.of(context).colorScheme;
-    final date = formatBarClockDate(now);
-    final time = formatBarClockTime(now);
+    final metrics = BarMetrics.of(context);
+    final sys = MaterialYouScope.of(context).sys;
+    final bellSize = metrics.touch ? 18.0 : 15.5;
+    final dotSize = metrics.touch ? 6.5 : 5.5;
 
     return BarFlyout(
       actionKey: 'notifications',
-      size: const Size(ClockPanel.width, 1400),
+      size: const Size(PanelShellMetrics.width, 760),
+      radius: PanelShellMetrics.panelRadius,
+      solidFill: sys.panel,
       monitorBounds: bounds,
-      debugLabel: 'Material You notifications and calendar',
-      contentBuilder: (context, handle) => ClockPanel(handle: handle),
+      debugLabel: 'Material You notifications',
+      contentBuilder: (context, handle) =>
+          ClockPanel(monitorId: widget.monitorId, handle: handle),
       anchorBuilder: (context, open, toggle) {
         _isOpen = open;
+        final bellColor = open
+            ? sys.onControlOn
+            : dnd
+            ? Colors.white.withValues(alpha: 0.80)
+            : Colors.white.withValues(alpha: 0.96);
+        final dotColor = open
+            ? sys.onControlOn
+            : const Color(0xFFFFF0B3).withValues(alpha: dnd ? 0.78 : 1.0);
         return AnimatedBuilder(
           animation: _ping,
           builder: (context, child) {
@@ -164,79 +246,76 @@ class _ClockPillState extends ConsumerState<ClockPill>
             key: _pillKey,
             child: BarButton(
               selected: open,
-              onPressed: toggle,
-              padding: EdgeInsets.only(left: 12, right: unread > 0 ? 8 : 12),
-              label: [
-                '$date, $time',
-                if (unread > 0) '$unread unread notifications',
-                if (dnd) 'Do not disturb is on',
-              ].join(', '),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+              onScrim: true,
+              minWidth: metrics.pill,
+              onPressed: () {
+                if (!open) _triggerPing();
+                toggle();
+              },
+              tooltip: 'Notifications',
+              padding: EdgeInsets.symmetric(horizontal: metrics.touch ? 7 : 5),
+              label:
+                  'Notifications, $unread unread${dnd ? ', Do not disturb on' : ''}',
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
                 children: [
-                  if (dnd) ...[
-                    const Icon(Icons.do_not_disturb_on_rounded),
-                    const SizedBox(width: 6),
-                  ],
-                  Text(
-                    date,
-                    style: TextStyle(
-                      color: open
-                          ? scheme.onSecondaryContainer
-                          : scheme.onSurface.withValues(alpha: 0.90),
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  AnimatedBuilder(
+                    animation: _ping,
+                    builder: (context, icon) {
+                      final v = _ping.value;
+                      // Pivot at the bell crown for a crisp damped ring swing.
+                      final swing = math.sin(v * math.pi * 2.2) * v * 0.30;
+                      return Transform.rotate(
+                        alignment: const Alignment(0, -0.7),
+                        angle: swing,
+                        child: icon,
+                      );
+                    },
+                    child: Icon(
+                      Icons.notifications_rounded,
+                      size: bellSize,
+                      color: bellColor,
+                      shadows: open ? null : barScrimShadows,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    time,
-                    style: const TextStyle(
-                      fontVariations: [FontVariation('wght', 600)],
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  if (unread > 0)
+                    Positioned(
+                      top: -0.5,
+                      right: -0.5,
+                      child: SpringValue(
+                        from: 0.0,
+                        value: 1.0,
+                        spring: LiquidSprings.bouncy,
+                        builder: (context, s, dot) => Transform.scale(
+                          scale: s.clamp(0.0, 1.35),
+                          child: dot,
+                        ),
+                        child: Container(
+                          width: dotSize,
+                          height: dotSize,
+                          decoration: BoxDecoration(
+                            color: dotColor,
+                            shape: BoxShape.circle,
+                            boxShadow: open
+                                ? null
+                                : const [
+                                    BoxShadow(
+                                      color: Color(0x70000000),
+                                      blurRadius: 2.5,
+                                      offset: Offset(0, 0.5),
+                                    ),
+                                  ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  if (unread > 0) ...[
-                    const SizedBox(width: 8),
-                    _UnreadCountPill(count: unread, open: open),
-                  ],
                 ],
               ),
             ),
           ),
         );
       },
-    );
-  }
-}
-
-/// Subtle `• N` unread count pill in `primary` (hidden when `0`).
-class _UnreadCountPill extends StatelessWidget {
-  const _UnreadCountPill({required this.count, required this.open});
-
-  final int count;
-  final bool open;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bg = open ? scheme.onSecondaryContainer : scheme.primary;
-    final fg = open ? scheme.secondaryContainer : scheme.onPrimary;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        count > 99 ? '• 99+' : '• $count',
-        style: TextStyle(
-          fontSize: 11,
-          height: 1.1,
-          color: fg,
-          fontVariations: const [FontVariation('wght', 700)],
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      ),
     );
   }
 }

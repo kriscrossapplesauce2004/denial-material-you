@@ -9,6 +9,7 @@ import 'package:m3e_collection/m3e_collection.dart'
 import '../color/scheme.dart';
 import '../preferences.dart';
 import '../widgets/liquid_slider.dart';
+import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import 'qs_ddc.dart';
 import 'qs_math.dart';
@@ -172,6 +173,7 @@ class _QsAppearancePageState extends ConsumerState<QsAppearancePage> {
                 children: [
                   Expanded(
                     child: TextField(
+                      contextMenuBuilder: shellTextMenu,
                       controller: _seedController,
                       onSubmitted: _applySeed,
                       style: text.bodySmall?.copyWith(

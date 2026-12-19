@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+
+import 'package:denial_material_you/src/widgets/icon_shape.dart';
 import 'package:denial_material_you/src/caption/snap_layout_math.dart';
+import 'package:denial_material_you/src/caption/snap_preview_math.dart';
 import 'package:denial_material_you/src/launcher/launcher_math.dart';
 import 'package:test/test.dart';
 
@@ -68,155 +72,7 @@ void main() {
     );
   });
 
-  group('launcher directory, 5-col grid, suggestions, footer, and navigation', () {
-    const apps = <LauncherEntry>[
-      LauncherEntry(id: '1', name: 'Terminal', searchableText: 'term'),
-      LauncherEntry(id: '2', name: 'aurora', searchableText: 'web'),
-      LauncherEntry(id: '3', name: 'Files', searchableText: 'files'),
-      LauncherEntry(id: '4', name: '90s Synth', searchableText: 'audio'),
-      LauncherEntry(id: '5', name: 'Alpha', searchableText: 'alpha'),
-      LauncherEntry(id: '6', name: '', searchableText: 'unnamed'),
-    ];
-
-    test(
-      'groupAlphabetically buckets A-Z case-insensitively and puts # last',
-      () {
-        final grouped = groupAlphabetically(apps, nameOf: (a) => a.name);
-        expect(grouped.keys.toList(), <String>['A', 'F', 'T', '#']);
-        expect(grouped['A']!.map((a) => a.name).toList(), <String>[
-          'Alpha',
-          'aurora',
-        ]);
-        expect(grouped['#']!.map((a) => a.id).toList(), <String>['6', '4']);
-      },
-    );
-
-    test(
-      'launcherGridColumns gives 5 columns in the popup and 8–10 in fullscreen',
-      () {
-        expect(launcherGridColumns(300, fullScreen: false), 3);
-        expect(launcherGridColumns(380, fullScreen: false), 4);
-        expect(launcherGridColumns(468, fullScreen: false), 5);
-        expect(launcherGridColumns(760, fullScreen: true), 8);
-        expect(launcherGridColumns(1000, fullScreen: true), 8);
-        expect(launcherGridColumns(1904, fullScreen: true), 10);
-      },
-    );
-
-    test(
-      'launcherDrawerBounds targets the 560 x 640 px popup and clamps safely',
-      () {
-        final compact = launcherDrawerBounds(
-          screenWidth: 1440,
-          screenHeight: 900,
-          barHeight: 36,
-          fullScreen: false,
-        );
-        expect(compact.width, 560);
-        expect(compact.height, 640);
-
-        final full = launcherDrawerBounds(
-          screenWidth: 1920,
-          screenHeight: 1080,
-          barHeight: 44,
-          fullScreen: true,
-        );
-        expect(full.width, 1904);
-        expect(full.height, 1020);
-
-        final small = launcherDrawerBounds(
-          screenWidth: 320,
-          screenHeight: 400,
-          barHeight: 36,
-          fullScreen: false,
-        );
-        expect(small.width, 320);
-        expect(small.height, 380);
-      },
-    );
-
-    test(
-      'selectPinnedShelfApps prioritizes pinned apps then fills cleanly',
-      () {
-        final shelf = selectPinnedShelfApps(
-          pinned: <LauncherEntry>[apps[2]],
-          all: apps,
-          idOf: (a) => a.id,
-          maxCount: 4,
-        );
-        expect(shelf.map((a) => a.id).toList(), <String>['3', '1', '2', '4']);
-      },
-    );
-
-    test('selectRecentSectionApps uses real recents first and falls back to overflow', () {
-      final withRecent = selectRecentSectionApps(
-        recent: <LauncherEntry>[apps[0], apps[4]],
-        all: apps,
-        pinnedShelfIds: const <String>{'1', '2'},
-        idOf: (a) => a.id,
-      );
-      expect(withRecent.map((a) => a.id).toList(), <String>['1', '5']);
-
-      final overflow = selectRecentSectionApps(
-        recent: const <LauncherEntry>[],
-        all: apps,
-        pinnedShelfIds: const <String>{'1', '2', '3'},
-        idOf: (a) => a.id,
-      );
-      expect(overflow.map((a) => a.id).toList(), <String>['4', '5', '6']);
-    });
-
-    test(
-      'buildLauncherSuggestions assembles up to 4 real live contextual cards',
-      () {
-        final suggestions = buildLauncherSuggestions(
-          media: const LauncherMediaSnapshot(
-            title: 'Night Swim',
-            artist: 'Lowtide',
-            playing: true,
-          ),
-          notifications: const <LauncherNotificationSnapshot>[
-            LauncherNotificationSnapshot(
-              id: 7,
-              title: 'Build finished',
-              body: 'All checks green',
-              appName: 'Terminal',
-              desktopEntry: 'org.denial.terminal',
-            ),
-          ],
-          runningWindows: const <LauncherWindowSnapshot>[
-            LauncherWindowSnapshot(
-              windowId: 10,
-              appId: 'org.denial.files',
-              title: 'Files',
-            ),
-          ],
-          recentApps: const <LauncherEntry>[
-            LauncherEntry(
-              id: 'org.denial.notes',
-              name: 'Notes',
-              searchableText: 'notes',
-            ),
-          ],
-          settingsApp: const LauncherEntry(
-            id: 'org.denial.settings',
-            name: 'Settings',
-            searchableText: 'settings',
-          ),
-        );
-        expect(suggestions, hasLength(4));
-        expect(suggestions[0].kind, LauncherSuggestionKind.media);
-        expect(suggestions[0].title, 'Playing Night Swim');
-        expect(suggestions[0].subtitle, 'Lowtide');
-        expect(suggestions[1].kind, LauncherSuggestionKind.notification);
-        expect(suggestions[2].kind, LauncherSuggestionKind.runningWindow);
-        expect(suggestions[3].kind, LauncherSuggestionKind.recentApp);
-
-        final empty = buildLauncherSuggestions();
-        expect(empty, isEmpty);
-      },
-    );
-
+  group('launcher grid, pins and navigation', () {
     test('moveGridSelection navigates 2D grids and clamps cleanly', () {
       expect(
         moveGridSelection(current: 0, count: 10, columns: 5, dx: 0, dy: 1),
@@ -236,12 +92,6 @@ void main() {
       );
     });
 
-    test('formats footer date and clock cleanly', () {
-      final dt = DateTime(2026, 11, 21, 9, 4);
-      expect(formatLauncherFooterDate(dt), 'Saturday, 21 Nov');
-      expect(formatLauncherClock(dt), '09:04');
-    });
-
     test(
       'togglePinnedAppIds preserves insertion order and removes duplicates',
       () {
@@ -259,6 +109,73 @@ void main() {
       expect(isAppRunning(running, 'org.denial.files'), isTrue);
       expect(isAppRunning(running, 'CODE'), isTrue);
       expect(isAppRunning(running, 'org.denial.notes'), isFalse);
+    });
+    group('icons in round discs', () {
+      const n = 48;
+      Uint8List paint(int? Function(int x, int y) color) {
+        final px = Uint8List(n * n * 4);
+        for (var y = 0; y < n; y++) {
+          for (var x = 0; x < n; x++) {
+            final c = color(x, y);
+            if (c == null) continue;
+            final i = (y * n + x) * 4;
+            px[i] = c >> 16 & 255;
+            px[i + 1] = c >> 8 & 255;
+            px[i + 2] = c & 255;
+            px[i + 3] = 255;
+          }
+        }
+        return px;
+      }
+
+      bool disc(int x, int y, double r) {
+        final dx = x + .5 - n / 2, dy = y + .5 - n / 2;
+        return dx * dx + dy * dy <= r * r;
+      }
+
+      test('squares and circles fill the disc in their own colour', () {
+        final square = readIconShape(
+          paint(
+            (x, y) => x >= 4 && x < 44 && y >= 4 && y < 44 ? 0xDD6644 : null,
+          ),
+          n,
+        )!;
+        expect(square.fills, isTrue);
+        expect(square.background, 0xFFDD6644);
+        expect(square.scale * 40 / n, closeTo(1.02, 0.001));
+        final circle = readIconShape(
+          paint((x, y) => disc(x, y, 22) ? 0x3366CC : null),
+          n,
+        )!;
+        expect(circle.fills, isTrue);
+      });
+      test('other outlines sit on white, white ones on dark', () {
+        bool plus(int x, int y) => (x - 24).abs() < 6 || (y - 24).abs() < 6;
+        final glyph = readIconShape(
+          paint((x, y) => plus(x, y) ? 0x1A73E8 : null),
+          n,
+        )!;
+        expect(glyph.fills, isFalse);
+        expect(glyph.background, 0xFFFFFFFF);
+        expect(glyph.scale, closeTo(0.64, 0.02));
+        final white = readIconShape(
+          paint((x, y) => plus(x, y) ? 0xFFFFFF : null),
+          n,
+        )!;
+        expect(white.background, 0xFF202124);
+      });
+      test('a blank picture is not an icon yet', () {
+        expect(readIconShape(Uint8List(n * n * 4), n), isNull);
+      });
+    });
+    test('launcher sheet matches the Googlebook reference', () {
+      expect(LauncherSheetMetrics.columns, 6);
+      expect(LauncherSheetMetrics.width, 600);
+      expect(LauncherSheetMetrics.height, 616);
+      expect(
+        LauncherSheetMetrics.iconSize * LauncherSheetMetrics.columns,
+        lessThan(LauncherSheetMetrics.width),
+      );
     });
   });
 
@@ -327,5 +244,207 @@ void main() {
       expect(touchMax.cornerRadius, 0);
       expect(touchMax.iconSize, 18);
     });
+
+    test('extendedSnapLayoutSpecs covers 6 unit-area desktop layouts', () {
+      expect(extendedSnapLayoutSpecs, hasLength(6));
+      for (final preset in extendedSnapLayoutSpecs) {
+        final totalArea = preset.zones.fold<double>(
+          0,
+          (sum, z) => sum + z.width * z.height,
+        );
+        expect(totalArea, closeTo(1.0, 0.002));
+      }
+    });
+
+    test('describeSnapZone produces clear human-readable labels', () {
+      expect(
+        describeSnapZone(const SnapZoneFraction(0, 0, 0.5, 1)),
+        'Left half · 50%',
+      );
+      expect(
+        describeSnapZone(const SnapZoneFraction(0.5, 0, 0.5, 1)),
+        'Right half · 50%',
+      );
+      expect(
+        describeSnapZone(const SnapZoneFraction(0, 0, 0.65, 1)),
+        'Left column · 65%',
+      );
+      expect(
+        describeSnapZone(const SnapZoneFraction(0.5, 0, 0.5, 0.5)),
+        'Top-right · 25%',
+      );
+      expect(
+        describeSnapZone(const SnapZoneFraction(0, 0.5, 0.5, 0.5)),
+        'Bottom-left · 25%',
+      );
+    });
+
+    test('formatCaptionDocumentTitle strips redundant app name cleanly', () {
+      expect(
+        formatCaptionDocumentTitle(
+          appName: 'Code',
+          windowTitle: 'window_caption.dart — Code',
+        ),
+        'window_caption.dart',
+      );
+      expect(
+        formatCaptionDocumentTitle(
+          appName: 'Files',
+          windowTitle: 'Files - Downloads',
+        ),
+        'Downloads',
+      );
+      expect(
+        formatCaptionDocumentTitle(appName: 'Files', windowTitle: 'Files'),
+        isEmpty,
+      );
+      expect(
+        formatCaptionDocumentTitle(
+          appName: 'Terminal',
+          windowTitle: '~/projects',
+        ),
+        '~/projects',
+      );
+    });
+
+    test('computeSnapGridPopupBounds clamps and flips cleanly', () {
+      final below = computeSnapGridPopupBounds(
+        anchorTop: 12,
+        anchorBottom: 48,
+        anchorRight: 900,
+        screenWidth: 1440,
+        screenHeight: 900,
+      );
+      expect(below.placedBelow, isTrue);
+      expect(below.top, 54);
+
+      final flipped = computeSnapGridPopupBounds(
+        anchorTop: 820,
+        anchorBottom: 856,
+        anchorRight: 900,
+        screenWidth: 1440,
+        screenHeight: 900,
+      );
+      expect(flipped.placedBelow, isFalse);
+      expect(flipped.top, lessThan(820));
+    });
+
+    test(
+      'detectDragSnapZone triggers halves, corners, and full-top maximize',
+      () {
+        expect(
+          detectDragSnapZone(
+            cursorX: 4,
+            cursorY: 540,
+            screenWidth: 1920,
+            screenHeight: 1080,
+            barHeight: 32,
+            enableTopCenterSnapBar: false,
+          )?.kind,
+          DragSnapZoneKind.leftHalf,
+        );
+        expect(
+          detectDragSnapZone(
+            cursorX: 1914,
+            cursorY: 540,
+            screenWidth: 1920,
+            screenHeight: 1080,
+            barHeight: 32,
+            enableTopCenterSnapBar: false,
+          )?.kind,
+          DragSnapZoneKind.rightHalf,
+        );
+        expect(
+          detectDragSnapZone(
+            cursorX: 6,
+            cursorY: 60,
+            screenWidth: 1920,
+            screenHeight: 1080,
+            barHeight: 32,
+            enableTopCenterSnapBar: false,
+          )?.kind,
+          DragSnapZoneKind.topLeftQuad,
+        );
+        expect(
+          detectDragSnapZone(
+            cursorX: 1916,
+            cursorY: 1040,
+            screenWidth: 1920,
+            screenHeight: 1080,
+            barHeight: 32,
+            enableTopCenterSnapBar: false,
+          )?.kind,
+          DragSnapZoneKind.bottomRightQuad,
+        );
+        expect(
+          detectDragSnapZone(
+            cursorX: 960,
+            cursorY: 36,
+            screenWidth: 1920,
+            screenHeight: 1080,
+            barHeight: 32,
+            enableTopCenterSnapBar: false,
+          )?.kind,
+          DragSnapZoneKind.maximize,
+        );
+      },
+    );
+
+    test('detectWindowEdgeSnapZone handles CSD/Super+Drag edge push', () {
+      expect(
+        detectWindowEdgeSnapZone(
+          windowLeft: -60,
+          windowTop: 260,
+          windowWidth: 900,
+          windowHeight: 600,
+          screenWidth: 1920,
+          screenHeight: 1080,
+          barHeight: 32,
+        )?.kind,
+        DragSnapZoneKind.leftHalf,
+      );
+      expect(
+        detectWindowEdgeSnapZone(
+          windowLeft: 1120,
+          windowTop: 260,
+          windowWidth: 900,
+          windowHeight: 600,
+          screenWidth: 1920,
+          screenHeight: 1080,
+          barHeight: 32,
+        )?.kind,
+        DragSnapZoneKind.rightHalf,
+      );
+      expect(
+        detectWindowEdgeSnapZone(
+          windowLeft: 400,
+          windowTop: 34,
+          windowWidth: 900,
+          windowHeight: 600,
+          screenWidth: 1920,
+          screenHeight: 1080,
+          barHeight: 32,
+        )?.kind,
+        DragSnapZoneKind.maximize,
+      );
+    });
+
+    test(
+      'computeSnapGhostPixelRect respects top bar and bottom shelf insets',
+      () {
+        final rect = computeSnapGhostPixelRect(
+          zone: const SnapZoneFraction(0, 0, 0.5, 1),
+          screenWidth: 1920,
+          screenHeight: 1080,
+          barHeight: 32,
+          bottomInset: 56,
+          inset: 8,
+        );
+        expect(rect.left, 8);
+        expect(rect.top, 40);
+        expect(rect.width, 944);
+        expect(rect.height, 1080 - 32 - 56 - 16);
+      },
+    );
   });
 }

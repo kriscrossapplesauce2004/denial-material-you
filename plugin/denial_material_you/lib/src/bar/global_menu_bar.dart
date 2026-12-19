@@ -127,11 +127,13 @@ class GlobalMenuBar extends ConsumerStatefulWidget {
   const GlobalMenuBar({
     required this.monitorId,
     this.maxMenuWidth = 360.0,
+    this.onScrim = false,
     super.key,
   });
 
   final int monitorId;
   final double maxMenuWidth;
+  final bool onScrim;
 
   @override
   ConsumerState<GlobalMenuBar> createState() => _GlobalMenuBarState();
@@ -285,7 +287,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
     for (final item in items) {
       if (!item.visible) continue;
       if (item.isSeparator) {
-        result.add(const Divider(height: 9));
+        result.add(const Divider());
         continue;
       }
       final parsed = parseMnemonicLabel(item.label);
@@ -373,7 +375,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
                 child: const Text('Tile windows'),
               ),
               // Capture region / OCR / eyedropper return with the capture suite.
-              const Divider(height: 9),
+              const Divider(),
               MenuItemButton(
                 leadingIcon: const Icon(Icons.palette_outlined, size: 18),
                 onPressed: () => BarFlyout.toggleNamed('quickSettings'),
@@ -391,6 +393,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
             ],
             builder: (context, controller, child) => BarButton(
               surface: BarButtonSurface.bare,
+              onScrim: widget.onScrim,
               selected: desktopOpen,
               label: 'Desktop menu',
               padding: const EdgeInsets.only(left: 10, right: 6),
@@ -408,7 +411,11 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
                   Text(
                     'Desktop',
                     style: TextStyle(
-                      color: desktopOpen
+                      color: widget.onScrim
+                          ? Colors.white.withValues(
+                              alpha: desktopOpen ? 1 : 0.94,
+                            )
+                          : desktopOpen
                           ? scheme.onSecondaryContainer
                           : scheme.onSurfaceVariant,
                     ),
@@ -417,7 +424,9 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
                   Icon(
                     Icons.expand_more_rounded,
                     size: 16,
-                    color: desktopOpen
+                    color: widget.onScrim
+                        ? Colors.white.withValues(alpha: desktopOpen ? 1 : 0.90)
+                        : desktopOpen
                         ? scheme.onSecondaryContainer
                         : scheme.onSurfaceVariant,
                   ),
@@ -510,7 +519,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
                     ),
           child: Text('Move to workspace $ws'),
         ),
-      const Divider(height: 9),
+      const Divider(),
       MenuItemButton(
         leadingIcon: Icon(Icons.close_rounded, size: 18, color: scheme.error),
         style: MenuItemButton.styleFrom(foregroundColor: scheme.error),
@@ -578,7 +587,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
                     ),
           child: Text('Move to workspace $ws'),
         ),
-      const Divider(height: 9),
+      const Divider(),
       MenuItemButton(
         leadingIcon: const Icon(Icons.dashboard_rounded, size: 18),
         onPressed: windows.any((w) => !w.minimized)
@@ -639,6 +648,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
             menuChildren: appMenuItems,
             builder: (context, controller, child) => BarButton(
               surface: BarButtonSurface.tinted,
+              onScrim: widget.onScrim,
               selected: appOpen,
               label: '$displayName menu',
               padding: const EdgeInsets.only(left: 5, right: 6),
@@ -679,7 +689,9 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
                     child: Icon(
                       Icons.expand_more_rounded,
                       size: 16,
-                      color: appOpen
+                      color: widget.onScrim
+                          ? Colors.white.withValues(alpha: appOpen ? 1 : 0.90)
+                          : appOpen
                           ? scheme.onSecondaryContainer
                           : scheme.onSurfaceVariant,
                     ),
@@ -712,6 +724,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
                 ),
                 builder: (context, controller, child) => BarButton(
                   surface: BarButtonSurface.bare,
+                  onScrim: widget.onScrim,
                   selected: overflowOpen,
                   label: 'More menus',
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -741,6 +754,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
               menuChildren: windowMenuItems,
               builder: (context, controller, child) => BarButton(
                 surface: BarButtonSurface.bare,
+                onScrim: widget.onScrim,
                 selected: windowOpen,
                 label: 'Window menu',
                 padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -781,6 +795,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
         menuChildren: _buildDbusMenuChildren(snapshot, item.children),
         builder: (context, ctrl, child) => BarButton(
           surface: BarButtonSurface.bare,
+          onScrim: widget.onScrim,
           selected: isOpen,
           label: parsed.text,
           padding: const EdgeInsets.symmetric(horizontal: 8),

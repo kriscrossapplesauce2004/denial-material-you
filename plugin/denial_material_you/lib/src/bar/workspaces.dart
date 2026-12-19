@@ -16,9 +16,14 @@ import 'bar.dart';
 /// - Scroll wheel -> step workspaces.
 /// - Drop target for `AppPillDragData` -> moves dragged window(s) to that workspace!
 class WorkspaceDots extends ConsumerStatefulWidget {
-  const WorkspaceDots({required this.monitorId, super.key});
+  const WorkspaceDots({
+    required this.monitorId,
+    this.onScrim = false,
+    super.key,
+  });
 
   final int monitorId;
+  final bool onScrim;
 
   static const _dot = 7.0;
   static const _active = 28.0;
@@ -104,6 +109,7 @@ class _WorkspaceDotsState extends ConsumerState<WorkspaceDots> {
                     '${id == status.active ? ', ${strings.workspaceActive}' : ''}',
                 cursor: services.linkCursor,
                 scheme: scheme,
+                onScrim: widget.onScrim,
                 onTap: () => tapDot(id),
                 onAcceptDrag: (data) => _moveDraggedApp(data, id),
               ),
@@ -125,6 +131,7 @@ class _Dot extends StatefulWidget {
     required this.label,
     required this.cursor,
     required this.scheme,
+    required this.onScrim,
     required this.onTap,
     required this.onAcceptDrag,
   });
@@ -138,6 +145,7 @@ class _Dot extends StatefulWidget {
   final String label;
   final MouseCursor cursor;
   final ColorScheme scheme;
+  final bool onScrim;
   final VoidCallback onTap;
   final ValueChanged<AppPillDragData> onAcceptDrag;
 
@@ -152,11 +160,23 @@ class _DotState extends State<_Dot> {
   Widget build(BuildContext context) {
     final s = widget.scheme;
     return DragTarget<AppPillDragData>(
+      onWillAcceptWithDetails: (details) => details.data.windowIds.isNotEmpty,
       onAcceptWithDetails: (details) => widget.onAcceptDrag(details.data),
       builder: (context, candidates, rejected) {
         final dragHover = candidates.isNotEmpty;
+        final activeColor = widget.onScrim
+            ? (s.brightness == Brightness.dark
+                  ? s.primary
+                  : Color.lerp(s.primary, Colors.white, 0.45)!)
+            : s.primary;
         final color = dragHover || widget.active
-            ? s.primary
+            ? activeColor
+            : widget.onScrim
+            ? (_hover
+                  ? Colors.white.withValues(alpha: 0.94)
+                  : widget.occupied
+                  ? Colors.white.withValues(alpha: 0.72)
+                  : Colors.white.withValues(alpha: 0.36))
             : _hover
             ? s.onSurface.withValues(alpha: 0.78)
             : widget.occupied
@@ -205,6 +225,15 @@ class _DotState extends State<_Dot> {
                             ),
                             border: dragHover
                                 ? Border.all(color: s.onPrimary, width: 1.2)
+                                : null,
+                            boxShadow: widget.onScrim
+                                ? const [
+                                    BoxShadow(
+                                      color: Color(0x4D000000),
+                                      blurRadius: 2.5,
+                                      offset: Offset(0, 0.5),
+                                    ),
+                                  ]
                                 : null,
                           ),
                         ),

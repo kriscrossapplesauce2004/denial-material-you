@@ -38,6 +38,7 @@ class BarFlyout extends StatefulWidget {
     this.align = Alignment.topRight,
     this.tier = GlassTier.panel,
     this.radius = 28.0,
+    this.solidFill,
     this.debugLabel = 'Material You flyout',
     this.actionKey,
     super.key,
@@ -74,6 +75,9 @@ class BarFlyout extends StatefulWidget {
 
   /// Resting corner radius in logical pixels.
   final double radius;
+
+  /// Opaque panel colour instead of glass; see [GlassBox.solidFill].
+  final Color? solidFill;
 
   final String debugLabel;
   final Widget Function(BuildContext context, FlyoutHandle handle)
@@ -283,6 +287,7 @@ class _BarFlyoutState extends State<BarFlyout>
                       anchorX: beadX,
                       tier: widget.tier,
                       targetCorners: BorderRadius.circular(widget.radius),
+                      solidFill: widget.solidFill,
                       contentAlignment: contentAlignment,
                       child: IgnorePointer(
                         ignoring: !_open,

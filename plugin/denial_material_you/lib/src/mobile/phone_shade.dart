@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../color/theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/liquid_slider.dart';
+import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import '../widgets/water_reveal.dart';
 import 'mobile_contracts.dart';
@@ -700,6 +701,7 @@ class _SwipeableNotificationCardState
                             children: [
                               Expanded(
                                 child: TextField(
+                                  contextMenuBuilder: shellTextMenu,
                                   controller: widget.replyController,
                                   style: TextStyle(
                                     fontFamily: _kRobotoFlex,

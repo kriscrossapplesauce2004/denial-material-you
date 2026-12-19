@@ -6,18 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3e_collection/m3e_collection.dart';
 
-import '../denial_settings.dart';
+import '../color/theme.dart' show MaterialYouScope;
 import '../omnibox/omnibox_controller.dart';
 import '../omnibox/omnibox_models.dart';
 import '../omnibox/omnibox_views.dart';
 import '../preferences.dart';
+import '../widgets/app_icon_disc.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import 'launcher_math.dart';
-import 'power_row.dart';
-
-/// Filter/view tabs shown in the All Apps directory and full-screen launcher.
-enum LauncherFilterTab { all, pinned, recent, az }
 
 /// Filters and ranks [apps] by whitespace-split words in [query].
 List<LauncherApplication> searchApplications(
@@ -44,18 +41,13 @@ class LauncherData {
     this.runningAppIds = const <String>{},
     this.focusedAppIds = const <String>{},
     this.themedIcons = false,
-    this.media,
-    this.notifications = const <LauncherNotificationSnapshot>[],
-    this.runningWindows = const <LauncherWindowSnapshot>[],
     this.omniboxWindows = const <OmniboxWindowItem>[],
     this.now,
-    this.footerSubtitle,
-    this.onToggleMedia,
     this.onFocusWindow,
     this.onCloseWindow,
     this.onSnapWindow,
     this.onExecuteCommand,
-    this.onActivateNotification,
+    this.onSearchWeb,
   });
 
   factory LauncherData.of(
@@ -63,20 +55,13 @@ class LauncherData {
     Set<String> runningAppIds = const <String>{},
     Set<String> focusedAppIds = const <String>{},
     bool themedIcons = false,
-    LauncherMediaSnapshot? media,
-    List<LauncherNotificationSnapshot> notifications =
-        const <LauncherNotificationSnapshot>[],
-    List<LauncherWindowSnapshot> runningWindows =
-        const <LauncherWindowSnapshot>[],
     List<OmniboxWindowItem> omniboxWindows = const <OmniboxWindowItem>[],
     DateTime? now,
-    String? footerSubtitle,
-    VoidCallback? onToggleMedia,
     ValueChanged<int>? onFocusWindow,
     ValueChanged<int>? onCloseWindow,
     void Function(int windowId, bool rightHalf)? onSnapWindow,
     ValueChanged<String>? onExecuteCommand,
-    void Function(int notificationId, String? appId)? onActivateNotification,
+    ValueChanged<String>? onSearchWeb,
   }) => LauncherData(
     applications: c.applications,
     recentIds: c.recentApplicationIds,
@@ -88,18 +73,13 @@ class LauncherData {
     runningAppIds: runningAppIds,
     focusedAppIds: focusedAppIds,
     themedIcons: themedIcons,
-    media: media,
-    notifications: notifications,
-    runningWindows: runningWindows,
     omniboxWindows: omniboxWindows,
     now: now,
-    footerSubtitle: footerSubtitle,
-    onToggleMedia: onToggleMedia,
     onFocusWindow: onFocusWindow,
     onCloseWindow: onCloseWindow,
     onSnapWindow: onSnapWindow,
     onExecuteCommand: onExecuteCommand,
-    onActivateNotification: onActivateNotification,
+    onSearchWeb: onSearchWeb,
   );
 
   final List<LauncherApplication> applications;
@@ -112,45 +92,33 @@ class LauncherData {
   final Set<String> runningAppIds;
   final Set<String> focusedAppIds;
   final bool themedIcons;
-  final LauncherMediaSnapshot? media;
-  final List<LauncherNotificationSnapshot> notifications;
-  final List<LauncherWindowSnapshot> runningWindows;
   final List<OmniboxWindowItem> omniboxWindows;
   final DateTime? now;
-  final String? footerSubtitle;
-  final VoidCallback? onToggleMedia;
   final ValueChanged<int>? onFocusWindow;
   final ValueChanged<int>? onCloseWindow;
   final void Function(int windowId, bool rightHalf)? onSnapWindow;
   final ValueChanged<String>? onExecuteCommand;
-  final void Function(int notificationId, String? appId)?
-  onActivateNotification;
+
+  /// Opens a web search in the default browser.
+  final ValueChanged<String>? onSearchWeb;
 
   bool isRunning(String appId) => isAppRunning(runningAppIds, appId);
   bool isFocused(String appId) => isAppRunning(focusedAppIds, appId);
 }
 
-/// Interactive Raycast-tier Liquid Glass Omnibox & Launcher body.
-///
-/// Shares one persistent [OmniboxSessionController] (including
-/// [TextEditingController], active mode, and selection state) across `560x640`
-/// popup and `1040px` centered full-screen modes.
+/// The launcher sheet: search pill on top, every app below in six columns.
+/// Typing turns the grid into Omnibox results.
 class LauncherBody extends ConsumerStatefulWidget {
   const LauncherBody({
     required this.data,
     required this.searchFocusNode,
     required this.onDismissed,
-    this.fullScreen = false,
-    this.onToggleFullScreen,
     super.key,
   });
 
   final LauncherData data;
   final FocusNode searchFocusNode;
   final VoidCallback onDismissed;
-  final bool fullScreen;
-  final VoidCallback? onToggleFullScreen;
-
   @override
   ConsumerState<LauncherBody> createState() => LauncherBodyState();
 }
@@ -158,11 +126,12 @@ class LauncherBody extends ConsumerStatefulWidget {
 class LauncherBodyState extends ConsumerState<LauncherBody> {
   final ScrollController _scrollController = ScrollController();
 
-  bool _allAppsDirectory = false;
-  LauncherFilterTab _tab = LauncherFilterTab.all;
   bool _snapToggleRight = false;
 
-  OmniboxSessionController get _session => ref.read(omniboxSessionProvider);
+  // Kept: `ref` can't be read any more in dispose.
+  late final OmniboxSessionController _session = ref.read(
+    omniboxSessionProvider,
+  );
 
   @override
   void initState() {
@@ -171,7 +140,26 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
   }
 
   void _onSessionChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    if (_session.state.keyboardNavActive) _revealSelectedRow();
+  }
+
+  /// Scrolls the grid just enough to show the app the arrow keys are on.
+  void _revealSelectedRow() {
+    if (_session.textController.text.trim().isNotEmpty ||
+        _session.state.forcedMode != null ||
+        !_scrollController.hasClients) {
+      return;
+    }
+    const height = LauncherSheetMetrics.rowHeight;
+    final position = _scrollController.position;
+    final top =
+        _session.state.selectedIndex ~/ LauncherSheetMetrics.columns * height;
+    final offset = position.pixels
+        .clamp(top + height - position.viewportDimension, top)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (offset != position.pixels) _scrollController.jumpTo(offset);
   }
 
   @override
@@ -184,29 +172,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
   /// Clears active query/mode when the launcher re-opens fresh.
   void reset() {
     _session.reset();
-    if (_allAppsDirectory || _tab != LauncherFilterTab.all) {
-      setState(() {
-        _allAppsDirectory = false;
-        _tab = LauncherFilterTab.all;
-      });
-    }
-  }
-
-  List<LauncherApplication> _resolveAppsByIds(List<String> ids) {
-    final byId = <String, LauncherApplication>{
-      for (final app in widget.data.applications) app.id: app,
-    };
-    return <LauncherApplication>[
-      for (final id in ids)
-        if (byId.containsKey(id)) byId[id]!,
-    ];
-  }
-
-  LauncherApplication? _findSettingsApp() {
-    for (final app in widget.data.applications) {
-      if (isDenialSettingsId(app.id)) return app;
-    }
-    return null;
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
 
   void _togglePin(String id) {
@@ -263,6 +229,8 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
         _session.recordEmojiUse(glyph);
         _copyToClipboard(glyph);
         widget.onDismissed();
+      case OmniboxResultKind.web:
+        widget.data.onSearchWeb?.call(result.title);
     }
   }
 
@@ -327,31 +295,6 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
     }
   }
 
-  void _handleSuggestionTap(LauncherSuggestionItem item) {
-    switch (item.kind) {
-      case LauncherSuggestionKind.media:
-        widget.data.onToggleMedia?.call();
-      case LauncherSuggestionKind.notification:
-        if (item.notificationId != null) {
-          widget.data.onActivateNotification?.call(
-            item.notificationId!,
-            item.appId,
-          );
-          return;
-        }
-        if (item.appId != null) widget.data.onLaunch(item.appId!);
-      case LauncherSuggestionKind.runningWindow:
-        if (item.windowId != null && widget.data.onFocusWindow != null) {
-          widget.data.onFocusWindow!(item.windowId!);
-          return;
-        }
-        if (item.appId != null) widget.data.onLaunch(item.appId!);
-      case LauncherSuggestionKind.recentApp:
-      case LauncherSuggestionKind.settings:
-        if (item.appId != null) widget.data.onLaunch(item.appId!);
-    }
-  }
-
   KeyEventResult _handleKey(
     KeyEvent event, {
     required bool omniboxActive,
@@ -378,10 +321,6 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
       }
       if (_session.state.forcedMode != null) {
         _session.clearMode();
-        return KeyEventResult.handled;
-      }
-      if (_allAppsDirectory) {
-        setState(() => _allAppsDirectory = false);
         return KeyEventResult.handled;
       }
       widget.onDismissed();
@@ -557,7 +496,18 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = _ensureM3ETheme(Theme.of(context));
+    final sys = MaterialYouScope.of(context).sys;
+    final base = _ensureM3ETheme(Theme.of(context));
+    // Results and menus inherit readable colours on the accent sheet.
+    final theme = base.copyWith(
+      splashFactory: NoSplash.splashFactory,
+      colorScheme: base.colorScheme.copyWith(
+        onSurface: sys.onLauncher,
+        onSurfaceVariant: sys.onLauncher.withValues(alpha: 0.78),
+        surfaceContainerHigh: sys.control,
+        surfaceContainerHighest: sys.control,
+      ),
+    );
     final pinnedIds = ref.watch(
       materialYouPreferencesProvider.select((p) => p.pinnedApps),
     );
@@ -594,190 +544,61 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
 
     final sortedApps = List<LauncherApplication>.of(widget.data.applications)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    final pinnedApps = _resolveAppsByIds(pinnedIds);
-    final recentApps = _resolveAppsByIds(widget.data.recentIds);
-    final settingsApp = _findSettingsApp();
-
-    final pinnedShelf = selectPinnedShelfApps<LauncherApplication>(
-      pinned: pinnedApps,
-      all: sortedApps,
-      idOf: (a) => a.id,
-      maxCount: widget.fullScreen ? sortedApps.length : 10,
-    );
-    final pinnedShelfIds = <String>{for (final a in pinnedShelf) a.id};
-    final recentCards = selectRecentSectionApps<LauncherApplication>(
-      recent: recentApps,
-      all: sortedApps,
-      pinnedShelfIds: pinnedShelfIds,
-      idOf: (a) => a.id,
-      maxCount: 4,
-    );
-
-    final suggestions = buildLauncherSuggestions(
-      media: widget.data.media,
-      notifications: widget.data.notifications,
-      runningWindows: widget.data.runningWindows,
-      recentApps: const <LauncherEntry>[],
-      settingsApp: settingsApp == null
-          ? null
-          : LauncherEntry(
-              id: settingsApp.id,
-              name: settingsApp.name,
-              searchableText: settingsApp.searchableText,
-            ),
-      maxItems: 4,
-    );
-
-    final List<LauncherApplication> gridApps;
-    final bool isGridNav;
-    if (_allAppsDirectory || widget.fullScreen) {
-      switch (_tab) {
-        case LauncherFilterTab.all:
-          gridApps = sortedApps;
-          isGridNav = true;
-        case LauncherFilterTab.pinned:
-          gridApps = pinnedApps;
-          isGridNav = true;
-        case LauncherFilterTab.recent:
-          gridApps = recentApps;
-          isGridNav = true;
-        case LauncherFilterTab.az:
-          gridApps = sortedApps;
-          isGridNav = false;
-      }
-    } else {
-      gridApps = pinnedShelf;
-      isGridNav = true;
-    }
 
     return Theme(
-      data: theme.copyWith(splashFactory: NoSplash.splashFactory),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final maxBodyWidth = widget.fullScreen
-              ? 1040.0
-              : constraints.maxWidth;
-          final effectiveWidth = constraints.maxWidth < maxBodyWidth
-              ? constraints.maxWidth
-              : maxBodyWidth;
-          final contentWidth = (effectiveWidth - (widget.fullScreen ? 48 : 28))
-              .clamp(240.0, double.infinity);
-          final columns = launcherGridColumns(
-            contentWidth,
-            fullScreen: widget.fullScreen,
-          );
-
-          final body = Focus(
-            onKeyEvent: (_, event) => _handleKey(
-              event,
-              omniboxActive: omniboxActive,
-              omniboxResults: response?.results ?? const <OmniboxResult>[],
-              gridApps: gridApps,
-              columns: columns,
-              isGrid: isGridNav,
+      data: theme,
+      child: Focus(
+        onKeyEvent: (_, event) => _handleKey(
+          event,
+          omniboxActive: omniboxActive,
+          omniboxResults: response?.results ?? const <OmniboxResult>[],
+          gridApps: sortedApps,
+          columns: LauncherSheetMetrics.columns,
+          isGrid: true,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                LauncherSheetMetrics.padding,
+                LauncherSheetMetrics.paddingTop,
+                LauncherSheetMetrics.padding,
+                0,
+              ),
+              child: _buildSearchHeader(
+                context,
+                searching: omniboxActive,
+                activeMode: response?.mode ?? forcedMode,
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    widget.fullScreen ? 24 : 14,
-                    widget.fullScreen ? 18 : 14,
-                    widget.fullScreen ? 24 : 14,
-                    6,
-                  ),
-                  child: widget.fullScreen
-                      ? Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 640),
-                            child: _buildSearchHeader(
-                              context,
-                              searching: omniboxActive,
-                              activeMode: response?.mode ?? forcedMode,
-                            ),
-                          ),
-                        )
-                      : _buildSearchHeader(
-                          context,
-                          searching: omniboxActive,
-                          activeMode: response?.mode ?? forcedMode,
-                        ),
-                ),
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: widget.fullScreen ? 24 : 14,
-                  ),
-                  child: _OmniboxModeStrip(
-                    activeMode: response?.mode ?? forcedMode,
-                    onSelectMode: (mode) {
-                      if (mode == null) {
-                        session.clearMode();
-                        session.setQuery('');
-                      } else {
-                        session.openMode(mode);
-                      }
-                      widget.searchFocusNode.requestFocus();
-                    },
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: widget.fullScreen ? 24 : 14,
-                    ),
-                    child: omniboxActive && response != null
-                        ? _buildOmniboxView(context, response)
-                        : (_allAppsDirectory
-                              ? _buildDirectoryView(
-                                  context,
-                                  columns: columns,
-                                  pinnedApps: pinnedApps,
-                                  recentApps: recentApps,
-                                  sortedApps: sortedApps,
-                                  pinnedSet: pinnedSet,
-                                )
-                              : (widget.fullScreen
-                                    ? _buildFullScreenHome(
-                                        context,
-                                        columns: columns,
-                                        suggestions: suggestions,
-                                        pinnedApps: pinnedApps,
-                                        recentApps: recentApps,
-                                        recentCards: recentCards,
-                                        sortedApps: sortedApps,
-                                        pinnedSet: pinnedSet,
-                                      )
-                                    : _buildPopupHome(
-                                        context,
-                                        columns: columns,
-                                        suggestions: suggestions,
-                                        pinnedShelf: pinnedShelf,
-                                        recentCards: recentCards,
-                                        pinnedSet: pinnedSet,
-                                      ))),
-                  ),
-                ),
-                PowerRow(
-                  now: widget.data.now,
-                  subtitle: widget.data.footerSubtitle,
-                  onActed: widget.onDismissed,
-                  onOpenSettings: settingsApp == null
-                      ? null
-                      : () => widget.data.onLaunch(settingsApp.id),
-                ),
-              ],
+            const SizedBox(height: LauncherSheetMetrics.searchGap),
+            Expanded(
+              child: omniboxActive && response != null
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: LauncherSheetMetrics.padding,
+                      ),
+                      child: _buildOmniboxView(context, response),
+                    )
+                  : (sortedApps.isEmpty
+                        ? _EmptyState(
+                            message: widget.data.strings.noApplicationsFound,
+                          )
+                        : _StrictAppGrid(
+                            controller: _scrollController,
+                            apps: sortedApps,
+                            columns: LauncherSheetMetrics.columns,
+                            data: widget.data,
+                            pinnedSet: pinnedSet,
+                            selectedIndex: session.state.keyboardNavActive
+                                ? session.state.selectedIndex
+                                : null,
+                            onTogglePin: _togglePin,
+                          )),
             ),
-          );
-
-          if (!widget.fullScreen) return body;
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1040),
-              child: body,
-            ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
@@ -872,401 +693,155 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
     required bool searching,
     required OmniboxMode? activeMode,
   }) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
-    final onToggleFullScreen = widget.onToggleFullScreen;
-
+    final sys = MaterialYouScope.of(context).sys;
     final hint = switch (activeMode) {
-      OmniboxMode.calculator => 'Calculate, convert units, hex colour, time…',
-      OmniboxMode.windows => 'Filter open windows or ws:N…',
-      OmniboxMode.clipboard => 'Search clipboard & snippets…',
-      OmniboxMode.files => 'Search files and folders…',
-      OmniboxMode.emoji => 'Search emoji, symbols, NerdFont, LaTeX…',
-      OmniboxMode.commands => 'Run system, theme, audio, or tiling command…',
-      _ => 'Search apps, windows, math, files, or type >',
+      OmniboxMode.calculator => 'Calculate or convert',
+      OmniboxMode.windows => 'Search open windows',
+      OmniboxMode.clipboard => 'Search clipboard',
+      OmniboxMode.files => 'Search files',
+      OmniboxMode.emoji => 'Search emoji',
+      OmniboxMode.commands => 'Search commands',
+      _ => 'Search web and more',
     };
+    const textStyle = TextStyle(
+      fontSize: 19,
+      height: 1.2,
+      fontVariations: <FontVariation>[FontVariation('wght', 500)],
+    );
 
-    return SearchBar(
-      focusNode: widget.searchFocusNode,
-      controller: _session.textController,
-      hintText: hint,
-      constraints: const BoxConstraints(minHeight: 48, maxHeight: 48),
-      elevation: const WidgetStatePropertyAll<double>(0),
-      backgroundColor: WidgetStatePropertyAll<Color>(
-        scheme.onSurface.withValues(alpha: dark ? 0.09 : 0.07),
+    return Container(
+      height: LauncherSheetMetrics.searchHeight,
+      decoration: ShapeDecoration(
+        color: sys.launcherField,
+        shape: const StadiumBorder(),
       ),
-      side: WidgetStateProperty.resolveWith<BorderSide>((states) {
-        if (states.contains(WidgetState.focused)) {
-          return BorderSide(color: scheme.primary, width: 1.5);
-        }
-        return BorderSide(
-          color: scheme.onSurface.withValues(alpha: dark ? 0.14 : 0.12),
-          width: 0.75,
-        );
-      }),
-      padding: const WidgetStatePropertyAll<EdgeInsets>(
-        EdgeInsets.fromLTRB(14, 0, 6, 0),
-      ),
-      textStyle: WidgetStatePropertyAll<TextStyle?>(theme.textTheme.bodyMedium),
-      hintStyle: WidgetStatePropertyAll<TextStyle?>(
-        theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-      leading: Icon(
-        Icons.search_rounded,
-        size: 20,
-        color: scheme.onSurfaceVariant,
-      ),
-      trailing: <Widget>[
-        if (searching)
-          Squash(
-            scaleX: 0.06,
-            scaleY: 0.08,
-            child: IconButtonM3E(
-              icon: const Icon(Icons.close_rounded, size: 17),
+      padding: const EdgeInsets.only(left: 19, right: 5),
+      child: Row(
+        children: <Widget>[
+          Image.asset(
+            'assets/launcher-google.png',
+            package: 'denial_material_you',
+            width: 20,
+            height: 20,
+            filterQuality: FilterQuality.high,
+            errorBuilder: (_, _, _) =>
+                Icon(Icons.search_rounded, size: 20, color: sys.onLauncher),
+          ),
+          const SizedBox(width: 19),
+          Expanded(
+            child: TextField(
+              contextMenuBuilder: shellTextMenu,
+              focusNode: widget.searchFocusNode,
+              controller: _session.textController,
+              cursorColor: sys.onLauncher,
+              style: textStyle.copyWith(color: sys.onLauncher),
+              decoration: InputDecoration.collapsed(
+                hintText: hint,
+                hintStyle: textStyle.copyWith(
+                  color: sys.onLauncher.withValues(alpha: 0.86),
+                ),
+              ),
+            ),
+          ),
+          if (searching)
+            IconButton(
               tooltip: widget.data.strings.clearSearch,
-              semanticLabel: widget.data.strings.clearSearch,
-              variant: IconButtonM3EVariant.standard,
-              size: IconButtonM3ESize.xs,
-              shape: IconButtonM3EShapeVariant.round,
+              icon: Icon(Icons.close_rounded, size: 20, color: sys.onLauncher),
               onPressed: () {
                 _session.setQuery('');
                 _session.clearMode();
                 widget.searchFocusNode.requestFocus();
               },
             ),
+          _ModeMenuButton(
+            activeMode: activeMode,
+            onSelectMode: (mode) {
+              if (mode == null) {
+                _session.clearMode();
+                _session.setQuery('');
+              } else {
+                _session.openMode(mode);
+              }
+              widget.searchFocusNode.requestFocus();
+            },
           ),
-        if (onToggleFullScreen != null)
-          Squash(
-            scaleX: 0.06,
-            scaleY: 0.08,
-            child: IconButtonM3E(
-              icon: Icon(
-                widget.fullScreen
-                    ? Icons.close_fullscreen_rounded
-                    : Icons.open_in_full_rounded,
-                size: 16,
-              ),
-              tooltip: widget.fullScreen ? 'Compact view' : 'Expand launcher',
-              semanticLabel: widget.fullScreen
-                  ? 'Compact view'
-                  : 'Expand launcher',
-              variant: IconButtonM3EVariant.standard,
-              size: IconButtonM3ESize.xs,
-              shape: IconButtonM3EShapeVariant.round,
-              onPressed: onToggleFullScreen,
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildPopupHome(
-    BuildContext context, {
-    required int columns,
-    required List<LauncherSuggestionItem> suggestions,
-    required List<LauncherApplication> pinnedShelf,
-    required List<LauncherApplication> recentCards,
-    required Set<String> pinnedSet,
-  }) {
-    if (widget.data.applications.isEmpty && suggestions.isEmpty) {
-      return _EmptyState(message: widget.data.strings.noApplicationsFound);
-    }
-
-    return ListView(
-      controller: _scrollController,
-      padding: const EdgeInsets.only(top: 4, bottom: 12),
-      children: <Widget>[
-        if (suggestions.isNotEmpty) ...<Widget>[
-          _SuggestionsGrid(
-            items: suggestions,
-            columns: 2,
-            data: widget.data,
-            onTapItem: _handleSuggestionTap,
-          ),
-          const SizedBox(height: 12),
-        ],
-        _SectionHeaderRow(
-          label: 'Pinned',
-          trailing: Squash(
-            scaleX: 0.06,
-            scaleY: 0.08,
-            child: ButtonM3E(
-              style: ButtonM3EStyle.tonal,
-              size: ButtonM3ESize.xs,
-              onPressed: () => setState(() {
-                _allAppsDirectory = true;
-                _tab = LauncherFilterTab.az;
-                _session.setSelectedIndex(0, keyboardNav: false);
-              }),
-              label: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text('All apps'),
-                  SizedBox(width: 2),
-                  Icon(Icons.chevron_right_rounded, size: 16),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        if (pinnedShelf.isNotEmpty)
-          _StrictAppGrid(
-            apps: pinnedShelf,
-            columns: columns,
-            fullScreen: false,
-            data: widget.data,
-            pinnedSet: pinnedSet,
-            selectedIndex: _session.state.keyboardNavActive
-                ? _session.state.selectedIndex
-                : null,
-            onTogglePin: _togglePin,
-          )
-        else
-          _EmptyState(message: widget.data.strings.noApplicationsFound),
-        if (recentCards.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 14),
-          const _SectionHeaderRow(label: 'Recent'),
-          const SizedBox(height: 6),
-          _RecentCardsGrid(
-            apps: recentCards,
-            columns: 2,
-            data: widget.data,
-            pinnedSet: pinnedSet,
-            onTogglePin: _togglePin,
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildFullScreenHome(
-    BuildContext context, {
-    required int columns,
-    required List<LauncherSuggestionItem> suggestions,
-    required List<LauncherApplication> pinnedApps,
-    required List<LauncherApplication> recentApps,
-    required List<LauncherApplication> recentCards,
-    required List<LauncherApplication> sortedApps,
-    required Set<String> pinnedSet,
-  }) {
-    if (widget.data.applications.isEmpty) {
-      return _EmptyState(message: widget.data.strings.noApplicationsFound);
-    }
-
-    return ListView(
-      controller: _scrollController,
-      padding: const EdgeInsets.only(top: 10, bottom: 20),
-      children: <Widget>[
-        if (suggestions.isNotEmpty) ...<Widget>[
-          _SuggestionsGrid(
-            items: suggestions,
-            columns: 4,
-            data: widget.data,
-            onTapItem: _handleSuggestionTap,
-          ),
-          const SizedBox(height: 16),
-        ],
-        _StrictAppGrid(
-          apps: _tab == LauncherFilterTab.pinned
-              ? pinnedApps
-              : (_tab == LauncherFilterTab.recent ? recentApps : sortedApps),
-          columns: columns,
-          fullScreen: true,
-          data: widget.data,
-          pinnedSet: pinnedSet,
-          selectedIndex: _session.state.keyboardNavActive
-              ? _session.state.selectedIndex
-              : null,
-          onTogglePin: _togglePin,
-        ),
-        if (_tab == LauncherFilterTab.all &&
-            recentCards.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 20),
-          const _SectionHeaderRow(label: 'Recent'),
-          const SizedBox(height: 8),
-          _RecentCardsGrid(
-            apps: recentCards,
-            columns: 4,
-            data: widget.data,
-            pinnedSet: pinnedSet,
-            onTogglePin: _togglePin,
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildDirectoryView(
-    BuildContext context, {
-    required int columns,
-    required List<LauncherApplication> pinnedApps,
-    required List<LauncherApplication> recentApps,
-    required List<LauncherApplication> sortedApps,
-    required Set<String> pinnedSet,
-  }) {
-    final apps = switch (_tab) {
-      LauncherFilterTab.all => sortedApps,
-      LauncherFilterTab.pinned => pinnedApps,
-      LauncherFilterTab.recent => recentApps,
-      LauncherFilterTab.az => sortedApps,
-    };
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            IconButtonM3E(
-              icon: const Icon(Icons.arrow_back_rounded, size: 18),
-              tooltip: 'Back',
-              semanticLabel: 'Back',
-              variant: IconButtonM3EVariant.standard,
-              size: IconButtonM3ESize.xs,
-              shape: IconButtonM3EShapeVariant.round,
-              onPressed: () => setState(() => _allAppsDirectory = false),
-            ),
-            const SizedBox(width: 6),
-            Text('All apps', style: Theme.of(context).textTheme.titleSmall),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Expanded(
-          child: _tab == LauncherFilterTab.az
-              ? _AlphabetDirectory(
-                  apps: apps,
-                  scrollController: _scrollController,
-                  data: widget.data,
-                  pinnedSet: pinnedSet,
-                  selectedIndex: _session.state.keyboardNavActive
-                      ? _session.state.selectedIndex
-                      : null,
-                  onTogglePin: _togglePin,
-                )
-              : SingleChildScrollView(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _StrictAppGrid(
-                    apps: apps,
-                    columns: columns,
-                    fullScreen: widget.fullScreen,
-                    data: widget.data,
-                    pinnedSet: pinnedSet,
-                    selectedIndex: _session.state.keyboardNavActive
-                        ? _session.state.selectedIndex
-                        : null,
-                    onTogglePin: _togglePin,
-                  ),
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-class _OmniboxModeStrip extends StatelessWidget {
-  const _OmniboxModeStrip({
-    required this.activeMode,
-    required this.onSelectMode,
-  });
-
-  final OmniboxMode? activeMode;
-  final ValueChanged<OmniboxMode?> onSelectMode;
-
-  static const _modes = <(OmniboxMode?, String, String)>[
-    (null, 'All', ''),
-    (OmniboxMode.windows, 'Windows', 'w'),
-    (OmniboxMode.emoji, 'Emoji', ':'),
-    (OmniboxMode.commands, 'Commands', '>'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: <Widget>[
-          for (final (mode, label, hint) in _modes) ...<Widget>[
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: Material(
-                color: activeMode == mode
-                    ? scheme.primary.withValues(alpha: dark ? 0.24 : 0.16)
-                    : scheme.onSurface.withValues(alpha: dark ? 0.06 : 0.05),
-                borderRadius: BorderRadius.circular(999),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  splashFactory: NoSplash.splashFactory,
-                  onTap: () => onSelectMode(mode),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          label,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: activeMode == mode
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant,
-                            fontVariations: <FontVariation>[
-                              FontVariation(
-                                'wght',
-                                activeMode == mode ? 640 : 500,
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (hint.isNotEmpty) ...<Widget>[
-                          const SizedBox(width: 4),
-                          Text(
-                            hint,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant.withValues(
-                                alpha: 0.65,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
 }
 
-/// Strictly aligned app grid (`5-column` popup, `8–10-column` full-screen).
-/// Zero decorative M3 shape stagger — crisp native icons or uniform monochrome
-/// M3 round medallions (`themedIcons == true`), with `6x3px` (`14x3px` focused)
-/// `primary` running-app indicator bars beneath icons.
+/// The ▾ at the end of the search pill: what to search.
+class _ModeMenuButton extends StatelessWidget {
+  const _ModeMenuButton({required this.activeMode, required this.onSelectMode});
+
+  final OmniboxMode? activeMode;
+  final ValueChanged<OmniboxMode?> onSelectMode;
+
+  static const _modes = <(OmniboxMode?, String, IconData)>[
+    (null, 'Everything', Icons.apps_rounded),
+    (OmniboxMode.windows, 'Open windows', Icons.web_asset_rounded),
+    (OmniboxMode.emoji, 'Emoji', Icons.mood_rounded),
+    (OmniboxMode.commands, 'Commands', Icons.terminal_rounded),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final sys = MaterialYouScope.of(context).sys;
+    return MenuAnchor(
+      menuChildren: shellMenu('material_you_launcher_modes', <Widget>[
+        for (final (mode, label, icon) in _modes)
+          MenuItemButton(
+            leadingIcon: Icon(icon, size: 18),
+            trailingIcon: activeMode == mode
+                ? const Icon(Icons.check_rounded, size: 18)
+                : null,
+            onPressed: () => onSelectMode(mode),
+            child: Text(label),
+          ),
+      ]),
+      builder: (context, controller, _) => Tooltip(
+        message: 'Search in',
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () =>
+                controller.isOpen ? controller.close() : controller.open(),
+            child: SizedBox.square(
+              dimension: 38,
+              child: Icon(
+                controller.isOpen
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                size: 24,
+                color: sys.onLauncher,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Six columns, alphabetical: icon over a one-line label, with a scroll thumb
+/// on the sheet's edge.
 class _StrictAppGrid extends StatelessWidget {
   const _StrictAppGrid({
+    required this.controller,
     required this.apps,
     required this.columns,
-    required this.fullScreen,
     required this.data,
     required this.pinnedSet,
     required this.selectedIndex,
     required this.onTogglePin,
   });
 
+  final ScrollController controller;
   final List<LauncherApplication> apps;
   final int columns;
-  final bool fullScreen;
   final LauncherData data;
   final Set<String> pinnedSet;
   final int? selectedIndex;
@@ -1274,35 +849,47 @@ class _StrictAppGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < apps.length; i += columns) {
-      final slice = apps.sublist(i, (i + columns).clamp(0, apps.length));
-      if (rows.isNotEmpty) rows.add(SizedBox(height: fullScreen ? 8 : 4));
-      rows.add(
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final grid = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: ListView.builder(
+        controller: controller,
+        padding: const EdgeInsets.symmetric(
+          horizontal: LauncherSheetMetrics.gridPadding,
+        ),
+        itemExtent: LauncherSheetMetrics.rowHeight,
+        itemCount: (apps.length / columns).ceil(),
+        itemBuilder: (context, row) => Row(
           children: <Widget>[
-            for (var c = 0; c < columns; c++)
+            for (var i = row * columns; i < (row + 1) * columns; i++)
               Expanded(
-                child: c < slice.length
-                    ? _StrictAppTile(
-                        app: slice[c],
-                        data: data,
-                        fullScreen: fullScreen,
-                        pinned: pinnedSet.contains(slice[c].id),
-                        running: data.isRunning(slice[c].id),
-                        focused: data.isFocused(slice[c].id),
-                        selected: selectedIndex == i + c,
-                        onLaunch: () => data.onLaunch(slice[c].id),
-                        onTogglePin: () => onTogglePin(slice[c].id),
+                child: i < apps.length
+                    ? Align(
+                        alignment: Alignment.topCenter,
+                        child: _StrictAppTile(
+                          key: ValueKey(apps[i].id),
+                          app: apps[i],
+                          data: data,
+                          pinned: pinnedSet.contains(apps[i].id),
+                          selected: selectedIndex == i,
+                          onLaunch: () => data.onLaunch(apps[i].id),
+                          onTogglePin: () => onTogglePin(apps[i].id),
+                        ),
                       )
                     : const SizedBox.shrink(),
               ),
           ],
         ),
-      );
-    }
-    return Column(mainAxisSize: MainAxisSize.min, children: rows);
+      ),
+    );
+    return RawScrollbar(
+      controller: controller,
+      thumbVisibility: true,
+      thumbColor: MaterialYouScope.of(context).sys.launcherThumb,
+      thickness: LauncherSheetMetrics.thumbWidth,
+      minThumbLength: LauncherSheetMetrics.thumbMinLength,
+      radius: const Radius.circular(2),
+      child: grid,
+    );
   }
 }
 
@@ -1310,21 +897,16 @@ class _StrictAppTile extends StatefulWidget {
   const _StrictAppTile({
     required this.app,
     required this.data,
-    required this.fullScreen,
     required this.pinned,
-    required this.running,
-    required this.focused,
     required this.selected,
     required this.onLaunch,
     required this.onTogglePin,
+    super.key,
   });
 
   final LauncherApplication app;
   final LauncherData data;
-  final bool fullScreen;
   final bool pinned;
-  final bool running;
-  final bool focused;
   final bool selected;
   final VoidCallback onLaunch;
   final VoidCallback onTogglePin;
@@ -1338,30 +920,8 @@ class _StrictAppTileState extends State<_StrictAppTile> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final iconSize = widget.fullScreen ? 52.0 : 44.0;
-
-    Widget icon = SizedBox.square(
-      dimension: iconSize,
-      child: widget.data.buildIcon(context, widget.app.id),
-    );
-
-    if (widget.data.themedIcons) {
-      icon = Container(
-        width: iconSize,
-        height: iconSize,
-        decoration: BoxDecoration(
-          color: scheme.secondaryContainer,
-          shape: BoxShape.circle,
-        ),
-        padding: const EdgeInsets.all(10),
-        child: ColorFiltered(
-          colorFilter: ColorFilter.mode(scheme.primary, BlendMode.srcIn),
-          child: widget.data.buildIcon(context, widget.app.id),
-        ),
-      );
-    }
+    final sys = MaterialYouScope.of(context).sys;
+    const iconSize = LauncherSheetMetrics.iconSize;
 
     return MenuAnchor(
       controller: _menuController,
@@ -1371,56 +931,49 @@ class _StrictAppTileState extends State<_StrictAppTile> {
         onLaunch: widget.onLaunch,
         onTogglePin: widget.onTogglePin,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: Squash(
-          scaleX: 0.04,
-          scaleY: 0.06,
-          child: Material(
-            color: widget.selected
-                ? scheme.primary.withValues(alpha: 0.16)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              splashFactory: NoSplash.splashFactory,
-              mouseCursor: widget.data.linkCursor,
-              borderRadius: BorderRadius.circular(16),
-              hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-              onTap: widget.onLaunch,
-              onSecondaryTapDown: (d) =>
-                  _menuController.open(position: d.localPosition),
-              onLongPress: _menuController.open,
+      child: Squash(
+        scaleX: 0.04,
+        scaleY: 0.06,
+        child: Material(
+          color: widget.selected
+              ? sys.onLauncher.withValues(alpha: 0.16)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            splashFactory: NoSplash.splashFactory,
+            mouseCursor: widget.data.linkCursor,
+            borderRadius: BorderRadius.circular(20),
+            hoverColor: sys.onLauncher.withValues(alpha: 0.10),
+            onTap: widget.onLaunch,
+            onSecondaryTapDown: (d) =>
+                _menuController.open(position: d.localPosition),
+            onLongPress: _menuController.open,
+            child: SizedBox(
+              height: LauncherSheetMetrics.rowHeight - 14,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                padding: const EdgeInsets.fromLTRB(5, 10, 5, 0),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    icon,
+                    AppIconDisc(
+                      id: widget.app.id,
+                      size: iconSize,
+                      icon: widget.data.buildIcon(context, widget.app.id),
+                    ),
                     const SizedBox(height: 6),
                     Text(
                       widget.app.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.onSurface,
+                      style: TextStyle(
+                        color: sys.onLauncher.withValues(alpha: 0.94),
+                        fontSize: LauncherSheetMetrics.labelSize,
+                        height: 1.24,
                         fontVariations: const <FontVariation>[
-                          FontVariation('wght', 520),
+                          FontVariation('wght', 480),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    SizedBox(
-                      height: 3,
-                      child: widget.running
-                          ? Center(
-                              child: _RunningIndicatorBar(
-                                color: scheme.primary,
-                                focused: widget.focused,
-                              ),
-                            )
-                          : null,
                     ),
                   ],
                 ),
@@ -1429,56 +982,6 @@ class _StrictAppTileState extends State<_StrictAppTile> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Strict `6x3px` running indicator bar (`14x3px` when focused on the current
-/// workspace).
-class _RunningIndicatorBar extends StatelessWidget {
-  const _RunningIndicatorBar({required this.color, required this.focused});
-
-  final Color color;
-  final bool focused;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: focused ? 'Focused' : 'Running',
-      child: Container(
-        width: focused ? 14 : 6,
-        height: 3,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(999),
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionHeaderRow extends StatelessWidget {
-  const _SectionHeaderRow({required this.label, this.trailing});
-
-  final String label;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Row(
-      children: <Widget>[
-        Text(
-          label,
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: scheme.onSurfaceVariant,
-            fontVariations: const <FontVariation>[FontVariation('wght', 600)],
-          ),
-        ),
-        const Spacer(),
-        if (trailing != null) trailing!,
-      ],
     );
   }
 }
@@ -1505,323 +1008,6 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _SuggestionsGrid extends StatelessWidget {
-  const _SuggestionsGrid({
-    required this.items,
-    required this.columns,
-    required this.data,
-    required this.onTapItem,
-  });
-
-  final List<LauncherSuggestionItem> items;
-  final int columns;
-  final LauncherData data;
-  final ValueChanged<LauncherSuggestionItem> onTapItem;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
-    final rows = <Widget>[];
-    for (var i = 0; i < items.length; i += columns) {
-      final slice = items.sublist(i, (i + columns).clamp(0, items.length));
-      if (rows.isNotEmpty) rows.add(const SizedBox(height: 6));
-      rows.add(
-        Row(
-          children: <Widget>[
-            for (var c = 0; c < columns; c++) ...<Widget>[
-              if (c > 0) const SizedBox(width: 6),
-              Expanded(
-                child: c < slice.length
-                    ? Material(
-                        color: scheme.onSurface.withValues(
-                          alpha: dark ? 0.08 : 0.06,
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          splashFactory: NoSplash.splashFactory,
-                          onTap: () => onTapItem(slice[c]),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                Icon(
-                                  _suggestionIcon(slice[c]),
-                                  size: 18,
-                                  color: scheme.primary,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      Text(
-                                        slice[c].title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.labelMedium
-                                            ?.copyWith(color: scheme.onSurface),
-                                      ),
-                                      Text(
-                                        slice[c].subtitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: scheme.onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-    return Column(mainAxisSize: MainAxisSize.min, children: rows);
-  }
-
-  IconData _suggestionIcon(LauncherSuggestionItem item) => switch (item.kind) {
-    LauncherSuggestionKind.media =>
-      item.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-    LauncherSuggestionKind.notification => Icons.notifications_rounded,
-    LauncherSuggestionKind.runningWindow => Icons.web_asset_rounded,
-    LauncherSuggestionKind.recentApp => Icons.history_rounded,
-    LauncherSuggestionKind.settings => Icons.tune_rounded,
-  };
-}
-
-class _RecentCardsGrid extends StatelessWidget {
-  const _RecentCardsGrid({
-    required this.apps,
-    required this.columns,
-    required this.data,
-    required this.pinnedSet,
-    required this.onTogglePin,
-  });
-
-  final List<LauncherApplication> apps;
-  final int columns;
-  final LauncherData data;
-  final Set<String> pinnedSet;
-  final ValueChanged<String> onTogglePin;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final rows = <Widget>[];
-    for (var i = 0; i < apps.length; i += columns) {
-      final slice = apps.sublist(i, (i + columns).clamp(0, apps.length));
-      if (rows.isNotEmpty) rows.add(const SizedBox(height: 4));
-      rows.add(
-        Row(
-          children: <Widget>[
-            for (var c = 0; c < columns; c++) ...<Widget>[
-              if (c > 0) const SizedBox(width: 6),
-              Expanded(
-                child: c < slice.length
-                    ? Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(14),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          splashFactory: NoSplash.splashFactory,
-                          mouseCursor: data.linkCursor,
-                          onTap: () => data.onLaunch(slice[c].id),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 6,
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                SizedBox.square(
-                                  dimension: 32,
-                                  child: data.buildIcon(context, slice[c].id),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      Text(
-                                        slice[c].name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.labelLarge
-                                            ?.copyWith(color: scheme.onSurface),
-                                      ),
-                                      Text(
-                                        data.isRunning(slice[c].id)
-                                            ? 'Running now'
-                                            : 'Recently used',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: scheme.onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-    return Column(mainAxisSize: MainAxisSize.min, children: rows);
-  }
-}
-
-class _AlphabetDirectory extends StatelessWidget {
-  const _AlphabetDirectory({
-    required this.apps,
-    required this.scrollController,
-    required this.data,
-    required this.pinnedSet,
-    required this.onTogglePin,
-    this.selectedIndex,
-  });
-
-  final List<LauncherApplication> apps;
-  final ScrollController scrollController;
-  final LauncherData data;
-  final Set<String> pinnedSet;
-  final int? selectedIndex;
-  final ValueChanged<String> onTogglePin;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final groups = groupAlphabetically(apps, nameOf: (app) => app.name);
-    final keys = groups.keys.toList();
-    final flatIndices = <String, int>{};
-    var flat = 0;
-    for (final k in keys) {
-      for (final app in groups[k]!) {
-        flatIndices[app.id] = flat++;
-      }
-    }
-
-    return ListView.builder(
-      controller: scrollController,
-      padding: const EdgeInsets.only(bottom: 12),
-      itemCount: keys.length,
-      itemBuilder: (context, index) {
-        final letter = keys[index];
-        final items = groups[letter]!;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-              child: Text(
-                letter,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.primary,
-                  fontVariations: const <FontVariation>[
-                    FontVariation('wght', 700),
-                  ],
-                ),
-              ),
-            ),
-            for (final app in items)
-              Material(
-                color: selectedIndex == flatIndices[app.id]
-                    ? scheme.primary.withValues(alpha: 0.16)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  splashFactory: NoSplash.splashFactory,
-                  mouseCursor: data.linkCursor,
-                  onTap: () => data.onLaunch(app.id),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        SizedBox.square(
-                          dimension: 30,
-                          child: data.buildIcon(context, app.id),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            app.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        if (data.isRunning(app.id))
-                          _RunningIndicatorBar(
-                            color: scheme.primary,
-                            focused: data.isFocused(app.id),
-                          ),
-                        const SizedBox(width: 6),
-                        IconButtonM3E(
-                          icon: Icon(
-                            pinnedSet.contains(app.id)
-                                ? Icons.push_pin_rounded
-                                : Icons.push_pin_outlined,
-                            size: 16,
-                          ),
-                          tooltip: pinnedSet.contains(app.id)
-                              ? 'Unpin app'
-                              : 'Pin app',
-                          semanticLabel: pinnedSet.contains(app.id)
-                              ? 'Unpin app'
-                              : 'Pin app',
-                          variant: IconButtonM3EVariant.standard,
-                          size: IconButtonM3ESize.xs,
-                          shape: IconButtonM3EShapeVariant.round,
-                          isSelected: pinnedSet.contains(app.id),
-                          onPressed: () => onTogglePin(app.id),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
 List<Widget> _tileMenuChildren({
   required LauncherApplication app,
   required bool pinned,
@@ -1840,7 +1026,7 @@ List<Widget> _tileMenuChildren({
         size: 18,
       ),
       onPressed: onTogglePin,
-      child: Text(pinned ? 'Unpin' : 'Pin to top'),
+      child: Text(pinned ? 'Unpin from shelf' : 'Pin to shelf'),
     ),
   ]);
 }

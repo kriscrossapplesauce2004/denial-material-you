@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Unlock KWallet (ksecretd) and/or GNOME Keyring after Denial lockscreen auth.
+
+Reads the user's verified login password from stdin (raw UTF-8 bytes, never
+via argv or environment variables) and unlocks:
+  1. KWallet 6 (`ksecretd` / `kdewallet`) using the exact `pam_kwallet5`
+     PBKDF2-HMAC-SHA512 + `--pam-login <pipefd> <env_socket_fd>` protocol,
+     skipping work if `kdewallet` is already unlocked.
+  2. `gnome-keyring-daemon` (if already running, or if KWallet is not present)
+     via `gnome-keyring-daemon --unlock --components=secrets`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+KWALLET_SALTSIZE = 56
+KWALLET_KEYSIZE = 56
+KWALLET_ITERATIONS = 50000
+
+
+def is_kwallet_unlocked() -> bool:
+    """Return True if kdewallet is already open on org.freedesktop.secrets."""
+    try:
+        res = subprocess.run(
+            [
+                "busctl",
+                "--user",
+                "get-property",
+                "org.freedesktop.secrets",
+                "/org/freedesktop/secrets/collection/kdewallet",
+                "org.freedesktop.Secret.Collection",
+                "Locked",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2.0,
+            check=False,
+        )
+        return res.returncode == 0 and res.stdout.strip() == "b false"
+    except OSError:
+        return False
+    except subprocess.TimeoutExpired:
+        return False
+
+
+def stop_locked_ksecretd() -> None:
+    """Stop a locked ksecretd instance so the --pam-login instance can own D-Bus."""
+    try:
+        res = subprocess.run(
+            ["pgrep", "-u", str(os.getuid()), "-x", "ksecretd"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if res.returncode != 0:
+            return
+        subprocess.run(
+            ["pkill", "-u", str(os.getuid()), "-TERM", "-x", "ksecretd"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        deadline = time.monotonic() + 1.5
+        while time.monotonic() < deadline:
+            chk = subprocess.run(
+                ["pgrep", "-u", str(os.getuid()), "-x", "ksecretd"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            if chk.returncode != 0:
+                return
+            time.sleep(0.05)
+    except OSError:
+        pass
+
+
+def unlock_kwallet(password: bytes) -> bool:
+    """Unlock kdewallet via ksecretd's --pam-login pipe & env-socket protocol."""
+    ksecretd = shutil.which("ksecretd") or "/usr/bin/ksecretd"
+    if not os.path.isfile(ksecretd) or not os.access(ksecretd, os.X_OK):
+        return False
+
+    home = Path.home()
+    salt_path = home / ".local" / "share" / "kwalletd" / "kdewallet.salt"
+    if not salt_path.is_file():
+        return False
+
+    if is_kwallet_unlocked():
+        return True
+
+    try:
+        salt = salt_path.read_bytes()
+    except OSError:
+        return False
+    if len(salt) != KWALLET_SALTSIZE:
+        return False
+
+    key = hashlib.pbkdf2_hmac(
+        "sha512", password, salt, KWALLET_ITERATIONS, dklen=KWALLET_KEYSIZE
+    )
+
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    sock_path = os.path.join(runtime_dir, "kwallet5.socket")
+
+    stop_locked_ksecretd()
+
+    try:
+        if os.path.exists(sock_path):
+            os.unlink(sock_path)
+    except OSError:
+        pass
+
+    rfd, wfd = os.pipe()
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        srv.bind(sock_path)
+        os.chmod(sock_path, 0o600)
+        srv.listen(5)
+
+        os.write(wfd, key)
+        os.close(wfd)
+        wfd = -1
+
+        sfd = srv.fileno()
+        env = dict(os.environ)
+        env["PAM_KWALLET5_LOGIN"] = sock_path
+
+        subprocess.Popen(
+            [ksecretd, "--pam-login", str(rfd), str(sfd)],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            pass_fds=(rfd, sfd),
+            start_new_session=True,
+        )
+    finally:
+        if wfd >= 0:
+            os.close(wfd)
+        os.close(rfd)
+        srv.close()
+
+    # Hand off the current session environment over the Unix socket just like
+    # /usr/lib/pam_kwallet_init does with socat.
+    env_payload = (
+        "".join(f"{k}={v}\n" for k, v in os.environ.items() if "\n" not in v)
+    ).encode("utf-8", errors="surrogateescape")
+
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline:
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as cli:
+                cli.settimeout(1.0)
+                cli.connect(sock_path)
+                cli.sendall(env_payload)
+                cli.shutdown(socket.SHUT_WR)
+            return True
+        except OSError:
+            time.sleep(0.05)
+    return False
+
+
+def is_process_running(name: str) -> bool:
+    try:
+        res = subprocess.run(
+            ["pgrep", "-u", str(os.getuid()), "-x", name],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        return res.returncode == 0
+    except OSError:
+        return False
+
+
+def unlock_gnome_keyring(password: bytes, kwallet_active: bool) -> None:
+    """Unlock gnome-keyring when active (or when KWallet isn't configured)."""
+    daemon = shutil.which("gnome-keyring-daemon")
+    if not daemon:
+        return
+    if kwallet_active and not is_process_running("gnome-keyring-daemon"):
+        # Avoid fighting ksecretd over org.freedesktop.secrets when only
+        # KWallet is used.
+        return
+    try:
+        proc = subprocess.Popen(
+            [daemon, "--unlock", "--components=secrets"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        assert proc.stdin is not None
+        proc.stdin.write(password)
+        proc.stdin.close()
+    except OSError:
+        pass
+
+
+def main() -> int:
+    password = sys.stdin.buffer.read()
+    if not password:
+        return 0
+    kwallet_active = unlock_kwallet(password)
+    unlock_gnome_keyring(password, kwallet_active=kwallet_active)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

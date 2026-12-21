@@ -258,7 +258,7 @@ class _BrightnessBar extends ConsumerWidget {
       splitTrack: true,
       axis: Axis.horizontal,
       radius: QsLayoutMetrics.sliderRadius,
-      showPercentOnInteract: false,
+      showPercentOnInteract: true,
       colors: _sliderColors(context),
       onChanged: (v) => controller.setLevel(output, v),
       onChangeEnd: (v) => controller.commitLevel(output, v),
@@ -323,7 +323,7 @@ class _VolumeBarState extends ConsumerState<_VolumeBar> {
             splitTrack: true,
             axis: Axis.horizontal,
             radius: QsLayoutMetrics.sliderRadius,
-            showPercentOnInteract: false,
+            showPercentOnInteract: true,
             colors: _sliderColors(context),
             muted: muted,
             onChangeStart: () {

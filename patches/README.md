@@ -11,7 +11,7 @@ git apply /path/to/denial-material-you/patches/*.patch
 
 | Patch | What it does |
 | --- | --- |
-| `denial-desktop-googlebook-phone.patch` | Phone mode in the Googlebook style: quick settings, volume, notifications, app drawer and lock PIN, solid instead of glass. Also restyles the desktop's volume and notification popups. |
+| `denial-desktop-googlebook-phone.patch` | Phone mode in the Googlebook style: quick settings with an Edit tiles page, a Volume page, volume and brightness popups, notifications, power menu, folders, app drawer and lock PIN, solid instead of glass and tinted by the wallpaper. Also restyles the desktop's volume, brightness and notification popups. |
 | `denial-desktop-app-widgets.patch` | Lets app widgets placed on the desktop take clicks. Without it they show but can't be used, and phone mode's home can make the desktop's widgets go away. |
 | `denial-desktop-googlebook-lockscreen.patch` | The Googlebook desktop lock screen. |
 | `denial-desktop-plugin-frame-corners.patch` | Window frames drawn by a plugin follow Denial's window rounding setting. |
@@ -19,3 +19,10 @@ git apply /path/to/denial-material-you/patches/*.patch
 
 App widgets come from Denial's widget providers, such as Droidloom for Android
 apps. Right-click the taskbar and pick "Desktop widgets…" to add them.
+
+If you applied an older copy of a patch, undo that copy before applying the new
+one: `git apply -R` with the old file, which is in this repository's history.
+
+Volume and brightness popups moved on the desktop in Settings, under Overlays,
+keep the older horizontal card. At their default place they follow the
+Googlebook: volume at the right edge, brightness at the top.

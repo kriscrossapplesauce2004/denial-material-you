@@ -83,8 +83,8 @@ class _QsToggleGridSectionState extends ConsumerState<QsToggleGridSection> {
   }
 }
 
-/// A Quick Settings tile: a solid stadium that keeps its shape whatever its
-/// state. Off it sits darker than the panel; on it fills with the accent.
+/// A Quick Settings tile: a solid stadium, darker than the panel, that turns
+/// into a rounded square and fills with the accent when it is on.
 /// Compact tiles show only the icon (the label is the tooltip); wide tiles
 /// show the icon in its chip with the label beside it.
 class QsPillTile extends StatelessWidget {
@@ -131,7 +131,7 @@ class QsPillTile extends StatelessWidget {
               )!.withValues(alpha: tile.enabled ? 1 : 0.38);
               return Material(
                 color: fill,
-                shape: const StadiumBorder(),
+                shape: _tileShape(QsLayoutMetrics.compactTileHeight, k),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: enabled ? onTap : null,
@@ -157,9 +157,16 @@ class QsPillTile extends StatelessWidget {
   }
 }
 
+/// From a stadium of [height] to a rounded square, as a tile turns on.
+ShapeBorder _tileShape(double height, double on) => RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(
+    height / 2 + (QsLayoutMetrics.gridTileRadius - height / 2) * on,
+  ),
+);
+
 /// A two-column tile (Wi-Fi, Bluetooth, or any tile made wide). The body
-/// stays dark; only the icon chip lights up when the tile is on, turning
-/// from a circle into a rounded square. The icon toggles; the label opens
+/// stays dark; only the icon chip lights up when the tile is on. Both turn
+/// from round into rounded squares. The icon toggles; the label opens
 /// the details when there are any, otherwise it toggles too.
 class QsWideTile extends StatelessWidget {
   const QsWideTile({
@@ -190,10 +197,15 @@ class QsWideTile extends StatelessWidget {
       enabled: onToggle != null || onOpen != null,
       scaleX: 0.03,
       scaleY: 0.05,
-      child: Material(
-        color: sys.control,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
+      child: SpringValue(
+        value: on ? 1.0 : 0.0,
+        spring: LiquidSprings.layout,
+        builder: (context, t, content) => Material(
+          color: sys.control,
+          shape: _tileShape(QsLayoutMetrics.heroTileHeight, t.clamp(0.0, 1.0)),
+          clipBehavior: Clip.antiAlias,
+          child: content,
+        ),
         // Over the whole tile, so its highlight fills the pill. The icon
         // sits on top and takes its own presses.
         child: InkWell(

@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../color/scheme.dart' show GlassTier;
+import '../color/theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/motion.dart';
 import 'omnibox_models.dart';
@@ -243,6 +244,7 @@ class OmniboxResultList extends StatelessWidget {
                 feedback: Material(
                   color: Colors.transparent,
                   child: GlassBox(
+                    solidFill: MaterialYouScope.of(context).sys.menu,
                     radius: 14,
                     tier: GlassTier.menu,
                     padding: const EdgeInsets.symmetric(
@@ -282,6 +284,7 @@ class OmniboxResultList extends StatelessWidget {
             right: 8,
             bottom: 10,
             child: GlassBox(
+              solidFill: MaterialYouScope.of(context).sys.menu,
               radius: 16,
               tier: GlassTier.menu,
               shadow: true,

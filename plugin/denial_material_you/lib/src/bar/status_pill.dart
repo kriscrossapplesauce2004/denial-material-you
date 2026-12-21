@@ -9,6 +9,7 @@ import '../widgets/flyout.dart';
 import 'bar.dart';
 import 'bar_button.dart';
 import 'bar_math.dart';
+import 'battery_capsule.dart';
 
 IconData batteryIcon(int? capacity, bool charging) {
   if (capacity == null) return Icons.battery_unknown_rounded;
@@ -102,8 +103,6 @@ class _StatusPillState extends ConsumerState<StatusPill> {
     final dnd = ref.watch(
       desktopNotificationsProvider.select((s) => s.doNotDisturb),
     );
-    final low =
-        battery.capacity != null && battery.capacity! < 15 && !battery.charging;
     final rubberOffset = _pulling
         ? StatusPullPhysics.rubberBandPx(_pullDeltaY) * 0.25 +
               StatusPullPhysics.progress(_pullDeltaY) * 4.0
@@ -187,11 +186,12 @@ class _StatusPillState extends ConsumerState<StatusPill> {
                 ),
                 if (battery.capacity != null) ...[
                   SizedBox(width: metrics.touch ? 10 : 8),
-                  _BatteryCapsule(
+                  BatteryCapsule(
                     capacity: battery.capacity!,
                     charging: battery.charging,
-                    low: low,
                     touch: metrics.touch,
+                    open: open,
+                    openInk: onOpen,
                   ),
                 ],
               ],
@@ -246,214 +246,4 @@ class _StatusWifiGlyph extends StatelessWidget {
       shadows: open ? null : barScrimShadows,
     );
   }
-}
-
-/// Compact Googlebook / M3E horizontal battery capsule:
-/// - Charging: vibrant `#34DE62` two-tone fuel gauge with AAA `#052E16` digits
-///   and a crisp shadowed white lightning bolt hugging the right terminal.
-/// - Low (`< 15%` discharging): high-contrast `#D93025` capsule with white digits.
-/// - Normal discharging: dual-color clipped white / frosted-slate gauge with
-///   a tiny rounded right-side terminal nub.
-class _BatteryCapsule extends StatelessWidget {
-  const _BatteryCapsule({
-    required this.capacity,
-    required this.charging,
-    required this.low,
-    required this.touch,
-  });
-
-  final int capacity;
-  final bool charging;
-  final bool low;
-  final bool touch;
-
-  static const Color _chargingFill = Color(0xFF34DE62);
-  static const Color _chargingInk = Color(0xFF052E16);
-  static const Color _chargingTrack = Color(0xBD0A2A14);
-  static const Color _chargingTrackInk = Color(0xFFD2F8DC);
-  static const Color _lowFill = Color(0xFFD93025);
-  static const Color _normalFill = Color(0xF5FFFFFF);
-  static const Color _normalInk = Color(0xFF10151A);
-  static const Color _normalTrack = Color(0x6E0F141A);
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = capacity.clamp(0, 100);
-    final fraction = pct / 100.0;
-    final height = touch ? 19.0 : 16.5;
-    final radius = BorderRadius.circular(touch ? 6.5 : 5.5);
-    final textStyle = TextStyle(
-      fontSize: touch ? 12.0 : 10.5,
-      height: 1.0,
-      letterSpacing: -0.25,
-      fontWeight: FontWeight.w800,
-      fontVariations: const [FontVariation('wght', 760)],
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-
-    final Color trackColor;
-    final Color fillColor;
-    final Color trackInk;
-    final Color fillInk;
-    final Border? rim;
-
-    if (charging) {
-      trackColor = _chargingTrack;
-      fillColor = _chargingFill;
-      trackInk = _chargingTrackInk;
-      fillInk = _chargingInk;
-      rim = pct < 100
-          ? Border.all(color: Colors.white.withValues(alpha: 0.22), width: 0.5)
-          : null;
-    } else if (low) {
-      trackColor = _lowFill;
-      fillColor = _lowFill;
-      trackInk = Colors.white;
-      fillInk = Colors.white;
-      rim = Border.all(color: Colors.white.withValues(alpha: 0.28), width: 0.6);
-    } else {
-      trackColor = _normalTrack;
-      fillColor = _normalFill;
-      trackInk = Colors.white;
-      fillInk = _normalInk;
-      rim = Border.all(
-        color: Colors.white.withValues(alpha: 0.72),
-        width: 0.75,
-      );
-    }
-
-    Widget labelWith(Color color) => Padding(
-      padding: EdgeInsets.symmetric(horizontal: touch ? 6.0 : 5.0),
-      child: Center(
-        widthFactor: 1.0,
-        child: Text('$pct', style: textStyle.copyWith(color: color)),
-      ),
-    );
-
-    final capsule = DecoratedBox(
-      decoration: BoxDecoration(
-        color: trackColor,
-        borderRadius: radius,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x38000000),
-            blurRadius: 3.0,
-            offset: Offset(0, 0.5),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: touch ? 31.0 : 27.0,
-            minHeight: height,
-            maxHeight: height,
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Track-side digits (visible in the unfilled region).
-              labelWith(trackInk),
-              // Live proportional fill with clipped high-contrast digits.
-              if (fraction > 0)
-                Positioned.fill(
-                  child: ClipRect(
-                    clipper: _FractionClipper(fraction),
-                    child: ColoredBox(
-                      color: fillColor,
-                      child: labelWith(fillInk),
-                    ),
-                  ),
-                ),
-              if (rim != null)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: radius,
-                        border: rim,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (charging) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          capsule,
-          SizedBox(
-            width: touch ? 11.5 : 10.0,
-            height: height,
-            child: OverflowBox(
-              maxWidth: touch ? 16.0 : 14.0,
-              maxHeight: height + 2,
-              child: Icon(
-                Icons.bolt_rounded,
-                size: touch ? 16.0 : 14.0,
-                color: Colors.white,
-                shadows: const [
-                  Shadow(
-                    color: Color(0x8A000000),
-                    offset: Offset(0, 0.5),
-                    blurRadius: 2.5,
-                  ),
-                  Shadow(
-                    color: Color(0x45000000),
-                    offset: Offset(0, 1.0),
-                    blurRadius: 5.0,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        capsule,
-        const SizedBox(width: 1.5),
-        Container(
-          width: touch ? 2.2 : 1.9,
-          height: touch ? 7.5 : 6.5,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: low ? 0.85 : 0.80),
-            borderRadius: const BorderRadius.horizontal(
-              right: Radius.circular(1.5),
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x48000000),
-                blurRadius: 2.0,
-                offset: Offset(0, 0.5),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _FractionClipper extends CustomClipper<Rect> {
-  const _FractionClipper(this.fraction);
-
-  final double fraction;
-
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTWH(0, 0, size.width * fraction.clamp(0.0, 1.0), size.height);
-
-  @override
-  bool shouldReclip(_FractionClipper oldClipper) =>
-      oldClipper.fraction != fraction;
 }

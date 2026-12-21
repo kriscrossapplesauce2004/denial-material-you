@@ -64,7 +64,9 @@ WaveMagnifySample computeWaveMagnification({
   // Neighbors gently part away from the hovered icon; peaks around ~0.45 R.
   final spreadMagnitude =
       math.sin(math.pi * normalized) * (slotWidth * (maxScale - 1.0) * 0.28);
-  final spreadX = delta == 0 ? 0.0 : (delta > 0 ? spreadMagnitude : -spreadMagnitude);
+  final spreadX = delta == 0
+      ? 0.0
+      : (delta > 0 ? spreadMagnitude : -spreadMagnitude);
 
   return WaveMagnifySample(
     scale: scale,
@@ -228,6 +230,34 @@ final class ShelfWindowFootprint {
   final double height;
 
   double get bottom => top + height;
+}
+
+/// Whether the status bar is solid black, as on a Googlebook: a window on
+/// `[monitorId]` / `[activeWorkspaceId]` is maximized, or snapped so it runs
+/// from the bar down to the taskbar.
+///
+/// [ShelfWindowFootprint.top] is the window's content, so a snapped window
+/// starts up to [captionAllowance] below the bar.
+bool statusBarIsSolid({
+  required Iterable<ShelfWindowFootprint> windows,
+  required int monitorId,
+  required int activeWorkspaceId,
+  required double barBottom,
+  required double shelfTop,
+  double captionAllowance = 48,
+}) {
+  for (final w in windows) {
+    if (w.monitorId != monitorId) continue;
+    if (w.workspaceId != activeWorkspaceId) continue;
+    if (w.minimized) continue;
+    if (w.maximized) return true;
+    if (w.height > 0 &&
+        w.top <= barBottom + captionAllowance &&
+        w.bottom >= shelfTop - 4) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// Returns `true` when intellihide should tuck the taskbar away because an

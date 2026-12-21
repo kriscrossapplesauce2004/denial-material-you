@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/scheme.dart' show GlassTier;
+import '../color/theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/motion.dart';
 import 'osd_math.dart';
@@ -170,6 +171,7 @@ class _LiquidOsdOverlayState extends ConsumerState<LiquidOsdOverlay>
                     height: h,
                     child: GlassBox(
                       tier: GlassTier.panel,
+                      solidFill: MaterialYouScope.of(context).sys.panel,
                       radius: h / 2,
                       shadow: true,
                       child: CustomPaint(

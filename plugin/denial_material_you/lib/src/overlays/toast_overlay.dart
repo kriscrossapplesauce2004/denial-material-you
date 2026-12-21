@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../bar/clock_pill.dart';
 import '../color/scheme.dart' show GlassTier;
+import '../color/theme.dart';
 import '../panels/clock_math.dart';
 import '../widgets/glass.dart';
 import '../widgets/menu.dart';
@@ -343,6 +344,7 @@ class _FoldingToastCardState extends ConsumerState<_FoldingToastCard>
             key: _cardKey,
             child: GlassBox(
               tier: GlassTier.panel,
+              solidFill: MaterialYouScope.of(context).sys.panel,
               radius: ToastLayout.restingRadius,
               shadow: true,
               padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),

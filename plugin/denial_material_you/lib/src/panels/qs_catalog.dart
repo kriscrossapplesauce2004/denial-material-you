@@ -57,6 +57,9 @@ List<QsTileView> watchQsTiles(BuildContext context, WidgetRef ref) {
       (s) => s.phase == ShellSettingsSyncPhase.ready,
     ),
   );
+  final hasBattery = ref.watch(
+    batteryProvider.select((battery) => battery.capacity != null),
+  );
   final rotation = ref.watch(rotationLockProvider);
   final recording = ref.watch(screenRecordingProvider);
   final airplane = ref.watch(airplaneModeProvider);
@@ -92,12 +95,14 @@ List<QsTileView> watchQsTiles(BuildContext context, WidgetRef ref) {
       QsTileView(
         id: DenialQuickTiles.powerProfile,
         icon: switch (power.active) {
-          PowerProfile.powerSave => Icons.energy_savings_leaf_rounded,
+          PowerProfile.powerSave =>
+            hasBattery ? Icons.battery_saver_rounded : Icons.eco_rounded,
           PowerProfile.performance => Icons.speed_rounded,
           _ => Icons.balance_rounded,
         },
         label: switch (power.active) {
-          PowerProfile.powerSave => l10n.quickSettingsBatterySaver,
+          PowerProfile.powerSave =>
+            hasBattery ? l10n.quickSettingsBatterySaver : 'Power saver',
           PowerProfile.performance => l10n.quickSettingsHighPerformance,
           _ => l10n.quickSettingsBalanced,
         },

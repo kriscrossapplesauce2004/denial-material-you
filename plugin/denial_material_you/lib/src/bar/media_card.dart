@@ -23,7 +23,7 @@ abstract final class MediaCardMetrics {
   static const double height = 96.0;
   static const double topGap = 8.0;
   static const double rightGap = 12.0;
-  static const double radius = 18.0;
+  static const double radius = 24.0;
   static const double artSize = 72.0;
   static const double artRadius = 10.0;
   static const double artPlayingRadius = 12.0;
@@ -135,7 +135,7 @@ final class MaterialYouMediaCardSurface implements ShellSurface {
 
 enum _MediaMenuAction { playPause, previous, next, dismiss }
 
-/// Sleek frosted translucent floating media card anchored in the top-right
+/// Solid tonal media card, as the retail Googlebook widget, anchored in the top-right
 /// desktop corner: rounded album art, crisp title/artist, live mini equalizer
 /// (calm music note when paused) that reveals a subtle dismiss button on hover,
 /// tactile `prev / play-pause / next` transport controls, whisper-thin
@@ -384,20 +384,9 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
     );
     final displayProgress = _scrubFraction ?? liveProgress;
 
-    // Scheme-harmonized rich translucent glass tint: deep slate/accent glass
-    // in dark mode and luminous frosted glass in light mode so foreground text
-    // stays effortlessly legible over any wallpaper.
-    final glassTint = dark
-        ? Color.lerp(
-            scheme.surfaceContainerLowest,
-            scheme.primaryContainer,
-            0.34,
-          )!
-        : Color.lerp(scheme.surfaceBright, scheme.primaryContainer, 0.24)!;
-    final primaryInk = scheme.onSurface;
-    final secondaryInk = scheme.onSurfaceVariant.withValues(
-      alpha: dark ? 0.88 : 0.84,
-    );
+    final sys = MaterialYouScope.of(context).sys;
+    final primaryInk = sys.onPanel;
+    final secondaryInk = sys.onPanel.withValues(alpha: 0.78);
     final accentColor = Color.lerp(
       scheme.primary,
       scheme.onSurface,
@@ -472,11 +461,8 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
                   return GlassBox(
                     tier: GlassTier.panel,
                     radius: MediaCardMetrics.radius,
-                    tint: glassTint,
+                    solidFill: sys.panel,
                     shadow: true,
-                    specularRim: true,
-                    rimTracking: false,
-                    rimIntensity: dark ? 0.92 : 1.0,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(
                         MediaCardMetrics.radius,
@@ -587,7 +573,7 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
                                         children: [
                                           Flexible(
                                             child: _MediaTransportButton(
-                                              icon: Icons.skip_previous_rounded,
+                                              icon: Icons.fast_rewind_rounded,
                                               iconSize: 20,
                                               hitSize: 28,
                                               color: primaryInk,
@@ -606,7 +592,7 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
                                                   : Icons.play_arrow_rounded,
                                               iconSize: 22,
                                               hitSize: 32,
-                                              filled: playing,
+                                              filled: false,
                                               color: primaryInk,
                                               fillColor: scheme.onSurface
                                                   .withValues(
@@ -624,7 +610,7 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
                                           ),
                                           Flexible(
                                             child: _MediaTransportButton(
-                                              icon: Icons.skip_next_rounded,
+                                              icon: Icons.fast_forward_rounded,
                                               iconSize: 20,
                                               hitSize: 28,
                                               color: primaryInk,
@@ -1129,6 +1115,12 @@ class _SlimProgressScrubber extends StatelessWidget {
       slider: canSeek,
       label: 'Playback position',
       value: '$pct%',
+      increasedValue: canSeek
+          ? '${((progress + 0.05).clamp(0.0, 1.0) * 100).round()}%'
+          : null,
+      decreasedValue: canSeek
+          ? '${((progress - 0.05).clamp(0.0, 1.0) * 100).round()}%'
+          : null,
       onIncrease: canSeek
           ? () => onScrubCommit((progress + 0.05).clamp(0.0, 1.0))
           : null,

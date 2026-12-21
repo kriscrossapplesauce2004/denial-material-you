@@ -1469,6 +1469,7 @@ class _AppPillState extends ConsumerState<_AppPill> {
             feedback: Material(
               type: MaterialType.transparency,
               child: GlassBox(
+                solidFill: MaterialYouScope.of(context).sys.menu,
                 radius: 999,
                 shadow: true,
                 padding: const EdgeInsets.symmetric(

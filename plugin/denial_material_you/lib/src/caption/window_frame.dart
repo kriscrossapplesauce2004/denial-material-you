@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:denial_flutter_sdk/shell.dart' show userAppWindowsProvider;
+import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart'
     show denialBridgeProvider, displayLayoutProvider;
 import 'package:denial_flutter_sdk/window_frames.dart';
@@ -18,13 +19,14 @@ import 'snap_preview_overlay.dart';
 import 'window_caption.dart';
 
 /// Material You + Googlebook OS window frame on Denial's frame contract:
-/// - `2 px` integer active/inactive accent border around all 4 sides (matches
-///   `deniald`'s integer margin rounding so compositor content rects and
-///   Flutter padding align pixel-for-pixel on both SSD and client-title-bar
-///   windows)
-/// - Touch-adaptive `38 px` (mouse: `36 px` bar + `2 px` top border) / `46 px`
-///   (touch: `44 px` bar + `2 px` top border) top chrome on SSD windows,
-///   keeping the bar edge-to-edge when maximized
+/// - `1 px` neutral hairline on every side, the same focused or not: focus
+///   shows in the title bar's colour, as on a Googlebook. It stays a whole
+///   pixel because `deniald` rounds margins to integers.
+/// - `37 px` (mouse) / `45 px` (touch) top chrome on windows with a
+///   server-side title bar, edge-to-edge when maximized.
+/// - Corners take Denial's own window rounding setting. Stock Denial keeps the
+///   content and shadow of a plugin-framed window square, so the bottom
+///   corners need `patches/denial-desktop-plugin-frame-corners.patch`.
 /// - Invisible `10 px` outer resize reach band around floating windows.
 class MaterialYouWindowFrame implements ShellWindowFrame {
   const MaterialYouWindowFrame({this.touchFirst = false});
@@ -32,20 +34,20 @@ class MaterialYouWindowFrame implements ShellWindowFrame {
   /// Outer focus border thickness on floating windows (left, right, bottom,
   /// and above the title bar). Must stay an integer logical pixel value so
   /// `deniald`'s `round() as i32` matches Flutter's `Padding` exactly.
-  static const double borderWidth = 2.0;
+  static const double borderWidth = 1.0;
 
-  /// The total top frame height with a mouse (`36 px` caption + `2 px` border).
-  static const double captionHeight = 38;
+  /// The total top frame height with a mouse (`36 px` caption + `1 px` border).
+  static const double captionHeight = 37;
 
-  /// The total top frame height on touch-first profiles (`44 px` + `2 px`).
-  static const double touchCaptionHeight = 46;
+  /// The total top frame height on touch-first profiles (`44 px` + `1 px`).
+  static const double touchCaptionHeight = 45;
 
   /// How far outside the window a press still resizes it.
   static const double resizeReach = 10;
 
   final bool touchFirst;
 
-  /// Computes floating margins (`left/right/bottom: 2 px`, `top: 38 / 46`).
+  /// Computes floating margins (`left/right/bottom: 1 px`, `top: 37 / 45`).
   static DenialWindowFrameMargins marginsForProfile({
     required bool touchFirst,
   }) => DenialWindowFrameMargins(
@@ -321,11 +323,11 @@ class _Frame extends ConsumerWidget {
       );
     }
 
+    // A maximized window is square against the edges of the screen.
+    final radius = frame.maximized ? 0.0 : ShellTheme.of(context).windowRadius;
+
     // Only the margins are painted: a see-through window shows what lies
-    // under its content. All-around focus border paints on left/right/bottom/top
-    // margins for both SSD and client-title-bar windows. Note: Denial's host
-    // keeps plugin-framed windows and their shadows square (`outline: 0.0`),
-    // so keeping the outer border square aligns flush with client content.
+    // under its content.
     return IgnorePointer(
       ignoring: !frame.interactive,
       child: SpringValue(
@@ -333,41 +335,54 @@ class _Frame extends ConsumerWidget {
         spring: LiquidSprings.layout,
         builder: (context, activeT, _) {
           final k = activeT.clamp(0.0, 1.0);
-          final activeBorder = Color.lerp(
-            sys.controlOn,
-            sys.onPanel,
-            sys.dark ? 0.12 : 0.08,
-          )!.withValues(alpha: sys.dark ? 0.82 : 0.72);
-          final inactiveBorder = sys.onPanel.withValues(
-            alpha: sys.dark ? 0.14 : 0.18,
-          );
-          final borderColor = Color.lerp(inactiveBorder, activeBorder, k)!;
-
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              if (caption != null)
-                Positioned(
-                  left: margins.left,
-                  right: margins.right,
-                  top: topBorder,
-                  height: (margins.top - topBorder).clamp(0.0, double.infinity),
-                  child: MaterialYouWindowCaption(caption: caption),
-                ),
-              // Crisp outer Material You focus border painted strictly on the
-              // frame margins (never over translucent window content).
-              if (!frame.maximized && margins.left > 0)
-                IgnorePointer(
-                  child: CustomPaint(
-                    painter: _WindowBorderPainter(
-                      color: borderColor,
-                      strokeWidth: margins.left,
-                      radius: 0.0,
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (caption != null) ...[
+                  // The content's own upper corners are rounded too; the
+                  // title bar's colour carries on behind them.
+                  if (radius > 0)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: margins.top,
+                      height: radius,
+                      child: CustomPaint(
+                        painter: _ContentCornerPainter(
+                          color: Color.lerp(sys.headerInactive, sys.header, k)!,
+                          radius: radius,
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    left: margins.left,
+                    right: margins.right,
+                    top: topBorder,
+                    height: (margins.top - topBorder).clamp(
+                      0.0,
+                      double.infinity,
+                    ),
+                    child: MaterialYouWindowCaption(caption: caption),
+                  ),
+                ],
+                if (!frame.maximized && margins.left > 0)
+                  IgnorePointer(
+                    child: CustomPaint(
+                      painter: _WindowBorderPainter(
+                        color: Color.alphaBlend(
+                          sys.onPanel.withValues(alpha: sys.dark ? 0.16 : 0.12),
+                          sys.headerInactive,
+                        ),
+                        strokeWidth: margins.left,
+                        radius: radius,
+                      ),
                     ),
                   ),
-                ),
-              if (hasTitleBar && !frame.maximized) ..._topEdgeResize(window),
-            ],
+                if (hasTitleBar && !frame.maximized) ..._topEdgeResize(window),
+              ],
+            ),
           );
         },
       ),
@@ -385,6 +400,29 @@ class _Frame extends ConsumerWidget {
       height: 4,
     ),
   ];
+}
+
+/// Fills the two slivers left by the content's rounded upper corners.
+class _ContentCornerPainter extends CustomPainter {
+  const _ContentCornerPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    canvas
+      ..drawRect(Rect.fromLTWH(0, 0, radius, size.height), paint)
+      ..drawRect(
+        Rect.fromLTWH(size.width - radius, 0, radius, size.height),
+        paint,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_ContentCornerPainter old) =>
+      old.color != color || old.radius != radius;
 }
 
 class _WindowBorderPainter extends CustomPainter {

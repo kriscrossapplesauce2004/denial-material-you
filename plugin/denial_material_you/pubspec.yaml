@@ -42,7 +42,7 @@ denial_plugin:
   name: Material You
   provides:
     - contract: package:denial_flutter_sdk/surfaces.dart#ShellSurface
-      count: 4
+      count: 5
     - contract: package:denial_flutter_sdk/surfaces.dart#ShellWorkArea
       count: 2
     - contract: package:denial_flutter_sdk/launcher.dart#ShellLauncher

@@ -18,6 +18,7 @@ import 'src/caption/mosaic_tiler.dart';
 import 'src/caption/snap_preview_overlay.dart';
 import 'src/caption/window_frame.dart';
 import 'src/cursor/accent_cursor.dart';
+import 'src/desktop/desktop_clock.dart';
 import 'src/desktop_watch.dart';
 import 'src/launcher/launcher.dart';
 import 'src/omnibox/omnibox_controller.dart';
@@ -85,6 +86,9 @@ final class MaterialYouBarSurface implements ShellSurface {
           monitorId: surface.environment.output.monitorId,
           services: services,
           thickness: barThickness(surface.environment.settings.layout),
+          desktopShowing:
+              surface.environment.overview ||
+              surface.environment.desktopVisible,
         ),
       ),
     );
@@ -120,6 +124,13 @@ final class MaterialYouShelfSurface implements ShellSurface {
         monitorId: surface.environment.output.monitorId,
         services: surface.services,
       );
+}
+
+/// The Google Sans desktop clock.
+@Provides(ShellSurface)
+final class MaterialYouDesktopClockProvider
+    extends MaterialYouDesktopClockSurface {
+  const MaterialYouDesktopClockProvider();
 }
 
 @Provides(ShellSurface)

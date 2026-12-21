@@ -1,0 +1,4566 @@
+diff --git a/dart_shell/test/desktop/mobile_connectivity_marks_test.dart b/dart_shell/test/desktop/mobile_connectivity_marks_test.dart
+index 086e54e..9406b49 100644
+--- a/dart_shell/test/desktop/mobile_connectivity_marks_test.dart
++++ b/dart_shell/test/desktop/mobile_connectivity_marks_test.dart
+@@ -314,7 +314,9 @@ void main() {
+       expect(rect.height, closeTo(metrics.iconHeight, 0.001));
+       expect(rect.center.dy, closeTo(centre, 0.001));
+     }
+-    for (final label in ['5G', '52%']) {
++    // The battery carries its number inside the mark.
++    expect(find.text('52'), findsOneWidget);
++    for (final label in ['5G']) {
+       final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+       final baseline = paragraph.getDryBaseline(
+         paragraph.constraints,
+diff --git a/plugins/denial_clock/ui/lib/clock_face.dart b/plugins/denial_clock/ui/lib/clock_face.dart
+index 446f9b4..69c8378 100644
+--- a/plugins/denial_clock/ui/lib/clock_face.dart
++++ b/plugins/denial_clock/ui/lib/clock_face.dart
+@@ -236,9 +236,10 @@ class _HomeClockStatus extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
++    // Running down is what a battery does: only its number is news.
+     final displayLine = localizedBatteryLine(
+       context.l10n,
+-      power.state,
++      power.state == 'discharging' ? '' : power.state,
+       power.capacity,
+     );
+     if (displayLine.isEmpty && thermalReadings.isEmpty) {
+@@ -269,7 +270,7 @@ class _HomeClockStatus extends StatelessWidget {
+             color: accentColor.withValues(alpha: 0.95),
+             fontSize: _scaled(14, scale, 12, 28),
+             height: 1,
+-            fontWeight: FontWeight.w600,
++            fontWeight: FontWeight.w500,
+             letterSpacing: 0,
+           ),
+         ),
+@@ -328,8 +329,8 @@ class _HomeClockBatteryGlyph extends StatelessWidget {
+   @override
+   Widget build(BuildContext context) {
+     return SizedBox(
+-      width: _scaled(42, scale, 36, 76),
+-      height: _scaled(20, scale, 17, 36),
++      width: _scaled(27, scale, 24, 50),
++      height: _scaled(16, scale, 14, 29),
+       child: CustomPaint(
+         painter: _HomeClockBatteryPainter(
+           level: power.batteryLevel,
+@@ -354,56 +355,48 @@ class _HomeClockBatteryPainter extends CustomPainter {
+ 
+   @override
+   void paint(Canvas canvas, Size size) {
+-    final stroke = Paint()
+-      ..color = color.withValues(alpha: 0.95)
+-      ..style = PaintingStyle.stroke
+-      ..strokeWidth = 1.2;
+-    final fill = Paint()
+-      ..color = color.withValues(alpha: 0.9)
+-      ..style = PaintingStyle.fill;
+-
+-    final terminalWidth = size.width * 0.095;
+-    final gap = size.width * 0.048;
+-    final bodyWidth = size.width - terminalWidth - gap;
+-    final bodyTop = size.height * 0.1;
+-    final bodyHeight = size.height * 0.8;
+-    final body = RRect.fromRectAndRadius(
+-      Rect.fromLTWH(0, bodyTop, bodyWidth, bodyHeight),
+-      Radius.circular(size.height * 0.2 * cornerRadiusScale),
++    // One flat body with a hard-edged level, as in the status bar.
++    final terminal = size.width * 0.06;
++    final gap = size.width * 0.045;
++    final body = Rect.fromLTWH(
++      0,
++      size.height * 0.1,
++      size.width - terminal - gap,
++      size.height * 0.8,
+     );
+-    canvas.drawRRect(body, stroke);
+-
+-    final inset = size.height * 0.15;
+-    final fillWidth = ((bodyWidth - inset * 2) * level)
+-        .clamp(0.0, bodyWidth - inset * 2)
+-        .toDouble();
+-    if (fillWidth > 0) {
+-      canvas.drawRRect(
++    final rest = Paint()
++      ..isAntiAlias = false
++      ..color = color.withValues(alpha: color.a * 0.35);
++    final split = body.width * level.clamp(0.0, 1.0);
++    canvas
++      ..save()
++      ..clipRRect(
+         RRect.fromRectAndRadius(
++          body,
++          Radius.circular(size.height * 0.26 * cornerRadiusScale),
++        ),
++      )
++      ..drawRect(
++        Rect.fromLTRB(0, body.top, split, body.bottom),
++        Paint()
++          ..isAntiAlias = false
++          ..color = color,
++      )
++      ..drawRect(Rect.fromLTRB(split, body.top, body.right, body.bottom), rest)
++      ..restore()
++      ..drawRRect(
++        RRect.fromRectAndCorners(
+           Rect.fromLTWH(
+-            inset,
+-            bodyTop + inset,
+-            fillWidth,
+-            bodyHeight - inset * 2,
++            body.right + gap,
++            size.height * 0.34,
++            terminal,
++            size.height * 0.32,
+           ),
+-          Radius.circular(size.height * 0.1 * cornerRadiusScale),
++          topRight: Radius.circular(terminal),
++          bottomRight: Radius.circular(terminal),
+         ),
+-        fill,
++        Paint()..color = color.withValues(alpha: color.a * 0.6),
+       );
+-    }
+-
+-    canvas.drawRRect(
+-      RRect.fromRectAndRadius(
+-        Rect.fromLTWH(
+-          bodyWidth + gap,
+-          size.height * 0.325,
+-          terminalWidth,
+-          size.height * 0.35,
+-        ),
+-        Radius.circular(size.height * 0.05 * cornerRadiusScale),
+-      ),
+-      fill,
+-    );
+   }
+ 
+   @override
+@@ -519,11 +512,20 @@ class _HomeClockThermalText extends StatelessWidget {
+ /// family, narrowed and lightened on its width and weight axes so it keeps the
+ /// width and stroke the plain size has in that family. The exponents are
+ /// fitted to Roboto Flex's outlines at display sizes.
++/// The time's face on a Pixel, bundled by the Material You plugin; without
++/// it the time keeps Roboto Flex.
++const String _googleSans = 'packages/denial_material_you/GoogleSansFlex';
++
+ TextStyle _timeStyle(double size, double stretch) {
+   const style = TextStyle(
+     color: ShellMediaColors.lightForeground,
+     height: 0.95,
+-    fontWeight: FontWeight.w300,
++    fontFamily: _googleSans,
++    fontFamilyFallback: [
++      ShellText.variableFontFamily,
++      ...ShellText.fallbackFontFamilies,
++    ],
++    fontWeight: FontWeight.w400,
+     letterSpacing: 0,
+   );
+   if (stretch == 1.0) {
+@@ -531,11 +533,10 @@ TextStyle _timeStyle(double size, double stretch) {
+   }
+   final fontSize = size * stretch;
+   return style.copyWith(
+-    fontFamily: ShellText.variableFontFamily,
+     fontSize: fontSize,
+     fontVariations: [
+       FontVariation.weight(
+-        (300 * math.pow(stretch, -0.55)).clamp(100.0, 1000.0).toDouble(),
++        (520 * math.pow(stretch, -0.55)).clamp(100.0, 1000.0).toDouble(),
+       ),
+       FontVariation.width(
+         (100 * math.pow(stretch, -1.09)).clamp(25.0, 151.0).toDouble(),
+diff --git a/plugins/denial_desktop/lib/src/core/denial_shell.dart b/plugins/denial_desktop/lib/src/core/denial_shell.dart
+index e5b15b2..a6d93bc 100644
+--- a/plugins/denial_desktop/lib/src/core/denial_shell.dart
++++ b/plugins/denial_desktop/lib/src/core/denial_shell.dart
+@@ -24,6 +24,7 @@ import 'package:denial_flutter_sdk/theme.dart';
+ import 'package:denial_flutter_sdk/wallpaper.dart';
+ 
+ import '../widgets/fingerprint_mark.dart';
++import '../widgets/google/google_look.dart';
+ import '../widgets/input_layout_publisher.dart';
+ import '../widgets/mobile_screenshot_flash.dart';
+ import '../widgets/mobile_volume_hud.dart';
+@@ -321,41 +322,43 @@ class _ProfileScene extends StatelessWidget {
+   Widget build(BuildContext context) {
+     return switch (profile) {
+       ReferenceShellProfile.mobile => InputLayoutPublisher(
+-        child: Stack(
+-          fit: StackFit.expand,
+-          children: [
+-            ShellPopupHost(
+-              child: ShellSecureStage(
+-                useConfiguredLockAnimation:
+-                    policyProfile == ReferenceShellProfile.desktop,
+-                scene: Stack(
+-                  fit: StackFit.expand,
+-                  children: [scene.content, ...scene.overlays],
++        child: GooglePhoneTheme(
++          child: Stack(
++            fit: StackFit.expand,
++            children: [
++              ShellPopupHost(
++                child: ShellSecureStage(
++                  useConfiguredLockAnimation:
++                      policyProfile == ReferenceShellProfile.desktop,
++                  scene: Stack(
++                    fit: StackFit.expand,
++                    children: [scene.content, ...scene.overlays],
++                  ),
++                  chrome: scene.chrome,
+                 ),
+-                chrome: scene.chrome,
+               ),
+-            ),
+-            const MobileSystemOverlayLayer(),
+-            // Before the device has a person's account, setup covers all of
+-            // the above; the keyboard stays over it.
+-            const FirstUserSetupLayer(),
+-            // A PIN or password an application asks for, under the keyboard.
+-            const UserVerificationSheet(),
+-            const SystemKeyboardLayer(hints: true),
+-            // Above the keyboard so any gesture on the navigation pill closes
+-            // the keyboard and performs the gesture normally.
+-            const BottomGestureHandle(),
+-            // Over everything on the phone, like the lock screen it comes
+-            // from.
+-            const UnlockedAmbientDisplay(),
+-            // The fingerprint sensor, for the lock screen, the ambient
+-            // display and applications alike.
+-            const FingerprintMark(),
+-            // Volume shows over the lock screen too, as on any phone.
+-            const MobileVolumeHud(),
+-            // Above everything, the lock screen included.
+-            const MobileScreenshotFlash(),
+-          ],
++              const MobileSystemOverlayLayer(),
++              // Before the device has a person's account, setup covers all of
++              // the above; the keyboard stays over it.
++              const FirstUserSetupLayer(),
++              // A PIN or password an application asks for, under the keyboard.
++              const UserVerificationSheet(),
++              const SystemKeyboardLayer(hints: true),
++              // Above the keyboard so any gesture on the navigation pill closes
++              // the keyboard and performs the gesture normally.
++              const BottomGestureHandle(),
++              // Over everything on the phone, like the lock screen it comes
++              // from.
++              const UnlockedAmbientDisplay(),
++              // The fingerprint sensor, for the lock screen, the ambient
++              // display and applications alike.
++              const FingerprintMark(),
++              // Volume shows over the lock screen too, as on any phone.
++              const MobileVolumeHud(),
++              // Above everything, the lock screen included.
++              const MobileScreenshotFlash(),
++            ],
++          ),
+         ),
+       ),
+       ReferenceShellProfile.desktop => DesktopInputLayoutPublisher(
+diff --git a/plugins/denial_desktop/lib/src/launcher/widgets/home_app_drawer.dart b/plugins/denial_desktop/lib/src/launcher/widgets/home_app_drawer.dart
+index eb1cd7c..4892067 100644
+--- a/plugins/denial_desktop/lib/src/launcher/widgets/home_app_drawer.dart
++++ b/plugins/denial_desktop/lib/src/launcher/widgets/home_app_drawer.dart
+@@ -3,20 +3,20 @@ import 'package:flutter/gestures.dart'
+ import 'package:material_ui/material_ui.dart';
+ 
+ import 'package:denial_flutter_sdk/applications.dart';
+-import 'package:denial_flutter_sdk/effects.dart';
++import 'package:denial_flutter_sdk/input.dart' show KeyboardOnTap;
+ import 'package:denial_flutter_sdk/localization.dart';
+ import 'package:denial_flutter_sdk/rendering.dart' show CompositedTranslation;
+ import 'package:denial_flutter_sdk/shell_theme.dart';
+ import 'package:denial_flutter_sdk/tokens.dart';
+ 
+-import '../../widgets/mobile_ui_metrics.dart';
++import '../../widgets/google/google_look.dart';
+ import '../home_grid_geometry.dart';
+ import 'home_app_tile.dart';
+ import 'home_grid_page.dart' show HomeSlidingTile;
+ import 'home_tiles.dart';
+ 
+ /// Every app, by name: those on home, folders opened, and those taken off
+-/// it, in a full-screen glass sheet that rises from the bottom as
++/// it, in a full-screen sheet that rises from the bottom as
+ /// [openness] goes from 0 to 1. Pulled down from the top of its list, it
+ /// follows the finger up and down until the finger lifts, and [onDrag] and
+ /// [onDragEnd] report it. A hold on an app hands it to [onHold].
+@@ -77,15 +77,25 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
+   List<HomeGridItem>? _sortedOffHome;
+   Locale? _sortedLocale;
+   List<HomeGridItem> _sortedApps = const [];
++  Map<HomeGridItem, String> _names = const {};
++
++  final _query = TextEditingController();
++  final _searchFocus = FocusNode(debugLabel: 'home-drawer-search');
+ 
+   @override
+   void initState() {
+     super.initState();
+     _offstage = widget.openness.value == 0;
+     widget.openness.addListener(_syncOpenness);
++    _query.addListener(_queryChanged);
+     _syncTranslation();
+   }
+ 
++  void _queryChanged() {
++    if (_scroll.hasClients) _scroll.jumpTo(0);
++    setState(() {});
++  }
++
+   @override
+   void didUpdateWidget(covariant HomeAppDrawer oldWidget) {
+     super.didUpdateWidget(oldWidget);
+@@ -105,6 +115,11 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
+     _syncTranslation();
+     final offstage = widget.openness.value == 0;
+     if (offstage != _offstage && mounted) {
++      // The next time it opens it starts over, with the keyboard down.
++      if (offstage) {
++        _searchFocus.unfocus();
++        if (_query.text.isNotEmpty) _query.clear();
++      }
+       setState(() => _offstage = offstage);
+     }
+   }
+@@ -114,7 +129,7 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
+     if (identical(_sortedSlots, widget.slots) &&
+         identical(_sortedOffHome, widget.offHome) &&
+         _sortedLocale == locale) {
+-      return _sortedApps;
++      return _matching();
+     }
+     _sortedSlots = widget.slots;
+     _sortedOffHome = widget.offHome;
+@@ -128,11 +143,41 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
+     };
+     _sortedApps = names.keys.toList()
+       ..sort((a, b) => names[a]!.compareTo(names[b]!));
+-    return _sortedApps;
++    _names = names;
++    return _matching();
++  }
++
++  /// The apps whose name holds the query, those starting with it first.
++  List<HomeGridItem> _matching() {
++    final query = _query.text.trim().toLowerCase();
++    if (query.isEmpty) return _sortedApps;
++    final starting = <HomeGridItem>[];
++    final holding = <HomeGridItem>[];
++    for (final app in _sortedApps) {
++      final name = _names[app] ?? '';
++      if (name.startsWith(query)) {
++        starting.add(app);
++      } else if (name.contains(query)) {
++        holding.add(app);
++      }
++    }
++    return [...starting, ...holding];
++  }
++
++  void _launchFirst() {
++    final app = _query.text.trim().isEmpty ? null : _matching().firstOrNull;
++    if (app == null) return;
++    final screen = MediaQuery.sizeOf(context);
++    widget.onLaunch(
++      app,
++      Rect.fromCircle(center: screen.center(Offset.zero), radius: 28),
++    );
+   }
+ 
+   @override
+   void dispose() {
++    _query.dispose();
++    _searchFocus.dispose();
+     widget.openness.removeListener(_syncOpenness);
+     _translation.dispose();
+     _scroll.dispose();
+@@ -178,6 +223,7 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
+   @override
+   Widget build(BuildContext context) {
+     final theme = ShellTheme.of(context);
++    final tones = GoogleLook.schemeFor(theme.accentSeed, Brightness.dark);
+     final padding = MediaQuery.viewPaddingOf(context);
+     final dpr = MediaQuery.devicePixelRatioOf(context);
+     final apps = _appsFor(context);
+@@ -201,71 +247,81 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
+             child: Semantics(
+               container: true,
+               label: context.l10n.homeDrawerSemantics,
+-              child: ShellBackdropBlur(
+-                separateChild: true,
+-                blur: theme.effectivePanelOpacity < 1.0,
+-                borderRadius: BorderRadius.zero,
+-                // Paint the dark backing inside the scroll viewport via
+-                // DecoratedSliver so the entire drawer foreground (backing +
+-                // icons + labels) lands in RenderViewport's single full-screen
+-                // PictureLayer. The engine then automatically isolates it from
+-                // the status bar and places it on the GPU once for the whole
+-                // slide.
+-                child: Listener(
+-                  onPointerDown: _down,
+-                  onPointerMove: _move,
+-                  onPointerUp: _up,
+-                  onPointerCancel: _up,
+-                  child: CustomScrollView(
+-                    controller: _scroll,
+-                    physics: _physics,
+-                    slivers: [
+-                      DecoratedSliver(
+-                        decoration: BoxDecoration(
+-                          // Dark like the wallpaper under home: the labels are white.
+-                          color: ShellMediaColors.darkness.withValues(
+-                            alpha: MobileUiMetrics.sheetDarkness,
+-                          ),
+-                        ),
+-                        sliver: SliverMainAxisGroup(
+-                          slivers: [
+-                            SliverPadding(
+-                              padding: EdgeInsets.fromLTRB(
+-                                20,
+-                                padding.top + 72,
+-                                20,
+-                                padding.bottom + 72,
++              // Paint the dark backing inside the scroll viewport via
++              // DecoratedSliver so the entire drawer foreground (backing +
++              // icons + labels) lands in RenderViewport's single full-screen
++              // PictureLayer. The engine then automatically isolates it from
++              // the status bar and places it on the GPU once for the whole
++              // slide.
++              child: Listener(
++                onPointerDown: _down,
++                onPointerMove: _move,
++                onPointerUp: _up,
++                onPointerCancel: _up,
++                child: CustomScrollView(
++                  controller: _scroll,
++                  physics: _physics,
++                  slivers: [
++                    DecoratedSliver(
++                      decoration: BoxDecoration(
++                        // Dark whatever the scheme, as the labels are
++                        // white.
++                        color: tones.surfaceContainer,
++                      ),
++                      sliver: SliverMainAxisGroup(
++                        slivers: [
++                          SliverPadding(
++                            padding: EdgeInsets.fromLTRB(
++                              20,
++                              padding.top + 28,
++                              20,
++                              0,
++                            ),
++                            sliver: SliverToBoxAdapter(
++                              child: _DrawerSearch(
++                                controller: _query,
++                                focusNode: _searchFocus,
++                                tones: tones,
++                                onSubmitted: _launchFirst,
+                               ),
+-                              sliver: SliverGrid(
+-                                gridDelegate:
+-                                    SliverGridDelegateWithFixedCrossAxisCount(
+-                                      crossAxisCount: widget.columns,
+-                                      mainAxisExtent:
+-                                          HomeGridLayout.minTileHeight,
+-                                      mainAxisSpacing: 18,
+-                                      crossAxisSpacing: HomeGridLayout.gridGap,
+-                                    ),
+-                                delegate: SliverChildBuilderDelegate(
+-                                  (context, index) => _DrawerTile(
+-                                    key: ValueKey(apps[index].id),
+-                                    app: apps[index],
+-                                    onLaunch: widget.onLaunch,
+-                                    onHold: _hold,
++                            ),
++                          ),
++                          SliverPadding(
++                            padding: EdgeInsets.fromLTRB(
++                              20,
++                              24,
++                              20,
++                              padding.bottom + 72,
++                            ),
++                            sliver: SliverGrid(
++                              gridDelegate:
++                                  SliverGridDelegateWithFixedCrossAxisCount(
++                                    crossAxisCount: widget.columns,
++                                    mainAxisExtent:
++                                        HomeGridLayout.minTileHeight,
++                                    mainAxisSpacing: 18,
++                                    crossAxisSpacing: HomeGridLayout.gridGap,
+                                   ),
+-                                  childCount: apps.length,
+-                                  addRepaintBoundaries: false,
++                              delegate: SliverChildBuilderDelegate(
++                                (context, index) => _DrawerTile(
++                                  key: ValueKey(apps[index].id),
++                                  app: apps[index],
++                                  onLaunch: widget.onLaunch,
++                                  onHold: _hold,
+                                 ),
++                                childCount: apps.length,
++                                addRepaintBoundaries: false,
+                               ),
+                             ),
+-                            const SliverFillRemaining(
+-                              hasScrollBody: false,
+-                              child: SizedBox.shrink(),
+-                            ),
+-                          ],
+-                        ),
++                          ),
++                          const SliverFillRemaining(
++                            hasScrollBody: false,
++                            child: SizedBox.shrink(),
++                          ),
++                        ],
+                       ),
+-                    ],
+-                  ),
++                    ),
++                  ],
+                 ),
+               ),
+             ),
+@@ -353,3 +409,110 @@ class _DrawerTile extends StatelessWidget {
+     );
+   }
+ }
++
++/// The search pill at the top of the drawer.
++class _DrawerSearch extends StatelessWidget {
++  const _DrawerSearch({
++    required this.controller,
++    required this.focusNode,
++    required this.tones,
++    required this.onSubmitted,
++  });
++
++  final TextEditingController controller;
++  final FocusNode focusNode;
++  final ColorScheme tones;
++  final VoidCallback onSubmitted;
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = context.l10n;
++    final hasQuery = controller.text.isNotEmpty;
++    return Semantics(
++      textField: true,
++      label: l10n.desktopSearchApplications,
++      child: GestureDetector(
++        behavior: HitTestBehavior.opaque,
++        onTap: focusNode.requestFocus,
++        child: DecoratedBox(
++          decoration: BoxDecoration(
++            color: tones.surfaceContainerHighest,
++            borderRadius: BorderRadius.circular(26),
++          ),
++          child: SizedBox(
++            height: 52,
++            child: Row(
++              children: [
++                const SizedBox(width: 18),
++                Icon(
++                  Icons.search_rounded,
++                  size: 22,
++                  color: tones.onSurfaceVariant,
++                ),
++                const SizedBox(width: 12),
++                Expanded(
++                  child: Stack(
++                    alignment: AlignmentDirectional.centerStart,
++                    children: [
++                      if (!hasQuery)
++                        IgnorePointer(
++                          child: Text(
++                            l10n.desktopSearchApplications,
++                            maxLines: 1,
++                            overflow: TextOverflow.ellipsis,
++                            style: ShellText.base.copyWith(
++                              color: tones.onSurfaceVariant,
++                              fontSize: 16,
++                            ),
++                          ),
++                        ),
++                      KeyboardOnTap(
++                        focusNode: focusNode,
++                        child: EditableText(
++                          controller: controller,
++                          focusNode: focusNode,
++                          maxLines: 1,
++                          keyboardType: TextInputType.text,
++                          textInputAction: TextInputAction.search,
++                          onEditingComplete: () {},
++                          onSubmitted: (_) => onSubmitted(),
++                          style: ShellText.base.copyWith(
++                            color: tones.onSurface,
++                            fontFamily: GoogleLook.fontOf(context),
++                            fontSize: 16,
++                          ),
++                          cursorColor: tones.primary,
++                          backgroundCursorColor: tones.onSurfaceVariant,
++                          selectionColor: tones.primary.withValues(alpha: 0.4),
++                        ),
++                      ),
++                    ],
++                  ),
++                ),
++                if (hasQuery)
++                  Semantics(
++                    button: true,
++                    label: l10n.desktopClearApplicationSearch,
++                    child: GestureDetector(
++                      behavior: HitTestBehavior.opaque,
++                      onTap: controller.clear,
++                      child: SizedBox.square(
++                        dimension: 48,
++                        child: Icon(
++                          Icons.close_rounded,
++                          size: 20,
++                          color: tones.onSurfaceVariant,
++                        ),
++                      ),
++                    ),
++                  )
++                else
++                  const SizedBox(width: 18),
++              ],
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
+diff --git a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
+index b1a609d..b1f7134 100644
+--- a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
++++ b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
+@@ -49,7 +49,8 @@ enum QuickTileSpan {
+   square(columns: 1, rows: 1),
+   wide(columns: 2, rows: 1),
+   tall(columns: 1, rows: 2),
+-  large(columns: 2, rows: 2);
++  large(columns: 2, rows: 2),
++  full(columns: 4, rows: 1);
+ 
+   const QuickTileSpan({required this.columns, required this.rows});
+ 
+@@ -281,7 +282,9 @@ class QuickTileGridGeometry {
+   double get row => capsule + gutter;
+ 
+   double get pitch => column + gutter;
+-  double get wide => column * 2 + gutter;
++  double get wide => widthOf(2);
++
++  double widthOf(int columns) => column * columns + gutter * (columns - 1);
+ }
+ 
+ /// Axis-aligned rectangle in grid coordinates (pure Dart, independent of UI).
+@@ -400,7 +403,7 @@ PackedQuickTileGrid packQuickTileGrid(
+     final box = QuickTileBox(
+       left: geometry.pitch * c,
+       top: geometry.row * r,
+-      width: entry.span.columns == 2 ? geometry.wide : geometry.column,
++      width: geometry.widthOf(entry.span.columns),
+       height: geometry.capsule + (entry.span.rows - 1) * geometry.row,
+     );
+     placed.add(
+diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_look.dart b/plugins/denial_desktop/lib/src/widgets/google/google_look.dart
+new file mode 100644
+index 0000000..9bf560c
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/google/google_look.dart
+@@ -0,0 +1,144 @@
++import 'package:denial_flutter_sdk/glass_configuration.dart';
++import 'package:denial_flutter_sdk/shell_color_scheme.dart';
++import 'package:denial_flutter_sdk/shell_theme.dart';
++import 'package:flutter/widgets.dart';
++import 'package:material_ui/material_ui.dart' show ColorScheme;
++
++/// The solid Material surfaces a Googlebook and a Pixel draw their shell
++/// with, coloured from the shell's accent.
++abstract final class GoogleLook {
++  /// Google Sans Flex, bundled by the Material You plugin. Without that
++  /// plugin the shell's fallback families take over.
++  static const String fontFamily =
++      'packages/denial_material_you/GoogleSansFlex';
++
++  static final Map<(int, Brightness), ColorScheme> _schemes = {};
++
++  /// Fading between two accents asks for a scheme a frame.
++  static const int _maxSchemes = 48;
++
++  static ColorScheme schemeFor(Color accent, Brightness brightness) {
++    final key = (accent.toARGB32(), brightness);
++    final cached = _schemes[key];
++    if (cached != null) return cached;
++    if (_schemes.length >= _maxSchemes) _schemes.clear();
++    return _schemes[key] = ColorScheme.fromSeed(
++      seedColor: accent,
++      brightness: brightness,
++    );
++  }
++
++  /// The scheme of the surrounding shell part.
++  static ColorScheme of(BuildContext context) {
++    final scope = context
++        .dependOnInheritedWidgetOfExactType<_GoogleSchemeScope>();
++    if (scope != null) return scope.scheme;
++    final theme = ShellTheme.of(context);
++    return schemeFor(theme.accentSeed, theme.brightness);
++  }
++
++  /// The font of a Google surface: the user's own choice, or Google Sans.
++  static String fontOf(BuildContext context) {
++    final chosen = ShellTheme.of(context).fontFamily;
++    return chosen.isEmpty ? fontFamily : chosen;
++  }
++
++  /// [base] with every surface solid, in the tones of [scheme].
++  static ShellThemeData themeFrom(ShellThemeData base, ColorScheme scheme) {
++    final dark = scheme.brightness == Brightness.dark;
++    final colors = base.colors;
++    Color ink(double alpha) => scheme.onSurface.withValues(alpha: alpha);
++    return base.copyWith(
++      accent: scheme.primary,
++      fontFamily: base.fontFamily.isEmpty ? fontFamily : null,
++      transparencyMode: ShellTransparencyMode.off,
++      panelOpacity: 1,
++      cardOpacity: 1,
++      liquidAnimations: false,
++      colors: ShellColorScheme(
++        brightness: scheme.brightness,
++        background: scheme.surface,
++        surfaceContainerLow: scheme.surfaceContainerLow,
++        surfaceContainer: scheme.surfaceContainer,
++        surfaceContainerHigh: scheme.surfaceContainerHigh,
++        surfaceContainerHighest: scheme.surfaceContainerHighest,
++        textPrimary: scheme.onSurface,
++        panelText: scheme.onSurface,
++        textSecondary: scheme.onSurfaceVariant,
++        textTertiary: Color.lerp(
++          scheme.onSurfaceVariant,
++          scheme.surfaceContainer,
++          0.2,
++        )!,
++        panelBackground: scheme.surfaceContainer,
++        panelBackgroundBottom: scheme.surfaceContainer,
++        panelHighlight: ink(0.08),
++        tileOff: scheme.surfaceContainerHighest,
++        tileIcon: scheme.surfaceContainerHighest,
++        chip: scheme.surfaceContainerHighest,
++        overviewScrim: colors.overviewScrim,
++        hairline: const Color(0x00000000),
++        hairlineSoft: const Color(0x00000000),
++        hairlineWindow: ink(dark ? 0.12 : 0.1),
++        windowFrameSurface: scheme.surfaceContainerLow,
++        shadow: colors.shadow,
++        shadowSoft: colors.shadowSoft,
++        sliderThumb: scheme.primary,
++        brightnessTrack: scheme.secondaryContainer,
++        volumeTrack: scheme.secondaryContainer,
++        wallpaperEffectTrack: scheme.secondaryContainer,
++        gestureArmed: scheme.primary,
++        gesturePill: colors.gesturePill,
++        launchSurface: scheme.surface,
++        fallbackAppIcon: colors.fallbackAppIcon,
++        performanceGood: colors.performanceGood,
++        performanceWarning: colors.performanceWarning,
++        performanceBad: colors.performanceBad,
++        glyphInactive: colors.glyphInactive,
++      ),
++    );
++  }
++}
++
++/// The phone's whole presentation as Google draws it: solid tonal surfaces
++/// in the wallpaper's colour, whatever material the desktop uses.
++class GooglePhoneTheme extends StatefulWidget {
++  const GooglePhoneTheme({required this.child, super.key});
++
++  final Widget child;
++
++  @override
++  State<GooglePhoneTheme> createState() => _GooglePhoneThemeState();
++}
++
++class _GooglePhoneThemeState extends State<GooglePhoneTheme> {
++  ShellThemeData? _base;
++  late ColorScheme _scheme;
++  late ShellThemeData _theme;
++
++  @override
++  Widget build(BuildContext context) {
++    final base = ShellTheme.of(context);
++    if (!identical(base, _base)) {
++      _base = base;
++      _scheme = GoogleLook.schemeFor(base.accentSeed, base.brightness);
++      _theme = GoogleLook.themeFrom(base, _scheme);
++    }
++    return _GoogleSchemeScope(
++      scheme: _scheme,
++      child: ShellTheme(
++        data: _theme,
++        child: ShellDefaultTextStyle(child: widget.child),
++      ),
++    );
++  }
++}
++
++class _GoogleSchemeScope extends InheritedWidget {
++  const _GoogleSchemeScope({required this.scheme, required super.child});
++
++  final ColorScheme scheme;
++
++  @override
++  bool updateShouldNotify(_GoogleSchemeScope old) => old.scheme != scheme;
++}
+diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_slider.dart b/plugins/denial_desktop/lib/src/widgets/google/google_slider.dart
+new file mode 100644
+index 0000000..b1eaed7
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/google/google_slider.dart
+@@ -0,0 +1,440 @@
++import 'package:flutter/gestures.dart';
++import 'package:flutter/widgets.dart';
++
++import 'package:denial_flutter_sdk/localization.dart';
++import 'package:denial_flutter_sdk/motion.dart';
++
++import 'google_look.dart';
++
++/// The colours and proportions shared by every Google level control.
++@immutable
++class GoogleSliderColors {
++  const GoogleSliderColors({
++    required this.active,
++    required this.onActive,
++    required this.inactive,
++    required this.onInactive,
++    required this.handle,
++  });
++
++  factory GoogleSliderColors.of(BuildContext context, {bool enabled = true}) {
++    final scheme = GoogleLook.of(context);
++    Color dim(Color color) =>
++        enabled ? color : color.withValues(alpha: color.a * 0.38);
++    return GoogleSliderColors(
++      active: dim(scheme.primary),
++      onActive: dim(scheme.onPrimary),
++      inactive: scheme.secondaryContainer,
++      onInactive: dim(scheme.onSecondaryContainer),
++      handle: dim(scheme.primary),
++    );
++  }
++
++  final Color active;
++  final Color onActive;
++  final Color inactive;
++  final Color onInactive;
++  final Color handle;
++
++  @override
++  bool operator ==(Object other) =>
++      other is GoogleSliderColors &&
++      other.active == active &&
++      other.onActive == onActive &&
++      other.inactive == inactive &&
++      other.onInactive == onInactive &&
++      other.handle == handle;
++
++  @override
++  int get hashCode =>
++      Object.hash(active, onActive, inactive, onInactive, handle);
++}
++
++/// Paints a level the Material 3 Expressive way: a thick track split by a
++/// thin handle that stands taller than it, with the icon inside the track.
++class GoogleSliderPainter extends CustomPainter {
++  GoogleSliderPainter({
++    required this.level,
++    required this.colors,
++    required this.axis,
++    required this.textDirection,
++    this.pressed = 0,
++    this.icon,
++    this.iconSize = 22,
++    this.trackInset = 4,
++    this.reversed = false,
++    super.repaint,
++  });
++
++  final double Function() level;
++  final GoogleSliderColors colors;
++  final Axis axis;
++  final TextDirection textDirection;
++
++  /// 0 at rest, 1 under a finger: the handle thins.
++  final double pressed;
++  final IconData? icon;
++  final double iconSize;
++
++  /// How much taller the handle stands than the track, on each side.
++  final double trackInset;
++
++  /// Mirrors a horizontal track for right-to-left text.
++  final bool reversed;
++
++  static const double _gap = 6;
++  static const double _innerRadius = 3;
++
++  @override
++  void paint(Canvas canvas, Size size) {
++    if (size.isEmpty) return;
++    // Everything is laid out along x with the level growing to the right,
++    // then turned upright for a vertical track.
++    final length = axis == Axis.horizontal ? size.width : size.height;
++    final thickness = axis == Axis.horizontal ? size.height : size.width;
++    canvas.save();
++    if (axis == Axis.vertical) {
++      canvas
++        ..translate(0, size.height)
++        ..rotate(-1.5707963267948966);
++    } else if (reversed) {
++      canvas
++        ..translate(size.width, 0)
++        ..scale(-1, 1);
++    }
++    final value = level().clamp(0.0, 1.0).toDouble();
++    final handleWidth = 4 - 2 * pressed;
++    final x = handleWidth / 2 + (length - handleWidth) * value;
++    final top = trackInset;
++    final bottom = thickness - trackInset;
++    final outer = Radius.circular(
++      ((bottom - top) / 2).clamp(0.0, 16.0).toDouble(),
++    );
++    const inner = Radius.circular(_innerRadius);
++
++    void segment(double left, double right, bool active) {
++      if (right - left <= 0.5) return;
++      // A sliver left beside the handle keeps corners it has room for.
++      Radius fit(Radius radius) =>
++          Radius.circular(radius.x.clamp(0.0, (right - left) / 2).toDouble());
++      canvas.drawRRect(
++        RRect.fromLTRBAndCorners(
++          left,
++          top,
++          right,
++          bottom,
++          topLeft: active ? outer : fit(inner),
++          bottomLeft: active ? outer : fit(inner),
++          topRight: active ? fit(inner) : outer,
++          bottomRight: active ? fit(inner) : outer,
++        ).scaleRadii(),
++        Paint()..color = active ? colors.active : colors.inactive,
++      );
++    }
++
++    final activeEnd = x - handleWidth / 2 - _gap;
++    final inactiveStart = x + handleWidth / 2 + _gap;
++    segment(0, activeEnd, true);
++    segment(inactiveStart, length, false);
++
++    canvas.drawRRect(
++      RRect.fromLTRBR(
++        x - handleWidth / 2,
++        0,
++        x + handleWidth / 2,
++        thickness,
++        Radius.circular(handleWidth / 2),
++      ),
++      Paint()..color = colors.handle,
++    );
++
++    // The dot that marks full.
++    final stop = length - (bottom - top) / 2;
++    if (inactiveStart < stop - 6) {
++      canvas.drawCircle(
++        Offset(stop, thickness / 2),
++        2,
++        Paint()..color = colors.onInactive,
++      );
++    }
++
++    if (icon case final icon?) {
++      // The icon stays by the empty end and moves past the handle while the
++      // lit part is too short to hold it.
++      final room = iconSize + 16;
++      final onActive = activeEnd >= room;
++      final centre = Offset(
++        onActive ? room / 2 + 2 : inactiveStart + room / 2,
++        thickness / 2,
++      );
++      if (onActive || centre.dx + iconSize / 2 < length - 14) {
++        canvas
++          ..save()
++          ..translate(centre.dx, centre.dy);
++        if (axis == Axis.vertical) canvas.rotate(1.5707963267948966);
++        if (reversed && axis == Axis.horizontal) canvas.scale(-1, 1);
++        final glyph = TextPainter(
++          text: TextSpan(
++            text: String.fromCharCode(icon.codePoint),
++            style: TextStyle(
++              inherit: false,
++              fontFamily: icon.fontFamily,
++              package: icon.fontPackage,
++              fontSize: iconSize,
++              height: 1,
++              color: onActive ? colors.onActive : colors.onInactive,
++            ),
++          ),
++          textDirection: textDirection,
++        )..layout();
++        glyph
++          ..paint(canvas, Offset(-glyph.width / 2, -glyph.height / 2))
++          ..dispose();
++        canvas.restore();
++      }
++    }
++    canvas.restore();
++  }
++
++  @override
++  bool shouldRepaint(GoogleSliderPainter old) =>
++      old.colors != colors ||
++      old.axis != axis ||
++      old.pressed != pressed ||
++      old.icon != icon ||
++      old.iconSize != iconSize ||
++      old.trackInset != trackInset ||
++      old.reversed != reversed ||
++      old.level() != level();
++}
++
++/// A level the user drags or taps, along either axis.
++///
++/// Without a [value], nothing reports the level: the slider shows empty and
++/// dimmed, reads as unavailable and takes no input but a long press.
++class GoogleSlider extends StatefulWidget {
++  const GoogleSlider({
++    super.key,
++    required this.icon,
++    required this.value,
++    required this.onChanged,
++    required this.onChangeEnd,
++    this.onChangeStart,
++    this.onLongPress,
++    this.iconSize = 22,
++    this.axis = Axis.horizontal,
++    this.valueText,
++  });
++
++  final IconData icon;
++  final double? value;
++  final ValueChanged<double> onChanged;
++  final ValueChanged<double> onChangeEnd;
++  final VoidCallback? onChangeStart;
++  final VoidCallback? onLongPress;
++  final double iconSize;
++  final Axis axis;
++
++  /// What a level reads as to a screen reader; a percentage without it.
++  final String Function(double value)? valueText;
++
++  @override
++  State<GoogleSlider> createState() => _GoogleSliderState();
++}
++
++class _GoogleSliderState extends State<GoogleSlider>
++    with TickerProviderStateMixin {
++  static const double _step = 0.05;
++
++  /// A drag starts after this much travel; the travel before it counts.
++  static const double _touchSlop = 6;
++
++  late final AnimationController _level = AnimationController(
++    vsync: this,
++    value: (widget.value ?? 0).clamp(0.0, 1.0).toDouble(),
++  );
++  late final AnimationController _press = AnimationController(
++    vsync: this,
++    duration: const Duration(milliseconds: 120),
++  );
++  late double _target = _level.value;
++  double _dragStart = 0;
++  double _dragTravel = 0;
++  bool _dragging = false;
++
++  bool get _horizontal => widget.axis == Axis.horizontal;
++
++  bool _reversed(BuildContext context) =>
++      _horizontal && Directionality.of(context) == TextDirection.rtl;
++
++  @override
++  void didUpdateWidget(covariant GoogleSlider oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    // While the finger holds the slider, the value coming back is its own.
++    if (!_dragging) _glideTo(widget.value ?? 0);
++  }
++
++  @override
++  void dispose() {
++    _level.dispose();
++    _press.dispose();
++    super.dispose();
++  }
++
++  void _glideTo(double value) {
++    final next = value.clamp(0.0, 1.0).toDouble();
++    if ((next - _target).abs() < 0.0005) return;
++    _target = next;
++    if (MediaQuery.disableAnimationsOf(context)) {
++      _level.value = next;
++    } else {
++      _level.animateTo(
++        next,
++        duration: Motion.scaled(const Duration(milliseconds: 220)),
++        curve: Curves.easeOutCubic,
++      );
++    }
++  }
++
++  double _extent(Size size) => _horizontal ? size.width : size.height;
++
++  void _dragStarted(DragStartDetails _) {
++    _dragging = true;
++    _dragStart = _target;
++    _dragTravel = 0;
++    _press.forward();
++    widget.onChangeStart?.call();
++  }
++
++  void _dragUpdated(DragUpdateDetails details, Size size) {
++    _dragTravel += _horizontal
++        ? (_reversed(context) ? -details.delta.dx : details.delta.dx)
++        : -details.delta.dy;
++    final extent = _extent(size);
++    final next = (_dragStart + _dragTravel / (extent < 1 ? 1 : extent))
++        .clamp(0.0, 1.0)
++        .toDouble();
++    _target = next;
++    _level.value = next;
++    widget.onChanged(next);
++  }
++
++  void _dragEnded() {
++    if (!_dragging) return;
++    _dragging = false;
++    _press.reverse();
++    widget.onChangeEnd(_target);
++  }
++
++  void _set(double value) {
++    widget.onChangeStart?.call();
++    _glideTo(value);
++    widget.onChanged(_target);
++    widget.onChangeEnd(_target);
++  }
++
++  void _tapped(TapUpDetails details, Size size) {
++    final extent = _extent(size);
++    if (extent <= 0) return;
++    final along = _horizontal
++        ? details.localPosition.dx / extent
++        : 1 - details.localPosition.dy / extent;
++    _set(_reversed(context) ? 1 - along : along);
++  }
++
++  void _adjust(double delta) {
++    final next = (_target + delta).clamp(0.0, 1.0).toDouble();
++    if (next != _target) _set(next);
++  }
++
++  void _handlePointerSignal(PointerSignalEvent event) {
++    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
++    GestureBinding.instance.pointerSignalResolver.register(
++      event,
++      (_) => _adjust(-event.scrollDelta.dy.sign * _step),
++    );
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final available = widget.value != null;
++    final colors = GoogleSliderColors.of(context, enabled: available);
++    final direction = Directionality.of(context);
++    String read(double value) =>
++        widget.valueText?.call(value) ??
++        context.l10n.percentCompact((value * 100).round());
++    final slider = LayoutBuilder(
++      builder: (context, constraints) {
++        final size = constraints.biggest;
++        void update(DragUpdateDetails details) => _dragUpdated(details, size);
++        return Listener(
++          onPointerSignal: _handlePointerSignal,
++          child: MediaQuery(
++            data: MediaQuery.of(context).copyWith(
++              gestureSettings: const DeviceGestureSettings(
++                touchSlop: _touchSlop,
++              ),
++            ),
++            child: GestureDetector(
++              behavior: HitTestBehavior.opaque,
++              dragStartBehavior: DragStartBehavior.down,
++              onTapUp: (details) => _tapped(details, size),
++              onLongPress: widget.onLongPress,
++              onHorizontalDragStart: _horizontal ? _dragStarted : null,
++              onHorizontalDragUpdate: _horizontal ? update : null,
++              onHorizontalDragEnd: _horizontal ? (_) => _dragEnded() : null,
++              onHorizontalDragCancel: _horizontal ? _dragEnded : null,
++              onVerticalDragStart: _horizontal ? null : _dragStarted,
++              onVerticalDragUpdate: _horizontal ? null : update,
++              onVerticalDragEnd: _horizontal ? null : (_) => _dragEnded(),
++              onVerticalDragCancel: _horizontal ? null : _dragEnded,
++              child: RepaintBoundary(
++                child: AnimatedBuilder(
++                  animation: _press,
++                  builder: (context, _) => CustomPaint(
++                    size: Size.infinite,
++                    painter: GoogleSliderPainter(
++                      level: () => _level.value,
++                      repaint: _level,
++                      colors: colors,
++                      axis: widget.axis,
++                      textDirection: direction,
++                      pressed: _press.value,
++                      icon: widget.icon,
++                      iconSize: widget.iconSize,
++                      reversed: _reversed(context),
++                    ),
++                  ),
++                ),
++              ),
++            ),
++          ),
++        );
++      },
++    );
++    if (!available) {
++      final dimmed = IgnorePointer(child: slider);
++      return Semantics(
++        slider: true,
++        enabled: false,
++        value: context.l10n.commonUnavailable,
++        child: widget.onLongPress == null
++            ? dimmed
++            : GestureDetector(
++                behavior: HitTestBehavior.opaque,
++                onLongPress: widget.onLongPress,
++                child: dimmed,
++              ),
++      );
++    }
++    return Semantics(
++      slider: true,
++      value: read(_target),
++      increasedValue: read((_target + _step).clamp(0.0, 1.0)),
++      decreasedValue: read((_target - _step).clamp(0.0, 1.0)),
++      onIncrease: () => _adjust(_step),
++      onDecrease: () => _adjust(-_step),
++      child: slider,
++    );
++  }
++}
+diff --git a/plugins/denial_desktop/lib/src/widgets/lock/lock_pin_stage.dart b/plugins/denial_desktop/lib/src/widgets/lock/lock_pin_stage.dart
+index b40001c..4245f06 100644
+--- a/plugins/denial_desktop/lib/src/widgets/lock/lock_pin_stage.dart
++++ b/plugins/denial_desktop/lib/src/widgets/lock/lock_pin_stage.dart
+@@ -1185,6 +1185,7 @@ class _PinPad extends StatelessWidget {
+         letters: _letters[digit],
+         enabled: enabled,
+         glass: glass,
++        solid: this.glass && !glass,
+         onPressed: () => onDigit(digit),
+       );
+     });
+@@ -1306,6 +1307,7 @@ class _PinDigitKey extends StatelessWidget {
+     required this.letters,
+     required this.enabled,
+     required this.glass,
++    required this.solid,
+     required this.onPressed,
+   });
+ 
+@@ -1316,11 +1318,19 @@ class _PinDigitKey extends StatelessWidget {
+ 
+   /// The pad draws this key's glass beneath it; the key adds only the press.
+   final bool glass;
++
++  /// A solid tonal key over the lock screen, dark whatever the scheme: the
++  /// lock screen's text is light.
++  final bool solid;
+   final VoidCallback onPressed;
+ 
+   @override
+   Widget build(BuildContext context) {
+     final foreground = _PinInk.of(context);
++    final tones = GoogleLook.schemeFor(
++      ShellTheme.of(context).accentSeed,
++      Brightness.dark,
++    );
+     final ink = enabled ? foreground : foreground.withValues(alpha: 0.38);
+     return _PinKeyPress(
+       size: size,
+@@ -1330,10 +1340,16 @@ class _PinDigitKey extends StatelessWidget {
+       builder: (context, press) => CustomPaint(
+         painter: _PinKeyFillPainter(
+           press: press,
+-          rest: foreground.withValues(
+-            alpha: glass ? 0 : (enabled ? 0.11 : 0.06),
+-          ),
+-          pressed: foreground.withValues(alpha: glass ? 0.24 : 0.32),
++          rest: solid
++              ? tones.surfaceContainerHighest.withValues(
++                  alpha: enabled ? 1 : 0.5,
++                )
++              : foreground.withValues(
++                  alpha: glass ? 0 : (enabled ? 0.11 : 0.06),
++                ),
++          pressed: solid
++              ? tones.primaryContainer
++              : foreground.withValues(alpha: glass ? 0.24 : 0.32),
+         ),
+         child: Center(
+           child: Column(
+@@ -1345,7 +1361,7 @@ class _PinDigitKey extends StatelessWidget {
+                   color: ink,
+                   fontSize: size * 0.42,
+                   height: 1.0,
+-                  fontWeight: FontWeight.w300,
++                  fontWeight: FontWeight.w400,
+                   fontFeatures: const [FontFeature.tabularFigures()],
+                 ),
+               ),
+@@ -1470,9 +1486,12 @@ class _PinKeyFillPainter extends CustomPainter {
+     if (color.a == 0) {
+       return;
+     }
+-    canvas.drawCircle(
+-      size.center(Offset.zero),
+-      size.shortestSide / 2,
++    // A pressed key squares off, as on a Pixel.
++    canvas.drawRRect(
++      RRect.fromRectAndRadius(
++        Offset.zero & size,
++        Radius.circular(size.shortestSide * (0.5 - 0.2 * press.value)),
++      ),
+       Paint()
+         ..isAntiAlias = true
+         ..color = color,
+diff --git a/plugins/denial_desktop/lib/src/widgets/lock/lock_screen_layer.dart b/plugins/denial_desktop/lib/src/widgets/lock/lock_screen_layer.dart
+index a3ef0c6..b76c6fe 100644
+--- a/plugins/denial_desktop/lib/src/widgets/lock/lock_screen_layer.dart
++++ b/plugins/denial_desktop/lib/src/widgets/lock/lock_screen_layer.dart
+@@ -63,6 +63,7 @@ import 'package:denial_flutter_sdk/wallpaper.dart'
+ import '../../state/notification_groups.dart';
+ import '../edge_panel_layer.dart';
+ import '../fingerprint_mark.dart';
++import '../google/google_look.dart';
+ import '../mobile_ui_metrics.dart';
+ import '../notification_banner.dart';
+ 
+diff --git a/plugins/denial_desktop/lib/src/widgets/mobile_volume_hud.dart b/plugins/denial_desktop/lib/src/widgets/mobile_volume_hud.dart
+index 98f994d..68af999 100644
+--- a/plugins/denial_desktop/lib/src/widgets/mobile_volume_hud.dart
++++ b/plugins/denial_desktop/lib/src/widgets/mobile_volume_hud.dart
+@@ -4,23 +4,26 @@ import 'dart:math' as math;
+ import 'package:flutter/scheduler.dart';
+ import 'package:flutter/widgets.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:material_ui/material_ui.dart' show Icons;
+ 
+-import 'package:denial_flutter_sdk/effects.dart';
+ import 'package:denial_flutter_sdk/input.dart';
+ import 'package:denial_flutter_sdk/localization.dart';
+-import 'package:denial_flutter_sdk/shell_theme.dart';
+ import 'package:denial_flutter_sdk/state.dart' show denialBridgeProvider;
+ import 'package:denial_flutter_sdk/system_services.dart';
+ 
+ import '../state/quick_settings.dart';
+ import '../state/system_level_hud.dart';
++import 'google/google_look.dart';
++import 'google/google_slider.dart';
+ import 'liquid/liquid.dart';
+ import '../state/phone_desk.dart';
+ 
+-/// The phone's volume indicator: a liquid-filled capsule on the right edge,
+-/// centred in the top three quarters of the screen. It drops in from the
+-/// edge as a bead and stretches into a capsule; the level pours in on a
+-/// spring and its surface sloshes when it moves. A finger on it sets the
++/// The slider's share of the panel's height.
++const double _trackShare = 0.92;
++
++/// The phone's volume panel: a solid pill on the right edge holding one thick
++/// upright slider, centred in the top three quarters of the screen. It comes
++/// in from the edge and opens to its full height. A finger on it sets the
+ /// volume directly. Brightness changes show nothing on a phone.
+ class MobileVolumeHud extends ConsumerStatefulWidget {
+   const MobileVolumeHud({super.key});
+@@ -86,7 +89,7 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
+         ? null
+         : (hud.level * hud.callVolumeMax!).round();
+     _muted = hud.muted;
+-    _motion.reduced = liquidMotionReducedOf(context);
++    _motion.reduced = MediaQuery.disableAnimationsOf(context);
+     _motion.muted = hud.muted;
+     // The finger owns the level while it is down.
+     if (_pointer == null) {
+@@ -103,7 +106,8 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
+         level: hud.level,
+         from: hud.previousLevel,
+         targetChanged: targetChanged,
+-        direction: direction,
++        // A step tugs the panel only against the end of the range.
++        direction: hud.limitReached ? direction : 0,
+         limit: hud.limitReached,
+       );
+     } else {
+@@ -119,7 +123,7 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
+     });
+   }
+ 
+-  double _trackHeight(Rect rest) => rest.height * 0.92;
++  double _trackHeight(Rect rest) => rest.height * _trackShare;
+ 
+   void _pointerDown(PointerDownEvent event, Rect rest) {
+     if (_pointer != null || !_motion.shown) return;
+@@ -211,16 +215,7 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
+     final padding = MediaQuery.viewPaddingOf(context);
+     final rest = _VolumeMotion.restRect(view, padding);
+     _motion.height = rest.height;
+-    final theme = ShellTheme.of(context);
+-    final dark = theme.brightness == Brightness.dark;
+-    final colors = _VolumeColors(
+-      smoke: dark ? const Color(0x73000000) : const Color(0x8CFFFFFF),
+-      rim: dark ? const Color(0x24FFFFFF) : const Color(0x1F000000),
+-      fill: dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E),
+-      ink: dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E),
+-      inkOnFill: dark ? const Color(0xFF111114) : const Color(0xFFF5F5F7),
+-      shadow: const Color(0x59000000),
+-    );
++    final scheme = GoogleLook.of(context);
+     final percent = (_motion.levelTarget * 100).round();
+     final increment = _callVolumeMax == null ? 0.05 : 1 / _callVolumeMax!;
+     // The touch area is the capsule at rest, a little wider: it never moves
+@@ -238,9 +233,7 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
+         // Shadow and capsule move together; only this layer repaints.
+         IgnorePointer(
+           child: RepaintBoundary(
+-            child: CustomPaint(
+-              painter: _VolumeShadowPainter(_motion, rest, colors),
+-            ),
++            child: CustomPaint(painter: _VolumeShadowPainter(_motion, rest)),
+           ),
+         ),
+         _VolumeCapsuleOuter(
+@@ -251,7 +244,8 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
+             child: CustomPaint(
+               painter: _VolumeCapsulePainter(
+                 motion: _motion,
+-                colors: colors,
++                panel: scheme.surfaceContainer,
++                colors: GoogleSliderColors.of(context),
+                 textDirection: Directionality.of(context),
+               ),
+             ),
+@@ -354,49 +348,11 @@ class _VolumeCapsuleOuterState extends State<_VolumeCapsuleOuter> {
+   Widget build(BuildContext context) {
+     return Positioned.fromRect(
+       rect: _capsule,
+-      child: IgnorePointer(
+-        child: ShellBackdropBlur(
+-          separateChild: true,
+-          borderRadius: BorderRadius.circular(_capsule.shortestSide / 2),
+-          child: widget.child,
+-        ),
+-      ),
++      child: IgnorePointer(child: widget.child),
+     );
+   }
+ }
+ 
+-@immutable
+-class _VolumeColors {
+-  const _VolumeColors({
+-    required this.smoke,
+-    required this.rim,
+-    required this.fill,
+-    required this.ink,
+-    required this.inkOnFill,
+-    required this.shadow,
+-  });
+-
+-  final Color smoke;
+-  final Color rim;
+-  final Color fill;
+-  final Color ink;
+-  final Color inkOnFill;
+-  final Color shadow;
+-
+-  @override
+-  bool operator ==(Object other) =>
+-      other is _VolumeColors &&
+-      other.smoke == smoke &&
+-      other.rim == rim &&
+-      other.fill == fill &&
+-      other.ink == ink &&
+-      other.inkOnFill == inkOnFill &&
+-      other.shadow == shadow;
+-
+-  @override
+-  int get hashCode => Object.hash(smoke, rim, fill, ink, inkOnFill, shadow);
+-}
+-
+ /// Every moving part of the indicator, stepped together by one ticker and
+ /// painted without rebuilding widgets.
+ class _VolumeMotion extends ChangeNotifier {
+@@ -674,12 +630,10 @@ class _VolumeMotion extends ChangeNotifier {
+ }
+ 
+ class _VolumeShadowPainter extends CustomPainter {
+-  _VolumeShadowPainter(this.motion, this.rest, this.colors)
+-    : super(repaint: motion);
++  _VolumeShadowPainter(this.motion, this.rest) : super(repaint: motion);
+ 
+   final _VolumeMotion motion;
+   final Rect rest;
+-  final _VolumeColors colors;
+ 
+   @override
+   void paint(Canvas canvas, Size size) {
+@@ -695,299 +649,84 @@ class _VolumeShadowPainter extends CustomPainter {
+     canvas.drawRRect(
+       shape.shift(Offset(0, elevation * 0.35)),
+       Paint()
+-        ..color = colors.shadow.withValues(alpha: colors.shadow.a * 0.55)
++        ..color = const Color(0x40000000)
+         ..maskFilter = MaskFilter.blur(BlurStyle.normal, elevation * 0.55),
+     );
+   }
+ 
+   @override
+   bool shouldRepaint(_VolumeShadowPainter oldDelegate) =>
+-      oldDelegate.rest != rest || oldDelegate.colors != colors;
+-}
+-
+-/// Closed filled outline of a circular arc with round end caps, matching a
+-/// stroked [Canvas.drawArc] while remaining eligible for Stagecraft direct draw.
+-Path _filledRoundedArcPath(
+-  Offset center,
+-  double radius,
+-  double startAngle,
+-  double sweepAngle,
+-  double strokeWidth,
+-) {
+-  final half = strokeWidth * 0.5;
+-  final outerR = radius + half;
+-  final innerR = (radius - half).clamp(0.0, radius);
+-  final endAngle = startAngle + sweepAngle;
+-  final arcSteps = (sweepAngle.abs() * 10).ceil().clamp(6, 20);
+-  const capSteps = 6;
+-  final path = Path();
+-
+-  for (var i = 0; i <= arcSteps; i += 1) {
+-    final a = startAngle + sweepAngle * (i / arcSteps);
+-    final x = center.dx + outerR * math.cos(a);
+-    final y = center.dy + outerR * math.sin(a);
+-    if (i == 0) {
+-      path.moveTo(x, y);
+-    } else {
+-      path.lineTo(x, y);
+-    }
+-  }
+-
+-  final endCenter = Offset(
+-    center.dx + radius * math.cos(endAngle),
+-    center.dy + radius * math.sin(endAngle),
+-  );
+-  final endSign = sweepAngle >= 0 ? 1.0 : -1.0;
+-  for (var i = 1; i <= capSteps; i += 1) {
+-    final a = endAngle + endSign * math.pi * (i / capSteps);
+-    path.lineTo(
+-      endCenter.dx + half * math.cos(a),
+-      endCenter.dy + half * math.sin(a),
+-    );
+-  }
+-
+-  for (var i = 1; i <= arcSteps; i += 1) {
+-    final a = endAngle - sweepAngle * (i / arcSteps);
+-    path.lineTo(
+-      center.dx + innerR * math.cos(a),
+-      center.dy + innerR * math.sin(a),
+-    );
+-  }
+-
+-  final startCenter = Offset(
+-    center.dx + radius * math.cos(startAngle),
+-    center.dy + radius * math.sin(startAngle),
+-  );
+-  for (var i = 1; i < capSteps; i += 1) {
+-    final a = startAngle + math.pi + endSign * math.pi * (i / capSteps);
+-    path.lineTo(
+-      startCenter.dx + half * math.cos(a),
+-      startCenter.dy + half * math.sin(a),
+-    );
+-  }
+-
+-  path.close();
+-  return path;
+-}
+-
+-/// Closed filled capsule for a round-capped line segment.
+-Path _filledRoundedSegmentPath(Offset from, Offset to, double strokeWidth) {
+-  final half = strokeWidth * 0.5;
+-  final delta = to - from;
+-  final length = delta.distance;
+-  if (length <= 1e-4) {
+-    return Path()..addOval(Rect.fromCircle(center: from, radius: half));
+-  }
+-  final baseAngle = math.atan2(delta.dy, delta.dx);
+-  const capSteps = 6;
+-  final path = Path();
+-  for (var i = 0; i <= capSteps; i += 1) {
+-    final a = baseAngle - math.pi / 2 + math.pi * (i / capSteps);
+-    final x = to.dx + half * math.cos(a);
+-    final y = to.dy + half * math.sin(a);
+-    if (i == 0) {
+-      path.moveTo(x, y);
+-    } else {
+-      path.lineTo(x, y);
+-    }
+-  }
+-  for (var i = 0; i <= capSteps; i += 1) {
+-    final a = baseAngle + math.pi / 2 + math.pi * (i / capSteps);
+-    path.lineTo(from.dx + half * math.cos(a), from.dy + half * math.sin(a));
+-  }
+-  path.close();
+-  return path;
++      oldDelegate.rest != rest;
+ }
+ 
+ class _VolumeCapsulePainter extends CustomPainter {
+   _VolumeCapsulePainter({
+     required this.motion,
++    required this.panel,
+     required this.colors,
+     required this.textDirection,
+   }) : super(repaint: motion);
+ 
+   final _VolumeMotion motion;
+-  final _VolumeColors colors;
++  final Color panel;
++  final GoogleSliderColors colors;
+   final TextDirection textDirection;
+ 
+-  /// Laid-out numbers by value and quantized ink color.
+-  static final Map<(int, int), TextPainter> _labels = {};
++  /// Panel around the slider, on each side of it.
++  static const double _side = 6;
+ 
+   @override
+   void paint(Canvas canvas, Size size) {
+-    final rect = Offset.zero & size;
+-    final radius = Radius.circular(size.shortestSide / 2);
+-    final shape = RRect.fromRectAndRadius(rect, radius);
+-    canvas.drawRRect(shape, Paint()..color = colors.smoke);
+-
+-    final contents = motion.contents;
+-    final level = motion.level;
+-    final mute = motion.mute;
+-
+-    // The liquid: its top is a curve that bulges with the surface spring
+-    // and tilts with a small ripple while it rings.
+-    final bulge = motion.surface;
+-    final fill = liquidFillPath(
+-      size,
+-      level: level,
+-      bulge: bulge,
+-      time: motion.time,
+-    );
+-    canvas.save();
+-    canvas.clipRRect(shape);
+-    final fillColor = Color.lerp(
+-      colors.fill,
+-      colors.fill.withValues(alpha: 0.38),
+-      mute,
+-    )!;
+-    if (level > 0 || bulge.abs() > 0.5) {
+-      canvas.drawPath(
+-        fill,
+-        Paint()
+-          ..color = fillColor.withValues(
+-            alpha: fillColor.a * (0.4 + 0.6 * motion._grow.value.clamp(0, 1)),
+-          ),
+-      );
+-    }
+-    canvas.restore();
+-
+-    // The rim brightens under the finger.
+     canvas.drawRRect(
+-      shape.deflate(0.5),
+-      Paint()
+-        ..style = PaintingStyle.stroke
+-        ..strokeWidth = 1
+-        ..color = colors.rim.withValues(
+-          alpha: (colors.rim.a * (1 + motion.grabbed)).clamp(0, 1),
+-        ),
++      RRect.fromRectAndRadius(
++        Offset.zero & size,
++        Radius.circular(size.shortestSide / 2),
++      ),
++      Paint()..color = panel,
+     );
+-
++    final contents = motion.contents;
+     if (contents <= 0) return;
+-
+-    // Glyph and number are drawn twice: in ink over the smoke, and in the
+-    // smoke's colour where the liquid covers them.
+-    final iconCentre = Offset(size.width / 2, size.height - size.width / 2);
+-    final percent = (level * 100).round();
+-    final labelCentre = Offset(size.width / 2, size.width / 2 + 2);
+-    final quantizedContents = contents >= 1
+-        ? 1.0
+-        : (contents * 64).round() / 64.0;
+-    for (final onFill in [false, true]) {
++    final inset = size.height * (1 - _trackShare) / 2;
++    final slider = Size(size.width - _side * 2, size.height - inset * 2);
++    if (slider.width <= 0 || slider.height <= 0) return;
++    if (contents < 1) {
++      canvas.saveLayer(
++        Offset.zero & size,
++        Paint()..color = Color.fromRGBO(0, 0, 0, contents),
++      );
++    } else {
+       canvas.save();
+-      if (onFill) {
+-        canvas.clipPath(fill);
+-      } else {
+-        canvas.clipPath(
+-          Path()
+-            ..fillType = PathFillType.evenOdd
+-            ..addRect(rect)
+-            ..addPath(fill, Offset.zero),
+-        );
+-      }
+-      final baseInk = onFill ? colors.inkOnFill : colors.ink;
+-      final ink = contents >= 1
+-          ? baseInk
+-          : baseInk.withValues(alpha: baseInk.a * contents);
+-      _paintSpeaker(canvas, iconCentre, size.width * 0.42, ink, level, mute);
+-      final labelInk = quantizedContents >= 1
+-          ? baseInk
+-          : baseInk.withValues(alpha: baseInk.a * quantizedContents);
+-      final label = _label(percent, labelInk);
+-      final labelOffset = labelCentre - Offset(label.width, label.height) / 2;
+-      label.paint(canvas, labelOffset);
+-      canvas.restore();
+-    }
+-  }
+-
+-  TextPainter _label(int percent, Color ink) {
+-    final key = (percent, ink.toARGB32());
+-    final cached = _labels[key];
+-    if (cached != null) return cached;
+-    if (_labels.length >= 128) {
+-      for (final label in _labels.values) {
+-        label.dispose();
+-      }
+-      _labels.clear();
+     }
+-    return _labels[key] = TextPainter(
+-      text: TextSpan(
+-        text: '$percent',
+-        style: TextStyle(
+-          fontSize: 14,
+-          fontWeight: FontWeight.w600,
+-          color: ink,
+-          fontFeatures: const [FontFeature.tabularFigures()],
+-        ),
+-      ),
++    canvas.translate(_side, inset);
++    final level = motion.level;
++    final muted = motion.mute > 0.5;
++    GoogleSliderPainter(
++      level: () => level,
++      colors: muted
++          ? GoogleSliderColors(
++              active: colors.inactive,
++              onActive: colors.onInactive,
++              inactive: colors.inactive,
++              onInactive: colors.onInactive,
++              handle: colors.onInactive,
++            )
++          : colors,
++      axis: Axis.vertical,
+       textDirection: textDirection,
+-    )..layout();
+-  }
+-
+-  /// A speaker whose three waves come in as the level climbs, each one
+-  /// swinging open from its middle; mute strikes it through.
+-  void _paintSpeaker(
+-    Canvas canvas,
+-    Offset centre,
+-    double size,
+-    Color ink,
+-    double level,
+-    double mute,
+-  ) {
+-    final unit = size / 24;
+-    canvas.save();
+-    canvas.translate(centre.dx - 12 * unit, centre.dy - 12 * unit);
+-    canvas.scale(unit);
+-    final body = Path()
+-      ..moveTo(3, 9.5)
+-      ..lineTo(7, 9.5)
+-      ..lineTo(12, 5)
+-      ..lineTo(12, 19)
+-      ..lineTo(7, 14.5)
+-      ..lineTo(3, 14.5)
+-      ..close();
+-    canvas.drawPath(
+-      body,
+-      Paint()
+-        ..color = ink
+-        ..style = PaintingStyle.fill
+-        ..strokeJoin = StrokeJoin.round,
+-    );
+-    final wavePaint = Paint()..style = PaintingStyle.fill;
+-    const thresholds = [0.01, 0.34, 0.67];
+-    for (var index = 0; index < 3; index += 1) {
+-      final t = ((level - thresholds[index]) / 0.12 + 0.5).clamp(0.0, 1.0);
+-      final shown = t * t * (3 - 2 * t) * (1 - mute);
+-      if (shown <= 0.01) continue;
+-      final r = 3.6 + index * 3.4;
+-      final sweep = (0.5 + 0.5 * shown) * 1.7;
+-      wavePaint.color = ink.withValues(alpha: ink.a * shown);
+-      canvas.drawPath(
+-        _filledRoundedArcPath(
+-          const Offset(12.5, 12),
+-          r,
+-          -sweep / 2,
+-          sweep,
+-          1.9,
+-        ),
+-        wavePaint,
+-      );
+-    }
+-    if (mute > 0.01) {
+-      const from = Offset(4, 4);
+-      const to = Offset(20, 20);
+-      canvas.drawPath(
+-        _filledRoundedSegmentPath(from, Offset.lerp(from, to, mute)!, 2),
+-        Paint()
+-          ..style = PaintingStyle.fill
+-          ..color = ink,
+-      );
+-    }
++      pressed: motion.grabbed.clamp(0.0, 1.0),
++      icon: muted || level <= 0.01
++          ? Icons.volume_off_rounded
++          : level < 0.5
++          ? Icons.volume_down_rounded
++          : Icons.volume_up_rounded,
++    ).paint(canvas, slider);
+     canvas.restore();
+   }
+ 
+   @override
+   bool shouldRepaint(_VolumeCapsulePainter oldDelegate) =>
+       oldDelegate.motion != motion ||
++      oldDelegate.panel != panel ||
+       oldDelegate.colors != colors ||
+       oldDelegate.textDirection != textDirection;
+ }
+diff --git a/plugins/denial_desktop/lib/src/widgets/notification_banner.dart b/plugins/denial_desktop/lib/src/widgets/notification_banner.dart
+index b9e217e..546119c 100644
+--- a/plugins/denial_desktop/lib/src/widgets/notification_banner.dart
++++ b/plugins/denial_desktop/lib/src/widgets/notification_banner.dart
+@@ -25,11 +25,11 @@ import 'package:denial_flutter_sdk/state.dart';
+ import 'package:denial_flutter_sdk/system_services.dart'
+     show MprisPlaybackState, mediaPlayerServiceProvider;
+ import 'package:denial_flutter_sdk/surfaces.dart' show ShellScaleViewport;
+-import 'package:denial_flutter_sdk/glass_configuration.dart';
+ import 'package:denial_flutter_sdk/motion.dart';
+ import 'package:denial_flutter_sdk/shell_theme.dart';
+ import 'package:denial_flutter_sdk/tokens.dart';
+ 
++import 'google/google_look.dart';
+ import 'mobile_ui_metrics.dart';
+ import 'notification_media.dart';
+ import 'notification_open.dart';
+diff --git a/plugins/denial_desktop/lib/src/widgets/notification_card.dart b/plugins/denial_desktop/lib/src/widgets/notification_card.dart
+index 0ef0b89..7a521e1 100644
+--- a/plugins/denial_desktop/lib/src/widgets/notification_card.dart
++++ b/plugins/denial_desktop/lib/src/widgets/notification_card.dart
+@@ -91,9 +91,7 @@ class NotificationCard extends StatelessWidget {
+     final panelSurface = banner || mobile;
+     final radius = mobile
+         ? MobileUiMetrics.notificationCorners(context)
+-        : BorderRadius.circular(
+-            banner ? theme.panelRadius : theme.nestedPanelRadius,
+-          );
++        : BorderRadius.circular(banner ? 24 : theme.nestedPanelRadius);
+     final copy = Column(
+       mainAxisSize: MainAxisSize.min,
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+@@ -108,6 +106,10 @@ class NotificationCard extends StatelessWidget {
+             height: mobile ? visual(MobileNotificationMetrics.copySpacing) : 4,
+           ),
+         ],
++        if (banner && stack == null) ...[
++          _BannerHeader(appName: appName, notification: notification),
++          const SizedBox(height: 8),
++        ],
+         _NotificationBody(
+           notification: notification,
+           summary: mobile && !fullPreview ? appName : summary,
+@@ -161,7 +163,6 @@ class NotificationCard extends StatelessWidget {
+                       ? MobileNotificationMetrics.actionFontSize
+                       : 12,
+                   visualScale: mobile ? visual(1) : 1,
+-                  textColor: mobile ? context.shellColors.textPrimary : null,
+                   onPressed: () => onAction!(action.key),
+                 );
+               },
+@@ -180,32 +181,16 @@ class NotificationCard extends StatelessWidget {
+                   MobileNotificationMetrics.detailsIcon) /
+               2,
+     );
++    final scheme = GoogleLook.of(context);
+     final decoration = DecoratedBox(
+       decoration: BoxDecoration(
+         color: panelSurface
+-            ? null
++            ? scheme.surfaceContainerHigh
+             : theme.cardColor(context.shellColors.surfaceContainerLow),
+-        // A phone's notifications are cards, wherever they show; in glass
+-        // their opacity is the panels' anyway.
+-        gradient: !panelSurface
+-            ? null
+-            : mobile
+-            ? theme.cardGradient(
+-                context.shellColors.panelBackground,
+-                context.shellColors.panelBackgroundBottom,
+-              )
+-            : theme.panelGradient(
+-                context.shellColors.panelBackground,
+-                context.shellColors.panelBackgroundBottom,
+-              ),
+         borderRadius: radius,
+-        border: mobile && theme.transparencyMode == ShellTransparencyMode.glass
++        border: panelSurface
+             ? null
+-            : Border.all(
+-                color: panelSurface
+-                    ? context.shellColors.hairline
+-                    : context.shellColors.hairlineSoft,
+-              ),
++            : Border.all(color: context.shellColors.hairlineSoft),
+       ),
+       child: Padding(
+         padding: mobile
+@@ -215,6 +200,8 @@ class NotificationCard extends StatelessWidget {
+                 right: MobileNotificationMetrics.horizontalContentInset,
+                 bottom: MobileNotificationMetrics.verticalContentInset,
+               )
++            : banner
++            ? const EdgeInsets.fromLTRB(16, 14, 16, 14)
+             : EdgeInsets.fromLTRB(
+                 compact ? 12 : 14,
+                 compact ? 11 : 13,
+@@ -363,22 +350,47 @@ Widget mobileCardGlass(
+   );
+ }
+ 
+-/// A phone card's fill and edge, wherever it shows; in glass its opacity is
+-/// the panels' anyway and it needs no hairline.
++/// A phone card's fill, wherever it shows.
+ BoxDecoration mobileCardDecoration(BuildContext context, BorderRadius radius) {
+-  final theme = ShellTheme.of(context);
+   return BoxDecoration(
+-    gradient: theme.cardGradient(
+-      context.shellColors.panelBackground,
+-      context.shellColors.panelBackgroundBottom,
+-    ),
++    color: GoogleLook.of(context).surfaceContainerHigh,
+     borderRadius: radius,
+-    border: theme.transparencyMode == ShellTransparencyMode.glass
+-        ? null
+-        : Border.all(color: context.shellColors.hairline),
+   );
+ }
+ 
++/// The app and the time over a desktop banner.
++class _BannerHeader extends StatelessWidget {
++  const _BannerHeader({required this.appName, required this.notification});
++
++  final String appName;
++  final DesktopNotification notification;
++
++  @override
++  Widget build(BuildContext context) {
++    final style = ShellText.base.copyWith(
++      fontFamily: GoogleLook.fontOf(context),
++      color: GoogleLook.of(context).onSurfaceVariant,
++      fontSize: 12,
++      fontWeight: FontWeight.w500,
++      height: 1.2,
++    );
++    return Row(
++      children: [
++        Flexible(
++          child: TrimmedEllipsisText(appName, maxLines: 1, style: style),
++        ),
++        if (notification.timeMs > 0)
++          Text(
++            ' · ${_notificationTime(context, DateTime.fromMillisecondsSinceEpoch(notification.timeMs))}',
++            maxLines: 1,
++            softWrap: false,
++            style: style,
++          ),
++      ],
++    );
++  }
++}
++
+ class _NotificationBody extends StatelessWidget {
+   const _NotificationBody({
+     required this.notification,
+@@ -409,11 +421,12 @@ class _NotificationBody extends StatelessWidget {
+           summary,
+           maxLines: expanded ? null : (mobile ? 1 : 2),
+           style: ShellText.cardTitle.copyWith(
++            fontFamily: GoogleLook.fontOf(context),
+             color: mobile ? context.shellColors.textPrimary : null,
+             fontSize: mobile
+                 ? MobileNotificationMetrics.titleFontSize
+                 : (compact ? 13.5 : 14.5),
+-            fontWeight: mobile ? FontWeight.w700 : FontWeight.w600,
++            fontWeight: FontWeight.w500,
+             height: 1.2,
+             letterSpacing: 0,
+           ),
+@@ -426,6 +439,7 @@ class _NotificationBody extends StatelessWidget {
+             body,
+             maxLines: expanded ? null : (mobile || compact ? 2 : 3),
+             style: ShellText.base.copyWith(
++              fontFamily: GoogleLook.fontOf(context),
+               color: mobile
+                   ? context.shellColors.textPrimary
+                   : context.shellColors.textSecondary,
+@@ -447,10 +461,10 @@ class _NotificationBody extends StatelessWidget {
+       children: [
+         NotificationArtwork(
+           notification: notification,
+-          size: compact ? 58 : 68,
++          size: compact ? 58 : 44,
+           preferContentImage: fullPreview,
+         ),
+-        const SizedBox(width: 11),
++        const SizedBox(width: 14),
+         Expanded(child: copy),
+       ],
+     );
+@@ -476,11 +490,11 @@ class _NotificationProgress extends StatelessWidget {
+           child: Stack(
+             fit: StackFit.expand,
+             children: [
+-              ColoredBox(color: context.shellColors.surfaceContainerHighest),
++              ColoredBox(color: GoogleLook.of(context).secondaryContainer),
+               FractionallySizedBox(
+                 alignment: Alignment.centerLeft,
+                 widthFactor: normalized / 100,
+-                child: ColoredBox(color: ShellTheme.of(context).accent),
++                child: ColoredBox(color: GoogleLook.of(context).primary),
+               ),
+             ],
+           ),
+@@ -536,6 +550,7 @@ class _NotificationGroupHeader extends StatelessWidget {
+       time == null ? header : '$header · $time',
+       maxLines: 1,
+       style: ShellText.base.copyWith(
++        fontFamily: GoogleLook.fontOf(context),
+         color: context.shellColors.textSecondary,
+         fontSize: mobile ? MobileNotificationMetrics.groupHeaderFontSize : 11.5,
+         fontWeight: FontWeight.w600,
+@@ -590,6 +605,7 @@ class _NotificationGroupLine extends StatelessWidget {
+         ],
+         maxLines: 1,
+         style: ShellText.base.copyWith(
++          fontFamily: GoogleLook.fontOf(context),
+           color: context.shellColors.textSecondary,
+           fontSize: fontSize,
+           fontWeight: FontWeight.w400,
+diff --git a/plugins/denial_desktop/lib/src/widgets/notification_card_controls.dart b/plugins/denial_desktop/lib/src/widgets/notification_card_controls.dart
+index bf8c739..f75e38d 100644
+--- a/plugins/denial_desktop/lib/src/widgets/notification_card_controls.dart
++++ b/plugins/denial_desktop/lib/src/widgets/notification_card_controls.dart
+@@ -60,14 +60,12 @@ class _NotificationActionButton extends StatefulWidget {
+     required this.onPressed,
+     this.mobile = false,
+     this.fontSize = 12,
+-    this.textColor,
+     this.visualScale = 1,
+   });
+ 
+   final String label;
+   final bool mobile;
+   final double fontSize;
+-  final Color? textColor;
+   final double visualScale;
+   final VoidCallback onPressed;
+ 
+@@ -82,17 +80,10 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final theme = context.shellTheme;
+-    // On a phone's glass card the button is glass too: the card's backing,
+-    // frosted over what it sits on, with the rim the glass draws.
+-    final glass =
+-        widget.mobile &&
+-        theme.transparencyMode == ShellTransparencyMode.glass &&
+-        theme.effectivePanelOpacity < 1.0;
+-    final radius = theme.borderRadius(
+-      MobileNotificationMetrics.actionRadius * widget.visualScale,
++    final scheme = GoogleLook.of(context);
++    final radius = BorderRadius.circular(
++      MobileNotificationMetrics.actionHeight * widget.visualScale / 2,
+     );
+-    final resting = context.shellColors.surfaceContainerHighest;
+     final button = AnimatedContainer(
+       duration: MediaQuery.disableAnimationsOf(context)
+           ? Duration.zero
+@@ -110,27 +101,22 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
+       alignment: Alignment.center,
+       decoration: BoxDecoration(
+         color: _hovered || _focused
+-            ? theme.accentPalette.container
+-            : glass
+-            ? theme.cardColor(resting)
+-            : resting,
++            ? Color.alphaBlend(
++                scheme.onSecondaryContainer.withValues(alpha: 0.1),
++                scheme.secondaryContainer,
++              )
++            : scheme.secondaryContainer,
+         borderRadius: radius,
+-        border: _focused
+-            ? Border.all(color: theme.accent)
+-            : widget.mobile &&
+-                  theme.transparencyMode == ShellTransparencyMode.glass
+-            ? null
+-            : Border.all(color: context.shellColors.hairlineSoft),
++        border: _focused ? Border.all(color: scheme.primary) : null,
+       ),
+       child: TrimmedEllipsisText(
+         widget.label,
+         maxLines: 1,
+         style: ShellText.cardTitle.copyWith(
++          fontFamily: GoogleLook.fontOf(context),
+           fontSize: widget.fontSize,
+-          color: widget.textColor,
+-          fontWeight: widget.textColor != null
+-              ? FontWeight.w700
+-              : FontWeight.w600,
++          color: scheme.onSecondaryContainer,
++          fontWeight: FontWeight.w500,
+         ),
+       ),
+     );
+@@ -156,14 +142,7 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
+         child: GestureDetector(
+           behavior: HitTestBehavior.opaque,
+           onTap: widget.onPressed,
+-          child: glass
+-              ? ShellBackdropBlur(
+-                  separateChild: true,
+-                  borderRadius: radius,
+-                  clipUnfiltered: false,
+-                  child: button,
+-                )
+-              : button,
++          child: button,
+         ),
+       ),
+     );
+diff --git a/plugins/denial_desktop/lib/src/widgets/notification_transition.dart b/plugins/denial_desktop/lib/src/widgets/notification_transition.dart
+index 3c7e9f9..09ca441 100644
+--- a/plugins/denial_desktop/lib/src/widgets/notification_transition.dart
++++ b/plugins/denial_desktop/lib/src/widgets/notification_transition.dart
+@@ -80,7 +80,6 @@ class _NotificationTransitionState extends State<_NotificationTransition>
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final theme = ShellTheme.of(context);
+     final interactive = widget.interactive && widget.visible;
+     final position = Tween<Offset>(
+       begin: widget.entryOffset,
+@@ -98,10 +97,11 @@ class _NotificationTransitionState extends State<_NotificationTransition>
+           : null,
+     );
+     final surface = RepaintBoundary(
+-      child: ShellBackdropBlur(
+-        separateChild: true,
+-        blur: theme.effectivePanelOpacity < 1.0,
+-        borderRadius: BorderRadius.circular(theme.panelRadius),
++      child: DefaultTextStyle.merge(
++        style: TextStyle(
++          fontFamily: GoogleLook.fontOf(context),
++          color: GoogleLook.of(context).onSurface,
++        ),
+         child: card,
+       ),
+     );
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/display_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/display_detail_surface.dart
+index c132f6e..2fa614c 100644
+--- a/plugins/denial_desktop/lib/src/widgets/shade/display_detail_surface.dart
++++ b/plugins/denial_desktop/lib/src/widgets/shade/display_detail_surface.dart
+@@ -13,7 +13,7 @@ import '../../desktop/settings_application.dart';
+ import '../../state/mobile_quick_tile_layout.dart';
+ import '../../state/phone_desk.dart';
+ import '../connectivity/mobile_connection_dialog.dart';
+-import 'liquid_range_bar.dart';
++import '../google/google_slider.dart';
+ import 'quick_settings_tiles.dart';
+ import 'shade_reference_geometry.dart';
+ 
+@@ -107,19 +107,18 @@ class _DisplayControls extends ConsumerWidget {
+     final dimmingController = ref.read(displaySoftwareDimmingProvider.notifier);
+     final saturation = ref.read(desktopSaturationProvider.notifier);
+     final iconScale = ShadeReferenceGeometry.tileIconScaleOf(context);
+-    final track = context.shellColors.brightnessTrack;
+     String percent(double value) => '${(value * 100).round()}%';
+ 
+     final bars = <Widget>[
+       _LabeledBar(
+         label: l10n.brightnessTitle,
+-        bar: LiquidRangeBar(
+-          iconScale: iconScale,
++        bar: GoogleSlider(
++          axis: Axis.vertical,
++          iconSize: 24 * iconScale,
+           icon: automatic
+               ? Icons.brightness_auto_rounded
+               : Icons.brightness_6_rounded,
+           value: brightness,
+-          trackColor: track,
+           onChanged: (value) {
+             if (output != null) brightnessController.setLevel(output, value);
+           },
+@@ -130,11 +129,11 @@ class _DisplayControls extends ConsumerWidget {
+       ),
+       _LabeledBar(
+         label: l10n.quickSettingsColor,
+-        bar: LiquidRangeBar(
+-          iconScale: iconScale,
++        bar: GoogleSlider(
++          axis: Axis.vertical,
++          iconSize: 24 * iconScale,
+           icon: Icons.palette_rounded,
+           value: grade == null ? null : colorBarValue(grade),
+-          trackColor: track,
+           valueText: percent,
+           onChanged: (value) => saturation.setSaturation(
+             saturationFromColorBar(value),
+@@ -150,14 +149,14 @@ class _DisplayControls extends ConsumerWidget {
+       if (dimming.level != null || dimming.loading)
+         _LabeledBar(
+           label: l10n.quickSettingsExtraDim,
+-          bar: LiquidRangeBar(
+-            iconScale: iconScale,
++          bar: GoogleSlider(
++            axis: Axis.vertical,
++            iconSize: 24 * iconScale,
+             icon: Icons.dark_mode_rounded,
+             value: switch (dimming.level) {
+               final level? => _extraDimBarValue(level),
+               null => null,
+             },
+-            trackColor: track,
+             valueText: percent,
+             onChanged: (value) {
+               if (output != null) {
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/flashlight_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/flashlight_detail_surface.dart
+index afa069e..099305d 100644
+--- a/plugins/denial_desktop/lib/src/widgets/shade/flashlight_detail_surface.dart
++++ b/plugins/denial_desktop/lib/src/widgets/shade/flashlight_detail_surface.dart
+@@ -2,10 +2,9 @@ import 'package:material_ui/material_ui.dart' show Icons;
+ import 'package:flutter/widgets.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+-import 'package:denial_flutter_sdk/shell_theme.dart';
+ import 'package:denial_flutter_sdk/state.dart';
+ 
+-import 'liquid_range_bar.dart';
++import '../google/google_slider.dart';
+ 
+ /// Floating vertical torch brightness slider shown when long-pressing the
+ /// flashlight quick tile. Tapping outside the slider dismisses the popup.
+@@ -26,11 +25,11 @@ class FlashlightDetailSurface extends ConsumerWidget {
+         child: SizedBox(
+           width: 112,
+           height: 280,
+-          child: LiquidRangeBar(
++          child: GoogleSlider(
++            axis: Axis.vertical,
+             icon: Icons.flashlight_on_rounded,
+-            iconScale: 1.35,
++            iconSize: 32,
+             value: sliderValue,
+-            trackColor: context.shellColors.brightnessTrack,
+             onChanged: controller.setLevel,
+             onChangeEnd: controller.commitLevel,
+           ),
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/liquid_range_bar.dart b/plugins/denial_desktop/lib/src/widgets/shade/liquid_range_bar.dart
+deleted file mode 100644
+index 82d1ec5..0000000
+--- a/plugins/denial_desktop/lib/src/widgets/shade/liquid_range_bar.dart
++++ /dev/null
+@@ -1,648 +0,0 @@
+-import 'dart:math' as math;
+-
+-import 'package:flutter/foundation.dart' show ValueListenable;
+-import 'package:flutter/gestures.dart';
+-import 'package:flutter/scheduler.dart';
+-import 'package:flutter/widgets.dart';
+-
+-import 'package:denial_flutter_sdk/effects.dart';
+-import 'package:denial_flutter_sdk/localization.dart';
+-import 'package:denial_flutter_sdk/shell_theme.dart';
+-
+-import '../liquid/liquid.dart';
+-import '../liquid/water_reveal.dart' show LiquidRevealScope;
+-import 'shade_reference_geometry.dart';
+-
+-/// The shade's vertical brightness and volume slider, filled with liquid
+-/// as the volume indicator is (`docs/LIQUID_MOTION.md`).
+-///
+-/// A finger moves the level from where it was, directly; a tap pours it to
+-/// the tapped height. Past either end the bar stretches like rubber. A
+-/// change from elsewhere pours in and tugs the bar toward it, and when the
+-/// shade reveals the bar the level pours up from empty.
+-///
+-/// Without a [value], nothing reports the level: the bar shows empty and
+-/// dimmed, reads as unavailable and takes no input but a long press.
+-///
+-/// A finger held still on the bar is a long press: [onLongPress] runs and
+-/// the level stays where it was.
+-class LiquidRangeBar extends StatefulWidget {
+-  const LiquidRangeBar({
+-    super.key,
+-    required this.icon,
+-    required this.value,
+-    required this.trackColor,
+-    required this.onChanged,
+-    required this.onChangeEnd,
+-    this.onChangeStart,
+-    this.onLongPress,
+-    this.iconScale = 1,
+-    this.valueText,
+-  });
+-
+-  final IconData icon;
+-  final double? value;
+-  final Color trackColor;
+-  final ValueChanged<double> onChanged;
+-  final ValueChanged<double> onChangeEnd;
+-  final VoidCallback? onChangeStart;
+-  final VoidCallback? onLongPress;
+-  final double iconScale;
+-
+-  /// What a level reads as to a screen reader; a percentage without it.
+-  final String Function(double value)? valueText;
+-
+-  @override
+-  State<LiquidRangeBar> createState() => _LiquidRangeBarState();
+-}
+-
+-class _LiquidRangeBarState extends State<LiquidRangeBar>
+-    with SingleTickerProviderStateMixin {
+-  static const double _step = 0.05;
+-
+-  /// A drag starts after this much travel; the travel before it counts.
+-  static const double _touchSlop = 4;
+-
+-  /// Rubber reach inside the grid, where the gutter is narrow.
+-  static const double _reach = 12;
+-
+-  late final _LiquidBarMotion _motion = _LiquidBarMotion(
+-    this,
+-    widget.value ?? 0,
+-  );
+-  ValueListenable<double>? _reveal;
+-  double _revealValue = 0;
+-  double _dragStart = 0;
+-  double _dragTravel = 0;
+-  bool _dragging = false;
+-
+-  @override
+-  void didChangeDependencies() {
+-    super.didChangeDependencies();
+-    _motion.reduced = liquidMotionReducedOf(context);
+-    final reveal = LiquidRevealScope.maybeOf(context);
+-    if (reveal != _reveal) {
+-      _reveal?.removeListener(_revealChanged);
+-      _reveal = reveal?..addListener(_revealChanged);
+-      _revealValue = reveal?.value ?? 1;
+-    }
+-  }
+-
+-  @override
+-  void didUpdateWidget(covariant LiquidRangeBar oldWidget) {
+-    super.didUpdateWidget(oldWidget);
+-    // While the finger holds the bar, the value coming back is its own.
+-    if (!_dragging) _motion.pour(widget.value ?? 0, tug: true);
+-  }
+-
+-  @override
+-  void dispose() {
+-    _reveal?.removeListener(_revealChanged);
+-    _motion.dispose();
+-    super.dispose();
+-  }
+-
+-  void _revealChanged() {
+-    final value = _reveal!.value;
+-    // Once the bead has stretched into the bar, the level pours up.
+-    if (_revealValue < 0.6 && value >= 0.6 && !_dragging) {
+-      _motion.pourFromEmpty(widget.value ?? 0);
+-    }
+-    _revealValue = value;
+-  }
+-
+-  void _dragStarted(DragStartDetails details) {
+-    _dragging = true;
+-    _dragStart = _motion.target;
+-    _dragTravel = 0;
+-    widget.onChangeStart?.call();
+-    _motion.grab(true);
+-  }
+-
+-  void _dragUpdated(DragUpdateDetails details, double height) {
+-    _dragTravel += details.delta.dy;
+-    final raw = _dragStart - _dragTravel / math.max(1.0, height);
+-    _motion.follow(raw, height, _reach);
+-    widget.onChanged(raw.clamp(0.0, 1.0).toDouble());
+-  }
+-
+-  void _dragEnded() {
+-    if (!_dragging) return;
+-    _dragging = false;
+-    _motion.release();
+-    widget.onChangeEnd(_motion.target);
+-  }
+-
+-  void _tapped(TapUpDetails details, double height) {
+-    if (height <= 0) return;
+-    final value = (1 - details.localPosition.dy / height)
+-        .clamp(0.0, 1.0)
+-        .toDouble();
+-    widget.onChangeStart?.call();
+-    _motion.pour(value, tug: true);
+-    widget.onChanged(value);
+-    widget.onChangeEnd(value);
+-  }
+-
+-  void _adjust(double delta) {
+-    final next = (_motion.target + delta).clamp(0.0, 1.0).toDouble();
+-    if (next == _motion.target) return;
+-    widget.onChangeStart?.call();
+-    _motion.pour(next, tug: true);
+-    widget.onChanged(next);
+-    widget.onChangeEnd(next);
+-  }
+-
+-  void _handlePointerSignal(PointerSignalEvent event) {
+-    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+-    GestureBinding.instance.pointerSignalResolver.register(
+-      event,
+-      (_) => _adjust(-event.scrollDelta.dy.sign * _step),
+-    );
+-  }
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    final theme = ShellTheme.of(context);
+-    final colors = context.shellColors;
+-    final available = widget.value != null;
+-    Color dim(Color color) =>
+-        available ? color : color.withValues(alpha: color.a * 0.45);
+-    final palette = _LiquidBarColors(
+-      track: dim(theme.cardColor(widget.trackColor)),
+-      rim: dim(colors.hairlineSoft),
+-      fill: dim(theme.accent),
+-      ink: dim(colors.panelText),
+-      inkOnFill: dim(theme.accentPalette.onPrimary),
+-    );
+-    String read(double value) =>
+-        widget.valueText?.call(value) ?? '${(value * 100).round()}%';
+-    final level = _motion.target;
+-    final media = MediaQuery.of(context);
+-    final bar = LayoutBuilder(
+-      builder: (context, constraints) {
+-        final height = constraints.maxHeight;
+-        final radius = theme.scaledRadius(ShadeReferenceGeometry.cardRadius);
+-        return Listener(
+-          onPointerSignal: _handlePointerSignal,
+-          // A short slop: the bar answers almost at once, and the travel
+-          // before the drag starts still counts.
+-          child: MediaQuery(
+-            data: media.copyWith(
+-              gestureSettings: const DeviceGestureSettings(
+-                touchSlop: _touchSlop,
+-              ),
+-            ),
+-            child: GestureDetector(
+-              behavior: HitTestBehavior.opaque,
+-              dragStartBehavior: DragStartBehavior.down,
+-              onTapUp: (details) => _tapped(details, height),
+-              onLongPress: widget.onLongPress,
+-              onVerticalDragStart: _dragStarted,
+-              onVerticalDragUpdate: (details) => _dragUpdated(details, height),
+-              onVerticalDragEnd: (_) => _dragEnded(),
+-              onVerticalDragCancel: _dragEnded,
+-              child: Stack(
+-                clipBehavior: Clip.none,
+-                fit: StackFit.expand,
+-                children: [
+-                  _LiquidBarOuter(
+-                    motion: _motion,
+-                    boxSize: constraints.biggest,
+-                    grouped: BackdropGroup.of(context) != null,
+-                    canBlur: theme.effectivePanelOpacity < 1,
+-                    radius: radius,
+-                    child: RepaintBoundary(
+-                      child: CustomPaint(
+-                        painter: _LiquidBarPainter(
+-                          motion: _motion,
+-                          colors: palette,
+-                          radius: radius,
+-                          icon: widget.icon,
+-                          iconSize: 24 * widget.iconScale,
+-                          textDirection: Directionality.of(context),
+-                        ),
+-                      ),
+-                    ),
+-                  ),
+-                ],
+-              ),
+-            ),
+-          ),
+-        );
+-      },
+-    );
+-    if (!available) {
+-      final dimmed = IgnorePointer(child: bar);
+-      return Semantics(
+-        slider: true,
+-        enabled: false,
+-        value: context.l10n.commonUnavailable,
+-        child: widget.onLongPress == null
+-            ? dimmed
+-            : GestureDetector(
+-                behavior: HitTestBehavior.opaque,
+-                onLongPress: widget.onLongPress,
+-                child: dimmed,
+-              ),
+-      );
+-    }
+-    return Semantics(
+-      slider: true,
+-      value: read(level),
+-      increasedValue: read((level + _step).clamp(0.0, 1.0)),
+-      decreasedValue: read((level - _step).clamp(0.0, 1.0)),
+-      onIncrease: () => _adjust(_step),
+-      onDecrease: () => _adjust(-_step),
+-      child: bar,
+-    );
+-  }
+-}
+-
+-class _LiquidBarOuter extends StatefulWidget {
+-  const _LiquidBarOuter({
+-    required this.motion,
+-    required this.boxSize,
+-    required this.grouped,
+-    required this.canBlur,
+-    required this.radius,
+-    required this.child,
+-  });
+-
+-  final _LiquidBarMotion motion;
+-  final Size boxSize;
+-  final bool grouped;
+-  final bool canBlur;
+-  final double radius;
+-  final Widget child;
+-
+-  @override
+-  State<_LiquidBarOuter> createState() => _LiquidBarOuterState();
+-}
+-
+-class _LiquidBarOuterState extends State<_LiquidBarOuter> {
+-  late Rect _shape = widget.motion.shape(widget.boxSize);
+-  late bool _full = widget.motion.level >= 1;
+-
+-  @override
+-  void initState() {
+-    super.initState();
+-    widget.motion.addListener(_onMotion);
+-  }
+-
+-  @override
+-  void didUpdateWidget(covariant _LiquidBarOuter oldWidget) {
+-    super.didUpdateWidget(oldWidget);
+-    if (oldWidget.motion != widget.motion) {
+-      oldWidget.motion.removeListener(_onMotion);
+-      widget.motion.addListener(_onMotion);
+-    }
+-    if (oldWidget.motion != widget.motion ||
+-        oldWidget.boxSize != widget.boxSize) {
+-      _shape = widget.motion.shape(widget.boxSize);
+-      _full = widget.motion.level >= 1;
+-    }
+-  }
+-
+-  @override
+-  void dispose() {
+-    widget.motion.removeListener(_onMotion);
+-    super.dispose();
+-  }
+-
+-  void _onMotion() {
+-    final nextShape = widget.motion.shape(widget.boxSize);
+-    final nextFull = widget.motion.level >= 1;
+-    if (nextShape != _shape || nextFull != _full) {
+-      setState(() {
+-        _shape = nextShape;
+-        _full = nextFull;
+-      });
+-    }
+-  }
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    return Positioned.fromRect(
+-      rect: _shape,
+-      // The bar paints above its glass, as the tiles do,
+-      // not inside the blur's own pass.
+-      child: ShellBackdropBlur(
+-        grouped: widget.grouped,
+-        blur: !_full && widget.canBlur,
+-        borderRadius: BorderRadius.circular(
+-          math.min(widget.radius, _shape.shortestSide / 2),
+-        ),
+-        child: widget.child,
+-      ),
+-    );
+-  }
+-}
+-
+-@immutable
+-class _LiquidBarColors {
+-  const _LiquidBarColors({
+-    required this.track,
+-    required this.rim,
+-    required this.fill,
+-    required this.ink,
+-    required this.inkOnFill,
+-  });
+-
+-  final Color track;
+-  final Color rim;
+-  final Color fill;
+-  final Color ink;
+-  final Color inkOnFill;
+-
+-  @override
+-  bool operator ==(Object other) =>
+-      other is _LiquidBarColors &&
+-      other.track == track &&
+-      other.rim == rim &&
+-      other.fill == fill &&
+-      other.ink == ink &&
+-      other.inkOnFill == inkOnFill;
+-
+-  @override
+-  int get hashCode => Object.hash(track, rim, fill, ink, inkOnFill);
+-}
+-
+-class _LiquidBarMotion extends ChangeNotifier {
+-  _LiquidBarMotion(TickerProvider vsync, double value)
+-    : _level = LiquidTuning.level(value.clamp(0.0, 1.0).toDouble()) {
+-    _ticker = vsync.createTicker(_tick);
+-  }
+-
+-  late final Ticker _ticker;
+-  Duration _last = Duration.zero;
+-  final LiquidSpring _level;
+-  final LiquidSpring _surface = LiquidTuning.surface();
+-  final LiquidSpring _stretch = LiquidTuning.stretch();
+-  final LiquidSpring _grabbed = LiquidTuning.grab();
+-  double _time = 0;
+-  double _frameDt = 1 / 120;
+-  double _height = 140;
+-  bool _dragging = false;
+-  bool reduced = false;
+-
+-  double get level => _level.value.clamp(0.0, 1.0).toDouble();
+-  double get target => _level.target.clamp(0.0, 1.0).toDouble();
+-  double get surface => _surface.value;
+-  double get grabbed => _grabbed.value;
+-  double get time => _time;
+-
+-  void pour(double value, {bool tug = false}) {
+-    final next = value.clamp(0.0, 1.0).toDouble();
+-    final change = next - _level.target;
+-    if (change.abs() < 0.001) return;
+-    _level.target = next;
+-    if (tug) _stretch.velocity += change.sign * LiquidTuning.stepKick;
+-    _start();
+-  }
+-
+-  void pourFromEmpty(double value) {
+-    _level.set(0);
+-    _level.target = value.clamp(0.0, 1.0).toDouble();
+-    _stretch.velocity += LiquidTuning.stepKick;
+-    _start();
+-  }
+-
+-  void grab(bool down) {
+-    _dragging = down;
+-    _grabbed.target = down ? 1 : 0;
+-    _start();
+-  }
+-
+-  void follow(double raw, double height, double reach) {
+-    _height = height;
+-    final value = raw.clamp(0.0, 1.0).toDouble();
+-    final dt = math.max(_frameDt, 1 / 240);
+-    _level.velocity = LiquidTuning.fingerVelocity(
+-      _level.velocity,
+-      (value - _level.value) / dt,
+-    );
+-    _level.value = value;
+-    _level.target = value;
+-    final over = raw > 1 ? raw - 1 : (raw < 0 ? raw : 0.0);
+-    final rubber = LiquidTuning.rubber(over * height, reach: reach);
+-    _stretch
+-      ..value = rubber
+-      ..target = rubber
+-      ..velocity = 0;
+-    _start();
+-  }
+-
+-  void release() {
+-    _dragging = false;
+-    _grabbed.target = 0;
+-    _stretch.target = 0;
+-    _start();
+-  }
+-
+-  List<LiquidSpring> get _springs => [_level, _surface, _stretch, _grabbed];
+-
+-  void _start() {
+-    if (reduced) {
+-      for (final spring in _springs) {
+-        spring.settle();
+-      }
+-      _surface.set(0);
+-      if (!_dragging) _stretch.set(0);
+-      notifyListeners();
+-      return;
+-    }
+-    if (!_ticker.isActive) {
+-      _last = Duration.zero;
+-      _ticker.start();
+-    }
+-  }
+-
+-  void _tick(Duration elapsed) {
+-    final dt = _last == Duration.zero
+-        ? 1 / 120
+-        : ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 1 / 30);
+-    _last = elapsed;
+-    _frameDt = dt;
+-    _time += dt;
+-    if (!_dragging) {
+-      _level.step(dt);
+-      _stretch.step(dt);
+-    }
+-    _surface.target = LiquidTuning.surfaceTarget(_level.velocity * _height);
+-    _surface.step(dt);
+-    _grabbed.step(dt);
+-    if (_dragging) _level.velocity *= LiquidTuning.fingerDecay(dt);
+-    notifyListeners();
+-    final resting =
+-        !_dragging &&
+-        _level.resting(0.0005) &&
+-        _surface.resting(0.05) &&
+-        _stretch.resting(0.05) &&
+-        _grabbed.resting(0.001);
+-    if (resting) {
+-      for (final spring in _springs) {
+-        spring.settle();
+-      }
+-      _ticker.stop();
+-      notifyListeners();
+-    }
+-  }
+-
+-  /// The bar now, in its own box: it swells a little under the finger and
+-  /// stretches past the end it is pulled at, thinning as it does.
+-  Rect shape(Size size) {
+-    _height = size.height;
+-    final stretch = _stretch.value;
+-    final swell = 3 * _grabbed.value;
+-    final thin = size.width * 0.03 * (stretch.abs() / 10).clamp(0.0, 1.5);
+-    return Rect.fromLTRB(
+-      -swell + thin / 2,
+-      -swell - math.max(0.0, stretch),
+-      size.width + swell - thin / 2,
+-      size.height + swell + math.max(0.0, -stretch),
+-    );
+-  }
+-
+-  @override
+-  void dispose() {
+-    _ticker.dispose();
+-    super.dispose();
+-  }
+-}
+-
+-class _LiquidBarPainter extends CustomPainter {
+-  _LiquidBarPainter({
+-    required this.motion,
+-    required this.colors,
+-    required this.radius,
+-    required this.icon,
+-    required this.iconSize,
+-    required this.textDirection,
+-  }) : super(repaint: motion);
+-
+-  final _LiquidBarMotion motion;
+-  final _LiquidBarColors colors;
+-  final double radius;
+-  final IconData icon;
+-  final double iconSize;
+-  final TextDirection textDirection;
+-
+-  /// Laid-out glyphs by text, size and base ink; fades modulate opacity at
+-  /// paint time so they do not thrash this cache.
+-  static final Map<(String, double, int), TextPainter> _glyphs = {};
+-
+-  @override
+-  void paint(Canvas canvas, Size size) {
+-    final rect = Offset.zero & size;
+-    final shape = RRect.fromRectAndRadius(
+-      rect,
+-      Radius.circular(math.min(radius, size.shortestSide / 2)),
+-    );
+-    canvas.drawRRect(shape, Paint()..color = colors.track);
+-
+-    final level = motion.level;
+-    final fill = liquidFillPath(
+-      size,
+-      level: level,
+-      bulge: motion.surface,
+-      time: motion.time,
+-    );
+-    canvas.save();
+-    canvas.clipRRect(shape);
+-    if (level > 0 || motion.surface.abs() > 0.5) {
+-      canvas.drawPath(fill, Paint()..color = colors.fill);
+-    }
+-    canvas.restore();
+-    canvas.drawRRect(
+-      shape.deflate(0.5),
+-      Paint()
+-        ..style = PaintingStyle.stroke
+-        ..strokeWidth = 1
+-        ..color = colors.rim,
+-    );
+-
+-    // The glyph and, under the finger, the number: in ink over the track
+-    // and in the fill's ink where the liquid covers them.
+-    final grabbed = motion.grabbed.clamp(0.0, 1.0);
+-    final glyph = String.fromCharCode(icon.codePoint);
+-    final iconCentre = Offset(
+-      size.width / 2,
+-      size.height - math.max(22.0, 5 + iconSize / 2),
+-    );
+-    final number = '${(level * 100).round()}';
+-    final numberCentre = Offset(size.width / 2, 22);
+-    for (final onFill in [false, true]) {
+-      canvas.save();
+-      if (onFill) {
+-        canvas.clipPath(fill);
+-      } else {
+-        canvas.clipPath(
+-          Path()
+-            ..fillType = PathFillType.evenOdd
+-            ..addRect(rect)
+-            ..addPath(fill, Offset.zero),
+-        );
+-      }
+-      final ink = onFill ? colors.inkOnFill : colors.ink;
+-      final iconPainter = _text(glyph, iconSize, ink, icon: icon);
+-      iconPainter.paint(
+-        canvas,
+-        iconCentre - Offset(iconPainter.width, iconPainter.height) / 2,
+-      );
+-      if (grabbed > 0.02) {
+-        // Quantize fade alpha to keep the glyph cache bounded while avoiding
+-        // saveLayer-overlap direct-draw fallbacks.
+-        final alpha = grabbed >= 1
+-            ? 1.0
+-            : (grabbed * 16).round().clamp(1, 16) / 16.0;
+-        final labelColor = alpha >= 1.0
+-            ? ink
+-            : ink.withValues(alpha: ink.a * alpha);
+-        final label = _text(number, 14, labelColor);
+-        final labelOffset =
+-            numberCentre - Offset(label.width, label.height) / 2;
+-        label.paint(canvas, labelOffset);
+-      }
+-      canvas.restore();
+-    }
+-  }
+-
+-  TextPainter _text(String text, double size, Color color, {IconData? icon}) {
+-    final key = (text, size, color.toARGB32());
+-    final cached = _glyphs[key];
+-    if (cached != null) return cached;
+-    if (_glyphs.length >= 96) {
+-      for (final painter in _glyphs.values) {
+-        painter.dispose();
+-      }
+-      _glyphs.clear();
+-    }
+-    return _glyphs[key] = TextPainter(
+-      text: TextSpan(
+-        text: text,
+-        style: TextStyle(
+-          fontSize: size,
+-          color: color,
+-          fontFamily: icon?.fontFamily,
+-          package: icon?.fontPackage,
+-          fontWeight: icon == null ? FontWeight.w600 : null,
+-          fontFeatures: icon == null
+-              ? const [FontFeature.tabularFigures()]
+-              : null,
+-          height: icon == null ? null : 1,
+-        ),
+-      ),
+-      textDirection: textDirection,
+-    )..layout();
+-  }
+-
+-  @override
+-  bool shouldRepaint(_LiquidBarPainter oldDelegate) =>
+-      oldDelegate.motion != motion ||
+-      oldDelegate.colors != colors ||
+-      oldDelegate.radius != radius ||
+-      oldDelegate.icon != icon ||
+-      oldDelegate.iconSize != iconSize ||
+-      oldDelegate.textDirection != textDirection;
+-}
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
+index e4dfeb3..2d8823c 100644
+--- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
++++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
+@@ -49,7 +49,7 @@ import '../liquid/water_reveal.dart';
+ import '../mobile_ui_metrics.dart';
+ import 'display_detail_surface.dart';
+ import 'flashlight_detail_surface.dart';
+-import 'liquid_range_bar.dart';
++import '../google/google_slider.dart';
+ import 'quick_settings_media_tile.dart';
+ import 'quick_settings_tiles.dart';
+ 
+@@ -352,8 +352,8 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+     final baseGradient = backing != null
+         ? null
+         : theme.panelGradient(
+-            context.shellColors.panelBackground,
+-            context.shellColors.panelBackgroundBottom,
++            context.shellColors.background,
++            context.shellColors.background,
+           );
+     // Scale the fill's own alpha instead of wrapping a full-screen
+     // RepaintBoundary in FadeTransition: avoids pushing a 1080x2400
+@@ -1103,21 +1103,21 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+     addItem(
+       const QuickSettingsGridItem(
+         id: MobileQuickTileIds.brightness,
+-        span: QuickTileSpan.tall,
++        span: QuickTileSpan.full,
+         child: _BrightnessRangeBar(active: true),
+       ),
+     );
+     addItem(
+       const QuickSettingsGridItem(
+         id: MobileQuickTileIds.volume,
+-        span: QuickTileSpan.tall,
++        span: QuickTileSpan.full,
+         child: _VolumeRangeBar(active: true),
+       ),
+     );
+     addItem(
+       const QuickSettingsGridItem(
+         id: MobileQuickTileIds.saturation,
+-        span: QuickTileSpan.tall,
++        span: QuickTileSpan.full,
+         child: _SaturationRangeBar(active: true),
+       ),
+     );
+@@ -1711,7 +1711,7 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
+       ),
+     );
+     final controller = ref.read(displayBrightnessProvider.notifier);
+-    return LiquidRangeBar(
++    return GoogleSlider(
+       onLongPress: () {
+         ref.read(hapticsServiceProvider).heavyClick();
+         ref
+@@ -1723,10 +1723,9 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
+                   DisplayDetailSurface(part: part, onClose: handle.close),
+             );
+       },
+-      iconScale: ShadeReferenceGeometry.tileIconScaleOf(context),
++      iconSize: 22 * ShadeReferenceGeometry.tileIconScaleOf(context),
+       icon: Icons.brightness_6_rounded,
+       value: brightness,
+-      trackColor: context.shellColors.brightnessTrack,
+       onChanged: (value) {
+         if (output != null) controller.setLevel(output, value);
+       },
+@@ -1751,11 +1750,10 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
+       quickSettingsProvider.select((state) => state.volume),
+     );
+     final controller = ref.read(quickSettingsProvider.notifier);
+-    return LiquidRangeBar(
+-      iconScale: ShadeReferenceGeometry.tileIconScaleOf(context),
++    return GoogleSlider(
++      iconSize: 22 * ShadeReferenceGeometry.tileIconScaleOf(context),
+       icon: Icons.volume_up_rounded,
+       value: volume,
+-      trackColor: context.shellColors.volumeTrack,
+       // The bar shows the level itself: no volume indicator over the shade.
+       onChangeStart: controller.beginVolumeInteraction,
+       onChanged: controller.setDashboardVolume,
+@@ -1764,8 +1762,8 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
+   }
+ }
+ 
+-/// The desktop grade's saturation: grey at the bottom, unchanged in the
+-/// middle, double at the top. It changes the grade Settings edits.
++/// The desktop grade's saturation: grey at the start, unchanged in the
++/// middle, double at the end. It changes the grade Settings edits.
+ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+   const _SaturationRangeBar({this.active = true});
+ 
+@@ -1778,11 +1776,10 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+   Widget buildLive(BuildContext context, WidgetRef ref) {
+     final grade = ref.watch(desktopSaturationProvider);
+     final controller = ref.read(desktopSaturationProvider.notifier);
+-    return LiquidRangeBar(
+-      iconScale: ShadeReferenceGeometry.tileIconScaleOf(context),
++    return GoogleSlider(
++      iconSize: 22 * ShadeReferenceGeometry.tileIconScaleOf(context),
+       icon: Icons.invert_colors_rounded,
+       value: grade == null ? null : saturationBarValue(grade),
+-      trackColor: context.shellColors.brightnessTrack,
+       valueText: (value) =>
+           '${((saturationFromBar(value) + 1) * 100).round()}%',
+       onChanged: (value) => controller.set(value, save: false),
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
+index ccdcf48..3166d68 100644
+--- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
++++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
+@@ -1,9 +1,6 @@
+-import 'dart:math' as math;
+-
+ import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
+ import 'package:material_ui/material_ui.dart'
+-    show CircularProgressIndicator, Icons, IconData;
+-import 'package:flutter/foundation.dart' show ValueListenable;
++    show CircularProgressIndicator, ColorScheme, Icons, IconData;
+ import 'package:flutter/scheduler.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter/widgets.dart';
+@@ -17,7 +14,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
+ import 'package:denial_flutter_sdk/effects.dart';
+ 
+ import '../../state/mobile_quick_tile_layout.dart';
+-import '../liquid/liquid.dart';
++import '../google/google_look.dart';
+ import '../liquid/water_reveal.dart';
+ import 'shade_reference_geometry.dart';
+ 
+@@ -532,8 +529,7 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+   }
+ }
+ 
+-/// A single quick-settings tile. Animates its surface between the off and
+-/// active (accent) states.
++/// A single quick-settings tile, solid as on a Pixel or a Googlebook.
+ class QuickTile extends StatefulWidget {
+   const QuickTile({
+     super.key,
+@@ -570,78 +566,16 @@ class QuickTile extends StatefulWidget {
+   State<QuickTile> createState() => _QuickTileState();
+ }
+ 
+-class _QuickTileState extends State<QuickTile>
+-    with SingleTickerProviderStateMixin {
++class _QuickTileState extends State<QuickTile> {
+   bool _focused = false;
+-  late final _TilePour _pour = _TilePour(this, widget.active);
+-
+-  /// Where the last tap landed across the tile, 0 to 1; the liquid pours
+-  /// in or drains out there. A state that changes much later, or from
+-  /// elsewhere, pours from the middle.
+-  double _tapAt = 0.5;
+-  DateTime _tappedAt = DateTime(0);
+-
+-  ValueListenable<double>? _reveal;
+-  double _revealAmount = 1;
+-
+-  @override
+-  void didChangeDependencies() {
+-    super.didChangeDependencies();
+-    _pour.reduced = liquidMotionReducedOf(context);
+-    final reveal = LiquidRevealScope.maybeOf(context);
+-    if (reveal != _reveal) {
+-      _reveal?.removeListener(_revealChanged);
+-      _reveal = reveal?..addListener(_revealChanged);
+-      _revealAmount = reveal?.value ?? 1;
+-    }
+-  }
+-
+-  /// While the shade carries the tile, a lit tile's liquid rides below the
+-  /// brim and sloshes with the motion; at rest it is simply full.
+-  void _revealChanged() {
+-    final amount = _reveal!.value;
+-    _pour.stir(amount, amount - _revealAmount, fromEmpty: _revealAmount <= 0);
+-    _revealAmount = amount;
+-  }
+-
+-  @override
+-  void didUpdateWidget(covariant QuickTile oldWidget) {
+-    super.didUpdateWidget(oldWidget);
+-    if (oldWidget.active == widget.active) return;
+-    final recent =
+-        DateTime.now().difference(_tappedAt) < const Duration(seconds: 3);
+-    _pour.turn(widget.active, at: recent ? _tapAt : 0.5);
+-    _tappedAt = DateTime(0);
+-  }
+-
+-  @override
+-  void dispose() {
+-    _reveal?.removeListener(_revealChanged);
+-    _pour.dispose();
+-    super.dispose();
+-  }
++  bool _pressed = false;
+ 
+-  void _noteTap(TapUpDetails details) {
+-    final width = context.size?.width ?? 0;
+-    if (width <= 0) return;
+-    _tapAt = (details.localPosition.dx / width).clamp(0.05, 0.95).toDouble();
+-    _tappedAt = DateTime.now();
++  void _press(bool pressed) {
++    if (_pressed != pressed) setState(() => _pressed = pressed);
+   }
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final theme = ShellTheme.of(context);
+-    final accent = theme.accentPalette;
+-    final off = _TileInk(
+-      foreground: context.shellColors.panelText,
+-      secondary: context.shellColors.textTertiary,
+-    );
+-    final on = _TileInk(
+-      foreground: accent.onPrimary,
+-      secondary: accent.onPrimary.withValues(alpha: 0.78),
+-    );
+-    final radius = theme.scaledRadius(ShadeReferenceGeometry.cardRadius);
+-
+     return Semantics(
+       button: true,
+       explicitChildNodes: widget.onDetails != null,
+@@ -677,51 +611,80 @@ class _QuickTileState extends State<QuickTile>
+         },
+         child: GestureDetector(
+           behavior: HitTestBehavior.opaque,
+-          onTapUp: widget.enabled ? _noteTap : null,
++          onTapDown: widget.enabled ? (_) => _press(true) : null,
++          onTapUp: widget.enabled ? (_) => _press(false) : null,
++          onTapCancel: widget.enabled ? () => _press(false) : null,
+           onTap: widget.enabled ? widget.onTap : null,
+           // A locked SIM or a busy radio can still open its Settings page.
+           onLongPress: widget.onLongPress,
+           onSecondaryTap: widget.onLongPress,
+-          // A tile repaints every frame its liquid moves. On its own layer
+-          // the other tiles keep their recorded pictures, and the engine
+-          // reuses what it rendered for them.
+           child: RepaintBoundary(
+-            child: widget.wide
+-                ? _buildWide(off, on, radius)
+-                : _buildSmall(off, on, radius),
++            child: LayoutBuilder(
++              builder: (context, constraints) => widget.wide
++                  ? _buildWide(constraints.maxHeight)
++                  : _buildSmall(constraints.maxHeight),
++            ),
+           ),
+         ),
+       ),
+     );
+   }
+ 
+-  Widget _buildWide(_TileInk off, _TileInk on, double radius) {
++  Color _resting(BuildContext context, ColorScheme scheme) =>
++      QuickTileDialogGrid.maybeOf(context) != null
++      ? scheme.surfaceContainerHighest
++      : context.shellColors.tileOff;
++
++  Duration _duration(BuildContext context) =>
++      MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.pill;
++
++  Widget _icon(Color color, double size) => widget.busy
++      ? SizedBox.square(
++          dimension: size * 0.8,
++          child: CircularProgressIndicator(
++            strokeWidth: size / 11,
++            color: color,
++          ),
++        )
++      : Icon(widget.icon, color: color, size: size);
++
++  /// The name and state on a body that stays dark; the chip around the icon
++  /// lights up, turning from a circle into a rounded square.
++  Widget _buildWide(double height) {
++    final scheme = GoogleLook.of(context);
+     final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
+-    return _animatedSurface(
+-      radius: radius,
+-      content: (ink) => Padding(
+-        padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
++    final duration = _duration(context);
++    final active = widget.active;
++    final foreground = scheme.onSurface.withValues(
++      alpha: widget.enabled ? 1 : 0.6,
++    );
++    const inset = 7.0;
++    final chip = height - inset * 2;
++    return _surface(
++      color: _resting(context, scheme),
++      radius: height / 2,
++      child: Padding(
++        padding: const EdgeInsetsDirectional.fromSTEB(inset, 0, 6, 0),
+         child: Row(
+           children: [
+-            SizedBox.square(
+-              dimension: 38,
+-              child: Center(
+-                child: widget.busy
+-                    ? SizedBox.square(
+-                        dimension: 20 * visualScale,
+-                        child: CircularProgressIndicator(
+-                          strokeWidth: 2 * visualScale,
+-                          color: ink.foreground,
+-                        ),
+-                      )
+-                    : Icon(
+-                        widget.icon,
+-                        color: ink.foreground,
+-                        size: 24 * visualScale,
+-                      ),
++            AnimatedContainer(
++              duration: duration,
++              curve: Motion.md3EmphasizedDecelerate,
++              width: chip,
++              height: chip,
++              alignment: Alignment.center,
++              decoration: BoxDecoration(
++                color: active ? scheme.primary : scheme.surfaceBright,
++                borderRadius: BorderRadius.circular(
++                  active ? chip * 0.32 : chip / 2,
++                ),
++              ),
++              child: _icon(
++                active ? scheme.onPrimary : foreground,
++                22 * visualScale,
+               ),
+             ),
+-            const SizedBox(width: 2),
++            const SizedBox(width: 10),
+             Expanded(
+               child: Column(
+                 mainAxisAlignment: MainAxisAlignment.center,
+@@ -732,23 +695,23 @@ class _QuickTileState extends State<QuickTile>
+                     maxLines: 1,
+                     overflow: TextOverflow.ellipsis,
+                     style: TextStyle(
+-                      color: ink.foreground,
+-                      fontSize: 18,
+-                      height: 1.08,
+-                      fontWeight: FontWeight.w600,
++                      color: foreground,
++                      fontSize: 15,
++                      height: 1.15,
++                      fontWeight: FontWeight.w500,
+                       decoration: TextDecoration.none,
+                     ),
+                   ),
+                   if (widget.subtitle != null) ...[
+-                    const SizedBox(height: 3),
++                    const SizedBox(height: 2),
+                     Text(
+                       widget.subtitle!,
+                       maxLines: 1,
+                       overflow: TextOverflow.ellipsis,
+                       style: TextStyle(
+-                        color: ink.secondary,
+-                        fontSize: 14,
+-                        height: 1,
++                        color: scheme.onSurfaceVariant,
++                        fontSize: 13,
++                        height: 1.1,
+                         decoration: TextDecoration.none,
+                       ),
+                     ),
+@@ -759,445 +722,62 @@ class _QuickTileState extends State<QuickTile>
+             if (widget.onDetails != null)
+               _TileDetailsButton(
+                 label: context.l10n.quickSettingsOpenDetails(widget.title),
+-                foreground: ink.foreground,
++                foreground: scheme.onSurfaceVariant,
+                 expanded: widget.detailsExpanded,
+                 onPressed: widget.onDetails!,
+               ),
+           ],
+         ),
+       ),
+-      off: off,
+-      on: on,
+     );
+   }
+ 
+-  Widget _buildSmall(_TileInk off, _TileInk on, double radius) {
++  /// A stadium while off; on, it fills with the accent and squares off.
++  Widget _buildSmall(double height) {
++    final scheme = GoogleLook.of(context);
+     final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
+-    return _animatedSurface(
+-      radius: radius,
+-      off: off,
+-      on: on,
+-      content: (ink) => Center(
+-        child: widget.busy
+-            ? SizedBox.square(
+-                dimension: 22 * visualScale,
+-                child: CircularProgressIndicator(
+-                  strokeWidth: 2 * visualScale,
+-                  color: ink.foreground,
+-                ),
+-              )
+-            : Icon(widget.icon, color: ink.foreground, size: 30 * visualScale),
++    final active = widget.active;
++    return _surface(
++      color: active ? scheme.primary : _resting(context, scheme),
++      radius: active ? height * 0.3 : height / 2,
++      child: Center(
++        child: _icon(
++          active
++              ? scheme.onPrimary
++              : scheme.onSurface.withValues(alpha: widget.enabled ? 1 : 0.45),
++          24 * visualScale,
++        ),
+       ),
+     );
+   }
+ 
+-  /// The tile's surface: off glass, with the accent poured in as liquid
+-  /// when it turns on and drained out when it turns off. The contents are
+-  /// drawn in the off ink above the liquid and in the on ink beneath it.
+-  Widget _animatedSurface({
++  Widget _surface({
++    required Color color,
+     required double radius,
+-    required _TileInk off,
+-    required _TileInk on,
+-    required Widget Function(_TileInk ink) content,
+-  }) {
+-    final theme = ShellTheme.of(context);
+-    final accent = theme.accentPalette;
+-    final glass = theme.transparencyMode == ShellTransparencyMode.glass;
+-    final inDialog = QuickTileDialogGrid.maybeOf(context) != null;
+-    final colors = _TileSurfaceColors(
+-      off: inDialog
+-          ? context.shellColors.panelText.withValues(alpha: 0.12)
+-          : theme.cardColor(context.shellColors.tileOff),
+-      on: accent.primary,
+-      offBorder: _focused
+-          ? accent.primary
+-          : glass
+-          ? null
+-          : context.shellColors.hairlineSoft,
+-      onBorder: _focused || !glass ? accent.primary : null,
+-      borderWidth: _focused ? 1.5 : 1,
+-    );
+-    // The liquid moves in the clippers and the painter; the tree is rebuilt
+-    // only when the tile turns full, empty or in between.
+-    return ValueListenableBuilder<_PourPhase>(
+-      valueListenable: _pour.phase,
+-      builder: (context, phase, _) {
+-        final dry = phase.dry;
+-        final wet = phase.wet;
+-        Widget layer(_TileInk ink, bool liquid, bool shown) => Visibility(
+-          visible: shown,
+-          maintainState: true,
+-          maintainAnimation: true,
+-          maintainSize: true,
+-          // Only the layer of the state the tile is turning to takes input;
+-          // a hidden layer's spinner does not tick.
+-          child: TickerMode(
+-            enabled: shown,
+-            child: IgnorePointer(
+-              ignoring: liquid != widget.active,
+-              child: ExcludeSemantics(
+-                excluding: liquid != widget.active,
+-                child: ClipPath(
+-                  clipper: _PourClipper(_pour, liquid: liquid),
+-                  clipBehavior: dry && wet ? Clip.antiAlias : Clip.none,
+-                  child: content(ink),
+-                ),
+-              ),
+-            ),
+-          ),
+-        );
+-        // Only an off tile frosts its backdrop, as before the liquid: a lit
+-        // tile sloshing below its brim does not pay for a blur.
+-        return ShellBackdropBlur(
+-          grouped: BackdropGroup.of(context) != null,
+-          blur:
+-              !inDialog &&
+-              !widget.active &&
+-              glass &&
+-              theme.effectivePanelOpacity < 1,
+-          borderRadius: BorderRadius.circular(radius),
+-          // The painter rounds the tile itself.
+-          clipUnfiltered: false,
+-          child: RepaintBoundary(
+-            child: CustomPaint(
+-              painter: _TileSurfacePainter(_pour, colors, radius),
+-              child: Stack(
+-                fit: StackFit.expand,
+-                children: [layer(off, false, dry), layer(on, true, wet)],
++    required Widget child,
++  }) => AnimatedScale(
++    scale: _pressed ? 0.97 : 1,
++    duration: _duration(context),
++    curve: Motion.md3EmphasizedDecelerate,
++    child: AnimatedContainer(
++      duration: _duration(context),
++      curve: Motion.md3EmphasizedDecelerate,
++      decoration: BoxDecoration(
++        color: color,
++        borderRadius: BorderRadius.circular(radius),
++      ),
++      foregroundDecoration: _focused
++          ? BoxDecoration(
++              border: Border.all(
++                color: GoogleLook.of(context).primary,
++                width: 2,
+               ),
+-            ),
+-          ),
+-        );
+-      },
+-    );
+-  }
+-}
+-
+-@immutable
+-class _TileInk {
+-  const _TileInk({required this.foreground, required this.secondary});
+-
+-  final Color foreground;
+-  final Color secondary;
+-}
+-
+-@immutable
+-class _TileSurfaceColors {
+-  const _TileSurfaceColors({
+-    required this.off,
+-    required this.on,
+-    required this.offBorder,
+-    required this.onBorder,
+-    required this.borderWidth,
+-  });
+-
+-  final Color off;
+-  final Color on;
+-  final Color? offBorder;
+-  final Color? onBorder;
+-  final double borderWidth;
+-
+-  @override
+-  bool operator ==(Object other) =>
+-      other is _TileSurfaceColors &&
+-      other.off == off &&
+-      other.on == on &&
+-      other.offBorder == offBorder &&
+-      other.onBorder == onBorder &&
+-      other.borderWidth == borderWidth;
+-
+-  @override
+-  int get hashCode => Object.hash(off, on, offBorder, onBorder, borderWidth);
+-}
+-
+-/// The accent liquid in a tile: its level rises to full when the tile
+-/// turns on and falls to empty when it turns off, its surface bulging
+-/// where the tap landed and ringing as it settles.
+-class _TilePour extends ChangeNotifier {
+-  _TilePour(TickerProvider vsync, bool active)
+-    : _level = LiquidSpring(active ? 1 : 0, stiffness: 200, dampingRatio: 0.8) {
+-    _ticker = vsync.createTicker(_tick);
+-  }
+-
+-  late final Ticker _ticker;
+-  Duration _last = Duration.zero;
+-  final LiquidSpring _level;
+-
+-  /// Rings longer than the recipe's surface, so the slosh lasts.
+-  final LiquidSpring _surface = LiquidSpring(
+-    0,
+-    stiffness: 300,
+-    dampingRatio: 0.11,
++              borderRadius: BorderRadius.circular(radius),
++            )
++          : null,
++      child: child,
++    ),
+   );
+-
+-  /// How far below the brim a lit tile's liquid rides while the shade
+-  /// moves it, as a fraction of its height.
+-  final LiquidSpring _slack = LiquidSpring(
+-    0,
+-    stiffness: 100,
+-    dampingRatio: 0.42,
+-  );
+-
+-  /// The fastest the surface is ever kicked, in pixels per second, and the
+-  /// fastest the liquid rises back to the brim, in heights per second.
+-  static const double _calmSwing = 90;
+-  static const double _calmRise = 1.5;
+-
+-  bool _arriving = false;
+-  double _time = 0;
+-  double _height = 62;
+-  double centre = 0.5;
+-  bool reduced = false;
+-
+-  /// Whether the tile shows any dry glass and any liquid.
+-  late final ValueNotifier<_PourPhase> phase = ValueNotifier(_phaseNow());
+-
+-  /// The surface of the current frame, kept for the clippers and the
+-  /// painter that all ask for it.
+-  List<Offset>? _points;
+-  Size _pointsSize = Size.zero;
+-
+-  double get level =>
+-      (_level.value - math.max(0.0, _slack.value)).clamp(0.0, 1.0).toDouble();
+-
+-  _PourPhase _phaseNow() {
+-    final level = this.level;
+-    return _PourPhase(dry: level < 1, wet: level > 0);
+-  }
+-
+-  /// The liquid moved: drops the kept surface and tells the clippers, the
+-  /// painter and, when it changed, the tile.
+-  void _moved() {
+-    _points = null;
+-    final now = _phaseNow();
+-    if (now != phase.value) phase.value = now;
+-    notifyListeners();
+-  }
+-
+-  double get surface => _surface.value;
+-  double get time => _time;
+-
+-  void turn(bool active, {required double at}) {
+-    centre = at;
+-    _level.target = active ? 1 : 0;
+-    if (reduced) {
+-      _level.settle();
+-      _surface.set(0);
+-      _moved();
+-      return;
+-    }
+-    if (!_ticker.isActive) {
+-      _last = Duration.zero;
+-      _ticker.start();
+-    }
+-  }
+-
+-  /// The shade moved the tile: [amount] is how far it is revealed and
+-  /// [change] the step it just took.
+-  void stir(double amount, double change, {required bool fromEmpty}) {
+-    if (_level.target < 1) return;
+-    if (amount <= 0 || amount >= 1) {
+-      _arriving = false;
+-      _slack.target = 0;
+-    } else {
+-      // Arriving, the liquid comes in half full and stays there until the
+-      // tile is in, then rises to the brim.
+-      if (fromEmpty) {
+-        _arriving = true;
+-        _slack.value = 0.5;
+-      }
+-      _slack.target = _arriving ? 0.5 : 0.22;
+-      // Each step tugs the surface, but never past a gentle swing: a quick
+-      // swipe that opens the shade in a few frames sloshes no harder than
+-      // a slow one.
+-      _surface.velocity = (_surface.velocity + change * 900)
+-          .clamp(-_calmSwing, _calmSwing)
+-          .toDouble();
+-    }
+-    if (reduced) {
+-      _slack.settle();
+-      _surface.set(0);
+-      _moved();
+-      return;
+-    }
+-    if (!_ticker.isActive) {
+-      _last = Duration.zero;
+-      _ticker.start();
+-    }
+-  }
+-
+-  /// The liquid below its surface, or with [liquid] false the dry glass
+-  /// above it.
+-  Path region(Size size, {required bool liquid}) {
+-    _height = size.height;
+-    final points = _surfaceLine(size);
+-    final path = Path()..moveTo(points.first.dx, points.first.dy);
+-    for (final point in points.skip(1)) {
+-      path.lineTo(point.dx, point.dy);
+-    }
+-    final edge = liquid ? size.height : 0.0;
+-    return path
+-      ..lineTo(size.width, edge)
+-      ..lineTo(0, edge)
+-      ..close();
+-  }
+-
+-  /// The liquid's surface, left to right. Waves are sized in pixels, so a
+-  /// wide tile sloshes like a wide container: a taller swell where the tap
+-  /// landed, a tilt, and waves running across it.
+-  List<Offset> _surfaceLine(Size size) {
+-    final kept = _points;
+-    if (kept != null && size == _pointsSize) return kept;
+-    final width = size.width;
+-    final y = size.height * (1 - level);
+-    // A full or empty tile has no surface to show.
+-    final calm = math.min(1.0, math.min(level, 1 - level) * 6);
+-    final scale = (width / 76).clamp(1.0, 2.0);
+-    final bulge = surface * calm * scale;
+-    final tilt = bulge.abs() * 0.4 * math.sin(_time * 22);
+-    final wave = bulge.abs() * 0.3;
+-    final spread = (width * 0.22).clamp(14.0, 26.0);
+-    const steps = 20;
+-    final points = <Offset>[];
+-    for (var i = 0; i <= steps; i += 1) {
+-      final t = i / steps;
+-      final x = width * t;
+-      final distance = (x - centre * width) / spread;
+-      final top =
+-          y -
+-          bulge * math.exp(-distance * distance / 2) +
+-          tilt * (1 - 2 * t) +
+-          wave * math.sin(x / 9 - _time * 9);
+-      points.add(Offset(x, top));
+-    }
+-    _pointsSize = size;
+-    return _points = points;
+-  }
+-
+-  void _tick(Duration elapsed) {
+-    final dt = _last == Duration.zero
+-        ? 1 / 120
+-        : ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 1 / 30);
+-    _last = elapsed;
+-    final prevLevel = level;
+-    final prevPhase = phase.value;
+-    _time += dt;
+-    _level.step(dt);
+-    _slack.step(dt);
+-    _slack.velocity = _slack.velocity.clamp(-_calmRise, _calmRise).toDouble();
+-    // A small tile sloshes less than a tall bar.
+-    _surface.target = LiquidTuning.surfaceTarget(
+-      (_level.velocity - _slack.velocity) * _height * 0.6,
+-    );
+-    _surface.step(dt);
+-    final nextLevel = level;
+-    final visibleSurface = nextLevel > 0 && nextLevel < 1;
+-    final levelResting = _level.resting(0.002) && _slack.resting(0.002);
+-    if (levelResting && (!visibleSurface || _surface.resting(0.05))) {
+-      _level.settle();
+-      _slack.settle();
+-      _surface.settle();
+-      _ticker.stop();
+-      if (visibleSurface || level != prevLevel || _phaseNow() != prevPhase) {
+-        _moved();
+-      }
+-      return;
+-    }
+-    // A full or empty tile shows no surface wave (calm == 0), so skip
+-    // repaints while consecutive frames stay clamped to the same end.
+-    final nowPhase = _phaseNow();
+-    if (visibleSurface || nextLevel != prevLevel || nowPhase != prevPhase) {
+-      _moved();
+-    }
+-  }
+-
+-  @override
+-  void dispose() {
+-    _ticker.dispose();
+-    phase.dispose();
+-    super.dispose();
+-  }
+-}
+-
+-@immutable
+-class _PourPhase {
+-  const _PourPhase({required this.dry, required this.wet});
+-
+-  final bool dry;
+-  final bool wet;
+-
+-  @override
+-  bool operator ==(Object other) =>
+-      other is _PourPhase && other.dry == dry && other.wet == wet;
+-
+-  @override
+-  int get hashCode => Object.hash(dry, wet);
+-}
+-
+-class _PourClipper extends CustomClipper<Path> {
+-  _PourClipper(this.pour, {required this.liquid}) : super(reclip: pour);
+-
+-  final _TilePour pour;
+-  final bool liquid;
+-
+-  @override
+-  Path getClip(Size size) => pour.region(size, liquid: liquid);
+-
+-  @override
+-  bool shouldReclip(_PourClipper oldClipper) =>
+-      oldClipper.pour != pour || oldClipper.liquid != liquid;
+-}
+-
+-class _TileSurfacePainter extends CustomPainter {
+-  _TileSurfacePainter(this.pour, this.colors, this.radius)
+-    : super(repaint: pour);
+-
+-  final _TilePour pour;
+-  final _TileSurfaceColors colors;
+-  final double radius;
+-
+-  @override
+-  void paint(Canvas canvas, Size size) {
+-    final shape = RRect.fromRectAndRadius(
+-      Offset.zero & size,
+-      Radius.circular(math.min(radius, size.shortestSide / 2)),
+-    );
+-    final level = pour.level;
+-    if (level >= 1) {
+-      canvas.drawRRect(shape, Paint()..color = colors.on);
+-    } else {
+-      canvas.drawRRect(shape, Paint()..color = colors.off);
+-      if (level > 0) {
+-        canvas.save();
+-        canvas.clipRRect(shape);
+-        canvas.drawPath(
+-          pour.region(size, liquid: true),
+-          Paint()..color = colors.on,
+-        );
+-        canvas.restore();
+-      }
+-    }
+-    final border = Color.lerp(
+-      colors.offBorder ?? colors.off.withValues(alpha: 0),
+-      colors.onBorder ?? colors.on.withValues(alpha: 0),
+-      level,
+-    )!;
+-    if (border.a > 0) {
+-      canvas.drawRRect(
+-        shape.deflate(colors.borderWidth / 2),
+-        Paint()
+-          ..style = PaintingStyle.stroke
+-          ..strokeWidth = colors.borderWidth
+-          ..color = border,
+-      );
+-    }
+-  }
+-
+-  @override
+-  bool shouldRepaint(_TileSurfacePainter oldDelegate) =>
+-      oldDelegate.pour != pour ||
+-      oldDelegate.colors != colors ||
+-      oldDelegate.radius != radius;
+ }
+ 
+ class _TileDetailsButton extends StatefulWidget {
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/status_glyphs.dart b/plugins/denial_desktop/lib/src/widgets/shade/status_glyphs.dart
+index 70d416e..62595fd 100644
+--- a/plugins/denial_desktop/lib/src/widgets/shade/status_glyphs.dart
++++ b/plugins/denial_desktop/lib/src/widgets/shade/status_glyphs.dart
+@@ -51,9 +51,6 @@ const double _grid = 13;
+ /// Unlit bars and arcs, still visible so the scale reads at a glance.
+ const double _dimAlpha = 0.3;
+ 
+-/// The battery's outline and nub.
+-const double _outlineAlpha = 0.5;
+-
+ /// Capital height over font size. Sans faces the shell falls back to keep
+ /// theirs between 0.69 (Ubuntu, Cantarell) and 0.73 (DejaVu, Source Han
+ /// Sans), a few hundredths of a pixel at status sizes.
+@@ -297,51 +294,6 @@ Path _roundedWedgePath(
+     ..close();
+ }
+ 
+-/// Expands a simple counter-clockwise polygon (in Y-down coordinates) outward
+-/// by [radius], rounding convex corners and intersecting concave notches, so
+-/// it draws as one filled path equivalent to fill + round-joined stroke.
+-Path _offsetRoundedCcwPolygon(List<Offset> vertices, double radius) {
+-  final n = vertices.length;
+-  final dirs = List<Offset>.generate(n, (i) {
+-    final d = vertices[(i + 1) % n] - vertices[i];
+-    return d / d.distance;
+-  });
+-  final normals = List<Offset>.generate(
+-    n,
+-    (i) => Offset(-dirs[i].dy, dirs[i].dx),
+-  );
+-  final path = Path();
+-  final corner = Radius.circular(radius);
+-  for (var i = 0; i < n; i++) {
+-    final prev = (i + n - 1) % n;
+-    final v = vertices[i];
+-    final uPrev = dirs[prev];
+-    final uNext = dirs[i];
+-    final nPrev = normals[prev];
+-    final nNext = normals[i];
+-    final cross = uPrev.dx * uNext.dy - uPrev.dy * uNext.dx;
+-    if (cross < 0) {
+-      final start = v + nPrev * radius;
+-      final end = v + nNext * radius;
+-      if (i == 0) {
+-        path.moveTo(start.dx, start.dy);
+-      } else {
+-        path.lineTo(start.dx, start.dy);
+-      }
+-      path.arcToPoint(end, radius: corner, clockwise: false);
+-    } else {
+-      final denom = 1.0 + nPrev.dx * nNext.dx + nPrev.dy * nNext.dy;
+-      final miter = v + (nPrev + nNext) * (radius / denom);
+-      if (i == 0) {
+-        path.moveTo(miter.dx, miter.dy);
+-      } else {
+-        path.lineTo(miter.dx, miter.dy);
+-      }
+-    }
+-  }
+-  return path..close();
+-}
+-
+ // Cellular signal --------------------------------------------------------
+ 
+ const double _barWidth = 3;
+@@ -631,47 +583,89 @@ class _WifiPainter extends CustomPainter {
+ 
+ // Battery ----------------------------------------------------------------
+ 
+-const double _batteryBody = 22.5;
+-const double _batteryStroke = 1.3;
+-const double _batteryInset = 2.4;
+-const double _batteryNubGap = 1;
+-const double _batteryNubWidth = 1.6;
+-const double _batteryNubHeight = 4.6;
+-const double _batteryWidth = _batteryBody + _batteryNubGap + _batteryNubWidth;
++const double _batteryBody = 23.5;
++const double _batteryRadius = 4;
++const double _batteryTail = 5;
++const double _batteryWidth = _batteryBody + _batteryTail;
+ 
+-enum _BatteryBadge { none, bolt, plug }
++const Color _batteryChargingFill = Color(0xFF1FCB4A);
++const Color _batteryChargingInk = Color(0xFF00390F);
++const Color _batteryLowFill = Color(0xFFE5392F);
+ 
+-/// A rounded battery with its charge nub, filled to its level: a bolt while
+-/// charging, a plug while the device runs from the charger and the battery
+-/// is held.
++/// The battery as a Googlebook and a Pixel draw it: one flat rounded body
++/// with a hard-edged level, the number inside it and a small detached
++/// terminal. Charging turns the body green and lays a bolt over its end.
+ class _BatteryGlyph extends StatelessWidget {
+   const _BatteryGlyph({
+-    required this.level,
+-    required this.fill,
+-    required this.badge,
++    required this.status,
+     required this.height,
+     required this.foreground,
+   });
+ 
+-  final double level;
+-  final Color fill;
+-  final _BatteryBadge badge;
++  final BatteryStatus status;
+   final double height;
+   final Color foreground;
+ 
+   @override
+   Widget build(BuildContext context) {
+-    return CustomPaint(
+-      size: Size(height * _batteryWidth / _grid, height),
+-      painter: _BatteryPainter(
+-        level: level,
+-        fill: fill,
+-        badge: badge,
+-        outline: foreground.withValues(alpha: _outlineAlpha),
+-        foreground: foreground,
+-        onFill: fill.computeLuminance() > 0.4
+-            ? ShellMediaColors.darkness
+-            : ShellMediaColors.contrastLight,
++    final capacity = status.capacity?.clamp(0, 100);
++    final level = (capacity ?? 0) / 100;
++    final charging = status.charging;
++    final low = _batteryLow(status);
++    final lightBase = foreground.computeLuminance() > 0.4;
++    final fill = charging
++        ? _batteryChargingFill
++        : low
++        ? _batteryLowFill
++        : foreground;
++    // The digits cross the empty part too, so a green or red battery keeps
++    // enough of its colour there to carry them.
++    final track = charging || low
++        ? Color.lerp(fill, ShellMediaColors.darkness, 0.38)!
++        : foreground.withValues(alpha: foreground.a * 0.55);
++    final ink = low
++        ? ShellMediaColors.contrastLight
++        : charging
++        ? (level < 0.5 ? ShellMediaColors.contrastLight : _batteryChargingInk)
++        : lightBase
++        ? ShellMediaColors.darkness
++        : ShellMediaColors.contrastLight;
++    final unit = height / _grid;
++    return SizedBox(
++      width: _batteryWidth * unit,
++      height: height,
++      child: CustomPaint(
++        painter: _BatteryPainter(
++          level: level,
++          fill: fill,
++          track: track,
++          tail: foreground,
++          bolt: charging,
++          full: capacity == 100,
++        ),
++        child: Align(
++          alignment: AlignmentDirectional.centerStart,
++          child: SizedBox(
++            width: _batteryBody * unit,
++            child: Center(
++              child: Text(
++                capacity == null ? '–' : '$capacity',
++                textScaler: TextScaler.noScaling,
++                maxLines: 1,
++                softWrap: false,
++                overflow: TextOverflow.visible,
++                style: ShellText.base.copyWith(
++                  color: ink,
++                  fontSize: 10.5 * unit,
++                  height: 1,
++                  letterSpacing: -0.2 * unit,
++                  fontWeight: FontWeight.w600,
++                  fontFeatures: const [FontFeature.tabularFigures()],
++                ),
++              ),
++            ),
++          ),
++        ),
+       ),
+     );
+   }
+@@ -681,188 +675,98 @@ class _BatteryPainter extends CustomPainter {
+   const _BatteryPainter({
+     required this.level,
+     required this.fill,
+-    required this.badge,
+-    required this.outline,
+-    required this.foreground,
+-    required this.onFill,
++    required this.track,
++    required this.tail,
++    required this.bolt,
++    required this.full,
+   });
+ 
+   final double level;
+   final Color fill;
+-  final _BatteryBadge badge;
+-  final Color outline;
+-  final Color foreground;
+-  final Color onFill;
++  final Color track;
++  final Color tail;
++  final bool bolt;
++  final bool full;
+ 
+   @override
+   void paint(Canvas canvas, Size size) {
+     canvas.scale(size.height / _grid);
+-    const half = _batteryStroke / 2;
+-    canvas.drawRRect(
+-      RRect.fromLTRBR(
+-        half,
+-        half,
+-        _batteryBody - half,
+-        _grid - half,
+-        const Radius.circular(_grid / 2 - half),
+-      ),
+-      Paint()
+-        ..color = outline
+-        ..style = PaintingStyle.stroke
+-        ..strokeWidth = _batteryStroke,
+-    );
+-    const nubLeft = _batteryBody + _batteryNubGap;
+-    canvas.drawRRect(
+-      RRect.fromLTRBAndCorners(
+-        nubLeft,
+-        (_grid - _batteryNubHeight) / 2,
+-        nubLeft + _batteryNubWidth,
+-        (_grid + _batteryNubHeight) / 2,
+-        topRight: const Radius.circular(_batteryNubWidth / 2),
+-        bottomRight: const Radius.circular(_batteryNubWidth / 2),
+-      ),
+-      Paint()..color = outline,
+-    );
+-    // The charge is the inner pill cut at its level, so a low charge keeps
+-    // its height instead of shrinking to a dot.
+-    const inner = Rect.fromLTRB(
+-      _batteryInset,
+-      _batteryInset,
+-      _batteryBody - _batteryInset,
+-      _grid - _batteryInset,
+-    );
+-    final charge = level.clamp(0.0, 1.0);
+-    if (charge > 0) {
+-      canvas
+-        ..save()
+-        ..clipRect(Rect.fromLTWH(inner.left, 0, inner.width * charge, _grid))
+-        ..drawRRect(
+-          RRect.fromRectAndRadius(inner, Radius.circular(inner.height / 2)),
+-          Paint()..color = fill,
+-        )
+-        ..restore();
+-    }
+-    // The badge takes a colour that reads on the charge where it crosses
+-    // it, and the foreground over the empty rest.
+-    final centre = Offset(_batteryBody / 2, _grid / 2);
+-    final edge = inner.left + inner.width * charge;
+-    void paintBadge(Rect clip, Color color) {
+-      canvas
+-        ..save()
+-        ..clipRect(clip);
+-      switch (badge) {
+-        case _BatteryBadge.none:
+-          break;
+-        case _BatteryBadge.bolt:
+-          _paintBolt(canvas, centre, color);
+-        case _BatteryBadge.plug:
+-          _paintPlug(canvas, centre, color);
+-      }
+-      canvas.restore();
+-    }
+-
+-    if (badge != _BatteryBadge.none) {
+-      paintBadge(Rect.fromLTRB(0, 0, edge, _grid), onFill);
+-      paintBadge(Rect.fromLTRB(edge, 0, _batteryWidth, _grid), foreground);
+-    }
+-  }
+-
+-  static final Path _boltPath = () {
+-    const width = 5.8;
+-    const height = 9.0;
+-    Offset at(double x, double y) =>
+-        Offset((x - 0.5) * width, (y - 0.5) * height);
+-    return _offsetRoundedCcwPolygon([
+-      at(0.64, 0),
+-      at(0.06, 0.58),
+-      at(0.47, 0.58),
+-      at(0.36, 1),
+-      at(0.94, 0.42),
+-      at(0.53, 0.42),
+-    ], 0.3);
+-  }();
+-
+-  /// A lightning bolt 9 tall, its corners softened.
+-  static void _paintBolt(Canvas canvas, Offset centre, Color color) {
++    const body = Rect.fromLTWH(0, 0, _batteryBody, _grid);
++    const edge = _batteryBody;
+     canvas
+       ..save()
+-      ..translate(centre.dx, centre.dy)
+-      ..drawPath(_boltPath, Paint()..color = color)
++      ..clipRRect(
++        RRect.fromRectAndRadius(body, const Radius.circular(_batteryRadius)),
++      );
++    // Side by side, not one over the other: the level's soft edge would
++    // otherwise show the track through it.
++    final split = edge * level;
++    canvas
++      ..drawRect(
++        Rect.fromLTRB(0, 0, split, _grid),
++        Paint()
++          ..color = fill
++          ..isAntiAlias = false,
++      )
++      ..drawRect(
++        Rect.fromLTRB(split, 0, edge, _grid),
++        Paint()
++          ..color = track
++          ..isAntiAlias = false,
++      )
+       ..restore();
+-  }
+-
+-  /// A plug lying along the battery, its prongs toward the nub, in a box
+-  /// 9 wide and 6.5 high.
+-  static void _paintPlug(Canvas canvas, Offset centre, Color color) {
+-    const x = 9 / 11;
+-    const y = 6.5 / 8;
+-    final origin = centre - const Offset(4.5, 3.25);
+-    final paint = Paint()..color = color;
+-    RRect part(
+-      double left,
+-      double top,
+-      double right,
+-      double bottom,
+-      double r,
+-    ) => RRect.fromLTRBR(
+-      origin.dx + left * x,
+-      origin.dy + top * y,
+-      origin.dx + right * x,
+-      origin.dy + bottom * y,
+-      Radius.circular(r * x),
++    if (bolt) {
++      Offset at(double x, double y) => Offset(edge - 3 + x * 8, -1 + y * 15);
++      canvas.drawPath(
++        Path()..addPolygon([
++          at(0.72, 0.08),
++          at(0.02, 0.58),
++          at(0.42, 0.58),
++          at(0.28, 0.92),
++          at(0.98, 0.42),
++          at(0.58, 0.42),
++        ], true),
++        Paint()..color = tail,
++      );
++      return;
++    }
++    canvas.drawRRect(
++      RRect.fromLTRBAndCorners(
++        edge + 1.2,
++        _grid * 0.29,
++        edge + 2.6,
++        _grid * 0.71,
++        topRight: const Radius.circular(1.4),
++        bottomRight: const Radius.circular(1.4),
++      ),
++      Paint()..color = full ? tail : tail.withValues(alpha: tail.a * 0.55),
+     );
+-    canvas
+-      ..drawRRect(part(0, 3.4, 3.4, 4.6, 0.4), paint)
+-      ..drawRRect(part(2.6, 1.2, 7.2, 6.8, 1.4), paint)
+-      ..drawRRect(part(6.6, 2.1, 10.2, 3.3, 0.5), paint)
+-      ..drawRRect(part(6.6, 4.7, 10.2, 5.9, 0.5), paint);
+   }
+ 
+   @override
+   bool shouldRepaint(_BatteryPainter old) =>
+       old.level != level ||
+       old.fill != fill ||
+-      old.badge != badge ||
+-      old.outline != outline ||
+-      old.foreground != foreground ||
+-      old.onFill != onFill;
+-}
+-
+-Color _batteryFill(BatteryStatus status, Color foreground) {
+-  if (status.charging) {
+-    return ShellTelemetryColors.chargingVooc;
+-  }
+-  // The plug is drawn light, as the bolt is: it needs a fill of its own.
+-  if (status.held) {
+-    return ShellTelemetryColors.held;
+-  }
+-  final capacity = status.capacity;
+-  if (capacity != null && capacity <= 15) {
+-    return ShellTelemetryColors.danger;
+-  }
+-  return foreground;
++      old.track != track ||
++      old.tail != tail ||
++      old.bolt != bolt ||
++      old.full != full;
+ }
+ 
+ bool _batteryLow(BatteryStatus status) =>
+-    !status.charging && status.capacity != null && status.capacity! <= 15;
++    !status.charging && status.capacity != null && status.capacity! < 15;
+ 
+ Widget _batteryGlyph(
+   BatteryStatus status,
+   StatusRowMetrics metrics,
+   Color foreground,
+ ) => _BatteryGlyph(
+-  level: ((status.capacity ?? 64) / 100.0).clamp(0.0, 1.0),
+-  fill: _batteryFill(status, foreground),
+-  badge: status.charging
+-      ? _BatteryBadge.bolt
+-      : status.held
+-      ? _BatteryBadge.plug
+-      : _BatteryBadge.none,
++  status: status,
+   height: metrics.iconHeight,
+   foreground: foreground,
+ );
+ 
+-/// Battery percentage label before the battery.
++/// The battery with its percentage, which the mark carries inside it.
+ class BatteryMark extends StatelessWidget {
+   const BatteryMark({
+     super.key,
+@@ -876,27 +780,11 @@ class BatteryMark extends StatelessWidget {
+   final Color? color;
+ 
+   @override
+-  Widget build(BuildContext context) {
+-    final metrics = StatusRowMetrics(scale);
+-    final foreground = color ?? context.shellColors.textPrimary;
+-    return Row(
+-      mainAxisSize: MainAxisSize.min,
+-      children: [
+-        _StatusLabel(
+-          text: status.capacity == null
+-              ? context.l10n.batteryCapacityUnavailable
+-              : context.l10n.percentCompact(status.capacity!),
+-          metrics: metrics,
+-          color: _batteryLow(status) ? ShellTelemetryColors.danger : foreground,
+-        ),
+-        SizedBox(width: metrics.labelGap),
+-        _batteryGlyph(status, metrics, foreground),
+-      ],
+-    );
+-  }
++  Widget build(BuildContext context) =>
++      BatteryIconMark(status: status, scale: scale, color: color);
+ }
+ 
+-/// The battery alone, without its percentage.
++/// The battery as one mark, for the lock screen and the status row.
+ class BatteryIconMark extends StatelessWidget {
+   const BatteryIconMark({
+     super.key,
+@@ -945,7 +833,7 @@ class StatusCluster extends StatelessWidget {
+   }
+ }
+ 
+-/// The status cluster without the battery percentage, for the lock screen.
++/// The status cluster of the lock screen.
+ class StatusIconCluster extends StatelessWidget {
+   const StatusIconCluster({
+     super.key,
+diff --git a/plugins/denial_desktop/lib/src/widgets/system_level_hud.dart b/plugins/denial_desktop/lib/src/widgets/system_level_hud.dart
+index 7dbfd7b..0cf4b82 100644
+--- a/plugins/denial_desktop/lib/src/widgets/system_level_hud.dart
++++ b/plugins/denial_desktop/lib/src/widgets/system_level_hud.dart
+@@ -12,11 +12,11 @@ import 'package:denial_flutter_sdk/surfaces.dart' show ShellScaleViewport;
+ import '../state/system_level_hud.dart';
+ 
+ import 'package:denial_flutter_sdk/motion.dart';
+-import 'package:denial_flutter_sdk/shell_theme.dart';
+ import 'package:denial_flutter_sdk/tokens.dart';
+-import 'package:denial_flutter_sdk/effects.dart';
+ 
+ import '../state/phone_desk.dart';
++import 'google/google_look.dart';
++import 'google/google_slider.dart';
+ 
+ class SystemLevelHudLayer extends ConsumerWidget {
+   const SystemLevelHudLayer({super.key});
+@@ -71,20 +71,18 @@ class SystemLevelHudLayer extends ConsumerWidget {
+                 : call
+                 ? Icons.call_rounded
+                 : _volumeIcon(hud.level, hud.muted),
+-            title: isBrightness
+-                ? l10n.brightnessTitle
+-                : call
++            // The icon says what the level is; words only tell screens or a
++            // call apart.
++            detail: call
+                 ? l10n.callVolumeTitle
+-                : l10n.volumeTitle,
+-            detail: isBrightness ? output.name : null,
++                : isBrightness && (layout?.outputs.length ?? 0) > 1
++                ? output.name
++                : null,
+             semanticLabel: isBrightness
+                 ? l10n.outputBrightnessSemantics(output.name)
+                 : call
+                 ? l10n.callVolumeTitle
+                 : l10n.outputVolumeSemantics,
+-            inactiveColor: isBrightness
+-                ? context.shellColors.brightnessTrack
+-                : context.shellColors.volumeTrack,
+           ),
+         ),
+       ),
+@@ -125,9 +123,7 @@ class _SystemLevelHudCard extends StatelessWidget {
+     required this.visible,
+     required this.onDismissed,
+     required this.icon,
+-    required this.title,
+     required this.semanticLabel,
+-    required this.inactiveColor,
+     this.detail,
+   });
+ 
+@@ -137,17 +133,17 @@ class _SystemLevelHudCard extends StatelessWidget {
+   final bool visible;
+   final VoidCallback onDismissed;
+   final IconData icon;
+-  final String title;
+   final String? detail;
+   final String semanticLabel;
+-  final Color inactiveColor;
++
++  static const double _radius = 28;
+ 
+   @override
+   Widget build(BuildContext context) {
+     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+     final duration = reduceMotion ? Duration.zero : Motion.systemLevelHud;
+     final percent = (level * 100).round();
+-    final theme = ShellTheme.of(context);
++    final scheme = GoogleLook.of(context);
+ 
+     return ClipRect(
+       child: TweenAnimationBuilder<double>(
+@@ -168,68 +164,66 @@ class _SystemLevelHudCard extends StatelessWidget {
+           label: semanticLabel,
+           value: context.l10n.percentValue(percent),
+           child: RepaintBoundary(
+-            child: ShellBackdropBlur(
+-              separateChild: true,
+-              blur: theme.effectivePanelOpacity < 1.0,
+-              borderRadius: BorderRadius.circular(theme.panelRadius),
+-              child: DecoratedBox(
+-                decoration: BoxDecoration(
+-                  gradient: theme.panelGradient(
+-                    context.shellColors.panelBackground,
+-                    context.shellColors.panelBackgroundBottom,
+-                  ),
+-                  borderRadius: BorderRadius.circular(theme.panelRadius),
+-                  border: Border.all(color: context.shellColors.hairline),
++            child: DecoratedBox(
++              decoration: BoxDecoration(
++                color: scheme.surfaceContainer,
++                borderRadius: BorderRadius.circular(_radius),
++              ),
++              child: DefaultTextStyle.merge(
++                style: TextStyle(
++                  fontFamily: GoogleLook.fontOf(context),
++                  color: scheme.onSurface,
+                 ),
+                 child: Padding(
+-                  padding: const EdgeInsets.symmetric(horizontal: 18),
++                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 20, 0),
+                   child: Row(
+                     children: [
+-                      _LimitPulse(
+-                        revision: revision,
+-                        active: limitReached,
+-                        child: Icon(icon, size: 22, color: theme.accent),
+-                      ),
+-                      const SizedBox(width: 14),
+                       Expanded(
+                         child: Column(
+                           mainAxisAlignment: MainAxisAlignment.center,
+                           crossAxisAlignment: CrossAxisAlignment.stretch,
+                           children: [
+-                            Row(
+-                              children: [
+-                                Text(title, style: ShellText.cardTitle),
+-                                const SizedBox(width: 8),
+-                                if (detail case final detail?)
+-                                  Expanded(
+-                                    child: Text(
+-                                      detail,
+-                                      maxLines: 1,
+-                                      overflow: TextOverflow.ellipsis,
+-                                      style: ShellText.base.copyWith(
+-                                        color: context.shellColors.textTertiary,
+-                                        fontSize: 11,
+-                                      ),
+-                                    ),
+-                                  )
+-                                else
+-                                  const Spacer(),
+-                                Text(
+-                                  context.l10n.percentCompact(percent),
+-                                  style: ShellText.base.copyWith(
+-                                    fontWeight: FontWeight.w700,
+-                                  ),
++                            if (detail case final detail?) ...[
++                              Text(
++                                detail,
++                                maxLines: 1,
++                                overflow: TextOverflow.ellipsis,
++                                style: ShellText.base.copyWith(
++                                  color: scheme.onSurfaceVariant,
++                                  fontSize: 11,
++                                  height: 1.1,
+                                 ),
+-                              ],
+-                            ),
+-                            const SizedBox(height: 9),
+-                            _LevelProgress(
+-                              level: level,
+-                              inactiveColor: inactiveColor,
++                              ),
++                              const SizedBox(height: 4),
++                            ],
++                            _LimitPulse(
++                              revision: revision,
++                              active: limitReached,
++                              child: _LevelProgress(
++                                level: level,
++                                icon: icon,
++                                height: detail == null ? 42 : 36,
++                              ),
+                             ),
+                           ],
+                         ),
+                       ),
++                      const SizedBox(width: 14),
++                      SizedBox(
++                        width: 34,
++                        child: Text(
++                          '$percent',
++                          textAlign: TextAlign.end,
++                          maxLines: 1,
++                          softWrap: false,
++                          style: ShellText.base.copyWith(
++                            color: scheme.onSurface,
++                            fontSize: 16,
++                            fontWeight: FontWeight.w500,
++                            fontFeatures: const [FontFeature.tabularFigures()],
++                          ),
++                        ),
++                      ),
+                     ],
+                   ),
+                 ),
+@@ -265,7 +259,7 @@ class _LimitPulse extends StatelessWidget {
+       curve: Curves.easeInOut,
+       builder: (context, progress, child) {
+         final pulse = math.sin(progress * math.pi);
+-        return Transform.scale(scale: 1 + pulse * 0.14, child: child);
++        return Transform.scale(scale: 1 + pulse * 0.03, child: child);
+       },
+       child: child,
+     );
+@@ -273,36 +267,39 @@ class _LimitPulse extends StatelessWidget {
+ }
+ 
+ class _LevelProgress extends StatelessWidget {
+-  const _LevelProgress({required this.level, required this.inactiveColor});
++  const _LevelProgress({
++    required this.level,
++    required this.icon,
++    required this.height,
++  });
+ 
+   final double level;
+-  final Color inactiveColor;
++  final IconData icon;
++  final double height;
+ 
+   @override
+   Widget build(BuildContext context) {
+     final duration = MediaQuery.disableAnimationsOf(context)
+         ? Duration.zero
+         : Motion.systemLevelHudValue;
++    final colors = GoogleSliderColors.of(context);
++    final direction = Directionality.of(context);
+     return TweenAnimationBuilder<double>(
+       tween: Tween<double>(end: level),
+       duration: duration,
+       // Re-targeting this implicit tween starts from its current rendered
+       // value, so rapid hardware-key presses form one continuous glide.
+       curve: Motion.md3EmphasizedDecelerate,
+-      builder: (context, value, _) => ClipRRect(
+-        borderRadius: context.shellTheme.borderRadius(4),
+-        child: SizedBox(
+-          height: 7,
+-          child: Stack(
+-            fit: StackFit.expand,
+-            children: [
+-              ColoredBox(color: inactiveColor),
+-              FractionallySizedBox(
+-                alignment: Alignment.centerLeft,
+-                widthFactor: value.clamp(0.0, 1.0).toDouble(),
+-                child: ColoredBox(color: ShellTheme.of(context).accent),
+-              ),
+-            ],
++      builder: (context, value, _) => SizedBox(
++        height: height,
++        child: CustomPaint(
++          painter: GoogleSliderPainter(
++            level: () => value,
++            colors: colors,
++            axis: Axis.horizontal,
++            textDirection: direction,
++            icon: icon,
++            reversed: direction == TextDirection.rtl,
+           ),
+         ),
+       ),

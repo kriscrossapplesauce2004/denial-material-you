@@ -1,0 +1,194 @@
+diff --git a/dart_shell/test/desktop/desktop_app_widget_input_test.dart b/dart_shell/test/desktop/desktop_app_widget_input_test.dart
+new file mode 100644
+index 0000000..b3eee7b
+--- /dev/null
++++ b/dart_shell/test/desktop/desktop_app_widget_input_test.dart
+@@ -0,0 +1,75 @@
++import 'package:denial_desktop/src/desktop/desktop_input_layout_publisher.dart';
++import 'package:denial_flutter_sdk/applications.dart';
++import 'package:denial_flutter_sdk/input.dart';
++import 'package:denial_flutter_sdk/platform.dart';
++import 'package:denial_flutter_sdk/state.dart';
++import 'package:flutter/widgets.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++class _Bridge extends DenialBridge {
++  InputLayoutSnapshot? last;
++
++  @override
++  bool publishInputLayout(InputLayoutSnapshot snapshot) {
++    last = snapshot;
++    return true;
++  }
++}
++
++void main() {
++  testWidgets('an app widget on the desktop takes its own presses', (
++    tester,
++  ) async {
++    final bridge = _Bridge();
++    addTearDown(bridge.dispose);
++    await tester.pumpWidget(
++      ProviderScope(
++        overrides: [denialBridgeProvider.overrideWithValue(bridge)],
++        child: const MediaQuery(
++          data: MediaQueryData(size: Size(800, 600)),
++          child: DesktopInputLayoutPublisher(child: SizedBox.expand()),
++        ),
++      ),
++    );
++    await tester.pump();
++    bool shellTakes(Offset point) =>
++        bridge.last!.shellRegions.any((region) => region.contains(point));
++
++    expect(bridge.last!.sharedWidgetRegions, isEmpty);
++    expect(shellTakes(const Offset(150, 150)), isTrue);
++
++    final container = ProviderScope.containerOf(
++      tester.element(find.byType(DesktopInputLayoutPublisher)),
++    );
++    const region = InputWidgetRegion(
++      widgetId: 5,
++      surfaceId: 77,
++      rect: Rect.fromLTWH(100, 100, 200, 100),
++      sourceRect: Rect.fromLTWH(0, 0, 200, 100),
++    );
++    container
++        .read(homeWidgetRegionsProvider.notifier)
++        .update(
++          const HomeWidgetRegionsSnapshot(
++            interactiveRegions: [region],
++            visibleSurfaceIds: [77],
++          ),
++        );
++    await tester.pump();
++    await tester.pump();
++
++    expect(bridge.last!.sharedWidgetRegions, [region]);
++    expect(bridge.last!.visibleSurfaceIds, contains(77));
++    expect(shellTakes(const Offset(150, 150)), isFalse);
++    expect(shellTakes(const Offset(50, 150)), isTrue);
++
++    container.read(homeWidgetRegionsProvider.notifier).clear();
++    await tester.pump();
++    await tester.pump();
++    expect(bridge.last!.sharedWidgetRegions, isEmpty);
++    expect(shellTakes(const Offset(150, 150)), isTrue);
++    await tester.pumpWidget(const SizedBox());
++    await tester.pump(const Duration(seconds: 10));
++  });
++}
+diff --git a/plugins/denial_desktop/lib/src/desktop/desktop_input_layout_publisher.dart b/plugins/denial_desktop/lib/src/desktop/desktop_input_layout_publisher.dart
+index 45c28e0..c15122d 100644
+--- a/plugins/denial_desktop/lib/src/desktop/desktop_input_layout_publisher.dart
++++ b/plugins/denial_desktop/lib/src/desktop/desktop_input_layout_publisher.dart
+@@ -5,6 +5,8 @@ import 'dart:math' as math;
+ import 'package:flutter/widgets.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
++import 'package:denial_flutter_sdk/applications.dart'
++    show HomeWidgetRegionsSnapshot, homeWidgetRegionsProvider;
+ import 'package:denial_flutter_sdk/input.dart';
+ import 'package:denial_flutter_sdk/models.dart';
+ 
+@@ -101,6 +103,7 @@ class _DesktopInputLayoutPublisherState
+     ref.watch(deskDisplayLayoutProvider);
+     ref.watch(phoneDeskProvider);
+     ref.watch(shellInteractionRegistryProvider);
++    ref.watch(homeWidgetRegionsProvider);
+     _schedulePublish(
+       MediaQuery.sizeOf(context),
+       MediaQuery.devicePixelRatioOf(context),
+@@ -186,7 +189,13 @@ class _DesktopInputLayoutPublisherState
+               overlays: overlays,
+               hasLauncher: ref.read(desktopLauncherProvider) != null,
+             );
++      final phoneRect = ref.read(phoneDeskProvider)?.phoneRect;
+       final source = _DesktopInputLayoutSource(
++        // Beside the phone these are its home's, which the mobile shell
++        // publishes.
++        appWidgets: phoneRect == null
++            ? ref.read(homeWidgetRegionsProvider)
++            : HomeWidgetRegionsSnapshot.empty,
+         desktopVisible: ref.read(desktopVisibleProvider),
+         viewSize: viewSize,
+         devicePixelRatio: devicePixelRatio,
+@@ -198,7 +207,7 @@ class _DesktopInputLayoutPublisherState
+         switcher: ref.read(desktopWindowSwitcherProvider),
+         interactions: ref.read(shellInteractionRegistryProvider),
+         displayLayout: displayLayout,
+-        phoneRect: ref.read(phoneDeskProvider)?.phoneRect,
++        phoneRect: phoneRect,
+         windowLayout: settings.windowLayout,
+         softwareKeyboard: (
+           enabled:
+@@ -341,6 +350,11 @@ class _DesktopInputLayoutPublisherState
+       // Bars and the desktop are drawn above background layers and below
+       // every window and popup: what covers them takes their presses.
+       interactions.childRegionsBelowWindows.forEach(addChildRegion);
++      // App widgets a plugin places on the desktop take their own presses
++      // there, under every window.
++      for (final widget in source.appWidgets.interactiveRegions) {
++        shellRegions = _subtractFromAll(shellRegions, widget.rect);
++      }
+       for (final popup in popupSurfaces) {
+         shellRegions = _subtractFromAll(shellRegions, popup.geometry!);
+       }
+@@ -438,6 +452,7 @@ class _DesktopInputLayoutPublisherState
+     for (final surface in layerSurfaces) {
+       visibleSurfaceIds.addAll(surface.visibleSurfaceIds);
+     }
++    visibleSurfaceIds.addAll(source.appWidgets.visibleSurfaceIds);
+ 
+     inputWindows.addAll(
+       desktopLayerInputRegions(
+@@ -631,6 +646,9 @@ class _DesktopInputLayoutPublisherState
+       epoch: _epoch + 1,
+       shellRegions: shellRegions,
+       windows: inputWindows,
++      sharedWidgetRegions: interactions.capturesFullScene
++          ? const <InputWidgetRegion>[]
++          : source.appWidgets.interactiveRegions,
+       softwareKeyboardRegions: softwareKeyboardRegions,
+       // A swipe in from a panel's edge over a window is handed to the shell
+       // once it moves inward; taps there stay with the window.
+@@ -769,6 +787,7 @@ int _heldLayerRegionCount(List<DenialWindow> held, {required bool below}) =>
+ 
+ class _DesktopInputLayoutSource {
+   const _DesktopInputLayoutSource({
++    required this.appWidgets,
+     required this.desktopVisible,
+     required this.viewSize,
+     required this.devicePixelRatio,
+@@ -786,6 +805,7 @@ class _DesktopInputLayoutSource {
+     required this.panelSwipes,
+   });
+ 
++  final HomeWidgetRegionsSnapshot appWidgets;
+   final Size viewSize;
+   final bool desktopVisible;
+   final double devicePixelRatio;
+@@ -812,6 +832,7 @@ class _DesktopInputLayoutSource {
+ 
+   bool hasSameInputsAs(_DesktopInputLayoutSource other) {
+     return desktopVisible == other.desktopVisible &&
++        appWidgets.sameAs(other.appWidgets) &&
+         viewSize == other.viewSize &&
+         devicePixelRatio == other.devicePixelRatio &&
+         desktop.inputLayoutRevision == other.desktop.inputLayoutRevision &&
+diff --git a/plugins/denial_desktop/lib/src/launcher/home_surface.dart b/plugins/denial_desktop/lib/src/launcher/home_surface.dart
+index 0151d72..02335ee 100644
+--- a/plugins/denial_desktop/lib/src/launcher/home_surface.dart
++++ b/plugins/denial_desktop/lib/src/launcher/home_surface.dart
+@@ -520,7 +520,9 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
+       spansByOrientation: gridController.widgetSpansByOrientation(),
+       sizeCalculatorsByOrientation: calculators,
+       liveInstanceIds: homeVisible ? visiblePageInstanceIds : const <String>{},
+-      authoritative: grid.layoutAuthoritative,
++      // The desktop may have widgets of its own that aren't in this list: an
++      // authoritative one would let their app forget them.
++      authoritative: false,
+       monitorId: monitorId,
+     );
+     widgetsController.updateVisibility(

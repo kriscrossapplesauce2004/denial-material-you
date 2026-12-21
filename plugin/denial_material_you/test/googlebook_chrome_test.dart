@@ -31,7 +31,9 @@ bool _solid(List<ShelfWindowFootprint> windows) => statusBarIsSolid(
 );
 
 Future<void> _pump(WidgetTester tester, Widget child) => tester.pumpWidget(
-  MaterialApp(home: Scaffold(body: Center(child: child))),
+  MaterialApp(
+    home: Scaffold(body: Center(child: child)),
+  ),
 );
 
 void main() {
@@ -56,14 +58,8 @@ void main() {
 
   group('Battery', () {
     test('only a discharging battery is low', () {
-      expect(
-        const BatteryCapsule(capacity: 14, charging: false).low,
-        isTrue,
-      );
-      expect(
-        const BatteryCapsule(capacity: 15, charging: false).low,
-        isFalse,
-      );
+      expect(const BatteryCapsule(capacity: 14, charging: false).low, isTrue);
+      expect(const BatteryCapsule(capacity: 15, charging: false).low, isFalse);
       expect(const BatteryCapsule(capacity: 5, charging: true).low, isFalse);
     });
 

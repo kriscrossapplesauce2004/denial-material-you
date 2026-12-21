@@ -1,14 +1,39 @@
 #!/usr/bin/env bash
-# Downloads the stock Googlebook wallpapers (light and dark, 3636x3636) into
-# Denial's wallpaper folder, where its wallpaper picker lists them.
+# Downloads the Googlebook and Aluminium OS wallpapers into Denial's wallpaper
+# folder, where its wallpaper picker lists them.
+#
+#   tools/gbos-wallpapers           all of them, about 170 MB
+#   tools/gbos-wallpapers NAME...   only those, by file name
+#   tools/gbos-wallpapers --list    just their names
 #
 # The pictures are Google's artwork, so this public repository doesn't carry
-# copies. They come from a public Drive folder and are checked against known
-# hashes; nothing is saved when a file differs.
+# copies. They come from the public Drive folders Android Authority shared and
+# are checked against known hashes; nothing is saved when a file differs.
 set -euo pipefail
 
+# name, Drive id, SHA-256
+wallpapers='
+googlebook-dark.jpg 1AVmJ-_DFRBXsapP3en5tdgQ5wSVQ-o2v 24608e193b167a935c402a9a2ccd8c9867b1204bd3ffa93fdf9283a8a21b8e4e
+googlebook-light.jpg 1YR7UKsNDYB1YfG-JOGB4U7icWEMU6cRM 7a395c38af3e39ada0e8aef5049ebb287bd0a09df4d0f403554e85586d596a87
+dark-chromebook-next.jpg 14DByp0a884nLlE3HO4gZJxydYsSgrNDF 6fae5bf4825283640c64247b2e56c872977391106d98e83e4662abdf71a051f5
+light-chromebook-next.jpg 1DOJcfhH3LKE6-owmzyp5o5DSjVxWsAiN ab3d7e85d51911a562e105b3087c1e4dc9157752c54b8a0b53bc740cba995dde
+brya-dark.jpg 1x8akzvb_OwFxDAMrdP4pHzI71hn-_aHd 538d67d7c6741908d117917bd49d9b097e98cae87ad2c651361212c789688a0d
+brya-floating-in-the-forest-dark.jpg 193FwnbxsEpLPsQgJvKSLn7BvdJ6sirqa 0cabff7666de7ef4a92befc8fe05aa832185c61fdeeb79f4a25c60cccd3316ce
+brya-floating-in-the-forest-light.jpg 1ksarnfoRuwy-Lzjgy1nsmIEBrR6NovJ0 8e7737c037f57f39a366de7383178a00d0992ccd07db14526d430d82512b4061
+brya-light.jpg 1mJ8rRI581gJpmpEZbMS0cAcvjj6P2iMT d84ed3a75ee9af7848e14fdbe4eb5007c8fe97790db2569248e718c582a04a9a
+brya-night.jpg 1yoIY0dCGV5kKSX6IDx9vVeiQIfXNvjvY 51fcebe0c9b0a09ac63d09f00fb524cd62ca573f9ff075c75a0cbf3a0cf5ae40
+lapis-default-wallpaper.jpg 1ccXjXQAvoKcUs0I7dWZkWaBbDoTUY8Xq 71a39fd030cc7fc1b31433ef4dc043e9df2d24c84b4067c6d8e9f31a9bf2fceb
+moonstone-default-wallpaper.png 18wTDpqwmpadp6wbgksBDJrSb5kv4Fcrg aceefc776c1c9696045da2924318b68482cd8ad11902be71aba13a7e01a6a322
+quartz-default-wallpaper.png 137QJ9W_XZYL7TQoD-vbHc0asQ7ywyjRq ff29f2fb54e5339f02a2f961949648fafa76cf8c6d44639c9fd02ed363c43d51
+ruby-default-wallpaper.png 1swLHMZvCdwYC3VVCaZXy32F8J7_PrBVZ 947eb93393f3ec6786aa9ced6c5be26ff75cce98dbcae0fdae890e23b121ad80
+sapphire-default-wallpaper.png 1oo9yBtjKX6vQwVvh0kFZTfEyAzB9ruWY 643bcbc2c51e75e107ce5535dc7a0e77db41de107d3b53a77c9d1f3966e7c10b
+dark-spark.png 1vQMuZZoHcwV0euEeVBNEHOT3hXbIX8ry 84a33ea28fedf5103559f313b0a7267c81d57bfc18ac01c6ab628b2b9fdcb8e2
+glacial-sediments.png 12sSUw25ISBs-h-_eMSJfASgL8uATavnr 8abc598f506f7a3daad2ff1dd3e7d7db97c2449cfbb1719f52bd2ad449ab5473
+light-spark.png 15xCZfpW5NftFZub3du6QbDYYsOcuSF_c 27a4307f013fac3f6174112a196312654762ff7d3885a5d731f4d835dac82be2
+sand-currents.png 1oZvOopacLYWV96HLXNaudzhoZGjivInJ eaf501540122558d8fd43cd2c9f781a979015c7c5de084ef81bb508512325d59
+'
+
 dir="${DENIAL_WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
-mkdir -p "$dir"
 
 fetch() {
   local name="$1" id="$2" sha="$3" target="$dir/$1" tmp
@@ -21,8 +46,10 @@ fetch() {
     return 1
   fi
   tmp="$(mktemp "$dir/.gbos.XXXXXX")"
-  if curl --fail --silent --show-error --location --max-time 120 -o "$tmp" \
-      "https://drive.usercontent.google.com/download?id=$id&export=download" &&
+  # confirm=t: Drive asks before large files.
+  if curl --fail --silent --show-error --location --retry 2 --max-time 300 \
+      -o "$tmp" \
+      "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" &&
     echo "$sha  $tmp" | sha256sum --check --status; then
     chmod 644 "$tmp"
     mv "$tmp" "$target"
@@ -34,9 +61,26 @@ fetch() {
   fi
 }
 
+if [[ "${1:-}" == --list ]]; then
+  awk 'NF { print $1 }' <<<"$wallpapers"
+  exit
+fi
+
+for wanted in "$@"; do
+  if ! awk -v name="$wanted" '$1 == name { found = 1 } END { exit !found }' \
+      <<<"$wallpapers"; then
+    echo "$wanted: no such wallpaper; --list shows them" >&2
+    exit 2
+  fi
+done
+
+mkdir -p "$dir"
 status=0
-fetch googlebook-dark.jpg 1AVmJ-_DFRBXsapP3en5tdgQ5wSVQ-o2v \
-  24608e193b167a935c402a9a2ccd8c9867b1204bd3ffa93fdf9283a8a21b8e4e || status=1
-fetch googlebook-light.jpg 1YR7UKsNDYB1YfG-JOGB4U7icWEMU6cRM \
-  7a395c38af3e39ada0e8aef5049ebb287bd0a09df4d0f403554e85586d596a87 || status=1
+while read -r name id sha; do
+  [[ -n "$name" ]] || continue
+  if (($#)) && [[ " $* " != *" $name "* ]]; then
+    continue
+  fi
+  fetch "$name" "$id" "$sha" || status=1
+done <<<"$wallpapers"
 exit "$status"

@@ -18,6 +18,7 @@ import 'src/caption/mosaic_tiler.dart';
 import 'src/caption/snap_preview_overlay.dart';
 import 'src/caption/window_frame.dart';
 import 'src/cursor/accent_cursor.dart';
+import 'src/desktop/app_widgets.dart';
 import 'src/desktop/desktop_clock.dart';
 import 'src/desktop_watch.dart';
 import 'src/launcher/launcher.dart';
@@ -131,6 +132,12 @@ final class MaterialYouShelfSurface implements ShellSurface {
 final class MaterialYouDesktopClockProvider
     extends MaterialYouDesktopClockSurface {
   const MaterialYouDesktopClockProvider();
+}
+
+/// Widgets of installed apps, on the desktop.
+@Provides(ShellSurface)
+final class MaterialYouAppWidgetsProvider extends MaterialYouAppWidgetsSurface {
+  const MaterialYouAppWidgetsProvider();
 }
 
 @Provides(ShellSurface)
@@ -380,6 +387,28 @@ final class CustomiseTaskbarAction implements ShellAction {
   @override
   void invoke(ShellActionContext context) =>
       ShelfCustomizerRegistry.toggleAny();
+}
+
+/// 8. Add, move and remove app widgets on the desktop.
+@Provides(ShellAction)
+final class EditDesktopWidgetsAction implements ShellAction {
+  const EditDesktopWidgetsAction();
+
+  @override
+  String get id => 'denial_material_you.desktopWidgets';
+
+  @override
+  String get provider => 'Material You';
+
+  @override
+  String label(BuildContext context) => 'Desktop widgets';
+
+  @override
+  String description(BuildContext context) =>
+      'Add, move and remove app widgets on the desktop';
+
+  @override
+  void invoke(ShellActionContext context) => AppWidgetsLauncher.open();
 }
 
 /// Touch-adaptive server-side title bar (`36 px` mouse / `44 px` touch) with

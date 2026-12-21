@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/shell.dart' show userAppWindowsProvider;
-import 'package:denial_flutter_sdk/state.dart' show desktopNotificationsProvider;
+import 'package:denial_flutter_sdk/state.dart'
+    show desktopNotificationsProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/theme.dart';
+import '../desktop/app_widgets.dart' show AppWidgetsLauncher;
 import '../panels/clock_math.dart';
 import '../preferences.dart';
 import '../widgets/flyout.dart';
@@ -86,9 +88,7 @@ class _ShelfSurfaceState extends ConsumerState<_ShelfSurface> {
     super.dispose();
   }
 
-  void _openCustomizer({
-    ShelfCustomizerTab tab = ShelfCustomizerTab.layout,
-  }) {
+  void _openCustomizer({ShelfCustomizerTab tab = ShelfCustomizerTab.layout}) {
     if (_menu.isOpen) _menu.close();
     setState(() {
       _initialTab = tab;
@@ -386,6 +386,11 @@ class _ShelfSurfaceState extends ConsumerState<_ShelfSurface> {
           leadingIcon: const Icon(Icons.auto_awesome_rounded, size: 18),
           onPressed: () => _openCustomizer(tab: ShelfCustomizerTab.motion),
           child: const Text('Animations & feel…'),
+        ),
+        const MenuItemButton(
+          leadingIcon: Icon(Icons.widgets_rounded, size: 18),
+          onPressed: AppWidgetsLauncher.open,
+          child: Text('Desktop widgets…'),
         ),
         const Divider(),
         for (final (presetKey, label) in const [
@@ -784,11 +789,7 @@ class _EditableBarSlotState extends State<_EditableBarSlot> {
             Positioned(
               top: 0,
               right: -4,
-              child: _BarRemoveDot(
-                sys: sys,
-                label: meta.label,
-                onTap: remove,
-              ),
+              child: _BarRemoveDot(sys: sys, label: meta.label, onTap: remove),
             ),
         ],
       ),
@@ -936,9 +937,8 @@ class _EditPlaceholderChip extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: sys.onShelf.withValues(alpha: 0.7),
-              ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: sys.onShelf.withValues(alpha: 0.7)),
             ),
           ],
         ),
@@ -1263,7 +1263,9 @@ class _ShelfUtilityButtonState extends State<ShelfUtilityButton> {
     if (widget.active) {
       fill = sys.controlOn;
     } else if (widget.transparentFill) {
-      fill = _hovered ? sys.onShelf.withValues(alpha: 0.12) : Colors.transparent;
+      fill = _hovered
+          ? sys.onShelf.withValues(alpha: 0.12)
+          : Colors.transparent;
     } else {
       fill = _hovered
           ? Color.lerp(sys.shelfButton, sys.onShelf, 0.08)!

@@ -15,10 +15,10 @@ index 086e54e..9406b49 100644
          paragraph.constraints,
 diff --git a/dart_shell/test/state/mobile_quick_tile_edit_test.dart b/dart_shell/test/state/mobile_quick_tile_edit_test.dart
 new file mode 100644
-index 0000000..d3825e6
+index 0000000..74a85cf
 --- /dev/null
 +++ b/dart_shell/test/state/mobile_quick_tile_edit_test.dart
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,179 @@
 +import 'package:denial_desktop/src/state/mobile_quick_tile_edit.dart';
 +import 'package:denial_desktop/src/state/mobile_quick_tile_layout.dart';
 +import 'package:denial_flutter_sdk/settings.dart';
@@ -131,6 +131,191 @@ index 0000000..d3825e6
 +    edit().resize(MobileQuickTileIds.wifi, QuickTileSpan.large);
 +    expect(state().sizes, isEmpty);
 +    expect(state().canUndo, isFalse);
++  });
++
++  group('a layout nobody has edited fills its rows', () {
++    Map<String, QuickTileSpan> sizes(List<QuickTileSpan> spans) =>
++        MobileQuickTileLayout.resolve(
++          saved: null,
++          availableIds: [for (var i = 0; i < spans.length; i++) '$i'],
++          defaultSpans: {for (final (i, span) in spans.indexed) '$i': span},
++        ).sizes;
++    const square = QuickTileSpan.square;
++    const wide = QuickTileSpan.wide;
++
++    test('for any number of tiles', () {
++      for (var count = 0; count < 14; count++) {
++        final spans = [wide, wide, for (var i = 0; i < count; i++) square];
++        final widened = sizes(spans);
++        final packed = packQuickTileGrid([
++          for (final (i, span) in spans.indexed)
++            QuickTileGridEntry(id: '$i', span: widened['$i'] ?? span),
++        ], const QuickTileGridGeometry(column: 1, gutter: 0, capsule: 1));
++        final cells = packed.tiles.fold(0, (sum, t) => sum + t.span.columns);
++        // One square has nothing to share its row with.
++        if (count == 1) {
++          expect(widened, isEmpty);
++        } else {
++          expect(cells, packed.totalHeight * 4, reason: '$count squares');
++        }
++      }
++    });
++
++    test('but one that was edited keeps the sizes it has', () {
++      final layout = MobileQuickTileLayout.resolve(
++        saved: const MobileQuickTileLayout(visible: ['a'], hidden: []),
++        availableIds: ['a', 'b'],
++        defaultSpans: {'a': square, 'b': square},
++      );
++      expect(layout.sizes, isEmpty);
++    });
++  });
++
++  test('editing starts from the filled rows, and reset returns to them', () {
++    edit().begin(
++      availableIds: _tiles,
++      registeredIds: _tiles.toSet(),
++      defaultSpans: {
++        MobileQuickTileIds.wifi: QuickTileSpan.wide,
++        MobileQuickTileIds.bluetooth: QuickTileSpan.square,
++        MobileQuickTileIds.dnd: QuickTileSpan.square,
++      },
++    );
++    expect(state().sizes, isEmpty);
++    edit()
++      ..begin(
++        availableIds: _tiles,
++        registeredIds: _tiles.toSet(),
++        defaultSpans: {
++          MobileQuickTileIds.wifi: QuickTileSpan.square,
++          MobileQuickTileIds.bluetooth: QuickTileSpan.square,
++          MobileQuickTileIds.dnd: QuickTileSpan.square,
++        },
++      )
++      ..resize(MobileQuickTileIds.wifi, QuickTileSpan.wide);
++    expect(state().sizes.keys, contains(MobileQuickTileIds.dnd));
++    edit().reset();
++    expect(state().sizes, {MobileQuickTileIds.dnd: QuickTileSpan.wide});
++  });
++}
+diff --git a/dart_shell/test/widgets/quick_tile_press_test.dart b/dart_shell/test/widgets/quick_tile_press_test.dart
+new file mode 100644
+index 0000000..9f3baa7
+--- /dev/null
++++ b/dart_shell/test/widgets/quick_tile_press_test.dart
+@@ -0,0 +1,114 @@
++import 'package:denial_desktop/src/state/mobile_quick_tile_layout.dart';
++import 'package:denial_desktop/src/widgets/shade/quick_settings_tiles.dart';
++import 'package:denial_flutter_sdk/localization.dart';
++import 'package:denial_flutter_sdk/theme.dart';
++import 'package:flutter/widgets.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++const _icon = IconData(0xe1b0, fontFamily: 'MaterialIcons');
++
++Widget _host({VoidCallback? onTap, bool still = false}) => ProviderScope(
++  child: MediaQuery(
++    data: MediaQueryData(size: const Size(800, 600), disableAnimations: still),
++    child: ShellTheme(
++      data: const ShellThemeData(),
++      child: DenialLocalizationScope(
++        locale: const Locale('en'),
++        child: Directionality(
++          textDirection: TextDirection.ltr,
++          child: Center(
++            child: SizedBox(
++              width: 360,
++              child: QuickSettingsTiles(
++                visibleTiles: [
++                  for (final id in ['a', 'b', 'c', 'd', 'e'])
++                    QuickSettingsGridItem(
++                      id: id,
++                      span: QuickTileSpan.square,
++                      icon: _icon,
++                      label: id,
++                      child: QuickTile(
++                        icon: _icon,
++                        title: id,
++                        active: false,
++                        onTap: onTap ?? () {},
++                      ),
++                    ),
++                ],
++              ),
++            ),
++          ),
++        ),
++      ),
++    ),
++  ),
++);
++
++Rect _tile(WidgetTester tester, String id) =>
++    tester.getRect(find.byKey(ValueKey('qs-tile-$id')));
++
++void main() {
++  testWidgets('a held tile swells into its neighbours and lets go', (
++    tester,
++  ) async {
++    await tester.pumpWidget(_host());
++    final before = {
++      for (final id in ['a', 'b', 'c', 'd', 'e']) id: _tile(tester, id),
++    };
++    final finger = await tester.startGesture(before['b']!.center);
++    await tester.pumpAndSettle();
++    expect(_tile(tester, 'b').width, greaterThan(before['b']!.width + 4));
++    expect(_tile(tester, 'a').width, lessThan(before['a']!.width));
++    expect(_tile(tester, 'c').width, lessThan(before['c']!.width));
++    // The row keeps its edges, its gaps and the tiles further away.
++    expect(_tile(tester, 'a').left, before['a']!.left);
++    expect(
++      _tile(tester, 'b').left - _tile(tester, 'a').right,
++      closeTo(before['b']!.left - before['a']!.right, 0.01),
++    );
++    expect(_tile(tester, 'd'), before['d']);
++    expect(_tile(tester, 'e'), before['e']);
++
++    await finger.up();
++    await tester.pumpAndSettle();
++    for (final MapEntry(key: id, value: rect) in before.entries) {
++      expect(_tile(tester, id).left, closeTo(rect.left, 0.01));
++      expect(_tile(tester, id).width, closeTo(rect.width, 0.01));
++    }
++  });
++
++  testWidgets('a quick tap swells too', (tester) async {
++    var taps = 0;
++    await tester.pumpWidget(_host(onTap: () => taps++));
++    final width = _tile(tester, 'a').width;
++    await tester.tapAt(_tile(tester, 'a').center);
++    var widest = width;
++    for (var frame = 0; frame < 40; frame++) {
++      await tester.pump(const Duration(milliseconds: 8));
++      final now = _tile(tester, 'a').width;
++      if (now > widest) widest = now;
++    }
++    await tester.pumpAndSettle();
++    expect(taps, 1);
++    expect(widest, greaterThan(width + 4));
++    expect(_tile(tester, 'a').width, closeTo(width, 0.01));
++  });
++
++  testWidgets('the grid can go while a finger is on it', (tester) async {
++    await tester.pumpWidget(_host());
++    final finger = await tester.startGesture(_tile(tester, 'b').center);
++    await tester.pump(const Duration(milliseconds: 150));
++    await tester.pumpWidget(const SizedBox());
++    await finger.up();
++    expect(tester.takeException(), isNull);
++  });
++
++  testWidgets('without animations a tile returns at once', (tester) async {
++    await tester.pumpWidget(_host(still: true));
++    final before = _tile(tester, 'b');
++    await tester.tapAt(before.center);
++    await tester.pump();
++    expect(_tile(tester, 'b'), before);
 +  });
 +}
 diff --git a/plugins/denial_clock/ui/lib/clock_face.dart b/plugins/denial_clock/ui/lib/clock_face.dart
@@ -934,10 +1119,10 @@ index a57dcdc..be9d26a 100644
              constraints.biggest.shortestSide *
                  HomeTileMetrics.iconRadiusFraction,
 diff --git a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_edit.dart b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_edit.dart
-index 26002f9..f11c367 100644
+index 26002f9..5148a9f 100644
 --- a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_edit.dart
 +++ b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_edit.dart
-@@ -19,14 +19,30 @@ final mobileQuickTileSavedLayoutProvider = Provider<MobileQuickTileLayout?>(
+@@ -19,14 +19,34 @@ final mobileQuickTileSavedLayoutProvider = Provider<MobileQuickTileLayout?>(
  @immutable
  class MobileQuickTileEditState {
    const MobileQuickTileEditState({
@@ -948,6 +1133,7 @@ index 26002f9..f11c367 100644
 +    this.history = const <MobileQuickTileLayout>[],
 +    this.availableIds = const <String>[],
 +    this.registeredIds = const <String>{},
++    this.defaultSpans = const <String, QuickTileSpan>{},
    });
  
 -  final bool editing;
@@ -965,6 +1151,9 @@ index 26002f9..f11c367 100644
 +  /// Every tile known to the shell; saving drops the places of any other.
 +  final Set<String> registeredIds;
 +
++  /// The size each tile has until the user changes it.
++  final Map<String, QuickTileSpan> defaultSpans;
++
 +  bool get editing => layout != null;
 +  bool get canUndo => history.isNotEmpty;
 +  List<String> get visible => layout?.visible ?? const <String>[];
@@ -974,7 +1163,7 @@ index 26002f9..f11c367 100644
  }
  
  /// Active quick-tile editing session for the mobile shade.
-@@ -36,94 +52,178 @@ final mobileQuickTileEditProvider =
+@@ -36,94 +56,184 @@ final mobileQuickTileEditProvider =
      );
  
  class MobileQuickTileEditController extends Notifier<MobileQuickTileEditState> {
@@ -990,6 +1179,7 @@ index 26002f9..f11c367 100644
 +  void begin({
 +    required List<String> availableIds,
 +    required Set<String> registeredIds,
++    Map<String, QuickTileSpan> defaultSpans = const <String, QuickTileSpan>{},
 +  }) {
 +    _dragging = null;
      state = MobileQuickTileEditState(
@@ -1000,9 +1190,11 @@ index 26002f9..f11c367 100644
 +        saved: ref.read(mobileQuickTileSavedLayoutProvider),
 +        availableIds: availableIds,
 +        defaultHiddenIds: MobileQuickTileIds.defaultHidden,
++        defaultSpans: defaultSpans,
 +      ),
 +      availableIds: List<String>.unmodifiable(availableIds),
 +      registeredIds: Set<String>.unmodifiable(registeredIds),
++      defaultSpans: Map<String, QuickTileSpan>.unmodifiable(defaultSpans),
      );
    }
  
@@ -1038,6 +1230,7 @@ index 26002f9..f11c367 100644
 +            ]),
 +      availableIds: state.availableIds,
 +      registeredIds: state.registeredIds,
++      defaultSpans: state.defaultSpans,
 +    );
 +  }
 +
@@ -1157,33 +1350,6 @@ index 26002f9..f11c367 100644
 +          id: span,
 +        }),
 +      ),
-+    );
-+  }
-+
-+  void undo() {
-+    if (!state.canUndo) return;
-+    _dragging = null;
-+    state = MobileQuickTileEditState(
-+      layout: state.history.last,
-+      history: List<MobileQuickTileLayout>.unmodifiable(
-+        state.history.take(state.history.length - 1),
-+      ),
-+      availableIds: state.availableIds,
-+      registeredIds: state.registeredIds,
-+    );
-+  }
-+
-+  /// Back to the tiles and sizes a new device starts with; undo brings the
-+  /// draft back.
-+  void reset() {
-+    if (!state.editing) return;
-+    _dragging = null;
-+    _change(
-+      MobileQuickTileLayout.resolve(
-+        saved: null,
-+        availableIds: state.availableIds,
-+        defaultHiddenIds: MobileQuickTileIds.defaultHidden,
-+      ),
      );
 -    ref
 -        .read(shellSettingsProvider.notifier)
@@ -1195,6 +1361,35 @@ index 26002f9..f11c367 100644
    }
  
 -  void cancel() {
++  void undo() {
++    if (!state.canUndo) return;
++    _dragging = null;
++    state = MobileQuickTileEditState(
++      layout: state.history.last,
++      history: List<MobileQuickTileLayout>.unmodifiable(
++        state.history.take(state.history.length - 1),
++      ),
++      availableIds: state.availableIds,
++      registeredIds: state.registeredIds,
++      defaultSpans: state.defaultSpans,
++    );
++  }
++
++  /// Back to the tiles and sizes a new device starts with; undo brings the
++  /// draft back.
++  void reset() {
++    if (!state.editing) return;
++    _dragging = null;
++    _change(
++      MobileQuickTileLayout.resolve(
++        saved: null,
++        defaultSpans: state.defaultSpans,
++        availableIds: state.availableIds,
++        defaultHiddenIds: MobileQuickTileIds.defaultHidden,
++      ),
++    );
++  }
++
 +  /// Leaves edit mode and keeps the draft in `settings.json`, unless nothing
 +  /// changed.
 +  void finish() {
@@ -1220,7 +1415,7 @@ index 26002f9..f11c367 100644
    }
  }
 diff --git a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
-index b1a609d..38f49ed 100644
+index b1a609d..e92263e 100644
 --- a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
 +++ b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
 @@ -49,7 +49,8 @@ enum QuickTileSpan {
@@ -1297,7 +1492,50 @@ index b1a609d..38f49ed 100644
  
    /// Reconciles [saved] against the tiles currently available on screen.
    ///
-@@ -169,6 +198,7 @@ class MobileQuickTileLayout {
+@@ -120,10 +149,14 @@ class MobileQuickTileLayout {
+   /// are appended to [visible] unless listed in [defaultHiddenIds], and tiles
+   /// absent from [availableIds] (removed plugins or unsupported hardware) are
+   /// omitted.
++  ///
++  /// With [defaultSpans], a layout nobody has edited widens some of its
++  /// square tiles so that the last row is not left part empty.
+   static MobileQuickTileLayout resolve({
+     required MobileQuickTileLayout? saved,
+     required List<String> availableIds,
+     Set<String> defaultHiddenIds = const <String>{},
++    Map<String, QuickTileSpan> defaultSpans = const <String, QuickTileSpan>{},
+   }) {
+     final dedupedAvailable = <String>[];
+     final availableSet = <String>{};
+@@ -133,15 +166,23 @@ class MobileQuickTileLayout {
+       }
+     }
+     if (saved == null) {
++      final visible = [
++        for (final id in dedupedAvailable)
++          if (!defaultHiddenIds.contains(id)) id,
++      ];
+       return MobileQuickTileLayout(
+-        visible: List<String>.unmodifiable([
+-          for (final id in dedupedAvailable)
+-            if (!defaultHiddenIds.contains(id)) id,
+-        ]),
++        visible: List<String>.unmodifiable(visible),
+         hidden: List<String>.unmodifiable([
+           for (final id in dedupedAvailable)
+             if (defaultHiddenIds.contains(id)) id,
+         ]),
++        sizes: Map<String, QuickTileSpan>.unmodifiable(
++          _filledSizes([
++            for (final id in visible)
++              if (defaultSpans[id] case final span?)
++                QuickTileGridEntry(id: id, span: span),
++          ]),
++        ),
+       );
+     }
+     final seen = <String>{};
+@@ -169,9 +210,39 @@ class MobileQuickTileLayout {
      return MobileQuickTileLayout(
        visible: List<String>.unmodifiable(visible),
        hidden: List<String>.unmodifiable(hidden),
@@ -1305,7 +1543,39 @@ index b1a609d..38f49ed 100644
      );
    }
  
-@@ -182,6 +212,7 @@ class MobileQuickTileLayout {
++  /// The tiles to widen for [entries] to fill every row, the last ones first.
++  static Map<String, QuickTileSpan> _filledSizes(
++    List<QuickTileGridEntry> entries,
++  ) {
++    const columns = QuickTileGridGeometry.columns;
++    int cells(QuickTileSpan span) => span.columns * span.rows;
++    final used = entries.fold(0, (sum, entry) => sum + cells(entry.span));
++    final free = -used % columns;
++    if (free == 0) return const {};
++    final squares = [
++      for (final entry in entries)
++        if (entry.span == QuickTileSpan.square) entry.id,
++    ];
++    const cell = QuickTileGridGeometry(column: 1, gutter: 0, capsule: 1);
++    for (var start = squares.length - free; start >= 0; start--) {
++      final widened = squares.sublist(start, start + free).toSet();
++      final packed = packQuickTileGrid([
++        for (final entry in entries)
++          widened.contains(entry.id)
++              ? QuickTileGridEntry(id: entry.id, span: QuickTileSpan.wide)
++              : entry,
++      ], cell);
++      if (packed.totalHeight * columns == used + free) {
++        return {for (final id in widened) id: QuickTileSpan.wide};
++      }
++    }
++    return const {};
++  }
++
+   /// Builds the layout to persist when saving an edit session.
+   ///
+   /// Keeps any tile from [saved] that is still registered (for example, a
+@@ -182,6 +253,7 @@ class MobileQuickTileLayout {
      required List<String> draftVisible,
      required List<String> draftHidden,
      required Set<String> registeredIds,
@@ -1313,7 +1583,7 @@ index b1a609d..38f49ed 100644
    }) {
      final seen = <String>{};
      final visible = <String>[];
-@@ -211,6 +242,10 @@ class MobileQuickTileLayout {
+@@ -211,6 +283,10 @@ class MobileQuickTileLayout {
      return MobileQuickTileLayout(
        visible: List<String>.unmodifiable(visible),
        hidden: List<String>.unmodifiable(hidden),
@@ -1324,7 +1594,7 @@ index b1a609d..38f49ed 100644
      );
    }
  
-@@ -219,7 +254,8 @@ class MobileQuickTileLayout {
+@@ -219,7 +295,8 @@ class MobileQuickTileLayout {
      if (identical(this, other)) return true;
      if (other is! MobileQuickTileLayout) return false;
      if (visible.length != other.visible.length ||
@@ -1334,7 +1604,7 @@ index b1a609d..38f49ed 100644
        return false;
      }
      for (var i = 0; i < visible.length; i++) {
-@@ -228,12 +264,21 @@ class MobileQuickTileLayout {
+@@ -228,12 +305,21 @@ class MobileQuickTileLayout {
      for (var i = 0; i < hidden.length; i++) {
        if (hidden[i] != other.hidden[i]) return false;
      }
@@ -1358,7 +1628,7 @@ index b1a609d..38f49ed 100644
  }
  
  /// Descriptor for a tile being packed into the 4-column grid.
-@@ -247,7 +292,7 @@ class QuickTileGridEntry {
+@@ -247,7 +333,7 @@ class QuickTileGridEntry {
  /// Both the shade and its dialogs fit controls to this four-column grid.
  abstract final class QuickSettingsGridMetrics {
    static const double capsule = 62;
@@ -1367,7 +1637,7 @@ index b1a609d..38f49ed 100644
    static const double minimumWidth = capsule * 4 + gutter * 3;
  
    static double scaleFor(double width) =>
-@@ -281,7 +326,9 @@ class QuickTileGridGeometry {
+@@ -281,7 +367,9 @@ class QuickTileGridGeometry {
    double get row => capsule + gutter;
  
    double get pitch => column + gutter;
@@ -1378,7 +1648,7 @@ index b1a609d..38f49ed 100644
  }
  
  /// Axis-aligned rectangle in grid coordinates (pure Dart, independent of UI).
-@@ -400,7 +447,7 @@ PackedQuickTileGrid packQuickTileGrid(
+@@ -400,7 +488,7 @@ PackedQuickTileGrid packQuickTileGrid(
      final box = QuickTileBox(
        left: geometry.pitch * c,
        top: geometry.row * r,
@@ -1387,15 +1657,29 @@ index b1a609d..38f49ed 100644
        height: geometry.capsule + (entry.span.rows - 1) * geometry.row,
      );
      placed.add(
+diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart
+index c0a6c99..0e7dfab 100644
+--- a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart
++++ b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart
+@@ -49,7 +49,7 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
+               : state.operatorName)
+         : l10n.mobileDisconnected;
+     return _frozen = QuickTile(
+-      icon: Icons.network_cell_rounded,
++      icon: Icons.signal_cellular_alt_rounded,
+       title: l10n.mobileData,
+       subtitle: subtitle,
+       active: state.enabled && state.radioPowered,
 diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_level_popup.dart b/plugins/denial_desktop/lib/src/widgets/google/google_level_popup.dart
 new file mode 100644
-index 0000000..20da1a6
+index 0000000..2eb32d6
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/google/google_level_popup.dart
-@@ -0,0 +1,480 @@
+@@ -0,0 +1,500 @@
 +import 'dart:async';
 +import 'dart:math' as math;
 +
++import 'package:flutter/physics.dart';
 +import 'package:flutter/widgets.dart';
 +import 'package:flutter_riverpod/flutter_riverpod.dart';
 +import 'package:material_ui/material_ui.dart' show IconData, Icons;
@@ -1410,6 +1694,7 @@ index 0000000..20da1a6
 +import '../../state/quick_settings.dart';
 +import '../../state/system_level_hud.dart';
 +import 'google_look.dart';
++import 'google_motion.dart';
 +import 'google_slider.dart';
 +
 +/// Android's own numbers for the two popups, which Googlebook OS shares.
@@ -1462,6 +1747,11 @@ index 0000000..20da1a6
 +    with TickerProviderStateMixin {
 +  late final AnimationController _volume = _controller();
 +  late final AnimationController _brightness = _controller();
++
++  /// Pushes the panel past its place when a key finds the level at its end.
++  late final AnimationController _bump = AnimationController.unbounded(
++    vsync: this,
++  );
 +  Timer? _hideTimer;
 +  int _revision = 0;
 +  bool _held = false;
@@ -1483,6 +1773,7 @@ index 0000000..20da1a6
 +    _hideTimer?.cancel();
 +    _volume.dispose();
 +    _brightness.dispose();
++    _bump.dispose();
 +    super.dispose();
 +  }
 +
@@ -1528,6 +1819,16 @@ index 0000000..20da1a6
 +    });
 +    _show(_volume, audio);
 +    _show(_brightness, !audio);
++    if (hud.limitReached && !MediaQuery.disableAnimationsOf(context)) {
++      _bump.animateWith(
++        SpringSimulation(
++          GoogleSprings.fast,
++          _bump.value,
++          0,
++          hud.level > 0.5 ? 260 : -260,
++        ),
++      );
++    }
 +    _armHide();
 +  }
 +
@@ -1635,10 +1936,8 @@ index 0000000..20da1a6
 +    final IconData icon = call
 +        ? Icons.call_rounded
 +        : level <= 0.01
-+        ? Icons.volume_off_rounded
-+        : level < 0.5
-+        ? Icons.volume_down_rounded
-+        : Icons.volume_up_rounded;
++        ? Icons.music_off_rounded
++        : Icons.music_note_rounded;
 +    return Positioned(
 +      right: widget.padding.right + _Metrics.edge,
 +      top: widget.padding.top,
@@ -1647,6 +1946,8 @@ index 0000000..20da1a6
 +      child: Align(
 +        child: _Entrance(
 +          motion: _volume,
++          bump: _bump,
++          bumpAxis: const Offset(0, -1),
 +          offset: const Offset(_Metrics.volumeWidth + _Metrics.edge, 0),
 +          child: ShellInputRegion(
 +            debugLabel: 'Volume',
@@ -1749,6 +2050,8 @@ index 0000000..20da1a6
 +          width: math.min(available, _Metrics.brightnessMaxWidth),
 +          child: _Entrance(
 +            motion: _brightness,
++            bump: _bump,
++            bumpAxis: const Offset(1, 0),
 +            offset: const Offset(0, -height),
 +            child: ShellInputRegion(
 +              debugLabel: 'Brightness',
@@ -1770,7 +2073,7 @@ index 0000000..20da1a6
 +                      vertical: _Metrics.brightnessFrame,
 +                    ),
 +                    child: GoogleSlider(
-+                      icon: Icons.brightness_medium_rounded,
++                      icon: Icons.brightness_medium_outlined,
 +                      iconAtEnd: true,
 +                      showsLevelWhileHeld: true,
 +                      value: _lightLevel,
@@ -1801,23 +2104,30 @@ index 0000000..20da1a6
 +class _Entrance extends StatelessWidget {
 +  const _Entrance({
 +    required this.motion,
++    required this.bump,
++    required this.bumpAxis,
 +    required this.offset,
 +    required this.child,
 +  });
 +
 +  final Animation<double> motion;
++  final Animation<double> bump;
++  final Offset bumpAxis;
 +  final Offset offset;
 +  final Widget child;
 +
 +  @override
 +  Widget build(BuildContext context) => AnimatedBuilder(
-+    animation: motion,
++    animation: Listenable.merge([motion, bump]),
 +    child: RepaintBoundary(child: child),
 +    builder: (context, child) => Transform.translate(
-+      offset: offset * (1 - motion.value),
-+      child: Opacity(
-+        opacity: motion.value.clamp(0.0, 1.0).toDouble(),
-+        child: child,
++      offset: offset * (1 - motion.value) + bumpAxis * bump.value,
++      child: Transform.scale(
++        scale: 0.88 + 0.12 * motion.value,
++        child: Opacity(
++          opacity: motion.value.clamp(0.0, 1.0).toDouble(),
++          child: child,
++        ),
 +      ),
 +    ),
 +  );
@@ -1850,18 +2160,11 @@ index 0000000..20da1a6
 +        child: GestureDetector(
 +          behavior: HitTestBehavior.opaque,
 +          onTap: onPressed,
-+          child: AnimatedContainer(
-+            duration: MediaQuery.disableAnimationsOf(context)
-+                ? Duration.zero
-+                : Motion.pill,
++          child: GoogleSurface(
 +            width: _Metrics.volumeButton,
 +            height: _Metrics.volumeButton,
-+            decoration: BoxDecoration(
-+              color: active ? scheme.primary : scheme.surfaceContainerHighest,
-+              borderRadius: BorderRadius.circular(
-+                active ? 14 : _Metrics.volumeButton / 2,
-+              ),
-+            ),
++            color: active ? scheme.primary : scheme.surfaceContainerHighest,
++            radius: active ? 14 : _Metrics.volumeButton / 2,
 +            child: Icon(
 +              icon,
 +              size: 20,
@@ -1875,10 +2178,10 @@ index 0000000..20da1a6
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_look.dart b/plugins/denial_desktop/lib/src/widgets/google/google_look.dart
 new file mode 100644
-index 0000000..d4e4ec3
+index 0000000..019fb1d
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/google/google_look.dart
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,234 @@
 +import 'package:denial_flutter_sdk/glass_configuration.dart';
 +import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 +import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -1911,40 +2214,58 @@ index 0000000..d4e4ec3
 +  /// instead of near-greys: a panel at tone 20, controls that are off at 12
 +  /// and on at 70. In light mode the panel is 88, off 97 and on 40.
 +  static ColorScheme _googlebook(Color accent, Brightness brightness) {
++    // A grey wallpaper has no colour to step through.
++    final grey = HSLColor.fromColor(accent).saturation < 0.08;
 +    final base = ColorScheme.fromSeed(
 +      seedColor: accent,
 +      brightness: brightness,
-+      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
++      dynamicSchemeVariant: grey
++          ? DynamicSchemeVariant.neutral
++          : DynamicSchemeVariant.fidelity,
++    );
++    // Fidelity alone floods a panel with colour; tonal spot alone leaves it
++    // grey. Googlebook OS sits between the two.
++    final calm = ColorScheme.fromSeed(
++      seedColor: accent,
++      brightness: brightness,
++      dynamicSchemeVariant: grey
++          ? DynamicSchemeVariant.neutral
++          : DynamicSchemeVariant.tonalSpot,
 +    );
 +    // The fixed roles are the accent's tones 10, 30, 80 and 90 in both modes.
-+    final t10 = base.onPrimaryFixed;
-+    final t30 = base.onPrimaryFixedVariant;
++    final t10 = Color.lerp(base.onPrimaryFixed, calm.onPrimaryFixed, 0.6)!;
++    final t30 = Color.lerp(
++      base.onPrimaryFixedVariant,
++      calm.onPrimaryFixedVariant,
++      0.6,
++    )!;
 +    final t80 = base.primaryFixedDim;
-+    final t90 = base.primaryFixed;
++    final t90 = Color.lerp(base.primaryFixed, calm.primaryFixed, 0.5)!;
 +    const black = Color(0xFF000000);
 +    const white = Color(0xFFFFFFFF);
 +    Color mix(Color from, Color to, double t) => Color.lerp(from, to, t)!;
 +    if (brightness == Brightness.dark) {
 +      return base.copyWith(
-+        primary: _vivid(mix(t80, t30, 0.2)),
++        primary: _vivid(mix(t80, base.onPrimaryFixedVariant, 0.18)),
 +        onPrimary: t10,
 +        primaryContainer: t30,
 +        onPrimaryContainer: t90,
 +        secondaryContainer: mix(t10, t30, 0.1),
-+        onSecondaryContainer: white,
++        onSecondaryContainer: mix(t90, white, 0.5),
 +        surface: mix(t10, black, 0.35),
 +        surfaceDim: mix(t10, black, 0.35),
 +        surfaceContainerLowest: mix(t10, black, 0.6),
 +        surfaceContainerLow: mix(t10, t30, 0.25),
-+        surfaceContainer: mix(t10, t30, 0.5),
++        surfaceContainer: mix(t10, t30, 0.46),
 +        surfaceContainerHigh: mix(t10, t30, 0.25),
 +        surfaceContainerHighest: mix(t10, t30, 0.1),
 +        surfaceBright: t30,
-+        onSurface: white,
-+        onSurfaceVariant: t80,
++        // Ink carries a breath of the wallpaper too.
++        onSurface: mix(t90, white, 0.5),
++        onSurfaceVariant: mix(t80, t90, 0.4),
 +      );
 +    }
-+    final t40 = _vivid(mix(t30, t80, 0.2));
++    final t40 = _vivid(mix(base.onPrimaryFixedVariant, t80, 0.2));
 +    return base.copyWith(
 +      primary: t40,
 +      onPrimary: white,
@@ -1988,6 +2309,10 @@ index 0000000..d4e4ec3
 +    final chosen = ShellTheme.of(context).fontFamily;
 +    return chosen.isEmpty ? fontFamily : chosen;
 +  }
++
++  /// Google Sans Flex with its corners fully rounded, as Android sets its
++  /// own shell. A font without the axis ignores it.
++  static const List<FontVariation> rounded = [FontVariation('ROND', 100)];
 +
 +  /// [base] with every surface solid, in the tones of [scheme].
 +  static ShellThemeData themeFrom(ShellThemeData base, ColorScheme scheme) {
@@ -2074,7 +2399,10 @@ index 0000000..d4e4ec3
 +      scheme: _scheme,
 +      child: ShellTheme(
 +        data: _theme,
-+        child: ShellDefaultTextStyle(child: widget.child),
++        child: DefaultTextStyle(
++          style: _theme.text.base.copyWith(fontVariations: GoogleLook.rounded),
++          child: widget.child,
++        ),
 +      ),
 +    );
 +  }
@@ -2088,12 +2416,258 @@ index 0000000..d4e4ec3
 +  @override
 +  bool updateShouldNotify(_GoogleSchemeScope old) => old.scheme != scheme;
 +}
+diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_motion.dart b/plugins/denial_desktop/lib/src/widgets/google/google_motion.dart
+new file mode 100644
+index 0000000..f1bdb88
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/google/google_motion.dart
+@@ -0,0 +1,238 @@
++import 'dart:math' as math;
++
++import 'package:flutter/physics.dart';
++import 'package:flutter/widgets.dart';
++
++/// Material 3 Expressive's springs. What moves or changes shape overshoots a
++/// little; what changes colour does not.
++abstract final class GoogleSprings {
++  static final SpringDescription fast = SpringDescription.withDampingRatio(
++    mass: 1,
++    stiffness: 800,
++    ratio: 0.6,
++  );
++  static final SpringDescription standard = SpringDescription.withDampingRatio(
++    mass: 1,
++    stiffness: 380,
++    ratio: 0.72,
++  );
++}
++
++/// A value on a spring that keeps its speed when its target changes.
++class GoogleSpring extends StatefulWidget {
++  const GoogleSpring({
++    required this.value,
++    required this.builder,
++    this.spring,
++    this.child,
++    super.key,
++  });
++
++  final double value;
++  final SpringDescription? spring;
++  final ValueWidgetBuilder<double> builder;
++  final Widget? child;
++
++  @override
++  State<GoogleSpring> createState() => _GoogleSpringState();
++}
++
++class _GoogleSpringState extends State<GoogleSpring>
++    with SingleTickerProviderStateMixin {
++  late final AnimationController _motion = AnimationController.unbounded(
++    vsync: this,
++    value: widget.value,
++  );
++
++  @override
++  void didUpdateWidget(GoogleSpring oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    if (oldWidget.value != widget.value) {
++      springControllerTo(
++        _motion,
++        widget.value,
++        widget.spring ?? GoogleSprings.fast,
++        still: MediaQuery.disableAnimationsOf(context),
++      );
++    }
++  }
++
++  @override
++  void dispose() {
++    _motion.dispose();
++    super.dispose();
++  }
++
++  @override
++  Widget build(BuildContext context) => AnimatedBuilder(
++    animation: _motion,
++    builder: (context, child) => widget.builder(context, _motion.value, child),
++    child: widget.child,
++  );
++}
++
++/// Springs an unbounded [controller] to [target], or jumps there when
++/// [still].
++void springControllerTo(
++  AnimationController controller,
++  double target,
++  SpringDescription spring, {
++  required bool still,
++}) {
++  if (still) {
++    controller.value = target;
++    return;
++  }
++  controller.animateWith(
++    SpringSimulation(
++      spring,
++      controller.value,
++      target,
++      controller.isAnimating ? controller.velocity : 0,
++      snapToEnd: true,
++    ),
++  );
++}
++
++/// A solid surface whose corners spring between shapes while its colour
++/// fades.
++class GoogleSurface extends StatelessWidget {
++  const GoogleSurface({
++    required this.color,
++    required this.radius,
++    required this.child,
++    this.width,
++    this.height,
++    this.outline,
++    super.key,
++  });
++
++  final Color color;
++  final double radius;
++  final double? width;
++  final double? height;
++  final Color? outline;
++  final Widget child;
++
++  @override
++  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
++    tween: ColorTween(end: color),
++    duration: MediaQuery.disableAnimationsOf(context)
++        ? Duration.zero
++        : const Duration(milliseconds: 150),
++    child: child,
++    builder: (context, color, child) => GoogleSpring(
++      value: radius,
++      child: child,
++      builder: (context, radius, child) {
++        final corners = BorderRadius.circular(math.max(0, radius));
++        return Container(
++          width: width,
++          height: height,
++          decoration: BoxDecoration(color: color, borderRadius: corners),
++          foregroundDecoration: outline == null
++              ? null
++              : BoxDecoration(
++                  border: Border.all(color: outline!, width: 2),
++                  borderRadius: corners,
++                ),
++          child: child,
++        );
++      },
++    ),
++  );
++}
++
++/// The scalloped "cookie" of Material's shape set. [depth] 0 is a circle.
++class GoogleCookieBorder extends ShapeBorder {
++  const GoogleCookieBorder({this.lobes = 9, this.depth = 1, this.turn = 0});
++
++  final int lobes;
++  final double depth;
++
++  /// In radians.
++  final double turn;
++
++  @override
++  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
++
++  @override
++  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
++      getOuterPath(rect, textDirection: textDirection);
++
++  @override
++  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
++    const steps = 144;
++    final wave = 0.045 * depth;
++    final radius = rect.shortestSide / 2 / (1 + math.max(0, wave));
++    final path = Path();
++    for (var step = 0; step < steps; step++) {
++      final angle = step / steps * 2 * math.pi;
++      final reach = radius * (1 + wave * math.cos(angle * lobes));
++      final point =
++          rect.center +
++          Offset(math.cos(angle + turn), math.sin(angle + turn)) * reach;
++      step == 0
++          ? path.moveTo(point.dx, point.dy)
++          : path.lineTo(point.dx, point.dy);
++    }
++    return path..close();
++  }
++
++  @override
++  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
++
++  @override
++  ShapeBorder scale(double t) => this;
++
++  @override
++  bool operator ==(Object other) =>
++      other is GoogleCookieBorder &&
++      other.lobes == lobes &&
++      other.depth == depth &&
++      other.turn == turn;
++
++  @override
++  int get hashCode => Object.hash(lobes, depth, turn);
++}
++
++/// An icon on a cookie that rolls round into a circle when it is not
++/// [active].
++class GoogleCookie extends StatelessWidget {
++  const GoogleCookie({
++    required this.active,
++    required this.size,
++    required this.color,
++    required this.child,
++    super.key,
++  });
++
++  final bool active;
++  final double size;
++  final Color color;
++  final Widget child;
++
++  @override
++  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
++    tween: ColorTween(end: color),
++    duration: MediaQuery.disableAnimationsOf(context)
++        ? Duration.zero
++        : const Duration(milliseconds: 150),
++    child: SizedBox.square(
++      dimension: size,
++      child: Center(child: child),
++    ),
++    builder: (context, color, child) => GoogleSpring(
++      value: active ? 1 : 0,
++      spring: GoogleSprings.standard,
++      child: child,
++      builder: (context, on, child) => DecoratedBox(
++        decoration: ShapeDecoration(
++          color: color,
++          shape: GoogleCookieBorder(depth: on, turn: on * math.pi / 2),
++        ),
++        child: child,
++      ),
++    ),
++  );
++}
 diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_slider.dart b/plugins/denial_desktop/lib/src/widgets/google/google_slider.dart
 new file mode 100644
-index 0000000..a9e4395
+index 0000000..82b0c41
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/google/google_slider.dart
-@@ -0,0 +1,483 @@
+@@ -0,0 +1,498 @@
++import 'dart:math' as math;
++
 +import 'package:flutter/gestures.dart';
 +import 'package:flutter/widgets.dart';
 +
@@ -2101,6 +2675,7 @@ index 0000000..a9e4395
 +import 'package:denial_flutter_sdk/motion.dart';
 +
 +import 'google_look.dart';
++import 'google_motion.dart';
 +
 +/// The colours and proportions shared by every Google level control.
 +@immutable
@@ -2210,14 +2785,15 @@ index 0000000..a9e4395
 +        ..scale(-1, 1);
 +    }
 +    final value = level().clamp(0.0, 1.0).toDouble();
-+    final handleWidth = 4 - 2 * pressed;
++    final handleWidth = math.max(1.5, 4 - 2 * pressed);
 +    final x = handleWidth / 2 + (length - handleWidth) * value;
 +    final top = trackInset;
 +    final bottom = thickness - trackInset;
 +    final outer = Radius.circular(
 +      ((bottom - top) / 2).clamp(0.0, 16.0).toDouble(),
 +    );
-+    const inner = Radius.circular(_innerRadius);
++    // The track softens toward the handle while a finger holds it.
++    final inner = Radius.circular(math.max(0, _innerRadius + 5 * pressed));
 +
 +    void segment(double left, double right, bool active) {
 +      if (right - left <= 0.5) return;
@@ -2299,6 +2875,7 @@ index 0000000..a9e4395
 +              package: text == null ? icon.fontPackage : null,
 +              fontSize: text == null ? iconSize : iconSize * 0.64,
 +              fontWeight: text == null ? null : FontWeight.w600,
++              fontVariations: text == null ? null : GoogleLook.rounded,
 +              height: 1,
 +              color: color,
 +            ),
@@ -2384,14 +2961,22 @@ index 0000000..a9e4395
 +    vsync: this,
 +    value: (widget.value ?? 0).clamp(0.0, 1.0).toDouble(),
 +  );
-+  late final AnimationController _press = AnimationController(
++  late final AnimationController _press = AnimationController.unbounded(
 +    vsync: this,
-+    duration: const Duration(milliseconds: 120),
 +  );
 +  late double _target = _level.value;
 +  double _dragStart = 0;
 +  double _dragTravel = 0;
 +  bool _dragging = false;
++
++  /// Read ahead: a held control may be let go while it is being removed.
++  bool _still = false;
++
++  @override
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    _still = MediaQuery.disableAnimationsOf(context);
++  }
 +
 +  bool get _horizontal => widget.axis == Axis.horizontal;
 +
@@ -2433,7 +3018,7 @@ index 0000000..a9e4395
 +    _dragging = true;
 +    _dragStart = _target;
 +    _dragTravel = 0;
-+    _press.forward();
++    springControllerTo(_press, 1, GoogleSprings.fast, still: _still);
 +    widget.onChangeStart?.call();
 +  }
 +
@@ -2453,7 +3038,9 @@ index 0000000..a9e4395
 +  void _dragEnded() {
 +    if (!_dragging) return;
 +    _dragging = false;
-+    _press.reverse();
++    if (mounted) {
++      springControllerTo(_press, 0, GoogleSprings.fast, still: _still);
++    }
 +    widget.onChangeEnd(_target);
 +  }
 +
@@ -4064,7 +4651,7 @@ index 3c7e9f9..09ca441 100644
        ),
      );
 diff --git a/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart b/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
-index 69f6392..c97daad 100644
+index 69f6392..9fa5218 100644
 --- a/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
 @@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart'
@@ -4075,11 +4662,12 @@ index 69f6392..c97daad 100644
  import 'package:denial_flutter_sdk/input.dart';
  import 'package:denial_flutter_sdk/localization.dart';
  import 'package:denial_flutter_sdk/motion.dart';
-@@ -16,8 +15,10 @@ import 'package:denial_flutter_sdk/system_services.dart'
+@@ -16,8 +15,11 @@ import 'package:denial_flutter_sdk/system_services.dart'
      show hapticsServiceProvider;
  import 'package:denial_flutter_sdk/tokens.dart';
  
 +import '../google/google_look.dart';
++import '../google/google_motion.dart';
 +
  /// The phone's power menu: lock, restart Denial, restart and power off as
 -/// round buttons on one glass island. All but lock ask for a second tap on
@@ -4087,7 +4675,7 @@ index 69f6392..c97daad 100644
  /// the same button, which lights up and says so. Restarting Denial is left
  /// out while locked: Denial starts unlocked.
  void showMobilePowerMenu(WidgetRef ref) {
-@@ -49,7 +50,9 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -49,7 +51,9 @@ class _MobilePowerMenu extends ConsumerWidget {
      SessionPowerAction.powerOff,
    ];
  
@@ -4098,7 +4686,7 @@ index 69f6392..c97daad 100644
  
    void _press(WidgetRef ref, SessionPowerAction action) {
      final state = ref.read(sessionPowerProvider);
-@@ -74,7 +77,6 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -74,7 +78,6 @@ class _MobilePowerMenu extends ConsumerWidget {
      final actions = locked
          ? _actions.where((action) => action != SessionPowerAction.restartDenial)
          : _actions;
@@ -4106,7 +4694,7 @@ index 69f6392..c97daad 100644
      final l10n = context.l10n;
      final armed = state.confirmationAction;
      final note = switch (armed) {
-@@ -98,36 +100,38 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -98,36 +101,38 @@ class _MobilePowerMenu extends ConsumerWidget {
              container: true,
              explicitChildNodes: true,
              label: l10n.mobilePowerMenuSemantics,
@@ -4170,7 +4758,7 @@ index 69f6392..c97daad 100644
                          ],
                        ),
                        AnimatedSize(
-@@ -138,7 +142,7 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -138,7 +143,7 @@ class _MobilePowerMenu extends ConsumerWidget {
                          child: note == null
                              ? const SizedBox.shrink()
                              : Padding(
@@ -4179,7 +4767,16 @@ index 69f6392..c97daad 100644
                                  child: Text(
                                    note,
                                    textAlign: TextAlign.center,
-@@ -186,7 +190,7 @@ class _MobilePowerButton extends StatefulWidget {
+@@ -147,7 +152,7 @@ class _MobilePowerMenu extends ConsumerWidget {
+                                         ? context.shellColors.textSecondary
+                                         : context.shellColors.panelText,
+                                     fontSize: 14,
+-                                    fontWeight: FontWeight.w600,
++                                    fontWeight: FontWeight.w500,
+                                   ),
+                                 ),
+                               ),
+@@ -186,7 +191,7 @@ class _MobilePowerButton extends StatefulWidget {
  }
  
  class _MobilePowerButtonState extends State<_MobilePowerButton> {
@@ -4188,7 +4785,7 @@ index 69f6392..c97daad 100644
  
    bool _pressed = false;
  
-@@ -197,19 +201,23 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
+@@ -197,22 +202,23 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
    @override
    Widget build(BuildContext context) {
      final colors = context.shellColors;
@@ -4210,15 +4807,18 @@ index 69f6392..c97daad 100644
 -        : powerOff
 -        ? (colors.performanceBad.withValues(alpha: 0.18), colors.performanceBad)
 -        : (accent.container, accent.onContainer);
+-    final duration = MediaQuery.disableAnimationsOf(context)
+-        ? Duration.zero
+-        : Motion.tile;
 +              : (scheme.primary, scheme.onPrimary)
 +        : (
 +            scheme.surfaceContainerHighest,
 +            powerOff ? colors.performanceBad : scheme.onSurface,
 +          );
-     final duration = MediaQuery.disableAnimationsOf(context)
-         ? Duration.zero
-         : Motion.tile;
-@@ -229,41 +237,48 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
+     final label = switch (widget.action) {
+       SessionPowerAction.lock => l10n.powerActionLock,
+       SessionPowerAction.restartDenial => l10n.powerActionRestartDenial,
+@@ -229,41 +235,43 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
          onTapCancel: () => _setPressed(false),
          onTapUp: (_) => _setPressed(false),
          onTap: widget.enabled ? widget.onPressed : null,
@@ -4248,25 +4848,21 @@ index 69f6392..c97daad 100644
 -                      )
 -                    : Icon(_icon(widget.action), size: 32, color: foreground),
 -              ),
-+        child: AnimatedScale(
-+          scale: _pressed ? 0.96 : 1.0,
-+          duration: duration,
-+          curve: Motion.md3EmphasizedDecelerate,
-+          child: AnimatedContainer(
-+            duration: duration,
-+            curve: Motion.md3EmphasizedDecelerate,
-+            height: _height,
-+            padding: const EdgeInsets.symmetric(horizontal: 10),
-+            decoration: BoxDecoration(
-+              color: fill,
-+              borderRadius: BorderRadius.circular(widget.armed ? 24 : 32),
-             ),
+-            ),
 -            const SizedBox(height: 12),
 -            Text(
 -              label,
 -              style: ShellText.cardTitle.copyWith(
 -                color: widget.enabled ? colors.panelText : colors.textTertiary,
 -              ),
++        child: GoogleSpring(
++          value: _pressed ? 0.95 : 1,
++          builder: (context, scale, child) =>
++              Transform.scale(scale: scale, child: child),
++          child: GoogleSurface(
++            height: _height,
++            color: fill,
++            radius: _pressed || widget.armed ? 22 : _height / 2,
 +            child: Column(
 +              mainAxisAlignment: MainAxisAlignment.center,
 +              children: [
@@ -4290,7 +4886,7 @@ index 69f6392..c97daad 100644
 +                  style: ShellText.base.copyWith(
 +                    color: foreground,
 +                    fontSize: 14,
-+                    fontWeight: FontWeight.w600,
++                    fontWeight: FontWeight.w500,
 +                  ),
 +                ),
 +              ],
@@ -5129,7 +5725,7 @@ index 05c58f7..0289cfd 100644
  }
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_editor.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_editor.dart
 new file mode 100644
-index 0000000..5fa4cc6
+index 0000000..cf3e73b
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_editor.dart
 @@ -0,0 +1,464 @@
@@ -5151,7 +5747,7 @@ index 0000000..5fa4cc6
 +enum _TileCategory {
 +  connectivity('Connectivity', Icons.wifi_rounded),
 +  utilities('Utilities', Icons.settings_rounded),
-+  display('Display', Icons.brightness_medium_rounded),
++  display('Display', Icons.brightness_medium_outlined),
 +  sound('Sound', Icons.volume_up_rounded),
 +  plugins('From plugins', Icons.extension_rounded);
 +
@@ -5598,7 +6194,7 @@ index 0000000..5fa4cc6
 +  );
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
-index e4dfeb3..f46ae1c 100644
+index e4dfeb3..e6f9144 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 @@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
@@ -5827,7 +6423,7 @@ index e4dfeb3..f46ae1c 100644
 -        span: QuickTileSpan.tall,
 -        child: _BrightnessRangeBar(active: true),
 +        span: QuickTileSpan.full,
-+        icon: Icons.brightness_medium_rounded,
++        icon: Icons.brightness_medium_outlined,
 +        label: l10n.brightnessTitle,
 +        child: const _BrightnessRangeBar(active: true),
        ),
@@ -5863,7 +6459,7 @@ index e4dfeb3..f46ae1c 100644
 -        span: QuickTileSpan.wide,
 -        child: MobileDataTile(active: true),
 +        span: QuickTileSpan.square,
-+        icon: Icons.network_cell_rounded,
++        icon: Icons.signal_cellular_alt_rounded,
 +        label: l10n.mobileData,
 +        child: const MobileDataTile(active: true),
        ),
@@ -5977,7 +6573,7 @@ index e4dfeb3..f46ae1c 100644
              child: QuickTile(
                key: ValueKey(tile.id),
                icon: state.icon,
-@@ -1219,54 +1228,90 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1219,54 +1228,97 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
        addItem(triggerItem, normalVisible: hasTriggerApp, editVisible: true);
      }
      addItem(
@@ -6022,10 +6618,16 @@ index e4dfeb3..f46ae1c 100644
 -            availableIds: defaultOrder,
 -            defaultHiddenIds: MobileQuickTileIds.defaultHidden,
 -          );
++    // Levels sit above the grid and take no part in it.
++    final defaultSpans = {
++      for (final item in itemsById.values)
++        if (item.span != QuickTileSpan.full) item.id: item.span,
++    };
 +    final layout = MobileQuickTileLayout.resolve(
 +      saved: savedLayout,
 +      availableIds: defaultOrder,
 +      defaultHiddenIds: MobileQuickTileIds.defaultHidden,
++      defaultSpans: defaultSpans,
 +    );
 +    // Levels lead the panel, whatever is around them in the saved order.
 +    final sliders = <QuickSettingsGridItem>[];
@@ -6077,6 +6679,7 @@ index e4dfeb3..f46ae1c 100644
 -                )
 -          : null,
 +                  registeredIds: registeredIds,
++                  defaultSpans: defaultSpans,
 +                ),
 +            onOpenSettings: () {
 +              ref.read(referenceShellProvider.notifier).closeQuickSettings();
@@ -6096,7 +6699,7 @@ index e4dfeb3..f46ae1c 100644
 +              ),
 +            ),
 +          ),
-+        const SizedBox(height: 11),
++        const SizedBox(height: 14),
 +        QuickSettingsTiles(
 +          expansionProgress: progress,
 +          heightFactor: heightFactor,
@@ -6106,7 +6709,7 @@ index e4dfeb3..f46ae1c 100644
      );
    }
  }
-@@ -1423,7 +1468,7 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
+@@ -1423,7 +1475,7 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
      );
      final l10n = context.l10n;
      return QuickTile(
@@ -6115,7 +6718,7 @@ index e4dfeb3..f46ae1c 100644
        title: l10n.quickSettingsSilent,
        subtitle: loaded
            ? (doNotDisturb ? l10n.commonOn : l10n.quickSettingsNormal)
-@@ -1711,27 +1756,113 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
+@@ -1711,27 +1763,113 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
        ),
      );
      final controller = ref.read(displayBrightnessProvider.notifier);
@@ -6157,7 +6760,7 @@ index e4dfeb3..f46ae1c 100644
 +        iconAtEnd: true,
 +        showsLevelWhileHeld: true,
 +        iconSize: 20 * ShadeReferenceGeometry.inverseScaleOf(context),
-+        icon: Icons.brightness_medium_rounded,
++        icon: Icons.brightness_medium_outlined,
 +        value: brightness,
 +        onChanged: (value) {
 +          if (output != null) controller.setLevel(output, value);
@@ -6250,7 +6853,7 @@ index e4dfeb3..f46ae1c 100644
        },
      );
    }
-@@ -1747,25 +1878,44 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
+@@ -1747,25 +1885,44 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
  
    @override
    Widget buildLive(BuildContext context, WidgetRef ref) {
@@ -6308,7 +6911,7 @@ index e4dfeb3..f46ae1c 100644
  class _SaturationRangeBar extends LiveGatedConsumerWidget {
    const _SaturationRangeBar({this.active = true});
  
-@@ -1778,11 +1928,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1778,11 +1935,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    Widget buildLive(BuildContext context, WidgetRef ref) {
      final grade = ref.watch(desktopSaturationProvider);
      final controller = ref.read(desktopSaturationProvider.notifier);
@@ -6324,7 +6927,7 @@ index e4dfeb3..f46ae1c 100644
        valueText: (value) =>
            '${((saturationFromBar(value) + 1) * 100).round()}%',
        onChanged: (value) => controller.set(value, save: false),
-@@ -1791,32 +1941,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1791,32 +1948,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    }
  }
  
@@ -6358,7 +6961,7 @@ index e4dfeb3..f46ae1c 100644
    const _EmptyNotifications();
  
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
-index ccdcf48..251cab6 100644
+index ccdcf48..21fad17 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 @@ -1,9 +1,9 @@
@@ -6374,7 +6977,7 @@ index ccdcf48..251cab6 100644
  import 'package:flutter/scheduler.dart';
  import 'package:flutter/services.dart';
  import 'package:flutter/widgets.dart';
-@@ -12,12 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -12,12 +12,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
  import 'package:denial_flutter_sdk/localization.dart';
  import 'package:denial_flutter_sdk/motion.dart';
  import 'package:denial_flutter_sdk/system_services.dart';
@@ -6385,10 +6988,11 @@ index ccdcf48..251cab6 100644
  import '../../state/mobile_quick_tile_layout.dart';
 -import '../liquid/liquid.dart';
 +import '../google/google_look.dart';
++import '../google/google_motion.dart';
  import '../liquid/water_reveal.dart';
  import 'shade_reference_geometry.dart';
  
-@@ -48,38 +46,79 @@ class QuickSettingsGridItem {
+@@ -48,38 +47,79 @@ class QuickSettingsGridItem {
      required this.id,
      required this.span,
      required this.child,
@@ -6432,7 +7036,10 @@ index ccdcf48..251cab6 100644
 +    required super.child,
 +    super.key,
 +  });
-+
+ 
+-/// The grid of quick-settings tiles. Purely presentational in normal mode;
+-/// in [editing] mode it shows hidden tiles below a thin horizontal separator
+-/// line and allows long-press dragging any tile to reorder or toggle visibility.
 +  final QuickTileSpan span;
 +
 +  static QuickTileSpan? maybeOf(BuildContext context) =>
@@ -6442,10 +7049,7 @@ index ccdcf48..251cab6 100644
 +  bool updateShouldNotify(QuickTileSpanScope oldWidget) =>
 +      span != oldWidget.span;
 +}
- 
--/// The grid of quick-settings tiles. Purely presentational in normal mode;
--/// in [editing] mode it shows hidden tiles below a thin horizontal separator
--/// line and allows long-press dragging any tile to reorder or toggle visibility.
++
 +/// The grid of quick-settings tiles. In [editing] mode a tap selects a tile,
 +/// its end handle resizes it, and a long press lifts it: dropped inside the
 +/// grid it takes that place, dropped below the grid it is removed.
@@ -6480,7 +7084,18 @@ index ccdcf48..251cab6 100644
    final ScrollController? scrollController;
    final Animation<double>? expansionProgress;
  
-@@ -96,6 +135,9 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -90,12 +130,19 @@ class QuickSettingsTiles extends ConsumerStatefulWidget {
+   ConsumerState<QuickSettingsTiles> createState() => _QuickSettingsTilesState();
+ }
+ 
++class _GridTick extends ChangeNotifier {
++  void tick() => notifyListeners();
++}
++
+ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+-    with SingleTickerProviderStateMixin {
++    with TickerProviderStateMixin {
+   static const Duration _dragHoldDuration = Duration(milliseconds: 280);
    static const double _autoScrollEdge = 64.0;
    static const double _autoScrollMaxSpeed = 480.0;
  
@@ -6490,7 +7105,7 @@ index ccdcf48..251cab6 100644
    final GlobalKey _gridKey = GlobalKey(debugLabel: 'quick-settings-tiles-grid');
    late final Ticker _autoScrollTicker = createTicker(_onAutoScrollTick);
    Duration _lastAutoScrollElapsed = Duration.zero;
-@@ -113,14 +155,10 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -113,14 +160,95 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
    Offset _dragGlobalPosition = Offset.zero;
  
    QuickTileGridGeometry? _geometry;
@@ -6506,10 +7121,105 @@ index ccdcf48..251cab6 100644
 +  List<PlacedQuickTile> _placed = const <PlacedQuickTile>[];
 +  bool _dropRemoves = false;
 +  double _resizeTravel = 0;
++
++  /// How far each tile that was pressed has swelled, on its own spring.
++  final Map<String, AnimationController> _swell = {};
++  final Set<String> _held = {};
++  late final _GridTick _swellTick = _GridTick();
++
++  /// Read ahead: a held control may be let go while it is being removed.
++  bool _still = false;
++
++  @override
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    _still = MediaQuery.disableAnimationsOf(context);
++  }
++
++  void _onPress(String id, bool pressed) {
++    if (!mounted) return;
++    final motion = _swell.putIfAbsent(id, () {
++      final motion = AnimationController.unbounded(vsync: this);
++      motion.addListener(() {
++        // A quick tap still swells before it settles.
++        if (!_held.contains(id) && motion.velocity > 0 && motion.value >= 0.9) {
++          springControllerTo(motion, 0, GoogleSprings.fast, still: _still);
++        }
++        _swellTick.tick();
++      });
++      return motion;
++    });
++    if (pressed) {
++      _held.add(id);
++      springControllerTo(motion, 1, GoogleSprings.fast, still: _still);
++    } else {
++      _held.remove(id);
++      if (motion.value >= 0.9 || !motion.isAnimating) {
++        springControllerTo(motion, 0, GoogleSprings.fast, still: _still);
++      }
++    }
++  }
++
++  /// Where each tile stands while the ones pressed push their neighbours
++  /// aside. Every row keeps its width.
++  List<Rect> _swollen(List<PlacedQuickTile> tiles, double reach) {
++    final rects = [
++      for (final tile in tiles)
++        Rect.fromLTWH(
++          tile.box.left,
++          tile.box.top,
++          tile.box.width,
++          tile.box.height,
++        ),
++    ];
++    if (_swell.isEmpty) return rects;
++    bool beside(int a, int b) =>
++        a >= 0 &&
++        b < tiles.length &&
++        tiles[a].row == tiles[b].row &&
++        tiles[a].column + tiles[a].span.columns == tiles[b].column;
++    for (var index = 0; index < tiles.length; index++) {
++      final amount = _swell[tiles[index].id]?.value ?? 0;
++      if (amount == 0) continue;
++      final before = beside(index - 1, index);
++      final after = beside(index, index + 1);
++      if (!before && !after) continue;
++      final each = reach * amount / (before && after ? 2 : 1);
++      void move(int at, {double left = 0, double right = 0}) {
++        final rect = rects[at];
++        rects[at] = Rect.fromLTRB(
++          rect.left + left,
++          rect.top,
++          rect.right + right,
++          rect.bottom,
++        );
++      }
++
++      if (before) {
++        move(index, left: -each);
++        move(index - 1, right: -each);
++      }
++      if (after) {
++        move(index, right: each);
++        move(index + 1, left: each);
++      }
++    }
++    return rects;
++  }
  
    @override
    void didUpdateWidget(covariant QuickSettingsTiles oldWidget) {
-@@ -139,9 +177,14 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -133,15 +261,24 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+ 
+   @override
+   void dispose() {
++    for (final motion in _swell.values) {
++      motion.dispose();
++    }
++    _swellTick.dispose();
+     _autoScrollTicker.dispose();
+     super.dispose();
+   }
  
    void _endDrag({bool notify = true}) {
      _stopAutoScroll();
@@ -6525,7 +7235,7 @@ index ccdcf48..251cab6 100644
      } else {
        _dragId = null;
      }
-@@ -155,6 +198,38 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -155,6 +292,38 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
      }
    }
  
@@ -6564,7 +7274,7 @@ index ccdcf48..251cab6 100644
    void _handleLongPressStart(LongPressStartDetails details) {
      if (!widget.editing) return;
      final box = _gridKey.currentContext?.findRenderObject() as RenderBox?;
-@@ -163,6 +238,7 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -163,6 +332,7 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
      for (final tile in _placed) {
        if (tile.box.contains(local.dx, local.dy)) {
          ref.read(hapticsServiceProvider).heavyClick();
@@ -6572,7 +7282,7 @@ index ccdcf48..251cab6 100644
          setState(() {
            _dragId = tile.id;
            _dragSpan = tile.span;
-@@ -189,7 +265,10 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -189,7 +359,10 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
  
    void _handleLongPressEnd(LongPressEndDetails _) => _endDrag();
  
@@ -6584,7 +7294,7 @@ index ccdcf48..251cab6 100644
  
    void _updateDropTarget() {
      final dragId = _dragId;
-@@ -203,16 +282,16 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -203,16 +376,16 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
        dragSpan: _dragSpan,
        centerX: centerX,
        centerY: centerY,
@@ -6609,7 +7319,7 @@ index ccdcf48..251cab6 100644
    }
  
    void _syncAutoScroll() {
-@@ -288,7 +367,6 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -288,7 +461,6 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
      final animDuration = MediaQuery.disableAnimationsOf(context)
          ? Duration.zero
          : Motion.cardSettle;
@@ -6617,7 +7327,7 @@ index ccdcf48..251cab6 100644
  
      return LayoutBuilder(
        builder: (context, constraints) {
-@@ -318,7 +396,6 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -318,7 +490,6 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
  
          final itemById = <String, QuickSettingsGridItem>{
            for (final item in widget.visibleTiles) item.id: item,
@@ -6625,19 +7335,57 @@ index ccdcf48..251cab6 100644
          };
          final visibleEntries = [
            for (final item in widget.visibleTiles)
-@@ -344,7 +421,10 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
-                     width: placed.box.width,
-                     height: placed.box.height,
-                     child: reveal(
+@@ -334,74 +505,61 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+           }
+           return SizedBox(
+             height: visiblePacked.totalHeight,
+-            child: Stack(
+-              children: [
+-                for (final placed in visiblePacked.tiles)
+-                  Positioned(
+-                    key: ValueKey('qs-tile-${placed.id}'),
+-                    left: placed.box.left,
+-                    top: placed.box.top,
+-                    width: placed.box.width,
+-                    height: placed.box.height,
+-                    child: reveal(
 -                      itemById[placed.id]!.child,
-+                      QuickTileSpanScope(
-+                        span: placed.span,
-+                        child: itemById[placed.id]!.child,
++            child: Builder(
++              builder: (context) {
++                final tiles = visiblePacked.tiles;
++                final children = [
++                  for (final placed in tiles)
++                    reveal(
++                      QuickTilePressScope(
++                        onPress: (pressed) => _onPress(placed.id, pressed),
++                        child: QuickTileSpanScope(
++                          span: placed.span,
++                          child: itemById[placed.id]!.child,
++                        ),
 +                      ),
                        cell: (placed.row, placed.column),
                      ),
-                   ),
-@@ -353,55 +433,24 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+-                  ),
+-              ],
++                ];
++                return AnimatedBuilder(
++                  animation: _swellTick,
++                  builder: (context, _) {
++                    final rects = _swollen(tiles, geometry.column * 0.16);
++                    return Stack(
++                      children: [
++                        for (final (index, placed) in tiles.indexed)
++                          Positioned.fromRect(
++                            key: ValueKey('qs-tile-${placed.id}'),
++                            rect: rects[index],
++                            child: children[index],
++                          ),
++                      ],
++                    );
++                  },
++                );
++              },
+             ),
            );
          }
  
@@ -6702,7 +7450,7 @@ index ccdcf48..251cab6 100644
              if (tile.id != _liftedId) tile,
            ?lifted,
          ];
-@@ -426,32 +475,19 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -426,32 +584,19 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                        ..onLongPressCancel = _handleLongPressCancel;
                    },
                  ),
@@ -6742,7 +7490,7 @@ index ccdcf48..251cab6 100644
                    AnimatedPositioned(
                      key: const ValueKey('qs-edit-placeholder'),
                      duration: animDuration,
-@@ -463,14 +499,12 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -463,14 +608,12 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                      child: IgnorePointer(
                        child: DecoratedBox(
                          decoration: BoxDecoration(
@@ -6760,7 +7508,7 @@ index ccdcf48..251cab6 100644
                              width: 1.5,
                            ),
                          ),
-@@ -496,33 +530,28 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -496,33 +639,28 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                      height: placed.id == _dragId
                          ? _dragSize.height
                          : placed.box.height,
@@ -6814,7 +7562,7 @@ index ccdcf48..251cab6 100644
                ],
              ),
            ),
-@@ -530,10 +559,102 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -530,10 +668,119 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
        },
      );
    }
@@ -6902,6 +7650,23 @@ index ccdcf48..251cab6 100644
 +  }
 +}
 +
++/// Tells the grid that the tile below is held.
++class QuickTilePressScope extends InheritedWidget {
++  const QuickTilePressScope({
++    required this.onPress,
++    required super.child,
++    super.key,
++  });
++
++  final ValueChanged<bool> onPress;
++
++  static ValueChanged<bool>? maybeOf(BuildContext context) =>
++      context.getInheritedWidgetOfExactType<QuickTilePressScope>()?.onPress;
++
++  @override
++  bool updateShouldNotify(QuickTilePressScope oldWidget) => false;
++}
++
 +/// Tiles on the edit page show as they are while off, whatever their state.
 +class QuickTileEditScope extends InheritedWidget {
 +  const QuickTileEditScope({required super.child, super.key});
@@ -6919,7 +7684,7 @@ index ccdcf48..251cab6 100644
  class QuickTile extends StatefulWidget {
    const QuickTile({
      super.key,
-@@ -570,81 +691,27 @@ class QuickTile extends StatefulWidget {
+@@ -570,81 +817,37 @@ class QuickTile extends StatefulWidget {
    State<QuickTile> createState() => _QuickTileState();
  }
  
@@ -6938,10 +7703,11 @@ index ccdcf48..251cab6 100644
  
 -  ValueListenable<double>? _reveal;
 -  double _revealAmount = 1;
--
--  @override
--  void didChangeDependencies() {
--    super.didChangeDependencies();
++  ValueChanged<bool>? _tellGrid;
+ 
+   @override
+   void didChangeDependencies() {
+     super.didChangeDependencies();
 -    _pour.reduced = liquidMotionReducedOf(context);
 -    final reveal = LiquidRevealScope.maybeOf(context);
 -    if (reveal != _reveal) {
@@ -6974,15 +7740,18 @@ index ccdcf48..251cab6 100644
 -    _reveal?.removeListener(_revealChanged);
 -    _pour.dispose();
 -    super.dispose();
--  }
--
++    _tellGrid = QuickTilePressScope.maybeOf(context);
+   }
+ 
 -  void _noteTap(TapUpDetails details) {
 -    final width = context.size?.width ?? 0;
 -    if (width <= 0) return;
 -    _tapAt = (details.localPosition.dx / width).clamp(0.05, 0.95).toDouble();
 -    _tappedAt = DateTime.now();
 +  void _press(bool pressed) {
-+    if (_pressed != pressed) setState(() => _pressed = pressed);
++    if (_pressed == pressed) return;
++    setState(() => _pressed = pressed);
++    _tellGrid?.call(pressed);
    }
  
    @override
@@ -7014,7 +7783,7 @@ index ccdcf48..251cab6 100644
        enabled: widget.enabled || widget.onLongPress != null,
        toggled: widget.isAction ? null : widget.active,
        label:
-@@ -677,527 +744,278 @@ class _QuickTileState extends State<QuickTile>
+@@ -677,527 +880,268 @@ class _QuickTileState extends State<QuickTile>
          },
          child: GestureDetector(
            behavior: HitTestBehavior.opaque,
@@ -7166,7 +7935,9 @@ index ccdcf48..251cab6 100644
 -      on: on,
 -    );
 -  }
--
++    ),
++  );
+ 
 -  Widget _buildSmall(_TileInk off, _TileInk on, double radius) {
 -    final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
 -    return _animatedSurface(
@@ -7183,10 +7954,61 @@ index ccdcf48..251cab6 100644
 -                ),
 -              )
 -            : Icon(widget.icon, color: ink.foreground, size: 30 * visualScale),
--      ),
--    );
--  }
--
++  Widget _focusable({
++    required bool enabled,
++    required VoidCallback onInvoke,
++    required Widget child,
++  }) => FocusableActionDetector(
++    enabled: enabled,
++    mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
++    onShowFocusHighlight: (focused) => setState(() => _focused = focused),
++    shortcuts: const <ShortcutActivator, Intent>{
++      SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
++      SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
++    },
++    actions: <Type, Action<Intent>>{
++      ActivateIntent: CallbackAction<ActivateIntent>(
++        onInvoke: (_) {
++          onInvoke();
++          return null;
++        },
+       ),
++    },
++    child: child,
++  );
++
++  /// Tiles that are off sit darker than their panel.
++  Color _resting(BuildContext context, ColorScheme scheme) =>
++      widget.enabled || QuickTileEditScope.of(context)
++      ? scheme.surfaceContainerHighest
++      : scheme.surfaceContainerHighest.withValues(alpha: 0.5);
++
++  /// A tile that is on squares off, as AOSP's 24 on 72 does.
++  static double _activeRadius(double height) => height / 3;
++
++  Widget _icon(Color color, double size) => widget.busy
++      ? SizedBox.square(
++          dimension: size * 0.8,
++          child: CircularProgressIndicator(
++            strokeWidth: size / 11,
++            color: color,
++          ),
++        )
++      : Icon(widget.icon, color: color, size: size);
++
++  /// A tile with one job fills whole when on. One that also opens a list, or
++  /// is a row of a dialog, keeps its body and lights the chip instead.
++  Widget _buildWide(double height) {
++    final scheme = GoogleLook.of(context);
++    final active = widget.active && !QuickTileEditScope.of(context);
++    final fills = _fills;
++    return _surface(
++      color: active && fills ? scheme.primary : _resting(context, scheme),
++      radius: active ? _activeRadius(height) : height / 2,
++      child: _wideContent(height),
+     );
+   }
+ 
 -  /// The tile's surface: off glass, with the accent poured in as liquid
 -  /// when it turns on and drained out when it turns off. The contents are
 -  /// drawn in the off ink above the liquid and in the on ink beneath it.
@@ -7238,9 +8060,40 @@ index ccdcf48..251cab6 100644
 -                  clipBehavior: dry && wet ? Clip.antiAlias : Clip.none,
 -                  child: content(ink),
 -                ),
--              ),
--            ),
--          ),
++  bool get _fills =>
++      widget.onDetails == null && QuickTileDialogGrid.maybeOf(context) == null;
++
++  Widget _wideContent(double height) {
++    final scheme = GoogleLook.of(context);
++    final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
++    final editing = QuickTileEditScope.of(context);
++    final active = widget.active && !editing;
++    final filled = active && _fills;
++    final alpha = widget.enabled || editing ? 1.0 : 0.5;
++    final foreground = (filled ? scheme.onPrimary : scheme.onSurface)
++        .withValues(alpha: alpha);
++    final secondary = (filled ? scheme.onPrimary : scheme.onSurfaceVariant)
++        .withValues(alpha: filled ? 0.8 : alpha);
++    const inset = 7.0;
++    final chip = height - inset * 2;
++    return Padding(
++      padding: const EdgeInsetsDirectional.fromSTEB(inset, 0, 10, 0),
++      child: Row(
++        children: [
++          GoogleSurface(
++            width: chip,
++            height: chip,
++            color: active
++                ? scheme.primary
++                : scheme.surfaceBright.withValues(alpha: 0.55 * alpha),
++            radius: active ? chip * 0.3 : chip / 2,
++            child: Center(
++              child: _icon(
++                active ? scheme.onPrimary : foreground,
++                22 * visualScale,
+               ),
+             ),
+           ),
 -        );
 -        // Only an off tile frosts its backdrop, as before the liquid: a lit
 -        // tile sloshing below its brim does not pay for a blur.
@@ -7261,12 +8114,60 @@ index ccdcf48..251cab6 100644
 -                fit: StackFit.expand,
 -                children: [layer(off, false, dry), layer(on, true, wet)],
 -              ),
--            ),
--          ),
++          const SizedBox(width: 10),
++          Expanded(
++            child: Column(
++              mainAxisAlignment: MainAxisAlignment.center,
++              crossAxisAlignment: CrossAxisAlignment.start,
++              children: [
++                Text(
++                  widget.title,
++                  maxLines: widget.subtitle == null || editing ? 2 : 1,
++                  overflow: TextOverflow.ellipsis,
++                  style: TextStyle(
++                    color: foreground,
++                    fontSize: 15,
++                    height: 1.15,
++                    fontWeight: FontWeight.w500,
++                    // A longer name narrows before it is cut.
++                    fontVariations: [
++                      ...GoogleLook.rounded,
++                      if (widget.title.length > 11)
++                        const FontVariation('wdth', 86),
++                    ],
++                    decoration: TextDecoration.none,
++                  ),
++                ),
++                if (widget.subtitle != null && !editing) ...[
++                  const SizedBox(height: 2),
++                  Text(
++                    widget.subtitle!,
++                    maxLines: 1,
++                    overflow: TextOverflow.ellipsis,
++                    style: TextStyle(
++                      color: secondary,
++                      fontSize: 13,
++                      height: 1.1,
++                      decoration: TextDecoration.none,
++                    ),
++                  ),
++                ],
++              ],
+             ),
+           ),
 -        );
 -      },
--    );
--  }
++          if (widget.onDetails != null && widget.detailsExpanded != null)
++            _TileDetailsButton(
++              label: context.l10n.quickSettingsOpenDetails(widget.title),
++              foreground: scheme.onSurfaceVariant,
++              expanded: widget.detailsExpanded,
++              onPressed: widget.onDetails!,
++            ),
++        ],
++      ),
+     );
+   }
 -}
 -
 -@immutable
@@ -7324,61 +8225,30 @@ index ccdcf48..251cab6 100644
 -    0,
 -    stiffness: 300,
 -    dampingRatio: 0.11,
-+    ),
-   );
- 
+-  );
+-
 -  /// How far below the brim a lit tile's liquid rides while the shade
 -  /// moves it, as a fraction of its height.
 -  final LiquidSpring _slack = LiquidSpring(
 -    0,
 -    stiffness: 100,
 -    dampingRatio: 0.42,
-+  Widget _focusable({
-+    required bool enabled,
-+    required VoidCallback onInvoke,
-+    required Widget child,
-+  }) => FocusableActionDetector(
-+    enabled: enabled,
-+    mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-+    onShowFocusHighlight: (focused) => setState(() => _focused = focused),
-+    shortcuts: const <ShortcutActivator, Intent>{
-+      SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-+      SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-+    },
-+    actions: <Type, Action<Intent>>{
-+      ActivateIntent: CallbackAction<ActivateIntent>(
-+        onInvoke: (_) {
-+          onInvoke();
-+          return null;
-+        },
-+      ),
-+    },
-+    child: child,
-   );
- 
+-  );
+-
 -  /// The fastest the surface is ever kicked, in pixels per second, and the
 -  /// fastest the liquid rises back to the brim, in heights per second.
 -  static const double _calmSwing = 90;
 -  static const double _calmRise = 1.5;
-+  /// Tiles that are off sit darker than their panel.
-+  Color _resting(BuildContext context, ColorScheme scheme) =>
-+      widget.enabled || QuickTileEditScope.of(context)
-+      ? scheme.surfaceContainerHighest
-+      : scheme.surfaceContainerHighest.withValues(alpha: 0.5);
- 
+-
 -  bool _arriving = false;
 -  double _time = 0;
 -  double _height = 62;
 -  double centre = 0.5;
 -  bool reduced = false;
-+  /// A tile that is on squares off, as AOSP's 24 on 72 does.
-+  static double _activeRadius(double height) => height / 3;
- 
+-
 -  /// Whether the tile shows any dry glass and any liquid.
 -  late final ValueNotifier<_PourPhase> phase = ValueNotifier(_phaseNow());
-+  Duration _duration(BuildContext context) =>
-+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.pill;
- 
+-
 -  /// The surface of the current frame, kept for the clippers and the
 -  /// painter that all ask for it.
 -  List<Offset>? _points;
@@ -7418,7 +8288,7 @@ index ccdcf48..251cab6 100644
 -      _ticker.start();
 -    }
 -  }
--
+ 
 -  /// The shade moved the tile: [amount] is how far it is revealed and
 -  /// [change] the step it just took.
 -  void stir(double amount, double change, {required bool fromEmpty}) {
@@ -7467,29 +8337,8 @@ index ccdcf48..251cab6 100644
 -      ..lineTo(size.width, edge)
 -      ..lineTo(0, edge)
 -      ..close();
-+  Widget _icon(Color color, double size) => widget.busy
-+      ? SizedBox.square(
-+          dimension: size * 0.8,
-+          child: CircularProgressIndicator(
-+            strokeWidth: size / 11,
-+            color: color,
-+          ),
-+        )
-+      : Icon(widget.icon, color: color, size: size);
-+
-+  /// A tile with one job fills whole when on. One that also opens a list, or
-+  /// is a row of a dialog, keeps its body and lights the chip instead.
-+  Widget _buildWide(double height) {
-+    final scheme = GoogleLook.of(context);
-+    final active = widget.active && !QuickTileEditScope.of(context);
-+    final fills = _fills;
-+    return _surface(
-+      color: active && fills ? scheme.primary : _resting(context, scheme),
-+      radius: active ? _activeRadius(height) : height / 2,
-+      child: _wideContent(height),
-+    );
-   }
- 
+-  }
+-
 -  /// The liquid's surface, left to right. Waves are sized in pixels, so a
 -  /// wide tile sloshes like a wide container: a taller swell where the tap
 -  /// landed, a tilt, and waves running across it.
@@ -7521,9 +8370,7 @@ index ccdcf48..251cab6 100644
 -    _pointsSize = size;
 -    return _points = points;
 -  }
-+  bool get _fills =>
-+      widget.onDetails == null && QuickTileDialogGrid.maybeOf(context) == null;
- 
+-
 -  void _tick(Duration elapsed) {
 -    final dt = _last == Duration.zero
 -        ? 1 / 120
@@ -7538,86 +8385,24 @@ index ccdcf48..251cab6 100644
 -    // A small tile sloshes less than a tall bar.
 -    _surface.target = LiquidTuning.surfaceTarget(
 -      (_level.velocity - _slack.velocity) * _height * 0.6,
-+  Widget _wideContent(double height) {
++  /// A stadium while off; on, it fills with the accent and squares off.
++  Widget _buildSmall(double height) {
 +    final scheme = GoogleLook.of(context);
 +    final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
-+    final duration = _duration(context);
 +    final editing = QuickTileEditScope.of(context);
 +    final active = widget.active && !editing;
-+    final filled = active && _fills;
-+    final alpha = widget.enabled || editing ? 1.0 : 0.5;
-+    final foreground = (filled ? scheme.onPrimary : scheme.onSurface)
-+        .withValues(alpha: alpha);
-+    final secondary = (filled ? scheme.onPrimary : scheme.onSurfaceVariant)
-+        .withValues(alpha: filled ? 0.8 : alpha);
-+    const inset = 7.0;
-+    final chip = height - inset * 2;
-+    return Padding(
-+      padding: const EdgeInsetsDirectional.fromSTEB(inset, 0, 10, 0),
-+      child: Row(
-+        children: [
-+          AnimatedContainer(
-+            duration: duration,
-+            curve: Motion.md3EmphasizedDecelerate,
-+            width: chip,
-+            height: chip,
-+            alignment: Alignment.center,
-+            decoration: BoxDecoration(
-+              color: active
-+                  ? scheme.primary
-+                  : scheme.surfaceBright.withValues(alpha: 0.55 * alpha),
-+              borderRadius: BorderRadius.circular(
-+                active ? chip * 0.3 : chip / 2,
-+              ),
-+            ),
-+            child: _icon(
-+              active ? scheme.onPrimary : foreground,
-+              20 * visualScale,
-+            ),
-+          ),
-+          const SizedBox(width: 10),
-+          Expanded(
-+            child: Column(
-+              mainAxisAlignment: MainAxisAlignment.center,
-+              crossAxisAlignment: CrossAxisAlignment.start,
-+              children: [
-+                Text(
-+                  widget.title,
-+                  maxLines: 1,
-+                  overflow: TextOverflow.ellipsis,
-+                  style: TextStyle(
-+                    color: foreground,
-+                    fontSize: 15,
-+                    height: 1.15,
-+                    fontWeight: FontWeight.w600,
-+                    decoration: TextDecoration.none,
-+                  ),
++    return _surface(
++      color: active ? scheme.primary : _resting(context, scheme),
++      radius: active ? _activeRadius(height) : height / 2,
++      child: Center(
++        child: _icon(
++          active
++              ? scheme.onPrimary
++              : scheme.onSurface.withValues(
++                  alpha: widget.enabled || editing ? 1 : 0.4,
 +                ),
-+                if (widget.subtitle != null && !editing) ...[
-+                  const SizedBox(height: 2),
-+                  Text(
-+                    widget.subtitle!,
-+                    maxLines: 1,
-+                    overflow: TextOverflow.ellipsis,
-+                    style: TextStyle(
-+                      color: secondary,
-+                      fontSize: 13,
-+                      height: 1.1,
-+                      decoration: TextDecoration.none,
-+                    ),
-+                  ),
-+                ],
-+              ],
-+            ),
-+          ),
-+          if (widget.onDetails != null && widget.detailsExpanded != null)
-+            _TileDetailsButton(
-+              label: context.l10n.quickSettingsOpenDetails(widget.title),
-+              foreground: scheme.onSurfaceVariant,
-+              expanded: widget.detailsExpanded,
-+              onPressed: widget.onDetails!,
-+            ),
-+        ],
++          22 * visualScale,
++        ),
 +      ),
      );
 -    _surface.step(dt);
@@ -7640,14 +8425,14 @@ index ccdcf48..251cab6 100644
 -    if (visibleSurface || nextLevel != prevLevel || nowPhase != prevPhase) {
 -      _moved();
 -    }
--  }
--
+   }
+ 
 -  @override
 -  void dispose() {
 -    _ticker.dispose();
 -    phase.dispose();
 -    super.dispose();
-   }
+-  }
 -}
 -
 -@immutable
@@ -7670,7 +8455,7 @@ index ccdcf48..251cab6 100644
 -
 -  final _TilePour pour;
 -  final bool liquid;
- 
+-
 -  @override
 -  Path getClip(Size size) => pour.region(size, liquid: liquid);
 -
@@ -7692,25 +8477,24 @@ index ccdcf48..251cab6 100644
 -    final shape = RRect.fromRectAndRadius(
 -      Offset.zero & size,
 -      Radius.circular(math.min(radius, size.shortestSide / 2)),
-+  /// A stadium while off; on, it fills with the accent and squares off.
-+  Widget _buildSmall(double height) {
-+    final scheme = GoogleLook.of(context);
-+    final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
-+    final editing = QuickTileEditScope.of(context);
-+    final active = widget.active && !editing;
-+    return _surface(
-+      color: active ? scheme.primary : _resting(context, scheme),
-+      radius: active ? _activeRadius(height) : height / 2,
-+      child: Center(
-+        child: _icon(
-+          active
-+              ? scheme.onPrimary
-+              : scheme.onSurface.withValues(
-+                  alpha: widget.enabled || editing ? 1 : 0.4,
-+                ),
-+          20 * visualScale,
-+        ),
-+      ),
++  Widget _surface({
++    required Color color,
++    required double radius,
++    required Widget child,
++  }) {
++    final surface = GoogleSurface(
++      color: color,
++      radius: radius,
++      outline: _focused ? GoogleLook.of(context).primary : null,
++      child: child,
++    );
++    // In the grid the tiles beside this one give way instead.
++    if (_tellGrid != null) return surface;
++    return GoogleSpring(
++      value: _pressed ? 0.96 : 1,
++      child: surface,
++      builder: (context, scale, child) =>
++          Transform.scale(scale: scale, child: child),
      );
 -    final level = pour.level;
 -    if (level >= 1) {
@@ -7742,43 +8526,16 @@ index ccdcf48..251cab6 100644
 -      );
 -    }
    }
- 
+-
 -  @override
 -  bool shouldRepaint(_TileSurfacePainter oldDelegate) =>
 -      oldDelegate.pour != pour ||
 -      oldDelegate.colors != colors ||
 -      oldDelegate.radius != radius;
-+  Widget _surface({
-+    required Color color,
-+    required double radius,
-+    required Widget child,
-+  }) => AnimatedScale(
-+    scale: _pressed ? 0.97 : 1,
-+    duration: _duration(context),
-+    curve: Motion.md3EmphasizedDecelerate,
-+    child: AnimatedContainer(
-+      duration: _duration(context),
-+      curve: Motion.md3EmphasizedDecelerate,
-+      decoration: BoxDecoration(
-+        color: color,
-+        borderRadius: BorderRadius.circular(radius),
-+      ),
-+      foregroundDecoration: _focused
-+          ? BoxDecoration(
-+              border: Border.all(
-+                color: GoogleLook.of(context).primary,
-+                width: 2,
-+              ),
-+              borderRadius: BorderRadius.circular(radius),
-+            )
-+          : null,
-+      child: child,
-+    ),
-+  );
  }
  
  class _TileDetailsButton extends StatefulWidget {
-@@ -1274,248 +1092,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
+@@ -1274,248 +1218,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
    }
  }
  
@@ -8088,7 +8845,7 @@ index ccdcf48..251cab6 100644
          onShowFocusHighlight: (focused) => setState(() => _focused = focused),
          shortcuts: const <ShortcutActivator, Intent>{
            SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-@@ -1524,23 +1194,65 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1524,23 +1320,65 @@ class _RoundButtonState extends State<_RoundButton> {
          actions: <Type, Action<Intent>>{
            ActivateIntent: CallbackAction<ActivateIntent>(
              onInvoke: (_) {
@@ -8164,7 +8921,7 @@ index ccdcf48..251cab6 100644
            ),
          ),
        ),
-@@ -1548,6 +1260,46 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1548,6 +1386,46 @@ class _RoundButtonState extends State<_RoundButton> {
    }
  }
  
@@ -8212,7 +8969,7 @@ index ccdcf48..251cab6 100644
    PowerProfile.powerSave => Icons.energy_savings_leaf_rounded,
    PowerProfile.performance => Icons.speed_rounded,
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/shade_reference_geometry.dart b/plugins/denial_desktop/lib/src/widgets/shade/shade_reference_geometry.dart
-index 4404f41..fc02c15 100644
+index 4404f41..29ddaee 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/shade_reference_geometry.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/shade_reference_geometry.dart
 @@ -63,10 +63,10 @@ abstract final class ShadeHeaderClock {
@@ -8220,26 +8977,32 @@ index 4404f41..fc02c15 100644
  
    /// The clock's font size in the open shade's header.
 -  static const double expandedFontSize = 66;
-+  static const double expandedFontSize = 44;
++  static const double expandedFontSize = 58;
    static const double expandedScale = expandedFontSize / fontSize;
 -  static const double dateGap = 12;
 -  static const double dateFontSize = 26;
-+  static const double dateGap = 6;
++  static const double dateGap = 8;
 +  static const double dateFontSize = 16;
    static const double blockHeight = expandedFontSize + dateGap + dateFontSize;
  
    /// Start edge of the expanded block, in reference units, so the clock
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart b/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
-index 3cb2dbb..6bfd8db 100644
+index 3cb2dbb..6ecbe58 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
-@@ -623,14 +623,12 @@ class _StatusClock extends ConsumerStatefulWidget {
+@@ -623,14 +623,17 @@ class _StatusClock extends ConsumerStatefulWidget {
  class _StatusClockState extends ConsumerState<_StatusClock> {
    static final TextStyle _baseStyle = ShellText.statusClock.copyWith(
      fontSize: ShadeHeaderClock.fontSize,
 -    fontWeight: FontWeight.w700,
-+    fontWeight: FontWeight.w600,
-     letterSpacing: 0.2,
+-    letterSpacing: 0.2,
++    fontVariations: const [
++      // Drawn for the size it grows to in the open shade.
++      FontVariation('opsz', 48),
++      FontVariation('wght', 540),
++      FontVariation('ROND', 100),
++    ],
++    letterSpacing: 0,
    );
  
    _ClockFormatKey? _cachedKey;
@@ -8249,7 +9012,7 @@ index 3cb2dbb..6bfd8db 100644
    Widget? _frozen;
  
    @override
-@@ -647,39 +645,16 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
+@@ -647,39 +650,16 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
      final now = ref.watch(clockProvider).value ?? DateTime.now();
      final key = _clockFormatKey(context, now);
      if (_cachedKey != key || _cachedTime == null) {
@@ -8768,10 +9531,10 @@ index 70d416e..62595fd 100644
      super.key,
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/volume_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/volume_detail_surface.dart
 new file mode 100644
-index 0000000..d13b66b
+index 0000000..439404b
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/volume_detail_surface.dart
-@@ -0,0 +1,421 @@
+@@ -0,0 +1,429 @@
 +import 'package:material_ui/material_ui.dart' show ColorScheme, IconData, Icons;
 +import 'package:flutter/widgets.dart';
 +import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8785,6 +9548,7 @@ index 0000000..d13b66b
 +import '../../state/reference_shell_controller.dart';
 +import '../connectivity/mobile_connection_dialog.dart';
 +import '../google/google_look.dart';
++import '../google/google_motion.dart';
 +import '../google/google_slider.dart';
 +import '../notification_open.dart';
 +import 'quick_settings_tiles.dart';
@@ -8870,7 +9634,8 @@ index 0000000..d13b66b
 +    final controller = ref.read(quickSettingsProvider.notifier);
 +    return _Card(
 +      title: 'Audio will play on',
-+      icon: Icons.volume_up_rounded,
++      icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
++      muted: muted,
 +      device:
 +          devices.activeDevice?.description ??
 +          (devices.loading
@@ -8887,7 +9652,7 @@ index 0000000..d13b66b
 +      },
 +      slider: _Level(
 +        label: context.l10n.volumeTitle,
-+        icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
++        icon: muted ? Icons.music_off_rounded : Icons.music_note_rounded,
 +        value: volume == null
 +            ? null
 +            : muted
@@ -8909,7 +9674,8 @@ index 0000000..d13b66b
 +    final active = input.devices.where((device) => device.active).firstOrNull;
 +    return _Card(
 +      title: 'Current mic is',
-+      icon: Icons.mic_rounded,
++      icon: input.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
++      muted: input.muted,
 +      device: active?.description ?? context.l10n.commonUnavailable,
 +      expanded: _choosingInput,
 +      onExpand: input.devices.length < 2
@@ -8922,6 +9688,7 @@ index 0000000..d13b66b
 +      },
 +      slider: _Level(
 +        label: 'Microphone',
++        mutedIcon: Icons.mic_off_rounded,
 +        icon: input.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
 +        value: input.muted ? 0 : input.level,
 +        muted: input.muted,
@@ -8984,7 +9751,7 @@ index 0000000..d13b66b
 +  color: scheme.onSurface,
 +  fontSize: 15,
 +  height: 1.25,
-+  fontWeight: FontWeight.w600,
++  fontWeight: FontWeight.w500,
 +  decoration: TextDecoration.none,
 +);
 +
@@ -8993,6 +9760,7 @@ index 0000000..d13b66b
 +  const _Card({
 +    required this.title,
 +    required this.icon,
++    required this.muted,
 +    required this.device,
 +    required this.expanded,
 +    required this.onExpand,
@@ -9003,6 +9771,7 @@ index 0000000..d13b66b
 +
 +  final String title;
 +  final IconData icon;
++  final bool muted;
 +  final String device;
 +  final bool expanded;
 +  final VoidCallback? onExpand;
@@ -9037,18 +9806,16 @@ index 0000000..d13b66b
 +                  child: ExcludeSemantics(
 +                    child: Row(
 +                      children: [
-+                        DecoratedBox(
-+                          decoration: BoxDecoration(
-+                            color: scheme.primary,
-+                            borderRadius: BorderRadius.circular(14),
-+                          ),
-+                          child: SizedBox.square(
-+                            dimension: 44,
-+                            child: Icon(
-+                              icon,
-+                              size: 22 * scale,
-+                              color: scheme.onPrimary,
-+                            ),
++                        GoogleCookie(
++                          active: !muted,
++                          size: 48,
++                          color: muted
++                              ? scheme.surfaceContainerHighest
++                              : scheme.primary,
++                          child: Icon(
++                            icon,
++                            size: 22 * scale,
++                            color: muted ? scheme.onSurface : scheme.onPrimary,
 +                          ),
 +                        ),
 +                        const SizedBox(width: 12),
@@ -9143,6 +9910,7 @@ index 0000000..d13b66b
 +    required this.muted,
 +    required this.onMute,
 +    required this.onChanged,
++    this.mutedIcon = Icons.volume_off_rounded,
 +    required this.onChangeEnd,
 +    this.onChangeStart,
 +  });
@@ -9152,6 +9920,9 @@ index 0000000..d13b66b
 +  final double? value;
 +  final bool muted;
 +  final VoidCallback? onMute;
++
++  /// Marks the mute button.
++  final IconData mutedIcon;
 +  final VoidCallback? onChangeStart;
 +  final ValueChanged<double> onChanged;
 +  final ValueChanged<double> onChangeEnd;
@@ -9180,7 +9951,7 @@ index 0000000..d13b66b
 +          const SizedBox(width: 8),
 +          QuickSettingsIconButton(
 +            label: '${context.l10n.settingsShortcutActionVolumeMute}: $label',
-+            icon: muted ? Icons.volume_up_rounded : Icons.volume_off_rounded,
++            icon: mutedIcon,
 +            toggled: muted,
 +            extent: 40,
 +            iconSize: 20,

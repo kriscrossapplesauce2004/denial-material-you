@@ -245,7 +245,8 @@ class QsWideTile extends StatelessWidget {
                         (QsLayoutMetrics.iconChipOnRadius - size / 2) * k;
                     final ink = Color.lerp(sys.onPanel, sys.onControlOn, k)!;
                     return Material(
-                      color: Color.lerp(sys.panel, sys.controlOn, k),
+                      // Off, the whole tile is one colour.
+                      color: Color.lerp(sys.control, sys.controlOn, k),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(radius),
                       ),

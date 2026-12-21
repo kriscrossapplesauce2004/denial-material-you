@@ -9,6 +9,8 @@ import '../widgets/flyout.dart';
 import '../widgets/motion.dart';
 import '../widgets/water_reveal.dart';
 import 'qs_details.dart';
+import 'qs_page.dart';
+import 'qs_tile_page.dart';
 import 'qs_hero.dart';
 import 'qs_math.dart';
 import 'qs_tiles.dart';
@@ -20,7 +22,7 @@ enum _QsPage { main, wifi, bluetooth, sound, edit, tile }
 
 /// Quick Settings with optional playback controls, connectivity, level
 /// sliders, grouped shortcuts and session actions.
-class QuickSettingsPanel extends StatefulWidget {
+class QuickSettingsPanel extends ConsumerStatefulWidget {
   const QuickSettingsPanel({
     required this.monitorId,
     required this.handle,
@@ -31,10 +33,10 @@ class QuickSettingsPanel extends StatefulWidget {
   final FlyoutHandle handle;
 
   @override
-  State<QuickSettingsPanel> createState() => _QuickSettingsPanelState();
+  ConsumerState<QuickSettingsPanel> createState() => _QuickSettingsPanelState();
 }
 
-class _QuickSettingsPanelState extends State<QuickSettingsPanel> {
+class _QuickSettingsPanelState extends ConsumerState<QuickSettingsPanel> {
   var _page = _QsPage.main;
 
   /// Whose settings [_QsPage.tile] shows.
@@ -47,6 +49,12 @@ class _QuickSettingsPanelState extends State<QuickSettingsPanel> {
       _slideDirection = next == _QsPage.main ? -1.0 : 1.0;
       _page = next;
     });
+  }
+
+  void _openSettings() {
+    final services = ShellServicesScope.of(context);
+    widget.handle.close();
+    openDenialSettings(ref, services, monitorId: widget.monitorId);
   }
 
   @override
@@ -89,7 +97,7 @@ class _QuickSettingsPanelState extends State<QuickSettingsPanel> {
           child: _QsSlidePage(
             key: ValueKey(_page),
             fromOffsetX: _page == _QsPage.main ? 0.0 : _slideDirection * 44.0,
-            child: page,
+            child: QsPageScope(openSettings: _openSettings, child: page),
           ),
         ),
       ),

@@ -1660,6 +1660,297 @@ index 8989b46..2c94307 100644
    }
  
    /// Writes [profile], then shows the profile the system actually runs, so a
+diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_surface.dart
+index 3a233c3..456736f 100644
+--- a/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_surface.dart
++++ b/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_surface.dart
+@@ -200,6 +200,7 @@ class _BluetoothDetailSurfaceState
+         powered: state.powered && state.available,
+         powerChanging: state.powerChanging,
+         onToggle: powerEnabled ? controller.togglePower : null,
++        onBack: _close,
+         onMoreSettings: () {
+           _close();
+           ConnectionSettingsPage.bluetooth.open(ref);
+diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart
+index 2c59512..6a65e52 100644
+--- a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart
++++ b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart
+@@ -1,17 +1,15 @@
+-import 'package:cupertino_ui/cupertino_ui.dart'
+-    show CupertinoButton, CupertinoSwitch;
++import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
+ import 'package:material_ui/material_ui.dart'
+     show CircularProgressIndicator, Icons;
+ import 'package:flutter/widgets.dart';
+ 
+-import 'package:denial_flutter_sdk/effects.dart';
+-import 'package:denial_flutter_sdk/localization.dart';
+ import 'package:denial_flutter_sdk/motion.dart';
+ import 'package:denial_flutter_sdk/shell_theme.dart';
+ import 'package:denial_flutter_sdk/tokens.dart';
+ 
+ import '../../state/mobile_quick_tile_layout.dart';
+ import '../shade/quick_settings_tiles.dart';
++import '../shade/shade_page.dart';
+ import '../shade/shade_reference_geometry.dart';
+ 
+ /// The title and Settings shortcut stay put while discovery updates the list.
+@@ -21,6 +19,7 @@ class MobileConnectionDialog extends StatelessWidget {
+     required this.powered,
+     required this.powerChanging,
+     required this.onToggle,
++    required this.onBack,
+     required this.onMoreSettings,
+     required this.results,
+     this.notices = const [],
+@@ -32,16 +31,15 @@ class MobileConnectionDialog extends StatelessWidget {
+   final bool powered;
+   final bool powerChanging;
+   final VoidCallback? onToggle;
++  final VoidCallback onBack;
+   final VoidCallback onMoreSettings;
+   final Widget results;
+   final List<Widget> notices;
+   final Widget? prompt;
+ 
+   @override
+-  Widget build(BuildContext context) => ShadeDialogFrame(
+-    height: prompt == null ? 518 : null,
+-    builder: _buildContent,
+-  );
++  Widget build(BuildContext context) =>
++      ShadeDialogFrame(height: null, builder: _buildContent);
+ 
+   Widget _buildContent(BuildContext context, BoxConstraints constraints) {
+     final view = MediaQuery.sizeOf(context);
+@@ -62,41 +60,27 @@ class MobileConnectionDialog extends StatelessWidget {
+     QuickTileGridGeometry grid,
+     double height,
+   ) {
+-    final theme = context.shellTheme;
+-    final colors = context.shellColors;
+-    final header = Padding(
+-      padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 5, 0),
+-      child: Row(
+-        children: [
+-          Expanded(child: ShadeDialogTitle(title)),
+-          if (powerChanging)
+-            Padding(
+-              padding: const EdgeInsetsDirectional.only(end: 8),
+-              child: SizedBox.square(
+-                dimension: 16,
+-                child: CircularProgressIndicator(
+-                  strokeWidth: 2,
+-                  color: theme.accent,
+-                ),
+-              ),
+-            ),
+-          Semantics(
+-            label: title,
+-            child: CupertinoSwitch(
+-              value: powered,
+-              activeTrackColor: theme.accentPalette.primary,
+-              inactiveTrackColor: colors.panelText.withValues(alpha: 0.24),
+-              onChanged: onToggle == null ? null : (_) => onToggle!(),
+-            ),
+-          ),
+-        ],
+-      ),
++    final header = Column(
++      children: [
++        ShadePageHeader(
++          title: title,
++          onBack: onBack,
++          onSettings: onMoreSettings,
++        ),
++        ShadePageSwitch(
++          title: 'Use $title',
++          value: powered,
++          onChanged: onToggle == null || powerChanging
++              ? null
++              : (_) => onToggle!(),
++        ),
++      ],
+     );
+-    final footer = ShadeDialogMoreSettings(onPressed: onMoreSettings);
+     // While the keyboard recedes there may be too little room to pin both.
+     final pin = height >= 140 + grid.row;
+     final list = CustomScrollView(
+       primary: false,
++      shrinkWrap: true,
+       slivers: [
+         if (!pin) SliverToBoxAdapter(child: header),
+         for (final notice in notices)
+@@ -107,24 +91,24 @@ class MobileConnectionDialog extends StatelessWidget {
+             ),
+           ),
+         results,
+-        if (!pin) SliverToBoxAdapter(child: footer),
+       ],
+     );
+     if (!pin) return list;
+     return Column(
++      mainAxisSize: MainAxisSize.min,
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+       children: [
+         header,
+-        Expanded(child: list),
+-        footer,
++        Flexible(child: list),
+       ],
+     );
+   }
+ }
+ 
+-/// A shade dialog's panel: the shade blurred once behind it, centered at the
+-/// quick tiles' width. The popup host handles taps outside it. With no
+-/// [height], the panel is as tall as its content.
++/// A page of quick settings: it takes the panel's place, as wide and in the
++/// same colour. Without a panel it sits in the middle of the screen. The
++/// popup host handles taps outside it. With no [height], the page is as tall
++/// as its content.
+ class ShadeDialogFrame extends StatelessWidget {
+   const ShadeDialogFrame({
+     required this.height,
+@@ -136,101 +120,49 @@ class ShadeDialogFrame extends StatelessWidget {
+   final LayoutWidgetBuilder builder;
+ 
+   @override
+-  Widget build(BuildContext context) => Stack(
+-    fit: StackFit.expand,
+-    children: [
+-      // Blur the shade once, leaving the popup host to handle outside taps.
+-      if (context.shellTheme.effectivePanelOpacity < 1)
+-        const IgnorePointer(child: ShellBackdropBlur(child: SizedBox.expand())),
+-      ShadeReferenceViewport(child: Builder(builder: _buildDialog)),
+-    ],
+-  );
++  Widget build(BuildContext context) =>
++      ShadeReferenceViewport(child: ShadePagePlace(builder: _buildPage));
+ 
+-  Widget _buildDialog(BuildContext context) {
++  Widget _buildPage(BuildContext context, Rect? panel) {
+     final theme = context.shellTheme;
+     final view = MediaQuery.sizeOf(context);
+-    final landscape = view.width > view.height;
+-    const inset = QuickSettingsGridMetrics.gutter;
+-    final width = landscape
+-        ? (view.width / 2).clamp(
+-            colorOsReferenceShortSide,
+-            colorOsReferenceShortSide * ShadeReferenceGeometry.landscapeGrowth,
+-          )
+-        : colorOsReferenceShortSide - 68;
+-    final radius = BorderRadius.circular(
+-      theme.scaledRadius(ShadeReferenceGeometry.cardRadius) + inset,
++    final safe = MediaQuery.paddingOf(context);
++    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
++    const inset = 12.0;
++    final width =
++        panel?.width ??
++        (view.width > view.height
++            ? (view.width / 2).clamp(
++                colorOsReferenceShortSide,
++                colorOsReferenceShortSide *
++                    ShadeReferenceGeometry.landscapeGrowth,
++              )
++            : view.width - inset * 2);
++    final bottom = (keyboard > 0 ? keyboard : safe.bottom) + inset;
++    // A panel scrolled up still leaves its page clear of the status bar.
++    final top = (panel?.top ?? 0).clamp(
++      safe.top + inset,
++      (view.height * 0.4).clamp(safe.top + inset, double.infinity),
+     );
+-    final panel = theme.panelColor(context.shellColors.panelBackground);
+-    return Padding(
+-      padding: MediaQuery.viewInsetsOf(context),
+-      child: SafeArea(
+-        minimum: const EdgeInsets.all(inset),
+-        child: Center(
+-          child: Container(
+-            width: width,
+-            height: height,
+-            decoration: BoxDecoration(
+-              color: panel.withValues(alpha: panel.a.clamp(0.65, 1.0)),
+-              borderRadius: radius,
+-              border: Border.all(color: context.shellColors.hairlineSoft),
+-            ),
+-            padding: const EdgeInsets.all(inset),
+-            child: FocusTraversalGroup(child: LayoutBuilder(builder: builder)),
+-          ),
+-        ),
++    final page = Container(
++      width: width,
++      height: height,
++      decoration: BoxDecoration(
++        color: context.shellColors.panelBackground,
++        borderRadius: theme.borderRadius(36),
+       ),
++      padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
++      child: FocusTraversalGroup(child: LayoutBuilder(builder: builder)),
+     );
+-  }
+-}
+-
+-/// A shade dialog's title.
+-class ShadeDialogTitle extends StatelessWidget {
+-  const ShadeDialogTitle(this.title, {super.key});
+-
+-  final String title;
+-
+-  @override
+-  Widget build(BuildContext context) => Semantics(
+-    header: true,
+-    child: Text(
+-      title,
+-      maxLines: 1,
+-      overflow: TextOverflow.ellipsis,
+-      style: ShellText.base.copyWith(
+-        fontSize: 24 * ShadeReferenceGeometry.scaleOf(context).clamp(1.0, 1.35),
+-        fontWeight: FontWeight.w500,
+-        color: context.shellColors.panelText,
+-      ),
+-    ),
+-  );
+-}
+-
+-/// The button at the foot of a shade dialog that opens its Settings page.
+-class ShadeDialogMoreSettings extends StatelessWidget {
+-  const ShadeDialogMoreSettings({required this.onPressed, super.key});
+-
+-  final VoidCallback onPressed;
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    final colors = context.shellColors;
++    if (panel == null) {
++      return Padding(
++        padding: EdgeInsets.fromLTRB(inset, top, inset, bottom),
++        child: Center(child: page),
++      );
++    }
+     return Padding(
+-      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+-      child: CupertinoButton(
+-        padding: const EdgeInsets.symmetric(horizontal: 8),
+-        minimumSize: const Size(0, 52),
+-        borderRadius: context.shellTheme.borderRadius(16),
+-        color: colors.panelText.withValues(alpha: 0.12),
+-        onPressed: onPressed,
+-        child: Text(
+-          context.l10n.quickSettingsMoreSettings,
+-          style: ShellText.base.copyWith(
+-            fontSize: 18,
+-            fontWeight: FontWeight.w600,
+-            color: colors.panelText,
+-          ),
+-        ),
+-      ),
++      padding: EdgeInsets.only(left: panel.left, top: top, bottom: bottom),
++      child: Align(alignment: Alignment.topLeft, child: page),
+     );
+   }
+ }
 diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart
 index c0a6c99..fe97e43 100644
 --- a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart
@@ -1688,6 +1979,18 @@ index c0a6c99..fe97e43 100644
        onLongPress: () => ConnectionSettingsPage.mobile.open(ref),
        onTap: () async {
          setState(() {
+diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_surface.dart
+index 548df3a..9ad0679 100644
+--- a/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_surface.dart
++++ b/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_surface.dart
+@@ -208,6 +208,7 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
+         onToggle: radioEnabled && !state.radioChanging
+             ? controller.toggleWireless
+             : null,
++        onBack: widget.onClose,
+         onMoreSettings: () {
+           widget.onClose();
+           ConnectionSettingsPage.wifi.open(ref);
 diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_level_popup.dart b/plugins/denial_desktop/lib/src/widgets/google/google_level_popup.dart
 new file mode 100644
 index 0000000..2eb32d6
@@ -4972,19 +5275,43 @@ index 69f6392..9fa5218 100644
        ),
      );
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/display_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/display_detail_surface.dart
-index c132f6e..2fa614c 100644
+index c132f6e..f6450e8 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/display_detail_surface.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/display_detail_surface.dart
-@@ -13,7 +13,7 @@ import '../../desktop/settings_application.dart';
+@@ -13,8 +13,9 @@ import '../../desktop/settings_application.dart';
  import '../../state/mobile_quick_tile_layout.dart';
  import '../../state/phone_desk.dart';
  import '../connectivity/mobile_connection_dialog.dart';
 -import 'liquid_range_bar.dart';
 +import '../google/google_slider.dart';
  import 'quick_settings_tiles.dart';
++import 'shade_page.dart';
  import 'shade_reference_geometry.dart';
  
-@@ -107,19 +107,18 @@ class _DisplayControls extends ConsumerWidget {
+ /// The deepest extra dim: the gamma ramp at a quarter, as Settings' own
+@@ -57,6 +58,7 @@ class DisplayDetailSurface extends ConsumerWidget {
+         child: _DisplayControls(
+           part: part,
+           grid: grid,
++          onBack: onClose,
+           onMoreSettings: () {
+             onClose();
+             openDenialSettingsPage(ref, 'display');
+@@ -71,11 +73,13 @@ class _DisplayControls extends ConsumerWidget {
+   const _DisplayControls({
+     required this.part,
+     required this.grid,
++    required this.onBack,
+     required this.onMoreSettings,
+   });
+ 
+   final ShellPart part;
+   final QuickTileGridGeometry grid;
++  final VoidCallback onBack;
+   final VoidCallback onMoreSettings;
+ 
+   @override
+@@ -107,19 +111,18 @@ class _DisplayControls extends ConsumerWidget {
      final dimmingController = ref.read(displaySoftwareDimmingProvider.notifier);
      final saturation = ref.read(desktopSaturationProvider.notifier);
      final iconScale = ShadeReferenceGeometry.tileIconScaleOf(context);
@@ -5007,7 +5334,7 @@ index c132f6e..2fa614c 100644
            onChanged: (value) {
              if (output != null) brightnessController.setLevel(output, value);
            },
-@@ -130,11 +129,11 @@ class _DisplayControls extends ConsumerWidget {
+@@ -130,11 +133,11 @@ class _DisplayControls extends ConsumerWidget {
        ),
        _LabeledBar(
          label: l10n.quickSettingsColor,
@@ -5022,7 +5349,7 @@ index c132f6e..2fa614c 100644
            valueText: percent,
            onChanged: (value) => saturation.setSaturation(
              saturationFromColorBar(value),
-@@ -150,14 +149,14 @@ class _DisplayControls extends ConsumerWidget {
+@@ -150,14 +153,14 @@ class _DisplayControls extends ConsumerWidget {
        if (dimming.level != null || dimming.loading)
          _LabeledBar(
            label: l10n.quickSettingsExtraDim,
@@ -5040,6 +5367,57 @@ index c132f6e..2fa614c 100644
              valueText: percent,
              onChanged: (value) {
                if (output != null) {
+@@ -176,15 +179,10 @@ class _DisplayControls extends ConsumerWidget {
+     return Column(
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+       children: [
+-        Padding(
+-          padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 8, 0),
+-          child: SizedBox(
+-            height: 40,
+-            child: Align(
+-              alignment: AlignmentDirectional.centerStart,
+-              child: ShadeDialogTitle(l10n.quickSettingsDisplay),
+-            ),
+-          ),
++        ShadePageHeader(
++          title: l10n.quickSettingsDisplay,
++          onBack: onBack,
++          onSettings: onMoreSettings,
+         ),
+         SizedBox(height: grid.gutter),
+         // Each bar is one column of the grid wide, as the shade's own are.
+@@ -205,22 +203,16 @@ class _DisplayControls extends ConsumerWidget {
+           ),
+         ),
+         if (lightSensor) ...[
+-          SizedBox(height: grid.gutter * 2),
+-          SizedBox(
+-            height: grid.capsule,
+-            child: QuickTile(
+-              wide: true,
+-              icon: Icons.brightness_auto_rounded,
+-              title: l10n.quickSettingsAutomaticBrightness,
+-              subtitle: automatic ? l10n.commonOn : l10n.commonOff,
+-              active: automatic,
+-              onTap: () => ref
+-                  .read(shellSettingsProvider.notifier)
+-                  .setAutomaticBrightness(!automatic),
+-            ),
++          SizedBox(height: grid.gutter),
++          ShadePageRow(
++            icon: Icons.brightness_auto_rounded,
++            title: l10n.quickSettingsAutomaticBrightness,
++            value: automatic,
++            onTap: () => ref
++                .read(shellSettingsProvider.notifier)
++                .setAutomaticBrightness(!automatic),
+           ),
+         ],
+-        ShadeDialogMoreSettings(onPressed: onMoreSettings),
+       ],
+     );
+   }
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/flashlight_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/flashlight_detail_surface.dart
 deleted file mode 100644
 index afa069e..0000000
@@ -6399,7 +6777,7 @@ index 0000000..cf3e73b
 +  );
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
-index e4dfeb3..56346ef 100644
+index e4dfeb3..4c5e338 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 @@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
@@ -6411,7 +6789,7 @@ index e4dfeb3..56346ef 100644
  import 'package:denial_flutter_sdk/localization.dart';
  import 'package:denial_flutter_sdk/system_services.dart';
  import 'package:denial_flutter_sdk/settings.dart';
-@@ -48,10 +50,12 @@ import 'package:denial_flutter_sdk/effects.dart';
+@@ -48,18 +50,22 @@ import 'package:denial_flutter_sdk/effects.dart';
  import '../liquid/water_reveal.dart';
  import '../mobile_ui_metrics.dart';
  import 'display_detail_surface.dart';
@@ -6426,15 +6804,17 @@ index e4dfeb3..56346ef 100644
  
  import 'mobile_notification_history.dart';
  import 'shade_backdrop_scene.dart';
-@@ -60,6 +64,7 @@ import 'shade_expansion_motion.dart';
+ import 'shade_dismiss_gesture.dart';
+ import 'shade_expansion_motion.dart';
  import 'shade_live_scope.dart';
++import 'shade_page.dart';
  import 'shade_reference_geometry.dart';
  import 'status_bar.dart';
 +import 'volume_detail_surface.dart';
  import '../../state/phone_desk.dart';
  
  enum ShadePage { notifications, quickSettings }
-@@ -71,6 +76,9 @@ WindowBackdropCache? _frostedShadeBackdrop(BuildContext context) =>
+@@ -71,6 +77,9 @@ WindowBackdropCache? _frostedShadeBackdrop(BuildContext context) =>
      ? WindowBackdropCache.maybeOf(context)
      : null;
  
@@ -6444,7 +6824,7 @@ index e4dfeb3..56346ef 100644
  final _blurFraction = Animatable<double>.fromCallback(
    ColorOsShadeMotion.blurFraction,
  );
-@@ -125,7 +133,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
+@@ -125,7 +134,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
        ),
        (_, isClosed) {
          if (isClosed) {
@@ -6453,7 +6833,7 @@ index e4dfeb3..56346ef 100644
          }
        },
      );
-@@ -192,7 +200,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
+@@ -192,7 +201,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
                            if (ref.read(mobileQuickTileEditProvider).editing) {
                              ref
                                  .read(mobileQuickTileEditProvider.notifier)
@@ -6462,7 +6842,7 @@ index e4dfeb3..56346ef 100644
                              return KeyEventResult.handled;
                            }
                            controller.closeQuickSettings();
-@@ -351,10 +359,14 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+@@ -351,10 +360,14 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
          : null;
      final baseGradient = backing != null
          ? null
@@ -6481,7 +6861,7 @@ index e4dfeb3..56346ef 100644
      // Scale the fill's own alpha instead of wrapping a full-screen
      // RepaintBoundary in FadeTransition: avoids pushing a 1080x2400
      // OpacityLayer slice fallback during shade motion and lets Stagecraft fold
-@@ -861,8 +873,6 @@ class _ControlCenterPage extends ConsumerStatefulWidget {
+@@ -861,8 +874,6 @@ class _ControlCenterPage extends ConsumerStatefulWidget {
  
  class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
    final ScrollController _scrollController = ScrollController();
@@ -6490,7 +6870,7 @@ index e4dfeb3..56346ef 100644
    Widget? _frozen;
  
    @override
-@@ -871,22 +881,6 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
+@@ -871,22 +882,6 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
      super.dispose();
    }
  
@@ -6513,7 +6893,7 @@ index e4dfeb3..56346ef 100644
    @override
    Widget build(BuildContext context) {
      if (!widget.active || !ShadeLiveScope.of(context)) {
-@@ -907,42 +901,28 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
+@@ -907,42 +902,30 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
              SizedBox(
                height:
                    ShadeHeaderClock.blockHeight *
@@ -6546,8 +6926,7 @@ index e4dfeb3..56346ef 100644
                  controller: _scrollController,
                  primary: false,
 -                padding: const EdgeInsets.fromLTRB(28, 0, 28, 24),
-+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                 child: RepaintBoundary(
+-                child: RepaintBoundary(
 -                  child: _QuickSettingsTilesSection(
 -                    progress: widget.progress,
 -                    active: widget.active,
@@ -6556,23 +6935,27 @@ index e4dfeb3..56346ef 100644
 -                      _editAvailableIds = editAvailableIds;
 -                      _registeredIds = registeredIds;
 -                    },
-+                  child: DecoratedBox(
-+                    decoration: BoxDecoration(
-+                      color: context.shellColors.panelBackground,
-+                      borderRadius: context.shellTheme.borderRadius(36),
-+                    ),
-+                    child: Padding(
-+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-+                      child: _QuickSettingsTilesSection(
-+                        progress: widget.progress,
-+                        active: widget.active,
-+                        scrollController: _scrollController,
++                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
++                child: ShadePanelAnchor(
++                  child: RepaintBoundary(
++                    child: DecoratedBox(
++                      decoration: BoxDecoration(
++                        color: context.shellColors.panelBackground,
++                        borderRadius: context.shellTheme.borderRadius(36),
++                      ),
++                      child: Padding(
++                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
++                        child: _QuickSettingsTilesSection(
++                          progress: widget.progress,
++                          active: widget.active,
++                          scrollController: _scrollController,
++                        ),
 +                      ),
 +                    ),
                    ),
                  ),
                ),
-@@ -1022,22 +1002,21 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1022,22 +1005,21 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
      required this.progress,
      this.active = true,
      required this.scrollController,
@@ -6599,7 +6982,7 @@ index e4dfeb3..56346ef 100644
      final savedLayout = ref.watch(mobileQuickTileSavedLayoutProvider);
      final hasPowerProfile = ref.watch(
        quickSettingsProvider.select((state) => state.profile != null),
-@@ -1087,111 +1066,139 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1087,111 +1069,139 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
      }
  
      addItem(
@@ -6772,7 +7155,7 @@ index e4dfeb3..56346ef 100644
          ),
        );
      }
-@@ -1201,6 +1208,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1201,6 +1211,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
            QuickSettingsGridItem(
              id: tile.id,
              span: QuickTileSpan.square,
@@ -6781,7 +7164,7 @@ index e4dfeb3..56346ef 100644
              child: QuickTile(
                key: ValueKey(tile.id),
                icon: state.icon,
-@@ -1219,54 +1228,97 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1219,54 +1231,97 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
        addItem(triggerItem, normalVisible: hasTriggerApp, editVisible: true);
      }
      addItem(
@@ -6917,7 +7300,7 @@ index e4dfeb3..56346ef 100644
      );
    }
  }
-@@ -1401,6 +1453,8 @@ class _PowerProfileQuickTile extends LiveGatedConsumerWidget {
+@@ -1401,6 +1456,8 @@ class _PowerProfileQuickTile extends LiveGatedConsumerWidget {
        title: quickSettingsProfileLabel(profile, l10n),
        active: profile != PowerProfile.balanced,
        onTap: quickSettingsController.cycleProfile,
@@ -6926,7 +7309,7 @@ index e4dfeb3..56346ef 100644
      );
    }
  }
-@@ -1423,14 +1477,16 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
+@@ -1423,14 +1480,16 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
      );
      final l10n = context.l10n;
      return QuickTile(
@@ -6946,7 +7329,7 @@ index e4dfeb3..56346ef 100644
      );
    }
  }
-@@ -1485,6 +1541,8 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
+@@ -1485,6 +1544,8 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
        enabled: !rotationLock.busy,
        busy: rotationLock.busy,
        onTap: () => ref.read(rotationLockProvider.notifier).toggle(),
@@ -6955,7 +7338,7 @@ index e4dfeb3..56346ef 100644
      );
    }
  }
-@@ -1511,6 +1569,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
+@@ -1511,6 +1572,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
        enabled: !recording.busy,
        busy: recording.busy,
        onTap: () => ref.read(screenRecordingProvider.notifier).toggle(),
@@ -6964,7 +7347,7 @@ index e4dfeb3..56346ef 100644
      );
    }
  }
-@@ -1562,6 +1622,8 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
+@@ -1562,6 +1625,8 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
          ref.read(hapticsServiceProvider).pulse();
          unawaited(ref.read(airplaneModeProvider.notifier).toggle());
        },
@@ -6973,7 +7356,7 @@ index e4dfeb3..56346ef 100644
      );
    }
  }
-@@ -1589,15 +1651,10 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
+@@ -1589,15 +1654,10 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
          ref.read(hapticsServiceProvider).pulse();
          ref.read(flashlightProvider.notifier).toggle();
        },
@@ -6991,7 +7374,7 @@ index e4dfeb3..56346ef 100644
        },
      );
    }
-@@ -1711,27 +1768,113 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
+@@ -1711,27 +1771,113 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
        ),
      );
      final controller = ref.read(displayBrightnessProvider.notifier);
@@ -7126,7 +7509,7 @@ index e4dfeb3..56346ef 100644
        },
      );
    }
-@@ -1747,25 +1890,44 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
+@@ -1747,25 +1893,44 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
  
    @override
    Widget buildLive(BuildContext context, WidgetRef ref) {
@@ -7184,7 +7567,7 @@ index e4dfeb3..56346ef 100644
  class _SaturationRangeBar extends LiveGatedConsumerWidget {
    const _SaturationRangeBar({this.active = true});
  
-@@ -1778,11 +1940,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1778,11 +1943,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    Widget buildLive(BuildContext context, WidgetRef ref) {
      final grade = ref.watch(desktopSaturationProvider);
      final controller = ref.read(desktopSaturationProvider.notifier);
@@ -7200,7 +7583,7 @@ index e4dfeb3..56346ef 100644
        valueText: (value) =>
            '${((saturationFromBar(value) + 1) * 100).round()}%',
        onChanged: (value) => controller.set(value, save: false),
-@@ -1791,32 +1953,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1791,32 +1956,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    }
  }
  
@@ -7234,7 +7617,7 @@ index e4dfeb3..56346ef 100644
    const _EmptyNotifications();
  
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
-index ccdcf48..260517a 100644
+index ccdcf48..59f2db0 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 @@ -1,9 +1,9 @@
@@ -7897,7 +8280,7 @@ index ccdcf48..260517a 100644
        enabled: widget.enabled || widget.onLongPress != null,
        toggled: widget.isAction ? null : widget.active,
        label:
-@@ -677,527 +745,264 @@ class _QuickTileState extends State<QuickTile>
+@@ -677,527 +745,266 @@ class _QuickTileState extends State<QuickTile>
          },
          child: GestureDetector(
            behavior: HitTestBehavior.opaque,
@@ -8091,9 +8474,12 @@ index ccdcf48..260517a 100644
 +    child: child,
 +  );
 +
-+  /// Tiles that are off sit darker than their panel.
++  /// Tiles that are off sit darker than their panel. A row of a page lies on
++  /// the page itself.
 +  Color _resting(BuildContext context, ColorScheme scheme) =>
-+      widget.enabled || QuickTileEditScope.of(context)
++      QuickTileDialogGrid.maybeOf(context) != null
++      ? scheme.surfaceContainerHighest.withValues(alpha: 0)
++      : widget.enabled || QuickTileEditScope.of(context)
 +      ? scheme.surfaceContainerHighest
 +      : scheme.surfaceContainerHighest.withValues(alpha: 0.5);
 +
@@ -8197,9 +8583,8 @@ index ccdcf48..260517a 100644
 +          GoogleSurface(
 +            width: chip,
 +            height: chip,
-+            color: active
-+                ? scheme.primary
-+                : scheme.surfaceBright.withValues(alpha: 0.55 * alpha),
++            // Off, the whole tile is one colour, its icon included.
++            color: scheme.primary.withValues(alpha: active ? 1 : 0),
 +            radius: active ? chip * 0.3 : chip / 2,
 +            child: Center(
 +              child: _icon(
@@ -8645,7 +9030,7 @@ index ccdcf48..260517a 100644
  }
  
  class _TileDetailsButton extends StatefulWidget {
-@@ -1274,248 +1079,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
+@@ -1274,248 +1081,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
    }
  }
  
@@ -8955,7 +9340,7 @@ index ccdcf48..260517a 100644
          onShowFocusHighlight: (focused) => setState(() => _focused = focused),
          shortcuts: const <ShortcutActivator, Intent>{
            SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-@@ -1524,23 +1181,65 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1524,23 +1183,65 @@ class _RoundButtonState extends State<_RoundButton> {
          actions: <Type, Action<Intent>>{
            ActivateIntent: CallbackAction<ActivateIntent>(
              onInvoke: (_) {
@@ -9031,7 +9416,7 @@ index ccdcf48..260517a 100644
            ),
          ),
        ),
-@@ -1548,6 +1247,46 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1548,6 +1249,46 @@ class _RoundButtonState extends State<_RoundButton> {
    }
  }
  
@@ -9080,14 +9465,13 @@ index ccdcf48..260517a 100644
    PowerProfile.performance => Icons.speed_rounded,
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart
 new file mode 100644
-index 0000000..38d232f
+index 0000000..c786b2d
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart
-@@ -0,0 +1,453 @@
+@@ -0,0 +1,697 @@
 +import 'dart:async';
 +
 +import 'package:material_ui/material_ui.dart' show Icons;
-+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
 +import 'package:flutter/widgets.dart';
 +import 'package:flutter_riverpod/flutter_riverpod.dart';
 +
@@ -9098,12 +9482,11 @@ index 0000000..38d232f
 +import 'package:denial_flutter_sdk/system_services.dart';
 +
 +import '../../desktop/settings_application.dart';
-+import '../../state/mobile_quick_tile_layout.dart';
 +import '../../state/quick_settings.dart';
 +import '../connectivity/mobile_connection_dialog.dart';
-+import '../google/google_look.dart';
 +import '../google/google_slider.dart';
 +import 'quick_settings_tiles.dart';
++import 'shade_page.dart';
 +import 'shade_reference_geometry.dart';
 +
 +/// The settings behind a tile's name. As on a Googlebook, the tile's icon
@@ -9177,41 +9560,69 @@ index 0000000..38d232f
 +    QuickTileDetail.flashlight => _flashlight(),
 +  };
 +
++  Widget _page({
++    required String title,
++    required List<Widget> children,
++    String? settings,
++  }) => _Page(
++    title: title,
++    onBack: widget.onClose,
++    onSettings: settings == null ? null : () => _openSettings(settings),
++    children: children,
++  );
++
 +  Widget _mobileData() {
 +    final l10n = context.l10n;
 +    final state =
 +        ref.watch(mobileNetworkProvider).value ?? const MobileNetworkSnapshot();
-+    final on = state.enabled && state.radioPowered;
-+    return _Page(
++    final airplane = ref.watch(airplaneModeProvider);
++    return _page(
 +      title: l10n.mobileData,
-+      value: on,
-+      onChanged: state.canToggle && !_switchingData
-+          ? (value) => unawaited(_setMobileData(value))
-+          : null,
-+      note: _dataFailed
-+          ? l10n.mobileChangeFailed
-+          : state.modemPath == null
-+          ? l10n.mobileUnavailable
-+          : state.locked
-+          ? l10n.simLocked
-+          : null,
-+      onMoreSettings: () {
-+        widget.onClose();
-+        ConnectionSettingsPage.mobile.open(ref);
-+      },
++      settings: 'mobile',
 +      children: [
-+        if (state.registered)
-+          _Row(
-+            icon: Icons.signal_cellular_alt_rounded,
-+            title: state.operatorName.isEmpty
++        ShadePageSwitch(
++          title: 'Use mobile data',
++          note: _dataFailed ? l10n.mobileChangeFailed : null,
++          value: state.enabled && state.radioPowered,
++          onChanged: state.canToggle && !_switchingData
++              ? (value) => unawaited(_setMobileData(value))
++              : null,
++        ),
++        if (state.registered) ...[
++          const SizedBox(height: 10),
++          ShadePageHero(
++            value: state.operatorName.isEmpty
 +                ? l10n.mobileConnected
 +                : state.operatorName,
-+            subtitle: [
-+              if (state.technology.isNotEmpty) state.technology,
-+              '${state.strength}% signal',
-+            ].join(' · '),
-+            active: state.connected,
++            note: state.connected ? 'Connected' : 'Data is not in use',
++            trailing: ShadePageSignal(strength: state.strength),
 +          ),
++          ShadePageFacts([
++            ('Signal', '${state.strength}%'),
++            if (state.technology.isNotEmpty) ('Network', state.technology),
++          ]),
++        ] else
++          ShadePageRow(
++            icon: Icons.signal_cellular_off_rounded,
++            title: state.modemPath == null
++                ? l10n.mobileUnavailable
++                : state.locked
++                ? l10n.simLocked
++                : l10n.mobileDisconnected,
++          ),
++        const ShadePageSection('More'),
++        ShadePageRow(
++          icon: Icons.airplanemode_active_rounded,
++          title: 'Airplane mode',
++          value: airplane.enabled,
++          onTap: airplane.busy
++              ? null
++              : () => unawaited(
++                  ref
++                      .read(airplaneModeProvider.notifier)
++                      .setEnabled(!airplane.enabled),
++                ),
++        ),
 +      ],
 +    );
 +  }
@@ -9221,11 +9632,46 @@ index 0000000..38d232f
 +      quickSettingsProvider.select((state) => (state.profile, state.profiles)),
 +    );
 +    final controller = ref.read(quickSettingsProvider.notifier);
-+    return _Page(
-+      title: 'Power mode',
++    final upower = ref.watch(upowerProvider);
++    final battery = upower.snapshot?.batteries.firstOrNull;
++    final charge = battery?.percentage;
++    final limit = battery?.chargeEndThreshold;
++    String number(double value) => value.toStringAsFixed(1);
++    final facts = [
++      if (battery?.energyRate case final rate? when rate > 0.05)
++        (
++          battery!.state == UPowerBatteryState.charging
++              ? 'Charging at'
++              : 'Using now',
++          '${number(rate)} W',
++        ),
++      if (battery?.temperature case final heat? when heat > 0)
++        ('Temperature', '${heat.round()} °C'),
++      if (battery?.healthPercentage case final health? when health > 0)
++        ('Battery health', '${health.round()}%'),
++      if (battery?.chargeCycles case final cycles? when cycles > 0)
++        ('Charge cycles', '$cycles'),
++    ];
++    return _page(
++      title: 'Power',
++      settings: 'power',
 +      children: [
++        if (battery != null && charge != null) ...[
++          ShadePageHero(
++            value: '${charge.round()}%',
++            note: _batteryNote(battery),
++          ),
++          ShadePageLevel(
++            level: charge / 100,
++            mark: battery.chargeThresholdEnabled && limit != null
++                ? limit / 100
++                : null,
++          ),
++          if (facts.isNotEmpty) ShadePageFacts(facts),
++        ],
++        const ShadePageSection('Power mode'),
 +        for (final choice in profiles)
-+          _Row(
++          ShadePageRow(
 +            icon: quickSettingsProfileIcon(choice),
 +            title: quickSettingsProfileLabel(choice, context.l10n),
 +            subtitle: switch (choice) {
@@ -9233,40 +9679,158 @@ index 0000000..38d232f
 +              PowerProfile.performance => 'Faster, uses more battery',
 +              _ => 'For everyday use',
 +            },
-+            active: choice == profile,
++            selected: choice == profile,
 +            onTap: () => controller.selectProfile(choice),
 +          ),
++        if (battery != null && battery.chargeThresholdSupported) ...[
++          const ShadePageSection('Battery care'),
++          ShadePageRow(
++            icon: Icons.battery_saver_rounded,
++            title: 'Limit charging',
++            subtitle: limit != null && limit < 100
++                ? 'Stops at $limit% so the battery ages slower'
++                : 'So the battery ages slower',
++            value: battery.chargeThresholdEnabled,
++            onTap: upower.changingThresholds.contains(battery.objectPath)
++                ? null
++                : () => unawaited(
++                    ref
++                        .read(upowerProvider.notifier)
++                        .setChargeThresholdEnabled(
++                          battery,
++                          !battery.chargeThresholdEnabled,
++                        ),
++                  ),
++          ),
++        ],
++        ..._screenOff(),
 +      ],
 +    );
 +  }
++
++  static String _batteryNote(UPowerBattery battery) {
++    String time(Duration left) => [
++      if (left.inHours > 0) '${left.inHours} h',
++      if (left.inMinutes % 60 > 0) '${left.inMinutes % 60} min',
++    ].join(' ');
++    final empty = battery.timeToEmpty;
++    final full = battery.timeToFull;
++    return switch (battery.state) {
++      UPowerBatteryState.fullyCharged => 'Fully charged',
++      UPowerBatteryState.pendingCharge => 'Plugged in, not charging',
++      UPowerBatteryState.charging =>
++        full != null && full.inMinutes > 0
++            ? 'Full in ${time(full)}'
++            : 'Charging',
++      _ =>
++        empty != null && empty.inMinutes > 0
++            ? 'About ${time(empty)} left'
++            : 'On battery',
++    };
++  }
++
++  /// How long the screen stays on by itself. Left out when a battery-only
++  /// time overrides the one this sets.
++  List<Widget> _screenOff() {
++    final power = ref.watch(shellSettingsProvider.select((s) => s.power));
++    if (power.onBattery.idleDpmsTimeoutSeconds != null ||
++        power.onBattery.idleDpmsEnabled != null) {
++      return const [];
++    }
++    final settings = ref.read(shellSettingsProvider.notifier);
++    final seconds = power.idleDpmsTimeoutSeconds;
++    return [
++      // A time set in Settings may be none of these, so say it.
++      ShadePageSection(
++        const [30, 60, 120, 300, 600].contains(seconds) ||
++                !power.idleDpmsEnabled
++            ? 'Turn the screen off after'
++            : 'Turn the screen off after ${seconds < 60 ? '$seconds s' : '${(seconds / 60).round()} min'}',
++      ),
++      ShadePagePick<int>(
++        choices: const [
++          (30, '30 s'),
++          (60, '1 min'),
++          (120, '2 min'),
++          (300, '5 min'),
++          (600, '10 min'),
++          (0, 'Never'),
++        ],
++        value: power.idleDpmsEnabled ? power.idleDpmsTimeoutSeconds : 0,
++        onChanged: _settingsReady
++            ? (seconds) {
++                if (seconds > 0) settings.setIdleDpmsTimeoutSeconds(seconds);
++                settings.setIdleDpmsEnabled(seconds > 0);
++              }
++            : null,
++      ),
++    ];
++  }
++
++  String _clock(DateTime time) {
++    final minute = time.minute.toString().padLeft(2, '0');
++    final full = ref.watch(
++      shellSettingsProvider.select((s) => s.localization.twentyFourHourClock),
++    );
++    if (full) return '${time.hour.toString().padLeft(2, '0')}:$minute';
++    final hour = (time.hour + 11) % 12 + 1;
++    return '$hour:$minute ${time.hour < 12 ? 'AM' : 'PM'}';
++  }
++
++  bool get _settingsReady => ref.watch(
++    shellSettingsSyncStatusProvider.select(
++      (status) => status.phase == ShellSettingsSyncPhase.ready,
++    ),
++  );
 +
 +  Widget _doNotDisturb() {
 +    final on = ref.watch(
 +      desktopNotificationsProvider.select((state) => state.doNotDisturb),
 +    );
-+    final ready = ref.watch(
-+      shellSettingsSyncStatusProvider.select(
-+        (status) => status.phase == ShellSettingsSyncPhase.ready,
-+      ),
-+    );
-+    final notifications = ref.watch(
-+      shellSettingsProvider.select((state) => state.notifications),
++    final ready = _settingsReady;
++    final (notifications, sound) = ref.watch(
++      shellSettingsProvider.select((s) => (s.notifications, s.sound)),
 +    );
 +    final settings = ref.read(shellSettingsProvider.notifier);
 +    final previews = notifications.lockPreview == NotificationPreviewMode.full;
-+    return _Page(
++    final timer = ref.watch(quietTimerProvider);
++    final quiet = ref.read(quietTimerProvider.notifier);
++    return _page(
 +      title: 'Do Not Disturb',
-+      value: on,
-+      onChanged: ready
-+          ? ref.read(desktopNotificationsProvider.notifier).setDoNotDisturb
-+          : null,
-+      note: 'Only urgent notifications pop up while this is on.',
++      settings: 'notifications',
 +      children: [
-+        _Row(
++        ShadePageSwitch(
++          title: 'Use Do Not Disturb',
++          note: !on
++              ? 'Only urgent notifications pop up'
++              : timer == null
++              ? 'On until you turn it off'
++              : 'Until ${_clock(timer.until)}',
++          value: on,
++          onChanged: ready
++              ? ref.read(desktopNotificationsProvider.notifier).setDoNotDisturb
++              : null,
++        ),
++        const ShadePageSection('For how long'),
++        ShadePagePick<int>(
++          choices: const [
++            (30, '30 min'),
++            (60, '1 hour'),
++            (120, '2 hours'),
++            (480, '8 hours'),
++            (0, 'Always'),
++          ],
++          value: on ? timer?.minutes ?? 0 : null,
++          onChanged: ready ? quiet.start : null,
++        ),
++        const ShadePageSection('Notifications'),
++        ShadePageRow(
 +          icon: Icons.lock_outline_rounded,
 +          title: 'Previews on lock screen',
-+          subtitle: _onOff(previews),
-+          active: previews,
++          subtitle: previews
++              ? 'Shows what they say'
++              : 'Shows only which app they are from',
++          value: previews,
 +          onTap: ready
 +              ? () => settings.setLockPreview(
 +                  previews
@@ -9275,51 +9839,135 @@ index 0000000..38d232f
 +                )
 +              : null,
 +        ),
-+        _Row(
-+          icon: Icons.light_mode_rounded,
++        ShadePageRow(
++          icon: Icons.light_mode_outlined,
 +          title: 'Wake the screen',
-+          subtitle: _onOff(notifications.wakeScreen),
-+          active: notifications.wakeScreen,
++          subtitle: 'When a notification comes in',
++          value: notifications.wakeScreen,
 +          onTap: ready
 +              ? () => settings.setWakeScreen(!notifications.wakeScreen)
 +              : null,
 +        ),
++        const ShadePageSection('Vibration'),
++        ShadePageRow(
++          icon: Icons.vibration_rounded,
++          title: 'Vibrate',
++          value: sound.vibration,
++          onTap: ready ? () => settings.setVibration(!sound.vibration) : null,
++        ),
++        if (sound.vibration)
++          _slider(
++            label: 'Vibration strength',
++            icon: Icons.graphic_eq_rounded,
++            value: _vibration ?? sound.vibrationStrength,
++            onChanged: ready
++                ? (value) => setState(() => _vibration = value)
++                : null,
++            onChangeEnd: (value) {
++              settings.setVibrationStrength(value);
++              setState(() => _vibration = null);
++            },
++          ),
 +      ],
 +    );
 +  }
 +
++  /// The strength being dragged to; saved when let go.
++  double? _vibration;
++
++  Widget _slider({
++    required String label,
++    required IconData icon,
++    required double? value,
++    required ValueChanged<double>? onChanged,
++    required ValueChanged<double> onChangeEnd,
++  }) => Padding(
++    padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
++    child: SizedBox(
++      height: 48,
++      child: Semantics(
++        label: label,
++        child: IgnorePointer(
++          ignoring: onChanged == null,
++          child: GoogleSlider(
++            icon: icon,
++            iconAtEnd: true,
++            iconSize: 20 * ShadeReferenceGeometry.inverseScaleOf(context),
++            value: value,
++            onChanged: onChanged ?? (_) {},
++            onChangeEnd: onChangeEnd,
++          ),
++        ),
++      ),
++    ),
++  );
++
 +  Widget _autoRotate() {
 +    final state = ref.watch(rotationLockProvider);
-+    return _Page(
++    final toggle = state.supported && !state.busy
++        ? () => unawaited(ref.read(rotationLockProvider.notifier).toggle())
++        : null;
++    return _page(
 +      title: context.l10n.quickSettingsAutoRotate,
-+      value: !state.locked,
-+      onChanged: state.supported && !state.busy
-+          ? (_) => unawaited(ref.read(rotationLockProvider.notifier).toggle())
-+          : null,
-+      note: state.error != null
-+          ? context.l10n.commonError
-+          : state.locked
-+          ? 'The screen stays the way it is now.'
-+          : 'The screen turns when you turn your device.',
-+      onMoreSettings: () => _openSettings('display'),
++      settings: 'display',
++      children: [
++        if (state.error != null) ShadePageSection(context.l10n.commonError),
++        ShadePageRow(
++          icon: Icons.screen_rotation_rounded,
++          title: 'Turn with the device',
++          subtitle: 'The screen follows how you hold it',
++          selected: !state.locked,
++          onTap: state.locked ? toggle : () {},
++        ),
++        ShadePageRow(
++          icon: Icons.screen_lock_rotation_rounded,
++          title: 'Keep it this way',
++          subtitle: 'The screen stays the way it is now',
++          selected: state.locked,
++          onTap: state.locked ? () {} : toggle,
++        ),
++        ..._screenOff(),
++      ],
 +    );
 +  }
 +
 +  Widget _recording() {
 +    final state = ref.watch(screenRecordingProvider);
-+    return _Page(
++    final quiet = ref.watch(
++      desktopNotificationsProvider.select((state) => state.doNotDisturb),
++    );
++    final sound = ref.watch(shellSettingsProvider.select((s) => s.power));
++    return _page(
 +      title: context.l10n.quickSettingsScreenRecording,
-+      value: state.recording,
-+      onChanged: state.available && !state.busy
-+          ? (_) {
-+              ref.read(screenRecordingProvider.notifier).toggle();
-+              // It would be the first thing in the video.
-+              if (!state.recording) widget.onClose();
-+            }
-+          : null,
-+      note: state.recording
-+          ? 'Recording your screen now.'
-+          : 'Everything on your screen is recorded until you turn this off.',
++      children: [
++        ShadePageSwitch(
++          title: state.recording ? 'Recording now' : 'Record the screen',
++          note: state.recording
++              ? 'Turn this off to finish the video'
++              : 'Everything on it, until you turn this off',
++          value: state.recording,
++          onChanged: state.available && !state.busy
++              ? (_) {
++                  ref.read(screenRecordingProvider.notifier).toggle();
++                  // It would be the first thing in the video.
++                  if (!state.recording) widget.onClose();
++                }
++              : null,
++        ),
++        const ShadePageSection('While recording'),
++        ShadePageRow(
++          icon: Icons.do_not_disturb_on_rounded,
++          title: 'Keep notifications out',
++          subtitle: 'Turns on Do Not Disturb',
++          value: quiet,
++          onTap: _settingsReady
++              ? () => ref
++                    .read(desktopNotificationsProvider.notifier)
++                    .setDoNotDisturb(!quiet)
++              : null,
++        ),
++        if (sound.idleDpmsEnabled) ..._screenOff(),
++      ],
 +    );
 +  }
 +
@@ -9329,41 +9977,64 @@ index 0000000..38d232f
 +    final wifi = ref.watch(networkConnectivityProvider);
 +    final bluetooth = ref.watch(bluetoothProvider);
 +    final network = wifi.snapshot;
-+    return _Page(
++    final mobile =
++        ref.watch(mobileNetworkProvider).value ?? const MobileNetworkSnapshot();
++    return _page(
 +      title: 'Airplane mode',
-+      value: state.enabled,
-+      onChanged: state.busy
-+          ? null
-+          : (value) => unawaited(
-+              ref.read(airplaneModeProvider.notifier).setEnabled(value),
-+            ),
-+      note: state.enabled
-+          ? 'You can turn Wi-Fi and Bluetooth back on.'
-+          : 'Turns off mobile data, Wi-Fi and Bluetooth.',
++      settings: 'wifi',
 +      children: [
++        ShadePageSwitch(
++          title: 'Use airplane mode',
++          note: state.enabled
++              ? 'You can turn Wi-Fi and Bluetooth back on'
++              : 'Turns off everything below',
++          value: state.enabled,
++          onChanged: state.busy
++              ? null
++              : (value) => unawaited(
++                  ref.read(airplaneModeProvider.notifier).setEnabled(value),
++                ),
++        ),
++        if (network.wifiDeviceAvailable ||
++            bluetooth.available ||
++            mobile.modemPath != null)
++          const ShadePageSection('Connections'),
 +        if (network.wifiDeviceAvailable)
-+          _Row(
++          ShadePageRow(
 +            icon: Icons.wifi_rounded,
 +            title: l10n.commonWifi,
 +            subtitle: network.wirelessEnabled
-+                ? network.connectedNetwork?.ssid ?? l10n.commonOn
++                ? network.connectedNetwork?.ssid ?? l10n.commonNotConnected
 +                : l10n.commonOff,
-+            active: network.wirelessEnabled,
-+            busy: wifi.radioChanging,
++            value: network.wirelessEnabled,
 +            onTap:
-+                network.wirelessHardwareEnabled &&
++                !wifi.radioChanging &&
++                    network.wirelessHardwareEnabled &&
 +                    network.radioPermission != NetworkPermission.denied
 +                ? ref.read(networkConnectivityProvider.notifier).toggleWireless
 +                : null,
 +          ),
 +        if (bluetooth.available)
-+          _Row(
++          ShadePageRow(
 +            icon: Icons.bluetooth_rounded,
 +            title: l10n.commonBluetooth,
 +            subtitle: _onOff(bluetooth.powered),
-+            active: bluetooth.powered,
-+            busy: bluetooth.powerChanging,
-+            onTap: ref.read(bluetoothProvider.notifier).togglePower,
++            value: bluetooth.powered,
++            onTap: bluetooth.powerChanging
++                ? null
++                : ref.read(bluetoothProvider.notifier).togglePower,
++          ),
++        if (mobile.modemPath != null)
++          ShadePageRow(
++            icon: Icons.signal_cellular_alt_rounded,
++            title: l10n.mobileData,
++            subtitle: mobile.registered
++                ? mobile.operatorName
++                : l10n.mobileDisconnected,
++            value: mobile.enabled && mobile.radioPowered,
++            onTap: mobile.canToggle && !_switchingData && !state.enabled
++                ? () => unawaited(_setMobileData(!mobile.enabled))
++                : null,
 +          ),
 +      ],
 +    );
@@ -9372,25 +10043,41 @@ index 0000000..38d232f
 +  Widget _flashlight() {
 +    final state = ref.watch(flashlightProvider);
 +    final controller = ref.read(flashlightProvider.notifier);
-+    return _Page(
++    final level = state.on ? state.level : 0.0;
++    void set(double value) {
++      controller.setLevel(value);
++      controller.commitLevel(value);
++    }
++
++    return _page(
 +      title: 'Flashlight',
-+      value: state.on,
-+      onChanged: state.available ? controller.setOn : null,
 +      children: [
-+        Semantics(
++        ShadePageSwitch(
++          title: 'Use flashlight',
++          value: state.on,
++          onChanged: state.available ? controller.setOn : null,
++        ),
++        const SizedBox(height: 10),
++        ShadePageHero(
++          value: state.on ? '${(level * 100).round()}%' : 'Off',
++          note: 'Strength',
++        ),
++        _slider(
 +          label: 'Flashlight strength',
-+          child: GoogleSlider(
-+            icon: Icons.flashlight_on_rounded,
-+            iconAtEnd: true,
-+            iconSize: 20 * ShadeReferenceGeometry.inverseScaleOf(context),
-+            value: !state.available
-+                ? null
-+                : state.on
-+                ? state.level
-+                : 0,
-+            onChanged: controller.setLevel,
-+            onChangeEnd: controller.commitLevel,
-+          ),
++          icon: Icons.flashlight_on_rounded,
++          value: state.available ? level : null,
++          onChanged: state.available ? controller.setLevel : null,
++          onChangeEnd: controller.commitLevel,
++        ),
++        ShadePagePick<double>(
++          choices: const [
++            (0.1, 'Night'),
++            (0.4, 'Low'),
++            (0.7, 'Medium'),
++            (1, 'Full'),
++          ],
++          value: (level * 100).round() / 100,
++          onChanged: state.available ? set : null,
 +        ),
 +      ],
 +    );
@@ -9404,137 +10091,846 @@ index 0000000..38d232f
 +  }
 +}
 +
-+/// A title with its switch, what it does, and what there is to set.
 +class _Page extends StatelessWidget {
 +  const _Page({
 +    required this.title,
-+    this.value,
-+    this.onChanged,
-+    this.note,
-+    this.children = const [],
-+    this.onMoreSettings,
++    required this.onBack,
++    required this.onSettings,
++    required this.children,
 +  });
 +
 +  final String title;
-+
-+  /// Null for a choice of more than on and off.
-+  final bool? value;
-+  final ValueChanged<bool>? onChanged;
-+  final String? note;
++  final VoidCallback onBack;
++  final VoidCallback? onSettings;
 +  final List<Widget> children;
-+  final VoidCallback? onMoreSettings;
 +
 +  @override
 +  Widget build(BuildContext context) => ShadeDialogFrame(
 +    height: null,
-+    builder: (context, constraints) {
-+      final view = MediaQuery.sizeOf(context);
-+      final grid = QuickSettingsGridMetrics.forWidth(
-+        constraints.maxWidth,
-+        view.width > view.height ? ShadeReferenceGeometry.landscapeGrowth : 1,
-+      );
-+      final scheme = GoogleLook.of(context);
-+      return QuickTileDialogGrid(
-+        geometry: grid,
-+        child: Column(
-+          mainAxisSize: MainAxisSize.min,
-+          crossAxisAlignment: CrossAxisAlignment.stretch,
-+          children: [
-+            ConstrainedBox(
-+              constraints: const BoxConstraints(minHeight: 44),
-+              child: Padding(
-+                padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 5, 0),
-+                child: Row(
-+                  children: [
-+                    Expanded(child: ShadeDialogTitle(title)),
-+                    if (value case final value?)
-+                      Semantics(
-+                        label: title,
-+                        child: CupertinoSwitch(
-+                          value: value,
-+                          activeTrackColor: scheme.primary,
-+                          inactiveTrackColor: scheme.onSurface.withValues(
-+                            alpha: 0.24,
-+                          ),
-+                          onChanged: onChanged,
-+                        ),
-+                      ),
-+                  ],
-+                ),
-+              ),
++    builder: (context, constraints) => Column(
++      mainAxisSize: MainAxisSize.min,
++      crossAxisAlignment: CrossAxisAlignment.stretch,
++      children: [
++        ShadePageHeader(title: title, onBack: onBack, onSettings: onSettings),
++        Flexible(
++          child: SingleChildScrollView(
++            primary: false,
++            child: Column(
++              crossAxisAlignment: CrossAxisAlignment.stretch,
++              children: children,
 +            ),
-+            Flexible(
-+              child: SingleChildScrollView(
-+                primary: false,
-+                child: Column(
-+                  crossAxisAlignment: CrossAxisAlignment.stretch,
-+                  children: [
-+                    if (note case final note?)
-+                      Padding(
-+                        padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-+                        child: Text(
-+                          note,
-+                          style: TextStyle(
-+                            color: scheme.onSurfaceVariant,
-+                            fontSize: 14,
-+                            height: 1.35,
-+                            decoration: TextDecoration.none,
-+                          ),
-+                        ),
-+                      ),
-+                    for (final child in children)
-+                      Padding(
-+                        padding: EdgeInsets.only(top: grid.gutter),
-+                        child: SizedBox(height: grid.capsule, child: child),
-+                      ),
-+                  ],
-+                ),
-+              ),
-+            ),
-+            if (onMoreSettings case final open?)
-+              ShadeDialogMoreSettings(onPressed: open)
-+            else
-+              const SizedBox(height: 8),
-+          ],
++          ),
 +        ),
-+      );
-+    },
++      ],
++    ),
 +  );
 +}
 +
-+/// One setting, drawn as the shade's own wide tiles.
-+class _Row extends StatelessWidget {
-+  const _Row({
++typedef QuietTimer = ({int minutes, DateTime until});
++
++/// Turns Do Not Disturb off again after a while. It does not outlive the
++/// shell: after a restart Do Not Disturb stays on until turned off by hand.
++final quietTimerProvider = NotifierProvider<QuietTimerController, QuietTimer?>(
++  QuietTimerController.new,
++);
++
++class QuietTimerController extends Notifier<QuietTimer?> {
++  Timer? _timer;
++
++  @override
++  QuietTimer? build() {
++    ref.onDispose(() => _timer?.cancel());
++    ref.listen(desktopNotificationsProvider.select((s) => s.doNotDisturb), (
++      _,
++      on,
++    ) {
++      if (!on) _clear();
++    });
++    return null;
++  }
++
++  /// Turns Do Not Disturb on for [minutes], or for good with 0.
++  void start(int minutes) {
++    _clear();
++    final notifications = ref.read(desktopNotificationsProvider.notifier);
++    notifications.setDoNotDisturb(true);
++    if (minutes <= 0) return;
++    final length = Duration(minutes: minutes);
++    state = (minutes: minutes, until: DateTime.now().add(length));
++    _timer = Timer(length, () => notifications.setDoNotDisturb(false));
++  }
++
++  void _clear() {
++    _timer?.cancel();
++    _timer = null;
++    if (state != null) state = null;
++  }
++}
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/shade_page.dart b/plugins/denial_desktop/lib/src/widgets/shade/shade_page.dart
+new file mode 100644
+index 0000000..30aebe2
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/shade/shade_page.dart
+@@ -0,0 +1,761 @@
++import 'dart:math' as math;
++
++import 'package:material_ui/material_ui.dart' show Icons;
++import 'package:flutter/services.dart';
++import 'package:flutter/widgets.dart';
++
++import 'package:denial_flutter_sdk/localization.dart';
++
++import '../google/google_look.dart';
++import '../google/google_motion.dart';
++import 'quick_settings_tiles.dart';
++import 'shade_reference_geometry.dart';
++
++/// Marks the quick settings panel, whose place its pages take. While one is
++/// open the panel stays laid out but does not show.
++class ShadePanelAnchor extends StatefulWidget {
++  const ShadePanelAnchor({required this.child, super.key});
++
++  final Widget child;
++
++  static final List<_ShadePanelAnchorState> _anchors = [];
++  static final ValueNotifier<int> _pages = ValueNotifier(0);
++
++  /// Where the panel is on the screen, in logical pixels.
++  static Rect? get rect {
++    for (final anchor in _anchors.reversed) {
++      final box = anchor.context.findRenderObject();
++      if (box is RenderBox && box.attached && box.hasSize) {
++        return MatrixUtils.transformRect(
++          box.getTransformTo(null),
++          Offset.zero & box.size,
++        );
++      }
++    }
++    return null;
++  }
++
++  @override
++  State<ShadePanelAnchor> createState() => _ShadePanelAnchorState();
++}
++
++class _ShadePanelAnchorState extends State<ShadePanelAnchor> {
++  @override
++  void initState() {
++    super.initState();
++    ShadePanelAnchor._anchors.add(this);
++  }
++
++  @override
++  void dispose() {
++    ShadePanelAnchor._anchors.remove(this);
++    super.dispose();
++  }
++
++  @override
++  Widget build(BuildContext context) => ValueListenableBuilder(
++    valueListenable: ShadePanelAnchor._pages,
++    child: widget.child,
++    builder: (context, pages, child) =>
++        Visibility.maintain(visible: pages == 0, child: child!),
++  );
++}
++
++/// Lays a page out where the quick settings panel is, or in the middle of
++/// the screen when there is no panel.
++class ShadePagePlace extends StatefulWidget {
++  const ShadePagePlace({required this.builder, super.key});
++
++  /// Given the panel's place in reference units.
++  final Widget Function(BuildContext context, Rect? panel) builder;
++
++  @override
++  State<ShadePagePlace> createState() => _ShadePagePlaceState();
++}
++
++class _ShadePagePlaceState extends State<ShadePagePlace> {
++  /// Taken once: a page must not jump when the panel under it relays out.
++  late final Rect? _panel = ShadePanelAnchor.rect;
++
++  @override
++  void initState() {
++    super.initState();
++    _count(1);
++  }
++
++  @override
++  void dispose() {
++    _count(-1);
++    super.dispose();
++  }
++
++  /// Outside the build this runs in, which the panel may be part of.
++  static void _count(int change) => WidgetsBinding.instance
++      .addPostFrameCallback((_) => ShadePanelAnchor._pages.value += change);
++
++  @override
++  Widget build(BuildContext context) {
++    final scale = ShadeReferenceGeometry.scaleOf(context);
++    final panel = _panel;
++    return widget.builder(
++      context,
++      panel == null
++          ? null
++          : Rect.fromLTRB(
++              panel.left / scale,
++              panel.top / scale,
++              panel.right / scale,
++              panel.bottom / scale,
++            ),
++    );
++  }
++}
++
++TextStyle _text(Color color, double size, {FontWeight? weight}) => TextStyle(
++  color: color,
++  fontSize: size,
++  height: 1.25,
++  fontWeight: weight,
++  fontVariations: GoogleLook.rounded,
++  decoration: TextDecoration.none,
++);
++
++/// Back, the page's name in the middle, and its page in Settings.
++class ShadePageHeader extends StatelessWidget {
++  const ShadePageHeader({
++    required this.title,
++    required this.onBack,
++    this.onSettings,
++    super.key,
++  });
++
++  final String title;
++  final VoidCallback onBack;
++  final VoidCallback? onSettings;
++
++  @override
++  Widget build(BuildContext context) => SizedBox(
++    height: 52,
++    child: Row(
++      children: [
++        QuickSettingsIconButton(
++          label: context.l10n.lockEditorDone,
++          icon: Icons.arrow_back_rounded,
++          onPressed: onBack,
++        ),
++        Expanded(
++          child: Semantics(
++            header: true,
++            child: Text(
++              title,
++              maxLines: 1,
++              overflow: TextOverflow.ellipsis,
++              textAlign: TextAlign.center,
++              style: _text(
++                GoogleLook.of(context).onSurface,
++                20,
++                weight: FontWeight.w500,
++              ),
++            ),
++          ),
++        ),
++        if (onSettings case final open?)
++          QuickSettingsIconButton(
++            label: context.l10n.quickSettingsMoreSettings,
++            icon: Icons.settings_rounded,
++            onPressed: open,
++          )
++        else
++          const SizedBox(width: 48),
++      ],
++    ),
++  );
++}
++
++/// Material's switch, with a check on its thumb while on.
++class GoogleSwitch extends StatelessWidget {
++  const GoogleSwitch({required this.value, required this.enabled, super.key});
++
++  final bool value;
++  final bool enabled;
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    return Opacity(
++      opacity: enabled ? 1 : 0.4,
++      child: GoogleSpring(
++        value: value ? 1 : 0,
++        builder: (context, t, _) {
++          final k = t.clamp(0.0, 1.0);
++          final thumb = 16 + 8 * k;
++          return Container(
++            width: 52,
++            height: 32,
++            decoration: BoxDecoration(
++              color: Color.lerp(
++                scheme.primary.withValues(alpha: 0),
++                scheme.primary,
++                k,
++              ),
++              borderRadius: BorderRadius.circular(16),
++              border: Border.all(
++                color: Color.lerp(scheme.outline, scheme.primary, k)!,
++                width: 2,
++              ),
++            ),
++            child: Align(
++              alignment: Alignment(
++                (t * 2 - 1) *
++                    (Directionality.of(context) == TextDirection.ltr ? 1 : -1) *
++                    (0.72 + 0.14 * k),
++                0,
++              ),
++              child: Container(
++                width: thumb,
++                height: thumb,
++                decoration: BoxDecoration(
++                  shape: BoxShape.circle,
++                  color: Color.lerp(scheme.outline, scheme.onPrimary, k),
++                ),
++                child: Opacity(
++                  opacity: k,
++                  child: Icon(
++                    Icons.check_rounded,
++                    size: 16 * k,
++                    color: scheme.primary,
++                  ),
++                ),
++              ),
++            ),
++          );
++        },
++      ),
++    );
++  }
++}
++
++/// A line of a page that does something when pressed. It lies on the page
++/// itself; only a press or focus shades it.
++class _Pressable extends StatefulWidget {
++  const _Pressable({
++    required this.child,
++    required this.onTap,
++    this.label,
++    this.value,
++    this.toggled,
++    this.selected,
++  });
++
++  final Widget child;
++  final VoidCallback? onTap;
++  final String? label;
++  final String? value;
++  final bool? toggled;
++  final bool? selected;
++
++  @override
++  State<_Pressable> createState() => _PressableState();
++}
++
++class _PressableState extends State<_Pressable> {
++  bool _pressed = false;
++  bool _focused = false;
++
++  void _press(bool pressed) => setState(() => _pressed = pressed);
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    final tap = widget.onTap;
++    return Semantics(
++      button: true,
++      enabled: tap != null,
++      label: widget.label,
++      value: widget.value,
++      toggled: widget.toggled,
++      selected: widget.selected,
++      excludeSemantics: true,
++      onTap: tap,
++      child: FocusableActionDetector(
++        enabled: tap != null,
++        mouseCursor: tap == null
++            ? SystemMouseCursors.basic
++            : SystemMouseCursors.click,
++        onShowFocusHighlight: (focused) => setState(() => _focused = focused),
++        shortcuts: const <ShortcutActivator, Intent>{
++          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
++          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
++        },
++        actions: <Type, Action<Intent>>{
++          ActivateIntent: CallbackAction<ActivateIntent>(
++            onInvoke: (_) {
++              tap?.call();
++              return null;
++            },
++          ),
++        },
++        child: GestureDetector(
++          behavior: HitTestBehavior.opaque,
++          onTapDown: tap == null ? null : (_) => _press(true),
++          onTapUp: tap == null ? null : (_) => _press(false),
++          onTapCancel: tap == null ? null : () => _press(false),
++          onTap: tap,
++          child: AnimatedContainer(
++            duration: MediaQuery.disableAnimationsOf(context)
++                ? Duration.zero
++                : const Duration(milliseconds: 120),
++            decoration: BoxDecoration(
++              color: scheme.onSurface.withValues(
++                alpha: _pressed
++                    ? 0.10
++                    : _focused
++                    ? 0.08
++                    : 0,
++              ),
++              borderRadius: BorderRadius.circular(20),
++            ),
++            child: widget.child,
++          ),
++        ),
++      ),
++    );
++  }
++}
++
++/// The page's own switch, in words, above everything it governs.
++class ShadePageSwitch extends StatelessWidget {
++  const ShadePageSwitch({
++    required this.title,
++    required this.value,
++    required this.onChanged,
++    this.note,
++    super.key,
++  });
++
++  final String title;
++  final String? note;
++  final bool value;
++  final ValueChanged<bool>? onChanged;
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    return _Pressable(
++      label: title,
++      value: note,
++      toggled: value,
++      onTap: onChanged == null ? null : () => onChanged!(!value),
++      child: Padding(
++        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
++        child: Row(
++          children: [
++            Expanded(
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.start,
++                children: [
++                  Text(
++                    title,
++                    style: _text(scheme.onSurface, 18, weight: FontWeight.w500),
++                  ),
++                  if (note case final note?)
++                    Padding(
++                      padding: const EdgeInsets.only(top: 2),
++                      child: Text(
++                        note,
++                        style: _text(scheme.onSurfaceVariant, 14),
++                      ),
++                    ),
++                ],
++              ),
++            ),
++            const SizedBox(width: 16),
++            GoogleSwitch(value: value, enabled: onChanged != null),
++          ],
++        ),
++      ),
++    );
++  }
++}
++
++/// The name over a group of settings.
++class ShadePageSection extends StatelessWidget {
++  const ShadePageSection(this.title, {super.key});
++
++  final String title;
++
++  @override
++  Widget build(BuildContext context) => Padding(
++    padding: const EdgeInsetsDirectional.fromSTEB(12, 18, 12, 4),
++    child: Semantics(
++      header: true,
++      child: Text(
++        title,
++        style: _text(
++          GoogleLook.of(context).primary,
++          14,
++          weight: FontWeight.w600,
++        ),
++      ),
++    ),
++  );
++}
++
++/// One setting or choice. With [value] it is a switch, with [selected] one
++/// of several to pick from, with neither it only tells something.
++class ShadePageRow extends StatelessWidget {
++  const ShadePageRow({
 +    required this.icon,
 +    required this.title,
-+    required this.active,
 +    this.subtitle,
-+    this.busy = false,
++    this.value,
++    this.selected,
 +    this.onTap,
++    super.key,
 +  });
 +
 +  final IconData icon;
 +  final String title;
 +  final String? subtitle;
-+  final bool active;
-+  final bool busy;
-+
-+  /// Null for one that only tells something.
++  final bool? value;
++  final bool? selected;
 +  final VoidCallback? onTap;
 +
 +  @override
 +  Widget build(BuildContext context) {
-+    final tile = QuickTile(
-+      wide: true,
-+      icon: icon,
-+      title: title,
-+      subtitle: subtitle,
-+      active: active,
-+      busy: busy,
-+      enabled: !busy,
-+      onTap: onTap ?? () {},
++    final scheme = GoogleLook.of(context);
++    final scale = ShadeReferenceGeometry.inverseScaleOf(context);
++    final marked = selected ?? false;
++    final row = Padding(
++      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 10, 8),
++      child: ConstrainedBox(
++        constraints: const BoxConstraints(minHeight: 40),
++        child: Row(
++          children: [
++            Icon(
++              icon,
++              size: 24 * scale,
++              color: marked ? scheme.primary : scheme.onSurface,
++            ),
++            const SizedBox(width: 18),
++            Expanded(
++              child: Column(
++                mainAxisAlignment: MainAxisAlignment.center,
++                crossAxisAlignment: CrossAxisAlignment.start,
++                children: [
++                  Text(
++                    title,
++                    maxLines: 1,
++                    overflow: TextOverflow.ellipsis,
++                    style: _text(
++                      marked ? scheme.primary : scheme.onSurface,
++                      16,
++                      weight: FontWeight.w500,
++                    ),
++                  ),
++                  if (subtitle case final subtitle?)
++                    Text(
++                      subtitle,
++                      maxLines: 2,
++                      overflow: TextOverflow.ellipsis,
++                      style: _text(scheme.onSurfaceVariant, 13),
++                    ),
++                ],
++              ),
++            ),
++            if (value case final value?) ...[
++              const SizedBox(width: 16),
++              GoogleSwitch(value: value, enabled: onTap != null),
++            ] else if (selected != null)
++              SizedBox(
++                width: 40,
++                child: marked
++                    ? Icon(
++                        Icons.check_rounded,
++                        size: 24 * scale,
++                        color: scheme.primary,
++                      )
++                    : null,
++              ),
++          ],
++        ),
++      ),
 +    );
-+    return onTap == null ? IgnorePointer(child: tile) : tile;
++    if (onTap == null && value == null && selected == null) {
++      return MergeSemantics(child: row);
++    }
++    return _Pressable(
++      label: title,
++      value: subtitle,
++      toggled: value,
++      selected: selected,
++      onTap: onTap,
++      child: row,
++    );
++  }
++}
++
++/// A few short values side by side, the one in use marked.
++class ShadePagePick<T> extends StatelessWidget {
++  const ShadePagePick({
++    required this.choices,
++    required this.value,
++    required this.onChanged,
++    super.key,
++  });
++
++  final List<(T, String)> choices;
++
++  /// Marks none when it is not one of [choices].
++  final T? value;
++  final ValueChanged<T>? onChanged;
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    return SizedBox(
++      height: 44,
++      child: Row(
++        children: [
++          for (final (choice, label) in choices)
++            Expanded(
++              child: _Pressable(
++                label: label,
++                selected: choice == value,
++                onTap: onChanged == null ? null : () => onChanged!(choice),
++                child: GoogleSurface(
++                  height: 44,
++                  color: scheme.primary.withValues(
++                    alpha: choice == value ? 1 : 0,
++                  ),
++                  radius: choice == value ? 15 : 22,
++                  child: Center(
++                    child: FittedBox(
++                      fit: BoxFit.scaleDown,
++                      child: Text(
++                        label,
++                        maxLines: 1,
++                        style: _text(
++                          choice == value
++                              ? scheme.onPrimary
++                              : scheme.onSurface.withValues(
++                                  alpha: onChanged == null ? 0.4 : 1,
++                                ),
++                          15,
++                          weight: FontWeight.w500,
++                        ),
++                      ),
++                    ),
++                  ),
++                ),
++              ),
++            ),
++        ],
++      ),
++    );
++  }
++}
++
++/// What the page is about, large: a number and what it means.
++class ShadePageHero extends StatelessWidget {
++  const ShadePageHero({
++    required this.value,
++    required this.note,
++    this.trailing,
++    super.key,
++  });
++
++  final String value;
++  final String note;
++  final Widget? trailing;
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    return Padding(
++      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
++      child: Row(
++        children: [
++          Expanded(
++            child: Column(
++              crossAxisAlignment: CrossAxisAlignment.start,
++              children: [
++                Text(
++                  value,
++                  maxLines: 1,
++                  overflow: TextOverflow.ellipsis,
++                  style: _text(
++                    scheme.onSurface,
++                    44,
++                    weight: FontWeight.w500,
++                  ).copyWith(height: 1.1),
++                ),
++                const SizedBox(height: 2),
++                Text(note, style: _text(scheme.onSurfaceVariant, 15)),
++              ],
++            ),
++          ),
++          if (trailing case final trailing?) ...[
++            const SizedBox(width: 16),
++            trailing,
++          ],
++        ],
++      ),
++    );
++  }
++}
++
++/// Measurements in two columns.
++class ShadePageFacts extends StatelessWidget {
++  const ShadePageFacts(this.facts, {super.key});
++
++  final List<(String, String)> facts;
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    Widget cell((String, String)? fact) => Expanded(
++      child: fact == null
++          ? const SizedBox.shrink()
++          : MergeSemantics(
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.start,
++                children: [
++                  Text(fact.$1, style: _text(scheme.onSurfaceVariant, 13)),
++                  Text(
++                    fact.$2,
++                    maxLines: 1,
++                    overflow: TextOverflow.ellipsis,
++                    style: _text(scheme.onSurface, 18, weight: FontWeight.w500),
++                  ),
++                ],
++              ),
++            ),
++    );
++    return Padding(
++      padding: const EdgeInsets.symmetric(horizontal: 12),
++      child: Column(
++        children: [
++          for (var i = 0; i < facts.length; i += 2)
++            Padding(
++              padding: const EdgeInsets.symmetric(vertical: 6),
++              child: Row(
++                children: [
++                  cell(facts[i]),
++                  const SizedBox(width: 12),
++                  cell(i + 1 < facts.length ? facts[i + 1] : null),
++                ],
++              ),
++            ),
++        ],
++      ),
++    );
++  }
++}
++
++/// Rising bars, [strength] of them lit.
++class ShadePageSignal extends StatelessWidget {
++  const ShadePageSignal({required this.strength, super.key});
++
++  /// 0 to 100.
++  final int strength;
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    final lit = (strength / 20).ceil();
++    return ExcludeSemantics(
++      child: Row(
++        mainAxisSize: MainAxisSize.min,
++        crossAxisAlignment: CrossAxisAlignment.end,
++        children: [
++          for (var i = 0; i < 5; i++)
++            Container(
++              width: 11,
++              height: 16.0 + i * 10,
++              margin: EdgeInsets.only(left: i == 0 ? 0 : 5),
++              decoration: BoxDecoration(
++                color: i < lit
++                    ? scheme.primary
++                    : scheme.onSurface.withValues(alpha: 0.18),
++                borderRadius: BorderRadius.circular(5.5),
++              ),
++            ),
++        ],
++      ),
++    );
++  }
++}
++
++/// How full the battery is, along the width of the page.
++class ShadePageLevel extends StatelessWidget {
++  const ShadePageLevel({required this.level, this.mark, super.key});
++
++  /// 0 to 1.
++  final double level;
++
++  /// Where charging stops, 0 to 1.
++  final double? mark;
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    return ExcludeSemantics(
++      child: Padding(
++        padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
++        child: SizedBox(
++          height: 16,
++          child: LayoutBuilder(
++            builder: (context, constraints) {
++              final width = constraints.maxWidth;
++              final fill = math.max(16.0, width * level.clamp(0.0, 1.0));
++              return Stack(
++                children: [
++                  PositionedDirectional(
++                    start: math.min(width, fill + 4),
++                    end: 0,
++                    top: 0,
++                    bottom: 0,
++                    child: DecoratedBox(
++                      decoration: BoxDecoration(
++                        color: scheme.onSurface.withValues(alpha: 0.18),
++                        borderRadius: BorderRadius.circular(8),
++                      ),
++                    ),
++                  ),
++                  PositionedDirectional(
++                    start: 0,
++                    width: fill,
++                    top: 0,
++                    bottom: 0,
++                    child: DecoratedBox(
++                      decoration: BoxDecoration(
++                        color: scheme.primary,
++                        borderRadius: BorderRadius.circular(8),
++                      ),
++                    ),
++                  ),
++                  if (mark case final mark? when mark < 1)
++                    PositionedDirectional(
++                      start: width * mark - 2,
++                      width: 4,
++                      top: 4,
++                      bottom: 4,
++                      child: DecoratedBox(
++                        decoration: BoxDecoration(
++                          color: mark < level
++                              ? scheme.onPrimary
++                              : scheme.primary,
++                          borderRadius: BorderRadius.circular(2),
++                        ),
++                      ),
++                    ),
++                ],
++              );
++            },
++          ),
++        ),
++      ),
++    );
 +  }
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/shade_reference_geometry.dart b/plugins/denial_desktop/lib/src/widgets/shade/shade_reference_geometry.dart
@@ -10100,10 +11496,10 @@ index 70d416e..62595fd 100644
      super.key,
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/volume_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/volume_detail_surface.dart
 new file mode 100644
-index 0000000..439404b
+index 0000000..9b7d848
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/volume_detail_surface.dart
-@@ -0,0 +1,429 @@
+@@ -0,0 +1,422 @@
 +import 'package:material_ui/material_ui.dart' show ColorScheme, IconData, Icons;
 +import 'package:flutter/widgets.dart';
 +import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10121,6 +11517,7 @@ index 0000000..439404b
 +import '../google/google_slider.dart';
 +import '../notification_open.dart';
 +import 'quick_settings_tiles.dart';
++import 'shade_page.dart';
 +import 'shade_reference_geometry.dart';
 +
 +/// Googlebook's Volume page: where sound plays and how loud, the microphone,
@@ -10156,32 +11553,16 @@ index 0000000..439404b
 +      mainAxisSize: MainAxisSize.min,
 +      crossAxisAlignment: CrossAxisAlignment.stretch,
 +      children: [
-+        SizedBox(
-+          height: 48,
-+          child: Row(
-+            children: [
-+              QuickSettingsIconButton(
-+                label: context.l10n.lockEditorDone,
-+                icon: Icons.arrow_back_rounded,
-+                onPressed: widget.onClose,
-+              ),
-+              Expanded(child: ShadeDialogTitle(context.l10n.volumeTitle)),
-+              QuickSettingsIconButton(
-+                label: context.l10n.quickSettingsMoreSettings,
-+                icon: Icons.settings_rounded,
-+                onPressed: () {
-+                  if (ref.read(referenceShellProvider).lockLayerVisible) return;
-+                  widget.onClose();
-+                  ref
-+                      .read(referenceShellProvider.notifier)
-+                      .closeQuickSettings();
-+                  openApplication(ref, denialSettingsApplication);
-+                },
-+              ),
-+            ],
-+          ),
++        ShadePageHeader(
++          title: context.l10n.volumeTitle,
++          onBack: widget.onClose,
++          onSettings: () {
++            if (ref.read(referenceShellProvider).lockLayerVisible) return;
++            widget.onClose();
++            ref.read(referenceShellProvider.notifier).closeQuickSettings();
++            openApplication(ref, denialSettingsApplication);
++          },
 +        ),
-+        const SizedBox(height: 8),
 +        Flexible(
 +          child: SingleChildScrollView(
 +            primary: false,
@@ -10202,6 +11583,7 @@ index 0000000..439404b
 +    );
 +    final controller = ref.read(quickSettingsProvider.notifier);
 +    return _Card(
++      heading: 'Output',
 +      title: 'Audio will play on',
 +      icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
 +      muted: muted,
@@ -10242,6 +11624,7 @@ index 0000000..439404b
 +    final controller = ref.read(microphonesProvider.notifier);
 +    final active = input.devices.where((device) => device.active).firstOrNull;
 +    return _Card(
++      heading: 'Input',
 +      title: 'Current mic is',
 +      icon: input.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
 +      muted: input.muted,
@@ -10278,42 +11661,51 @@ index 0000000..439404b
 +    if (streams.isEmpty) return const SizedBox.shrink();
 +    final controller = ref.read(appAudioProvider.notifier);
 +    final scheme = GoogleLook.of(context);
-+    return DecoratedBox(
-+      decoration: BoxDecoration(
-+        color: scheme.surfaceContainerHigh,
-+        borderRadius: BorderRadius.circular(24),
-+      ),
-+      child: Padding(
-+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
-+        child: Column(
-+          crossAxisAlignment: CrossAxisAlignment.stretch,
-+          children: [
-+            for (final stream in streams) ...[
-+              Text(
-+                stream.name,
-+                maxLines: 1,
-+                overflow: TextOverflow.ellipsis,
-+                style: _titleStyle(scheme),
-+              ),
-+              _Level(
-+                label: stream.name,
-+                icon: stream.muted
-+                    ? Icons.music_off_rounded
-+                    : Icons.music_note_rounded,
-+                value: stream.muted ? 0 : stream.level,
-+                muted: stream.muted,
-+                onMute: () => controller.setMuted(stream.id, !stream.muted),
-+                onChanged: (level) => controller.setVolume(stream.id, level),
-+                onChangeEnd: (level) =>
-+                    controller.commitVolume(stream.id, level),
-+              ),
-+              const SizedBox(height: 6),
-+            ],
++    return Padding(
++      padding: const EdgeInsets.fromLTRB(12, 4, 6, 0),
++      child: Column(
++        crossAxisAlignment: CrossAxisAlignment.stretch,
++        children: [
++          const Padding(
++            padding: EdgeInsets.only(bottom: 4),
++            child: _Heading('Apps'),
++          ),
++          for (final stream in streams) ...[
++            Text(
++              stream.name,
++              maxLines: 1,
++              overflow: TextOverflow.ellipsis,
++              style: _titleStyle(scheme),
++            ),
++            _Level(
++              label: stream.name,
++              icon: stream.muted
++                  ? Icons.music_off_rounded
++                  : Icons.music_note_rounded,
++              value: stream.muted ? 0 : stream.level,
++              muted: stream.muted,
++              onMute: () => controller.setMuted(stream.id, !stream.muted),
++              onChanged: (level) => controller.setVolume(stream.id, level),
++              onChangeEnd: (level) => controller.commitVolume(stream.id, level),
++            ),
++            const SizedBox(height: 6),
 +          ],
-+        ),
++        ],
 +      ),
 +    );
 +  }
++}
++
++class _Heading extends StatelessWidget {
++  const _Heading(this.title);
++
++  final String title;
++
++  @override
++  Widget build(BuildContext context) => Transform.translate(
++    offset: const Offset(-12, 0),
++    child: ShadePageSection(title),
++  );
 +}
 +
 +TextStyle _titleStyle(ColorScheme scheme) => TextStyle(
@@ -10327,6 +11719,7 @@ index 0000000..439404b
 +/// A device in use, the others to choose from, and its level.
 +class _Card extends StatelessWidget {
 +  const _Card({
++    required this.heading,
 +    required this.title,
 +    required this.icon,
 +    required this.muted,
@@ -10338,6 +11731,7 @@ index 0000000..439404b
 +    required this.slider,
 +  });
 +
++  final String heading;
 +  final String title;
 +  final IconData icon;
 +  final bool muted;
@@ -10354,104 +11748,99 @@ index 0000000..439404b
 +    final scale = ShadeReferenceGeometry.inverseScaleOf(context);
 +    return Padding(
 +      padding: const EdgeInsets.only(bottom: 8),
-+      child: DecoratedBox(
-+        decoration: BoxDecoration(
-+          color: scheme.surfaceContainerHigh,
-+          borderRadius: BorderRadius.circular(24),
-+        ),
-+        child: Padding(
-+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
-+          child: Column(
-+            crossAxisAlignment: CrossAxisAlignment.stretch,
-+            children: [
-+              Semantics(
-+                button: onExpand != null,
-+                expanded: onExpand == null ? null : expanded,
-+                label: '$title $device',
++      child: Padding(
++        padding: const EdgeInsets.fromLTRB(12, 4, 6, 0),
++        child: Column(
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: [
++            _Heading(heading),
++            Semantics(
++              button: onExpand != null,
++              expanded: onExpand == null ? null : expanded,
++              label: '$title $device',
++              onTap: onExpand,
++              child: GestureDetector(
++                behavior: HitTestBehavior.opaque,
 +                onTap: onExpand,
-+                child: GestureDetector(
-+                  behavior: HitTestBehavior.opaque,
-+                  onTap: onExpand,
-+                  child: ExcludeSemantics(
-+                    child: Row(
-+                      children: [
-+                        GoogleCookie(
-+                          active: !muted,
-+                          size: 48,
-+                          color: muted
-+                              ? scheme.surfaceContainerHighest
-+                              : scheme.primary,
-+                          child: Icon(
-+                            icon,
-+                            size: 22 * scale,
-+                            color: muted ? scheme.onSurface : scheme.onPrimary,
-+                          ),
++                child: ExcludeSemantics(
++                  child: Row(
++                    children: [
++                      GoogleCookie(
++                        active: !muted,
++                        size: 48,
++                        color: muted
++                            ? scheme.surfaceContainerHighest
++                            : scheme.primary,
++                        child: Icon(
++                          icon,
++                          size: 22 * scale,
++                          color: muted ? scheme.onSurface : scheme.onPrimary,
 +                        ),
-+                        const SizedBox(width: 12),
-+                        Expanded(
-+                          child: Column(
-+                            crossAxisAlignment: CrossAxisAlignment.start,
-+                            children: [
-+                              Text(
-+                                title,
-+                                maxLines: 1,
-+                                overflow: TextOverflow.ellipsis,
-+                                style: TextStyle(
-+                                  color: scheme.onSurfaceVariant,
-+                                  fontSize: 13,
-+                                  height: 1.25,
-+                                  decoration: TextDecoration.none,
-+                                ),
++                      ),
++                      const SizedBox(width: 12),
++                      Expanded(
++                        child: Column(
++                          crossAxisAlignment: CrossAxisAlignment.start,
++                          children: [
++                            Text(
++                              title,
++                              maxLines: 1,
++                              overflow: TextOverflow.ellipsis,
++                              style: TextStyle(
++                                color: scheme.onSurfaceVariant,
++                                fontSize: 13,
++                                height: 1.25,
++                                decoration: TextDecoration.none,
 +                              ),
-+                              Text(
-+                                device,
-+                                maxLines: 1,
-+                                overflow: TextOverflow.ellipsis,
-+                                style: _titleStyle(scheme),
-+                              ),
-+                            ],
-+                          ),
++                            ),
++                            Text(
++                              device,
++                              maxLines: 1,
++                              overflow: TextOverflow.ellipsis,
++                              style: _titleStyle(scheme),
++                            ),
++                          ],
 +                        ),
-+                        if (onExpand != null)
-+                          Icon(
-+                            expanded
-+                                ? Icons.expand_less_rounded
-+                                : Icons.expand_more_rounded,
-+                            size: 22 * scale,
-+                            color: scheme.onSurface,
-+                          ),
-+                      ],
-+                    ),
++                      ),
++                      if (onExpand != null)
++                        Icon(
++                          expanded
++                              ? Icons.expand_less_rounded
++                              : Icons.expand_more_rounded,
++                          size: 22 * scale,
++                          color: scheme.onSurface,
++                        ),
++                    ],
 +                  ),
 +                ),
 +              ),
-+              for (final choice in choices)
-+                if (!choice.active)
-+                  Semantics(
-+                    button: true,
-+                    enabled: choice.available,
-+                    label: choice.description,
-+                    child: GestureDetector(
-+                      behavior: HitTestBehavior.opaque,
-+                      onTap: choice.available ? () => onChoose(choice) : null,
-+                      child: ExcludeSemantics(
-+                        child: SizedBox(
-+                          height: 48,
-+                          child: Align(
-+                            alignment: AlignmentDirectional.centerStart,
-+                            child: Padding(
-+                              padding: const EdgeInsetsDirectional.only(
-+                                start: 56,
-+                              ),
-+                              child: Text(
-+                                choice.description,
-+                                maxLines: 1,
-+                                overflow: TextOverflow.ellipsis,
-+                                style: _titleStyle(scheme).copyWith(
-+                                  fontWeight: FontWeight.w400,
-+                                  color: scheme.onSurface.withValues(
-+                                    alpha: choice.available ? 1 : 0.4,
-+                                  ),
++            ),
++            for (final choice in choices)
++              if (!choice.active)
++                Semantics(
++                  button: true,
++                  enabled: choice.available,
++                  label: choice.description,
++                  child: GestureDetector(
++                    behavior: HitTestBehavior.opaque,
++                    onTap: choice.available ? () => onChoose(choice) : null,
++                    child: ExcludeSemantics(
++                      child: SizedBox(
++                        height: 48,
++                        child: Align(
++                          alignment: AlignmentDirectional.centerStart,
++                          child: Padding(
++                            padding: const EdgeInsetsDirectional.only(
++                              start: 56,
++                            ),
++                            child: Text(
++                              choice.description,
++                              maxLines: 1,
++                              overflow: TextOverflow.ellipsis,
++                              style: _titleStyle(scheme).copyWith(
++                                fontWeight: FontWeight.w400,
++                                color: scheme.onSurface.withValues(
++                                  alpha: choice.available ? 1 : 0.4,
 +                                ),
 +                              ),
 +                            ),
@@ -10460,10 +11849,10 @@ index 0000000..439404b
 +                      ),
 +                    ),
 +                  ),
-+              const SizedBox(height: 6),
-+              slider,
-+            ],
-+          ),
++                ),
++            const SizedBox(height: 6),
++            slider,
++          ],
 +        ),
 +      ),
 +    );

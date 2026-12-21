@@ -84,7 +84,7 @@ class QsHeroSection extends ConsumerWidget {
           height: QsLayoutMetrics.sliderHeight,
           child: Row(
             children: [
-              Expanded(child: _VolumeBar(onDevices: onOpenSound)),
+              Expanded(child: QsVolumeBar(onDevices: onOpenSound)),
               if (!hasBrightness) ...[
                 const SizedBox(width: QsLayoutMetrics.gap),
                 const _ThemeButton(),
@@ -92,7 +92,7 @@ class QsHeroSection extends ConsumerWidget {
               const SizedBox(width: QsLayoutMetrics.gap),
               QsRoundButton(
                 icon: Icons.tune_rounded,
-                tooltip: 'Sound output',
+                tooltip: 'Volume',
                 onPressed: onOpenSound,
               ),
             ],
@@ -266,16 +266,16 @@ class _BrightnessBar extends ConsumerWidget {
   }
 }
 
-class _VolumeBar extends ConsumerStatefulWidget {
-  const _VolumeBar({required this.onDevices});
+class QsVolumeBar extends ConsumerStatefulWidget {
+  const QsVolumeBar({this.onDevices, super.key});
 
-  final VoidCallback onDevices;
+  final VoidCallback? onDevices;
 
   @override
-  ConsumerState<_VolumeBar> createState() => _VolumeBarState();
+  ConsumerState<QsVolumeBar> createState() => _QsVolumeBarState();
 }
 
-class _VolumeBarState extends ConsumerState<_VolumeBar> {
+class _QsVolumeBarState extends ConsumerState<QsVolumeBar> {
   final _muteMemory = QsVolumeMuteMemory();
   ShellAudioServices? _audio;
   double? _pending;

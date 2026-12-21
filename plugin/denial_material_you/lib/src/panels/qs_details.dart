@@ -1,8 +1,5 @@
 import 'dart:async';
 
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/material.dart';
@@ -18,13 +15,10 @@ import 'package:m3e_collection/m3e_collection.dart'
 
 import '../color/theme.dart';
 import '../widgets/flyout.dart';
-import '../widgets/liquid_slider.dart';
 import '../widgets/menu.dart';
-import '../widgets/motion.dart';
-import '../preferences_model.dart';
-import 'qs_catalog.dart';
-import 'qs_hero.dart' show qsSliderColors;
+import 'qs_hero.dart' show QsRoundButton, QsVolumeBar;
 import 'qs_math.dart';
+import 'qs_page.dart';
 
 // ---------------------------------------------------------------------------
 // Inline SpringHeight Power Bar (expanded from the header Power button).
@@ -187,118 +181,6 @@ class _QsPowerMenuButtonState extends ConsumerState<QsPowerMenuButton> {
 // ---------------------------------------------------------------------------
 // Pushed Detail Pages (Wi-Fi, Bluetooth, Sound output).
 
-class _DetailPage extends StatelessWidget {
-  const _DetailPage({
-    required this.title,
-    required this.onBack,
-    required this.children,
-    this.toggle,
-    this.action,
-    this.error,
-  });
-
-  final String title;
-  final VoidCallback onBack;
-  final List<Widget> children;
-  final (bool, ValueChanged<bool>?)? toggle;
-  final Widget? action;
-  final String? error;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 38,
-            child: Row(
-              children: [
-                Squash(
-                  child: IconButtonM3E(
-                    tooltip: 'Back',
-                    variant: IconButtonM3EVariant.standard,
-                    size: IconButtonM3ESize.xs,
-                    onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back_rounded, size: 19),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-                ?action,
-                if (toggle case (final value, final onChanged)) ...[
-                  const SizedBox(width: 4),
-                  Switch(value: value, onChanged: onChanged),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          Divider(height: 1, color: scheme.onSurface.withValues(alpha: 0.08)),
-          const SizedBox(height: 8),
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 380),
-              child: ListView(
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                children: children,
-              ),
-            ),
-          ),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-              child: Text(
-                error!,
-                style: text.bodySmall?.copyWith(color: scheme.error),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  const _Note(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    ),
-  );
-}
-
-ListTileThemeData _detailRowTheme(ColorScheme scheme) => ListTileThemeData(
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-  selectedTileColor: scheme.primary.withValues(
-    alpha: scheme.brightness == Brightness.dark ? 0.18 : 0.13,
-  ),
-  selectedColor: scheme.onSurface,
-  iconColor: scheme.onSurfaceVariant,
-  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-  minTileHeight: 48,
-);
-
 IconData _wifiSignalIcon(int strength) => switch (strength) {
   >= 75 => Icons.signal_wifi_4_bar_rounded,
   >= 50 => Icons.network_wifi_3_bar_rounded,
@@ -364,7 +246,6 @@ class _QsWifiPageState extends ConsumerState<QsWifiPage> {
     final state = ref.watch(networkConnectivityProvider);
     final c = ref.read(networkConnectivityProvider.notifier);
     final snap = state.snapshot;
-    final scheme = Theme.of(context).colorScheme;
     final best = <String, WifiNetwork>{};
     for (final n in snap.networks) {
       if (n.ssid.trim().isEmpty || !n.supported) continue;
@@ -382,20 +263,23 @@ class _QsWifiPageState extends ConsumerState<QsWifiPage> {
         return b.strength.compareTo(a.strength);
       });
 
-    return _DetailPage(
+    return QsPage(
       title: 'Wi-Fi',
       onBack: widget.onBack,
       error: state.error,
-      toggle: snap.wifiDeviceAvailable
-          ? (
-              snap.wirelessEnabled,
-              state.radioChanging
-                  ? null
-                  : (v) => unawaited(c.setWirelessEnabled(v)),
-            )
-          : null,
-      action: snap.wifiDeviceAvailable && snap.wirelessEnabled
-          ? IconButtonM3E(
+      children: [
+        if (snap.wifiDeviceAvailable)
+          QsPageSwitch(
+            title: 'Use Wi-Fi',
+            value: snap.wirelessEnabled,
+            onChanged: state.radioChanging
+                ? null
+                : (v) => unawaited(c.setWirelessEnabled(v)),
+          ),
+        if (snap.wifiDeviceAvailable && snap.wirelessEnabled)
+          QsPageSection(
+            'Networks',
+            action: IconButtonM3E(
               tooltip: 'Scan networks',
               variant: IconButtonM3EVariant.standard,
               size: IconButtonM3ESize.xs,
@@ -406,98 +290,96 @@ class _QsWifiPageState extends ConsumerState<QsWifiPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.refresh_rounded),
-            )
-          : null,
-      children: [
+            ),
+          ),
         if (!snap.wifiDeviceAvailable)
-          const _Note('No Wi-Fi adapter available')
+          const QsPageNote('No Wi-Fi adapter available')
         else if (!snap.wirelessEnabled)
-          const _Note('Wi-Fi is off')
+          const QsPageNote('Wi-Fi is off')
         else if (networks.isEmpty)
-          _Note(state.scanning ? 'Looking for networks…' : 'No networks found')
+          QsPageNote(
+            state.scanning ? 'Looking for networks…' : 'No networks found',
+          )
         else
-          ListTileTheme(
-            data: _detailRowTheme(scheme),
-            child: Column(
-              children: [
-                for (final n in networks) ...[
-                  ListTile(
-                    selected: n.connected,
-                    leading: Icon(_wifiSignalIcon(n.strength)),
-                    title: Text(
-                      n.ssid,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      state.busyNetworks.contains(n.identity)
-                          ? 'Connecting…'
-                          : n.connected
-                          ? 'Connected'
-                          : n.saved
-                          ? 'Saved'
-                          : n.security == WifiSecurity.open
-                          ? 'Open'
-                          : 'Secured',
-                    ),
-                    trailing: n.connected
-                        ? ButtonM3E(
-                            style: ButtonM3EStyle.text,
-                            size: ButtonM3ESize.xs,
-                            onPressed: () => unawaited(c.disconnect(n)),
-                            label: const Text('Disconnect'),
-                          )
-                        : n.security == WifiSecurity.open
-                        ? null
-                        : const Icon(Icons.lock_outline_rounded, size: 18),
-                    onTap: n.connectable || n.connected ? () => _tap(n) : null,
+          Column(
+            children: [
+              for (final n in networks) ...[
+                ListTile(
+                  selected: n.connected,
+                  leading: Icon(_wifiSignalIcon(n.strength)),
+                  title: Text(
+                    n.ssid,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  if (_asking == n.identity)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 4, 8, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              contextMenuBuilder: shellTextMenu,
-                              controller: _password,
-                              autofocus: true,
-                              obscureText: _hidden,
-                              onSubmitted: (_) => _join(n),
-                              decoration: InputDecoration(
-                                labelText: 'Password',
-                                isDense: true,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                suffixIcon: IconButtonM3E(
-                                  tooltip: _hidden ? 'Show' : 'Hide',
-                                  variant: IconButtonM3EVariant.standard,
-                                  size: IconButtonM3ESize.xs,
-                                  onPressed: () =>
-                                      setState(() => _hidden = !_hidden),
-                                  icon: Icon(
-                                    _hidden
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                  ),
+                  subtitle: Text(
+                    state.busyNetworks.contains(n.identity)
+                        ? 'Connecting…'
+                        : n.connected
+                        ? 'Connected'
+                        : n.saved
+                        ? 'Saved'
+                        : n.security == WifiSecurity.open
+                        ? 'Open'
+                        : 'Secured',
+                  ),
+                  trailing: n.connected
+                      ? ButtonM3E(
+                          style: ButtonM3EStyle.text,
+                          size: ButtonM3ESize.xs,
+                          onPressed: () => unawaited(c.disconnect(n)),
+                          label: const Text('Disconnect'),
+                        )
+                      : n.security == WifiSecurity.open
+                      ? null
+                      : const Icon(Icons.lock_outline_rounded, size: 18),
+                  onTap: n.connectable || n.connected ? () => _tap(n) : null,
+                ),
+                if (_asking == n.identity)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 8, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            contextMenuBuilder: shellTextMenu,
+                            controller: _password,
+                            autofocus: true,
+                            obscureText: _hidden,
+                            onSubmitted: (_) => _join(n),
+                            decoration: InputDecoration(
+                              labelText: 'Password',
+                              isDense: true,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              suffixIcon: IconButtonM3E(
+                                tooltip: _hidden ? 'Show' : 'Hide',
+                                variant: IconButtonM3EVariant.standard,
+                                size: IconButtonM3ESize.xs,
+                                onPressed: () =>
+                                    setState(() => _hidden = !_hidden),
+                                icon: Icon(
+                                  _hidden
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          ButtonM3E(
-                            style: ButtonM3EStyle.filled,
-                            size: ButtonM3ESize.sm,
-                            onPressed: () => _join(n),
-                            label: const Text('Join'),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 8),
+                        ButtonM3E(
+                          style: ButtonM3EStyle.filled,
+                          size: ButtonM3ESize.sm,
+                          onPressed: () => _join(n),
+                          label: const Text('Join'),
+                        ),
+                      ],
                     ),
-                ],
+                  ),
               ],
-            ),
+            ],
           ),
       ],
     );
@@ -573,36 +455,32 @@ class _QsBluetoothPageState extends ConsumerState<QsBluetoothPage> {
       );
     }
 
-    Widget sectionLabel(String s) => Padding(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-      child: Text(s, style: text.labelLarge?.copyWith(color: scheme.primary)),
+    final scan = IconButtonM3E(
+      tooltip: 'Find devices',
+      variant: IconButtonM3EVariant.standard,
+      size: IconButtonM3ESize.xs,
+      onPressed: state.scanning ? null : () => unawaited(c.scan()),
+      icon: state.scanning
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.refresh_rounded),
     );
 
-    return _DetailPage(
+    return QsPage(
       title: 'Bluetooth',
       onBack: widget.onBack,
       error: state.error,
-      toggle: state.available
-          ? (
-              state.powered,
-              state.powerChanging ? null : (_) => unawaited(c.togglePower()),
-            )
-          : null,
-      action: state.available && state.powered
-          ? IconButtonM3E(
-              tooltip: 'Find devices',
-              variant: IconButtonM3EVariant.standard,
-              size: IconButtonM3ESize.xs,
-              onPressed: state.scanning ? null : () => unawaited(c.scan()),
-              icon: state.scanning
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.add_rounded),
-            )
-          : null,
       children: [
+        if (state.available)
+          QsPageSwitch(
+            title: 'Use Bluetooth',
+            value: state.powered,
+            onChanged: state.powerChanging
+                ? null
+                : (_) => unawaited(c.togglePower()),
+          ),
         if (pairing != null)
           Container(
             margin: const EdgeInsets.fromLTRB(4, 0, 4, 8),
@@ -642,38 +520,38 @@ class _QsBluetoothPageState extends ConsumerState<QsBluetoothPage> {
             ),
           ),
         if (!state.available)
-          const _Note('No Bluetooth adapter available')
+          const QsPageNote('No Bluetooth adapter available')
         else if (!state.powered)
-          const _Note('Bluetooth is off')
+          const QsPageNote('Bluetooth is off')
         else
-          ListTileTheme(
-            data: _detailRowTheme(scheme),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (paired.isEmpty && found.isEmpty)
-                  _Note(
-                    state.scanning
-                        ? 'Looking for devices…'
-                        : 'No devices yet. Press + to find one.',
-                  ),
-                if (paired.isNotEmpty) ...[
-                  sectionLabel('Your devices'),
-                  for (final d in paired) row(d),
-                ],
-                if (found.isNotEmpty) ...[
-                  sectionLabel('Nearby'),
-                  for (final d in found) row(d),
-                ],
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (paired.isEmpty && found.isEmpty) ...[
+                QsPageSection('Devices', action: scan),
+                QsPageNote(
+                  state.scanning
+                      ? 'Looking for devices…'
+                      : 'No devices yet. Search to find one.',
+                ),
               ],
-            ),
+              if (paired.isNotEmpty) ...[
+                QsPageSection('Your devices', action: scan),
+                for (final d in paired) row(d),
+              ],
+              if (found.isNotEmpty) ...[
+                QsPageSection('Nearby', action: paired.isEmpty ? scan : null),
+                for (final d in found) row(d),
+              ],
+            ],
           ),
       ],
     );
   }
 }
 
-/// Pushed Sound Output detail page listing available PipeWire/PulseAudio sinks.
+/// The Volume page: where sound plays and how loud, the microphone, and the
+/// level of each app that plays now.
 class QsSoundPage extends ConsumerStatefulWidget {
   const QsSoundPage({required this.onBack, super.key});
   final VoidCallback onBack;
@@ -687,361 +565,111 @@ class _QsSoundPageState extends ConsumerState<QsSoundPage> {
   void initState() {
     super.initState();
     ref.read(audioDevicesProvider.notifier).refresh();
+    ref.read(appAudioProvider.notifier).refresh();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(audioDevicesProvider);
-    final scheme = Theme.of(context).colorScheme;
+    final input = ref.watch(microphonesProvider);
+    final microphones = ref.read(microphonesProvider.notifier);
+    final streams = ref.watch(appAudioProvider.select((s) => s.streams));
+    final apps = ref.read(appAudioProvider.notifier);
     final devices = [
       for (final d in state.devices)
         if (d.available) d,
     ];
-    return _DetailPage(
-      title: 'Sound output',
+    return QsPage(
+      title: 'Volume',
       onBack: widget.onBack,
       error: state.error,
-      action: IconButtonM3E(
-        tooltip: 'Refresh outputs',
-        variant: IconButtonM3EVariant.standard,
-        size: IconButtonM3ESize.xs,
-        onPressed: state.loading
-            ? null
-            : () => ref.read(audioDevicesProvider.notifier).refresh(),
-        icon: state.loading
-            ? const SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.refresh_rounded),
-      ),
       children: [
+        const QsPageSection('Output'),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: SizedBox(
+            height: QsLayoutMetrics.sliderHeight,
+            child: QsVolumeBar(),
+          ),
+        ),
         if (devices.isEmpty)
-          _Note(state.loading ? 'Looking…' : 'No sound outputs')
-        else
-          ListTileTheme(
-            data: _detailRowTheme(scheme),
-            child: Column(
-              children: [
-                for (final d in devices)
-                  ListTile(
-                    selected: d.active,
-                    leading: Icon(
-                      d.active
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                    ),
-                    title: Text(
-                      d.description.isEmpty ? d.name : d.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: state.changing || d.active
-                        ? null
-                        : () => ref
-                              .read(audioDevicesProvider.notifier)
-                              .select(d.name),
-                  ),
-              ],
+          QsPageNote(state.loading ? 'Looking…' : 'No sound outputs'),
+        for (final d in devices)
+          QsPageRow(
+            icon: _outputIcon(d.name),
+            title: d.description.isEmpty ? d.name : d.description,
+            selected: d.active,
+            onTap: state.changing || d.active
+                ? null
+                : () => ref.read(audioDevicesProvider.notifier).select(d.name),
+          ),
+        if (input != null && input.devices.isNotEmpty) ...[
+          const QsPageSection('Input'),
+          QsPageSlider(
+            label: 'Microphone',
+            icon: input.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+            value: input.muted ? 0 : input.level,
+            onChanged: (level) {
+              if (input.muted) microphones.setMuted(false);
+              microphones.setLevel(level);
+            },
+            onChangeEnd: microphones.setLevel,
+            trailing: QsRoundButton(
+              icon: input.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+              tooltip: input.muted
+                  ? 'Turn on the microphone'
+                  : 'Mute the microphone',
+              onPressed: () => microphones.setMuted(!input.muted),
             ),
           ),
+          for (final d in input.devices)
+            QsPageRow(
+              icon: Icons.mic_none_rounded,
+              title: d.description.isEmpty ? d.name : d.description,
+              selected: d.active,
+              onTap: d.active || !d.available
+                  ? null
+                  : () => microphones.select(d),
+            ),
+        ],
+        if (streams.isNotEmpty) const QsPageSection('Apps'),
+        for (final stream in streams) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: Text(
+              stream.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+          QsPageSlider(
+            label: stream.name,
+            icon: stream.muted
+                ? Icons.music_off_rounded
+                : Icons.music_note_rounded,
+            value: stream.muted ? 0 : stream.level,
+            onChanged: (level) => apps.setVolume(stream.id, level),
+            onChangeEnd: (level) => apps.commitVolume(stream.id, level),
+            trailing: QsRoundButton(
+              icon: stream.muted
+                  ? Icons.volume_off_rounded
+                  : Icons.volume_up_rounded,
+              tooltip: stream.muted
+                  ? 'Unmute ${stream.name}'
+                  : 'Mute ${stream.name}',
+              onPressed: () => apps.setMuted(stream.id, !stream.muted),
+            ),
+          ),
+        ],
       ],
     );
   }
 }
 
-/// The settings behind a tile's name.
-class QsTilePage extends ConsumerWidget {
-  const QsTilePage({
-    required this.id,
-    required this.onBack,
-    required this.onClose,
-    super.key,
-  });
-
-  final String id;
-  final VoidCallback onBack;
-
-  /// Closes the whole panel.
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final page = switch (id) {
-      DenialQuickTiles.mobileData => _mobileData(ref, l10n),
-      DenialQuickTiles.powerProfile => _power(ref, l10n),
-      DenialQuickTiles.dnd => _doNotDisturb(ref),
-      DenialQuickTiles.autoRotate => _autoRotate(ref, l10n),
-      DenialQuickTiles.screenRecording => _recording(ref, l10n),
-      DenialQuickTiles.airplaneMode => _airplane(ref, l10n),
-      DenialQuickTiles.flashlight => _flashlight(context, ref),
-      _ => _DetailPage(title: '', onBack: onBack, children: const []),
-    };
-    return ListTileTheme(
-      data: _detailRowTheme(Theme.of(context).colorScheme),
-      child: page,
-    );
-  }
-
-  Widget _switch(
-    IconData icon,
-    String title,
-    bool value,
-    VoidCallback? toggle, {
-    String? subtitle,
-  }) => ListTile(
-    leading: Icon(icon),
-    title: Text(title),
-    subtitle: subtitle == null ? null : Text(subtitle),
-    trailing: Switch(
-      value: value,
-      onChanged: toggle == null ? null : (_) => toggle(),
-    ),
-    onTap: toggle,
-  );
-
-  Widget _mobileData(WidgetRef ref, AppLocalizations l10n) {
-    final state =
-        ref.watch(mobileNetworkProvider).value ?? const MobileNetworkSnapshot();
-    final change = ref.watch(qsMobileDataSwitchProvider);
-    return _DetailPage(
-      title: l10n.mobileData,
-      onBack: onBack,
-      toggle: (
-        state.enabled && state.radioPowered,
-        state.canToggle && !change.busy
-            ? (value) => unawaited(
-                ref.read(qsMobileDataSwitchProvider.notifier).set(value),
-              )
-            : null,
-      ),
-      error: change.failed ? l10n.mobileChangeFailed : null,
-      children: [
-        if (state.locked)
-          _Note(l10n.simLocked)
-        else if (!state.registered)
-          _Note(l10n.mobileDisconnected)
-        else
-          ListTile(
-            leading: const Icon(Icons.signal_cellular_alt_rounded),
-            title: Text(
-              state.operatorName.isEmpty
-                  ? l10n.mobileConnected
-                  : state.operatorName,
-            ),
-            subtitle: Text(
-              [
-                if (state.technology.isNotEmpty) state.technology,
-                '${state.strength}% signal',
-              ].join(' · '),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _power(WidgetRef ref, AppLocalizations l10n) {
-    final power = ref.watch(qsPowerProfileProvider);
-    final hasBattery = ref.watch(
-      batteryProvider.select((battery) => battery.capacity != null),
-    );
-    return _DetailPage(
-      title: 'Power mode',
-      onBack: onBack,
-      children: [
-        for (final profile in power?.available ?? const <String>[])
-          ListTile(
-            selected: profile == power!.active,
-            leading: Icon(qsPowerIcon(profile, hasBattery: hasBattery)),
-            title: Text(qsPowerLabel(profile, l10n, hasBattery: hasBattery)),
-            subtitle: Text(switch (profile) {
-              PowerProfile.powerSave =>
-                hasBattery ? 'Slower, lasts longer' : 'Slower, uses less power',
-              PowerProfile.performance => 'Faster, uses more power',
-              _ => 'For everyday use',
-            }),
-            trailing: profile == power.active
-                ? const Icon(Icons.check_rounded)
-                : null,
-            onTap: () => unawaited(
-              ref.read(qsPowerProfileProvider.notifier).select(profile),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _doNotDisturb(WidgetRef ref) {
-    final on = ref.watch(
-      desktopNotificationsProvider.select((s) => s.doNotDisturb),
-    );
-    final ready = ref.watch(
-      shellSettingsSyncStatusProvider.select(
-        (s) => s.phase == ShellSettingsSyncPhase.ready,
-      ),
-    );
-    final options = ref.watch(
-      shellSettingsProvider.select((s) => s.notifications),
-    );
-    final settings = ref.read(shellSettingsProvider.notifier);
-    final previews = options.lockPreview == NotificationPreviewMode.full;
-    return _DetailPage(
-      title: 'Do not disturb',
-      onBack: onBack,
-      toggle: (
-        on,
-        ready
-            ? ref.read(desktopNotificationsProvider.notifier).setDoNotDisturb
-            : null,
-      ),
-      children: [
-        const _Note('Only urgent notifications pop up while this is on.'),
-        _switch(
-          Icons.lock_outline_rounded,
-          'Previews on lock screen',
-          previews,
-          ready
-              ? () => settings.setLockPreview(
-                  previews
-                      ? NotificationPreviewMode.hidden
-                      : NotificationPreviewMode.full,
-                )
-              : null,
-        ),
-        _switch(
-          Icons.light_mode_outlined,
-          'Wake the screen',
-          options.wakeScreen,
-          ready ? () => settings.setWakeScreen(!options.wakeScreen) : null,
-          subtitle: 'When a notification comes in',
-        ),
-      ],
-    );
-  }
-
-  Widget _autoRotate(WidgetRef ref, AppLocalizations l10n) {
-    final state = ref.watch(rotationLockProvider);
-    return _DetailPage(
-      title: l10n.quickSettingsAutoRotate,
-      onBack: onBack,
-      toggle: (
-        !state.locked,
-        state.supported && !state.busy
-            ? (_) => unawaited(ref.read(rotationLockProvider.notifier).toggle())
-            : null,
-      ),
-      error: state.error == null ? null : l10n.commonError,
-      children: [
-        _Note(
-          state.locked
-              ? 'The screen stays the way it is now.'
-              : 'The screen turns when you turn your device.',
-        ),
-      ],
-    );
-  }
-
-  Widget _recording(WidgetRef ref, AppLocalizations l10n) {
-    final state = ref.watch(screenRecordingProvider);
-    return _DetailPage(
-      title: l10n.quickSettingsScreenRecording,
-      onBack: onBack,
-      toggle: (
-        state.recording,
-        state.available && !state.busy
-            ? (_) {
-                ref.read(screenRecordingProvider.notifier).toggle();
-                // The panel would be the first thing in the video.
-                if (!state.recording) onClose();
-              }
-            : null,
-      ),
-      children: [
-        _Note(
-          state.recording
-              ? 'Recording your screen now.'
-              : 'Everything on your screen is recorded until you turn this '
-                    'off.',
-        ),
-      ],
-    );
-  }
-
-  Widget _airplane(WidgetRef ref, AppLocalizations l10n) {
-    final state = ref.watch(airplaneModeProvider);
-    final network = ref.watch(networkConnectivityProvider);
-    final bluetooth = ref.watch(bluetoothProvider);
-    return _DetailPage(
-      title: 'Airplane mode',
-      onBack: onBack,
-      toggle: (
-        state.enabled,
-        state.busy
-            ? null
-            : (value) => unawaited(
-                ref.read(airplaneModeProvider.notifier).setEnabled(value),
-              ),
-      ),
-      children: [
-        _Note(
-          state.enabled
-              ? 'You can turn Wi-Fi and Bluetooth back on.'
-              : 'Turns off mobile data, Wi-Fi and Bluetooth.',
-        ),
-        if (network.snapshot.wifiDeviceAvailable)
-          _switch(
-            Icons.wifi_rounded,
-            l10n.commonWifi,
-            network.snapshot.wirelessEnabled,
-            qsWifiCanToggle(network)
-                ? () => unawaited(
-                    ref
-                        .read(networkConnectivityProvider.notifier)
-                        .toggleWireless(),
-                  )
-                : null,
-          ),
-        if (bluetooth.available)
-          _switch(
-            Icons.bluetooth_rounded,
-            l10n.commonBluetooth,
-            bluetooth.powered,
-            qsBluetoothCanToggle(bluetooth)
-                ? () => unawaited(
-                    ref.read(bluetoothProvider.notifier).togglePower(),
-                  )
-                : null,
-          ),
-      ],
-    );
-  }
-
-  Widget _flashlight(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(flashlightProvider);
-    final controller = ref.read(flashlightProvider.notifier);
-    return _DetailPage(
-      title: 'Flashlight',
-      onBack: onBack,
-      toggle: (state.on, state.available ? controller.setOn : null),
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(4),
-          child: SizedBox(
-            height: 48,
-            child: LiquidSlider(
-              value: state.on ? state.level : 0,
-              icon: Icons.flashlight_on_rounded,
-              label: 'Strength',
-              colors: qsSliderColors(context),
-              axis: Axis.horizontal,
-              radius: 18,
-              onChanged: controller.setLevel,
-              onChangeEnd: controller.commitLevel,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+IconData _outputIcon(String name) {
+  final id = name.toLowerCase();
+  if (id.contains('bluez')) return Icons.headphones_rounded;
+  if (id.contains('hdmi')) return Icons.tv_rounded;
+  return Icons.speaker_rounded;
 }

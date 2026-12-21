@@ -1,12 +1,14 @@
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 import 'package:denial_material_you/src/color/theme.dart';
 import 'package:denial_material_you/src/panels/qs_catalog.dart';
-import 'package:denial_material_you/src/panels/qs_details.dart';
+import 'package:denial_material_you/src/panels/qs_tile_page.dart';
 import 'package:denial_material_you/src/panels/qs_tiles.dart';
 import 'package:denial_material_you/src/preferences.dart';
 import 'package:denial_material_you/src/preferences_model.dart';
@@ -46,6 +48,30 @@ class _Flashlight extends FlashlightController {
   void toggle() => setOn(!state.on);
 }
 
+class _Settings extends ShellSettingsController {
+  @override
+  ShellSettings build() => const ShellSettings();
+}
+
+class _Synced extends ShellSettingsSyncStatusController {
+  @override
+  ShellSettingsSyncStatus build() => const ShellSettingsSyncStatus.ready();
+}
+
+class _Notifications extends DesktopNotificationsController {
+  @override
+  DesktopNotificationsState build() => DesktopNotificationsState();
+
+  @override
+  void setDoNotDisturb(bool value) =>
+      state = state.copyWith(doNotDisturb: value);
+}
+
+class _Battery extends UPowerController {
+  @override
+  UPowerState build() => UPowerState.initial();
+}
+
 class _Power extends QsPowerProfileController {
   @override
   QsPowerState? build() => (
@@ -71,6 +97,10 @@ void main() {
       overrides: [
         denialBridgeProvider.overrideWithValue(_Bridge()),
         materialYouPreferencesProvider.overrideWith(_Preferences.new),
+        shellSettingsProvider.overrideWith(_Settings.new),
+        shellSettingsSyncStatusProvider.overrideWith(_Synced.new),
+        desktopNotificationsProvider.overrideWith(_Notifications.new),
+        upowerProvider.overrideWith(_Battery.new),
         flashlightProvider.overrideWith(_Flashlight.new),
         qsPowerProfileProvider.overrideWith(_Power.new),
         shellAccentProvider.overrideWithValue(
@@ -171,6 +201,32 @@ void main() {
       container.read(qsPowerProfileProvider)!.active,
       PowerProfile.performance,
     );
+  });
+
+  testWidgets('do not disturb ends when its time is up', (tester) async {
+    final container = await pump(
+      tester,
+      QsTilePage(id: DenialQuickTiles.dnd, onBack: () {}, onClose: () {}),
+    );
+    bool quiet() => container.read(desktopNotificationsProvider).doNotDisturb;
+    await tester.tap(find.text('30 min'));
+    await tester.pump();
+    expect(quiet(), isTrue);
+    expect(find.textContaining('Until '), findsOneWidget);
+    await tester.pump(const Duration(minutes: 29));
+    expect(quiet(), isTrue);
+    await tester.pump(const Duration(minutes: 1));
+    expect(quiet(), isFalse);
+
+    // Turned off by hand, the time must not end a later one.
+    await tester.tap(find.text('30 min'));
+    await tester.pump();
+    await tester.tap(find.byType(Switch).first);
+    await tester.pump();
+    await tester.tap(find.byType(Switch).first);
+    await tester.pump(const Duration(hours: 1));
+    expect(quiet(), isTrue);
+    expect(find.text('On until you turn it off'), findsOneWidget);
   });
 
   test('only tiles with something to set have a page', () {

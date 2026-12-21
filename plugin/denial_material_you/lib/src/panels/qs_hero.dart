@@ -232,7 +232,7 @@ class _ThemeButton extends ConsumerWidget {
 }
 
 /// Solid slider colours from the system roles.
-LiquidSliderColors _sliderColors(BuildContext context) {
+LiquidSliderColors qsSliderColors(BuildContext context) {
   final sys = MaterialYouScope.of(context).sys;
   return LiquidSliderColors(
     track: sys.control,
@@ -259,7 +259,7 @@ class _BrightnessBar extends ConsumerWidget {
       axis: Axis.horizontal,
       radius: QsLayoutMetrics.sliderRadius,
       showPercentOnInteract: true,
-      colors: _sliderColors(context),
+      colors: qsSliderColors(context),
       onChanged: (v) => controller.setLevel(output, v),
       onChangeEnd: (v) => controller.commitLevel(output, v),
     );
@@ -324,7 +324,7 @@ class _VolumeBarState extends ConsumerState<_VolumeBar> {
             axis: Axis.horizontal,
             radius: QsLayoutMetrics.sliderRadius,
             showPercentOnInteract: true,
-            colors: _sliderColors(context),
+            colors: qsSliderColors(context),
             muted: muted,
             onChangeStart: () {
               _pending = volume;

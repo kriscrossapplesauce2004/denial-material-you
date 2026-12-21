@@ -36,6 +36,18 @@ final class QsTileView {
   final bool enabled;
   final bool busy;
   final VoidCallback onTap;
+
+  /// Its name opens a page of settings. Tiles that only do one thing, and
+  /// the ones plugins add, have none.
+  bool get hasPage => const {
+    DenialQuickTiles.mobileData,
+    DenialQuickTiles.powerProfile,
+    DenialQuickTiles.dnd,
+    DenialQuickTiles.autoRotate,
+    DenialQuickTiles.screenRecording,
+    DenialQuickTiles.airplaneMode,
+    DenialQuickTiles.flashlight,
+  }.contains(id);
 }
 
 /// Denial's own quick settings that work on this computer, then the tiles
@@ -47,7 +59,7 @@ List<QsTileView> watchQsTiles(BuildContext context, WidgetRef ref) {
 
   final mobile =
       ref.watch(mobileNetworkProvider).value ?? const MobileNetworkSnapshot();
-  final mobileSwitch = ref.watch(_mobileDataSwitchProvider);
+  final mobileSwitch = ref.watch(qsMobileDataSwitchProvider);
   final power = ref.watch(qsPowerProfileProvider);
   final dnd = ref.watch(
     desktopNotificationsProvider.select((s) => s.doNotDisturb),
@@ -88,24 +100,14 @@ List<QsTileView> watchQsTiles(BuildContext context, WidgetRef ref) {
         enabled: mobile.canToggle,
         busy: mobileSwitch.busy,
         onTap: () => unawaited(
-          ref.read(_mobileDataSwitchProvider.notifier).set(!mobile.enabled),
+          ref.read(qsMobileDataSwitchProvider.notifier).set(!mobile.enabled),
         ),
       ),
     if (power != null)
       QsTileView(
         id: DenialQuickTiles.powerProfile,
-        icon: switch (power.active) {
-          PowerProfile.powerSave =>
-            hasBattery ? Icons.battery_saver_rounded : Icons.eco_rounded,
-          PowerProfile.performance => Icons.speed_rounded,
-          _ => Icons.balance_rounded,
-        },
-        label: switch (power.active) {
-          PowerProfile.powerSave =>
-            hasBattery ? l10n.quickSettingsBatterySaver : 'Power saver',
-          PowerProfile.performance => l10n.quickSettingsHighPerformance,
-          _ => l10n.quickSettingsBalanced,
-        },
+        icon: qsPowerIcon(power.active, hasBattery: hasBattery),
+        label: qsPowerLabel(power.active, l10n, hasBattery: hasBattery),
         on: power.active != PowerProfile.balanced,
         onTap: () =>
             unawaited(ref.read(qsPowerProfileProvider.notifier).cycle()),
@@ -249,6 +251,25 @@ bool qsBluetoothCanToggle(BluetoothState state) =>
     state.available &&
     !state.powerChanging;
 
+IconData qsPowerIcon(String profile, {required bool hasBattery}) =>
+    switch (profile) {
+      PowerProfile.powerSave =>
+        hasBattery ? Icons.battery_saver_rounded : Icons.eco_rounded,
+      PowerProfile.performance => Icons.speed_rounded,
+      _ => Icons.balance_rounded,
+    };
+
+String qsPowerLabel(
+  String profile,
+  AppLocalizations l10n, {
+  required bool hasBattery,
+}) => switch (profile) {
+  PowerProfile.powerSave =>
+    hasBattery ? l10n.quickSettingsBatterySaver : 'Power saver',
+  PowerProfile.performance => l10n.quickSettingsHighPerformance,
+  _ => l10n.quickSettingsBalanced,
+};
+
 typedef QsPowerState = ({String active, List<String> available});
 
 /// The running power profile and the ones on offer; null without a service.
@@ -273,13 +294,17 @@ class QsPowerProfileController extends Notifier<QsPowerState?> {
     state = _from(profiles);
   }
 
-  /// Switches to the next profile the service offers, then shows whichever
-  /// one really runs.
+  /// Switches to the next profile the service offers.
   Future<void> cycle() async {
     final current = state;
-    if (current == null || _writing) return;
-    final next = PowerProfile.next(current.active, current.available);
-    if (next == current.active) return;
+    if (current == null) return;
+    await select(PowerProfile.next(current.active, current.available));
+  }
+
+  /// Switches to [next], then shows whichever profile really runs.
+  Future<void> select(String next) async {
+    final current = state;
+    if (current == null || _writing || next == current.active) return;
     _writing = true;
     state = (active: next, available: current.available);
     final service = ref.read(powerProfileServiceProvider);
@@ -297,7 +322,8 @@ class QsPowerProfileController extends Notifier<QsPowerState?> {
       : (active: profiles.active, available: profiles.available);
 }
 
-final _mobileDataSwitchProvider =
+/// Turning mobile data on or off, and whether that last failed.
+final qsMobileDataSwitchProvider =
     NotifierProvider<_MobileDataSwitch, ({bool busy, bool failed})>(
       _MobileDataSwitch.new,
     );

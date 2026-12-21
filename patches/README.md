@@ -11,7 +11,7 @@ git apply /path/to/denial-material-you/patches/*.patch
 
 | Patch | What it does |
 | --- | --- |
-| `denial-desktop-googlebook-phone.patch` | Phone mode in the Googlebook style: quick settings with an Edit tiles page, a Volume page, volume and brightness popups, notifications, power menu, folders, app drawer and lock PIN, solid instead of glass and tinted by the wallpaper. Held tiles swell and push their neighbors aside on a spring, and an unedited tile layout fills its last row. Also restyles the desktop's volume, brightness and notification popups. |
+| `denial-desktop-googlebook-phone.patch` | Phone mode in the Googlebook style: quick settings with an Edit tiles page, a Volume page, volume and brightness popups, notifications, power menu, folders, app drawer and lock PIN, solid instead of glass and tinted by the wallpaper. A tile's icon switches it and its name opens its settings. Notifications in the shade join into one stack, and an unedited tile layout fills its last row. Also restyles the desktop's volume, brightness and notification popups. |
 | `denial-desktop-app-widgets.patch` | Lets app widgets placed on the desktop take clicks. Without it they show but can't be used, and phone mode's home can make the desktop's widgets go away. |
 | `denial-desktop-googlebook-lockscreen.patch` | The Googlebook desktop lock screen. |
 | `denial-desktop-plugin-frame-corners.patch` | Window frames drawn by a plugin follow Denial's window rounding setting. |

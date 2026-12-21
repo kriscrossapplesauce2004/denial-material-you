@@ -16,7 +16,7 @@ import 'qs_tiles.dart';
 export 'qs_hero.dart' show QsRoundButton;
 export 'qs_math.dart' show QsLayoutMetrics;
 
-enum _QsPage { main, wifi, bluetooth, sound, edit }
+enum _QsPage { main, wifi, bluetooth, sound, edit, tile }
 
 /// Quick Settings with optional playback controls, connectivity, level
 /// sliders, grouped shortcuts and session actions.
@@ -36,6 +36,9 @@ class QuickSettingsPanel extends StatefulWidget {
 
 class _QuickSettingsPanelState extends State<QuickSettingsPanel> {
   var _page = _QsPage.main;
+
+  /// Whose settings [_QsPage.tile] shows.
+  var _tile = '';
   var _slideDirection = 1.0;
 
   void _go(_QsPage next) {
@@ -54,11 +57,20 @@ class _QuickSettingsPanelState extends State<QuickSettingsPanel> {
         monitorId: widget.monitorId,
         handle: widget.handle,
         open: _go,
+        openTile: (id) {
+          _tile = id;
+          _go(_QsPage.tile);
+        },
       ),
       _QsPage.edit => QsEditPage(onBack: back),
       _QsPage.wifi => QsWifiPage(onBack: back),
       _QsPage.bluetooth => QsBluetoothPage(onBack: back),
       _QsPage.sound => QsSoundPage(onBack: back),
+      _QsPage.tile => QsTilePage(
+        id: _tile,
+        onBack: back,
+        onClose: widget.handle.close,
+      ),
     };
 
     // BarFlyout -> BeadBody already supplies the live Impeller GlassBox,
@@ -119,11 +131,13 @@ class _MainPage extends ConsumerWidget {
     required this.monitorId,
     required this.handle,
     required this.open,
+    required this.openTile,
   });
 
   final int monitorId;
   final FlyoutHandle handle;
   final ValueChanged<_QsPage> open;
+  final ValueChanged<String> openTile;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -156,10 +170,10 @@ class _MainPage extends ConsumerWidget {
             onOpenSound: () => open(_QsPage.sound),
           ),
           const SizedBox(height: QsLayoutMetrics.sectionGap),
-          const WaterReveal(
+          WaterReveal(
             start: 0.22,
             span: 0.50,
-            child: QsToggleGridSection(),
+            child: QsToggleGridSection(onOpen: openTile),
           ),
         ],
       ),

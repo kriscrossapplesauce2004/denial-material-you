@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3e_collection/m3e_collection.dart';
 
 import '../color/theme.dart' show MaterialYouScope;
+import '../desktop/desktop_items.dart';
 import '../omnibox/omnibox_controller.dart';
 import '../omnibox/omnibox_models.dart';
 import '../omnibox/omnibox_views.dart';
@@ -1027,6 +1028,13 @@ List<Widget> _tileMenuChildren({
       ),
       onPressed: onTogglePin,
       child: Text(pinned ? 'Unpin from shelf' : 'Pin to shelf'),
+    ),
+    Consumer(
+      builder: (context, ref, _) => MenuItemButton(
+        leadingIcon: const Icon(Icons.add_to_home_screen_rounded, size: 18),
+        onPressed: () => ref.read(desktopItemsProvider.notifier).addApp(app.id),
+        child: const Text('Add to Home screen'),
+      ),
     ),
   ]);
 }

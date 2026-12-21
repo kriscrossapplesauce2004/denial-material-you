@@ -20,6 +20,7 @@ import '../widgets/menu.dart';
 import 'app_widget_picker.dart';
 import 'app_widgets_model.dart';
 import 'desktop_clock.dart';
+import 'desktop_icons.dart';
 
 export 'app_widgets_model.dart';
 
@@ -237,6 +238,7 @@ base class MaterialYouAppWidgetsSurface implements ShellSurface {
           child: AppWidgetsDesktop(
             environment: surface.environment,
             toggleDesktop: surface.services.toggleDesktop,
+            services: surface.services,
           ),
         ),
       );
@@ -246,11 +248,15 @@ class AppWidgetsDesktop extends ConsumerStatefulWidget {
   const AppWidgetsDesktop({
     required this.environment,
     this.toggleDesktop,
+    this.services,
     super.key,
   });
 
   final ShellSurfaceEnvironment environment;
   final VoidCallback? toggleDesktop;
+
+  /// With these, apps and files are on the desktop too.
+  final ShellServices? services;
 
   @override
   ConsumerState<AppWidgetsDesktop> createState() => _AppWidgetsDesktopState();
@@ -537,7 +543,15 @@ class _AppWidgetsDesktopState extends ConsumerState<AppWidgetsDesktop> {
       if (widget.environment.desktopVisible) widget.toggleDesktop?.call();
     });
     _schedule();
-    if (state.widgets.isEmpty && !state.editing) return const SizedBox.shrink();
+    final services = widget.services;
+    if (state.widgets.isEmpty && !state.editing && services == null) {
+      return const SizedBox.shrink();
+    }
+    final clock = ref.watch(
+      materialYouPreferencesProvider.select(
+        (p) => p.activeWidgets.contains('glance'),
+      ),
+    );
     final catalog = ref.watch(widgetCatalogProvider).asData?.value.snapshot;
     final controller = ref.read(appWidgetsProvider.notifier);
     return LayoutBuilder(
@@ -546,6 +560,21 @@ class _AppWidgetsDesktopState extends ConsumerState<AppWidgetsDesktop> {
         return Stack(
           clipBehavior: Clip.none,
           children: [
+            if (services != null)
+              Positioned.fill(
+                child: DesktopIcons(
+                  services: services,
+                  monitorId: widget.environment.output.monitorId,
+                  enabled: !state.editing,
+                  onAddWidgets: () => controller.edit(picking: true),
+                  taken: [
+                    for (final placement in state.widgets)
+                      fitAppWidget(placement.rect, area),
+                    if (clock)
+                      Offset.zero & MaterialYouDesktopClockSurface.size,
+                  ],
+                ),
+              ),
             if (state.editing)
               Positioned.fill(
                 child: GestureDetector(

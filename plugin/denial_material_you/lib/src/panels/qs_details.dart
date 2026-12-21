@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/material.dart';
@@ -15,8 +18,12 @@ import 'package:m3e_collection/m3e_collection.dart'
 
 import '../color/theme.dart';
 import '../widgets/flyout.dart';
+import '../widgets/liquid_slider.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../preferences_model.dart';
+import 'qs_catalog.dart';
+import 'qs_hero.dart' show qsSliderColors;
 import 'qs_math.dart';
 
 // ---------------------------------------------------------------------------
@@ -738,6 +745,302 @@ class _QsSoundPageState extends ConsumerState<QsSoundPage> {
               ],
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// The settings behind a tile's name.
+class QsTilePage extends ConsumerWidget {
+  const QsTilePage({
+    required this.id,
+    required this.onBack,
+    required this.onClose,
+    super.key,
+  });
+
+  final String id;
+  final VoidCallback onBack;
+
+  /// Closes the whole panel.
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final page = switch (id) {
+      DenialQuickTiles.mobileData => _mobileData(ref, l10n),
+      DenialQuickTiles.powerProfile => _power(ref, l10n),
+      DenialQuickTiles.dnd => _doNotDisturb(ref),
+      DenialQuickTiles.autoRotate => _autoRotate(ref, l10n),
+      DenialQuickTiles.screenRecording => _recording(ref, l10n),
+      DenialQuickTiles.airplaneMode => _airplane(ref, l10n),
+      DenialQuickTiles.flashlight => _flashlight(context, ref),
+      _ => _DetailPage(title: '', onBack: onBack, children: const []),
+    };
+    return ListTileTheme(
+      data: _detailRowTheme(Theme.of(context).colorScheme),
+      child: page,
+    );
+  }
+
+  Widget _switch(
+    IconData icon,
+    String title,
+    bool value,
+    VoidCallback? toggle, {
+    String? subtitle,
+  }) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: subtitle == null ? null : Text(subtitle),
+    trailing: Switch(
+      value: value,
+      onChanged: toggle == null ? null : (_) => toggle(),
+    ),
+    onTap: toggle,
+  );
+
+  Widget _mobileData(WidgetRef ref, AppLocalizations l10n) {
+    final state =
+        ref.watch(mobileNetworkProvider).value ?? const MobileNetworkSnapshot();
+    final change = ref.watch(qsMobileDataSwitchProvider);
+    return _DetailPage(
+      title: l10n.mobileData,
+      onBack: onBack,
+      toggle: (
+        state.enabled && state.radioPowered,
+        state.canToggle && !change.busy
+            ? (value) => unawaited(
+                ref.read(qsMobileDataSwitchProvider.notifier).set(value),
+              )
+            : null,
+      ),
+      error: change.failed ? l10n.mobileChangeFailed : null,
+      children: [
+        if (state.locked)
+          _Note(l10n.simLocked)
+        else if (!state.registered)
+          _Note(l10n.mobileDisconnected)
+        else
+          ListTile(
+            leading: const Icon(Icons.signal_cellular_alt_rounded),
+            title: Text(
+              state.operatorName.isEmpty
+                  ? l10n.mobileConnected
+                  : state.operatorName,
+            ),
+            subtitle: Text(
+              [
+                if (state.technology.isNotEmpty) state.technology,
+                '${state.strength}% signal',
+              ].join(' · '),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _power(WidgetRef ref, AppLocalizations l10n) {
+    final power = ref.watch(qsPowerProfileProvider);
+    final hasBattery = ref.watch(
+      batteryProvider.select((battery) => battery.capacity != null),
+    );
+    return _DetailPage(
+      title: 'Power mode',
+      onBack: onBack,
+      children: [
+        for (final profile in power?.available ?? const <String>[])
+          ListTile(
+            selected: profile == power!.active,
+            leading: Icon(qsPowerIcon(profile, hasBattery: hasBattery)),
+            title: Text(qsPowerLabel(profile, l10n, hasBattery: hasBattery)),
+            subtitle: Text(switch (profile) {
+              PowerProfile.powerSave =>
+                hasBattery ? 'Slower, lasts longer' : 'Slower, uses less power',
+              PowerProfile.performance => 'Faster, uses more power',
+              _ => 'For everyday use',
+            }),
+            trailing: profile == power.active
+                ? const Icon(Icons.check_rounded)
+                : null,
+            onTap: () => unawaited(
+              ref.read(qsPowerProfileProvider.notifier).select(profile),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _doNotDisturb(WidgetRef ref) {
+    final on = ref.watch(
+      desktopNotificationsProvider.select((s) => s.doNotDisturb),
+    );
+    final ready = ref.watch(
+      shellSettingsSyncStatusProvider.select(
+        (s) => s.phase == ShellSettingsSyncPhase.ready,
+      ),
+    );
+    final options = ref.watch(
+      shellSettingsProvider.select((s) => s.notifications),
+    );
+    final settings = ref.read(shellSettingsProvider.notifier);
+    final previews = options.lockPreview == NotificationPreviewMode.full;
+    return _DetailPage(
+      title: 'Do not disturb',
+      onBack: onBack,
+      toggle: (
+        on,
+        ready
+            ? ref.read(desktopNotificationsProvider.notifier).setDoNotDisturb
+            : null,
+      ),
+      children: [
+        const _Note('Only urgent notifications pop up while this is on.'),
+        _switch(
+          Icons.lock_outline_rounded,
+          'Previews on lock screen',
+          previews,
+          ready
+              ? () => settings.setLockPreview(
+                  previews
+                      ? NotificationPreviewMode.hidden
+                      : NotificationPreviewMode.full,
+                )
+              : null,
+        ),
+        _switch(
+          Icons.light_mode_outlined,
+          'Wake the screen',
+          options.wakeScreen,
+          ready ? () => settings.setWakeScreen(!options.wakeScreen) : null,
+          subtitle: 'When a notification comes in',
+        ),
+      ],
+    );
+  }
+
+  Widget _autoRotate(WidgetRef ref, AppLocalizations l10n) {
+    final state = ref.watch(rotationLockProvider);
+    return _DetailPage(
+      title: l10n.quickSettingsAutoRotate,
+      onBack: onBack,
+      toggle: (
+        !state.locked,
+        state.supported && !state.busy
+            ? (_) => unawaited(ref.read(rotationLockProvider.notifier).toggle())
+            : null,
+      ),
+      error: state.error == null ? null : l10n.commonError,
+      children: [
+        _Note(
+          state.locked
+              ? 'The screen stays the way it is now.'
+              : 'The screen turns when you turn your device.',
+        ),
+      ],
+    );
+  }
+
+  Widget _recording(WidgetRef ref, AppLocalizations l10n) {
+    final state = ref.watch(screenRecordingProvider);
+    return _DetailPage(
+      title: l10n.quickSettingsScreenRecording,
+      onBack: onBack,
+      toggle: (
+        state.recording,
+        state.available && !state.busy
+            ? (_) {
+                ref.read(screenRecordingProvider.notifier).toggle();
+                // The panel would be the first thing in the video.
+                if (!state.recording) onClose();
+              }
+            : null,
+      ),
+      children: [
+        _Note(
+          state.recording
+              ? 'Recording your screen now.'
+              : 'Everything on your screen is recorded until you turn this '
+                    'off.',
+        ),
+      ],
+    );
+  }
+
+  Widget _airplane(WidgetRef ref, AppLocalizations l10n) {
+    final state = ref.watch(airplaneModeProvider);
+    final network = ref.watch(networkConnectivityProvider);
+    final bluetooth = ref.watch(bluetoothProvider);
+    return _DetailPage(
+      title: 'Airplane mode',
+      onBack: onBack,
+      toggle: (
+        state.enabled,
+        state.busy
+            ? null
+            : (value) => unawaited(
+                ref.read(airplaneModeProvider.notifier).setEnabled(value),
+              ),
+      ),
+      children: [
+        _Note(
+          state.enabled
+              ? 'You can turn Wi-Fi and Bluetooth back on.'
+              : 'Turns off mobile data, Wi-Fi and Bluetooth.',
+        ),
+        if (network.snapshot.wifiDeviceAvailable)
+          _switch(
+            Icons.wifi_rounded,
+            l10n.commonWifi,
+            network.snapshot.wirelessEnabled,
+            qsWifiCanToggle(network)
+                ? () => unawaited(
+                    ref
+                        .read(networkConnectivityProvider.notifier)
+                        .toggleWireless(),
+                  )
+                : null,
+          ),
+        if (bluetooth.available)
+          _switch(
+            Icons.bluetooth_rounded,
+            l10n.commonBluetooth,
+            bluetooth.powered,
+            qsBluetoothCanToggle(bluetooth)
+                ? () => unawaited(
+                    ref.read(bluetoothProvider.notifier).togglePower(),
+                  )
+                : null,
+          ),
+      ],
+    );
+  }
+
+  Widget _flashlight(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(flashlightProvider);
+    final controller = ref.read(flashlightProvider.notifier);
+    return _DetailPage(
+      title: 'Flashlight',
+      onBack: onBack,
+      toggle: (state.on, state.available ? controller.setOn : null),
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(4),
+          child: SizedBox(
+            height: 48,
+            child: LiquidSlider(
+              value: state.on ? state.level : 0,
+              icon: Icons.flashlight_on_rounded,
+              label: 'Strength',
+              colors: qsSliderColors(context),
+              axis: Axis.horizontal,
+              radius: 18,
+              onChanged: controller.setLevel,
+              onChangeEnd: controller.commitLevel,
+            ),
+          ),
+        ),
       ],
     );
   }

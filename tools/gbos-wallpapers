@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Downloads the stock Googlebook wallpapers (light and dark, 3636x3636) into
+# Denial's wallpaper folder, where its wallpaper picker lists them.
+#
+# The pictures are Google's artwork, so this public repository doesn't carry
+# copies. They come from a public Drive folder and are checked against known
+# hashes; nothing is saved when a file differs.
+set -euo pipefail
+
+dir="${DENIAL_WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
+mkdir -p "$dir"
+
+fetch() {
+  local name="$1" id="$2" sha="$3" target="$dir/$1" tmp
+  if [[ -f "$target" ]] && echo "$sha  $target" | sha256sum --check --status; then
+    echo "$name: already there"
+    return
+  fi
+  if [[ -e "$target" ]]; then
+    echo "$name: a different file with this name exists, leaving it alone" >&2
+    return 1
+  fi
+  tmp="$(mktemp "$dir/.gbos.XXXXXX")"
+  if curl --fail --silent --show-error --location --max-time 120 -o "$tmp" \
+      "https://drive.usercontent.google.com/download?id=$id&export=download" &&
+    echo "$sha  $tmp" | sha256sum --check --status; then
+    chmod 644 "$tmp"
+    mv "$tmp" "$target"
+    echo "$name: saved to $dir"
+  else
+    rm -f "$tmp"
+    echo "$name: download failed or the file has changed" >&2
+    return 1
+  fi
+}
+
+status=0
+fetch googlebook-dark.jpg 1AVmJ-_DFRBXsapP3en5tdgQ5wSVQ-o2v \
+  24608e193b167a935c402a9a2ccd8c9867b1204bd3ffa93fdf9283a8a21b8e4e || status=1
+fetch googlebook-light.jpg 1YR7UKsNDYB1YfG-JOGB4U7icWEMU6cRM \
+  7a395c38af3e39ada0e8aef5049ebb287bd0a09df4d0f403554e85586d596a87 || status=1
+exit "$status"

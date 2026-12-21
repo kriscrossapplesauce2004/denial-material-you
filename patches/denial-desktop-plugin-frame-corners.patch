@@ -1,0 +1,31 @@
+diff --git a/plugins/denial_desktop/lib/src/desktop/desktop_window_frame.dart b/plugins/denial_desktop/lib/src/desktop/desktop_window_frame.dart
+--- a/plugins/denial_desktop/lib/src/desktop/desktop_window_frame.dart
++++ b/plugins/denial_desktop/lib/src/desktop/desktop_window_frame.dart
+@@ -98,13 +98,12 @@
+ /// The corners of a window on the screen: its outline, which its shadow and
+ /// frame follow, and its content's.
+ ///
+-/// The desktop's own frame and Denial's built-in frame take the window
+-/// rounding setting, the same radius on the screen whatever the shell's
++/// The desktop's own frame, Denial's built-in frame and a plugin's frame take
++/// the window rounding setting, the same radius on the screen whatever the shell's
+ /// scale; the border outside the window is rounded about the same centres.
+-/// With the built-in frame the content's corners are the frame's, and the
+-/// frame fills behind the upper ones with its title bar's colour. A
+-/// maximized window with the built-in frame, and another plugin's frame, are
+-/// square.
++/// With a frame that has margins the content's corners are the frame's, and
++/// the frame fills behind the upper ones with its title bar's colour. A
++/// maximized window with such a frame is square.
+ ({double outline, BorderRadius content}) desktopWindowCorners({
+   required bool drawsServerFrame,
+   required ShellWindowFrame? frame,
+@@ -121,7 +120,7 @@
+       content: BorderRadius.circular(windowRadius),
+     );
+   }
+-  if (frame is! BuiltInWindowFrame || maximized) {
++  if (maximized) {
+     return (outline: 0.0, content: BorderRadius.zero);
+   }
+   final outline = windowRadius;

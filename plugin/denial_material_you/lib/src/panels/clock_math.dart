@@ -240,17 +240,6 @@ String formatNotificationTimestamp(DateTime then, DateTime now) {
   return '${then.day} ${_shortMonths[then.month - 1]}';
 }
 
-/// Recognizes notification action keys/labels that support inline reply.
-bool isReplyActionKey(String key, String label) {
-  final k = key.trim().toLowerCase();
-  final l = label.trim().toLowerCase();
-  return k == 'reply' ||
-      k == 'inline-reply' ||
-      k.startsWith('reply') ||
-      l == 'reply' ||
-      l == 'message';
-}
-
 /// Recognizes primary call-to-action buttons (`Accept`, `Open`, `Answer`, etc.).
 bool isPrimaryActionKey(String key, String label) {
   final k = key.trim().toLowerCase();
@@ -292,29 +281,26 @@ bool isSubtleActionKey(String key, String label) {
   return subtleTokens.contains(k) || subtleTokens.contains(l);
 }
 
+final _codeWords = RegExp(
+  r'\b(codes?|otp|pin|passcode|verification|verify|2fa|two-factor|one-time|'
+  r'security|log-?in|sign[- ]in|authenticate|authentication)\b',
+  caseSensitive: false,
+);
+final _otherCodes = RegExp(
+  r'\b(zip|postal|promo|discount|coupon|voucher|tracking|error|exit|status) '
+  r'?codes?\b',
+  caseSensitive: false,
+);
+
 /// Extracts a 4–8 digit verification / OTP / 2FA code from notification text
 /// only when verification context keywords are present, avoiding false
 /// positives on ordinary dates, prices, or order numbers.
 String? extractVerificationCode(String summary, String body) {
   final combined = '$summary $body';
-  final lower = combined.toLowerCase();
-  const keywords = <String>[
-    'code',
-    'otp',
-    'pin',
-    'passcode',
-    'verification',
-    'verify',
-    '2fa',
-    'two-factor',
-    'one-time',
-    'security',
-    'login',
-    'sign-in',
-    'sign in',
-    'authenticate',
-  ];
-  if (!keywords.any(lower.contains)) return null;
+  // Whole words: "shipping" is no PIN, and a zip code signs nobody in.
+  if (!_codeWords.hasMatch(combined) || _otherCodes.hasMatch(combined)) {
+    return null;
+  }
 
   // Match `G-482910`, `482-910`, `482 910`, or plain 4-8 digit tokens.
   final hyphenated = RegExp(r'\b(?:[A-Z]-)?(\d{3}[-\s]\d{3})\b')

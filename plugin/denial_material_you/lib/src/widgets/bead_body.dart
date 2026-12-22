@@ -206,8 +206,6 @@ class _BeadBodyState extends State<BeadBody> {
           bottomRight: Radius.circular(frame.corners.bottomRight),
           bottomLeft: Radius.circular(frame.corners.bottomLeft),
         );
-        final settled = (g - 1.0).abs() < 0.002 && frame.overshootPx == 0.0;
-
         return Align(
           alignment: Alignment.topLeft,
           widthFactor: 1.0,
@@ -228,7 +226,8 @@ class _BeadBodyState extends State<BeadBody> {
                 solidFill: widget.solidFill,
                 child: ClipRRect(
                   borderRadius: liveCorners,
-                  clipBehavior: settled ? Clip.none : Clip.antiAlias,
+                  // At rest too: the body takes a new content height one frame
+                  // late, and the content must not show outside it meanwhile.
                   child: OverflowBox(
                     alignment: widget.contentAlignment,
                     minWidth: widget.targetWidth,

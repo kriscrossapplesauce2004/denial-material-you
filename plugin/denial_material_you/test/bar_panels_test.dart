@@ -194,13 +194,6 @@ void main() {
       );
     });
 
-    test('isReplyActionKey detects reply actions accurately', () {
-      expect(isReplyActionKey('reply', 'Reply'), isTrue);
-      expect(isReplyActionKey('inline-reply', 'Send'), isTrue);
-      expect(isReplyActionKey('open', 'Reply'), isTrue);
-      expect(isReplyActionKey('accept', 'Accept'), isFalse);
-    });
-
     test('isSilentNotification splits alerting vs silent notifications', () {
       expect(
         isSilentNotification(
@@ -460,6 +453,16 @@ END:VCALENDAR
         extractVerificationCode('Order shipped', 'Package #482910 arrived'),
         isNull,
       );
+      // "shipping" has a "pin" in it, and other codes are no sign-in.
+      expect(
+        extractVerificationCode('Your order', '48291 is shipping today'),
+        isNull,
+      );
+      expect(
+        extractVerificationCode('Sale', 'Use promo code 20250 at checkout'),
+        isNull,
+      );
+      expect(extractVerificationCode('Bank', 'Your PIN: 7391'), '7391');
     });
 
     test('SessionNotificationHistory.remove drops only the matching entry', () {

@@ -7,6 +7,7 @@ import '../color/theme.dart';
 import '../denial_settings.dart';
 import '../widgets/flyout.dart';
 import '../widgets/motion.dart';
+import '../widgets/page_switch.dart';
 import '../widgets/water_reveal.dart';
 import '../preferences_model.dart' show DenialQuickTiles;
 import 'qs_details.dart';
@@ -43,14 +44,9 @@ class _QuickSettingsPanelState extends ConsumerState<QuickSettingsPanel> {
 
   /// Whose settings [_QsPage.tile] shows.
   var _tile = '';
-  var _slideDirection = 1.0;
 
   void _go(_QsPage next) {
-    if (next == _page) return;
-    setState(() {
-      _slideDirection = next == _QsPage.main ? -1.0 : 1.0;
-      _page = next;
-    });
+    if (next != _page) setState(() => _page = next);
   }
 
   void _openSettings() {
@@ -105,39 +101,13 @@ class _QuickSettingsPanelState extends ConsumerState<QuickSettingsPanel> {
         spring: LiquidSprings.layout,
         animateOn: _page,
         child: ClipRect(
-          child: _QsSlidePage(
-            key: ValueKey(_page),
-            fromOffsetX: _page == _QsPage.main ? 0.0 : _slideDirection * 44.0,
+          child: PageSwitch(
+            page: _page,
+            depth: _page == _QsPage.main ? 0 : 1,
             child: QsPageScope(openSettings: _openSettings, child: page),
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Slides a newly pushed detail page horizontally into place on a real spring
-/// (zero opacity fades, zero duration curves).
-class _QsSlidePage extends StatelessWidget {
-  const _QsSlidePage({
-    required this.fromOffsetX,
-    required this.child,
-    super.key,
-  });
-
-  final double fromOffsetX;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (fromOffsetX == 0) return child;
-    return SpringValue(
-      from: fromOffsetX,
-      value: 0,
-      spring: LiquidSprings.layout,
-      builder: (context, dx, content) =>
-          Transform.translate(offset: Offset(dx, 0), child: content),
-      child: child,
     );
   }
 }

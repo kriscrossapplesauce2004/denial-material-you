@@ -163,6 +163,7 @@ class LauncherBody extends ConsumerStatefulWidget {
 }
 
 class LauncherBodyState extends ConsumerState<LauncherBody> {
+  final _fieldKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
 
   bool _snapToggleRight = false;
@@ -330,6 +331,12 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
   void _copyToClipboard(String text) {
     unawaited(Clipboard.setData(ClipboardData(text: text)));
   }
+
+  /// What is typed, without the prefix that picks the assistant.
+  String get _question => parseOmniboxPrefix(
+    _session.textController.text,
+    forcedMode: _session.state.forcedMode,
+  ).query.trim();
 
   /// Asks the assistant and shows the conversation. Questions typed while it
   /// answers stay in the field.
@@ -781,6 +788,17 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
     }
     _listed = response?.results ?? const [];
 
+    final chatting = response?.mode == OmniboxMode.assistant;
+    // Keeps its focus and what is typed as it moves.
+    final field = KeyedSubtree(
+      key: _fieldKey,
+      child: _buildSearchHeader(
+        context,
+        searching: omniboxActive,
+        activeMode: response?.mode ?? forcedMode,
+      ),
+    );
+
     final view = response?.mode ?? 'apps';
     if (view != _view) {
       if (_view != null) _views++;
@@ -812,20 +830,19 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                LauncherSheetMetrics.padding,
-                LauncherSheetMetrics.paddingTop,
-                LauncherSheetMetrics.padding,
-                0,
+            // A conversation has the field under it.
+            if (!chatting) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  LauncherSheetMetrics.padding,
+                  LauncherSheetMetrics.paddingTop,
+                  LauncherSheetMetrics.padding,
+                  0,
+                ),
+                child: field,
               ),
-              child: _buildSearchHeader(
-                context,
-                searching: omniboxActive,
-                activeMode: response?.mode ?? forcedMode,
-              ),
-            ),
-            const SizedBox(height: LauncherSheetMetrics.searchGap),
+              const SizedBox(height: LauncherSheetMetrics.searchGap),
+            ],
             Expanded(
               child: _Arrival(
                 view: _views,
@@ -834,7 +851,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
                       padding: const EdgeInsets.symmetric(
                         horizontal: LauncherSheetMetrics.padding,
                       ),
-                      child: _buildOmniboxView(context, response),
+                      child: _buildOmniboxView(context, response, field),
                     )
                   : (sortedApps.isEmpty
                         ? _EmptyState(
@@ -984,11 +1001,14 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
   Widget _buildOmniboxView(
     BuildContext context,
     OmniboxQueryResponse response,
+    Widget field,
   ) {
     final session = _session;
     final mode = response.mode;
 
-    if (mode == OmniboxMode.assistant) return AiChatView(onAsk: _ask);
+    if (mode == OmniboxMode.assistant) {
+      return AiChatView(onAsk: _ask, field: field);
+    }
 
     if (mode == OmniboxMode.clipboard) {
       return OmniboxClipboardVaultView(
@@ -1132,6 +1152,14 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
                 _session.clearMode();
                 widget.searchFocusNode.requestFocus();
               },
+            ),
+          if (activeMode == OmniboxMode.assistant &&
+              _question.isNotEmpty &&
+              ref.watch(aiEnabledProvider))
+            IconButton(
+              tooltip: 'Ask',
+              icon: Icon(Symbols.sendFilled, size: 20, color: sys.controlOn),
+              onPressed: () => _ask(_question),
             ),
           _ModeMenuButton(
             activeMode: activeMode,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../launcher/launcher_math.dart';
 import '../color/theme.dart' show MaterialYouScope;
 import '../preferences.dart';
 import '../widgets/menu.dart';
@@ -17,9 +18,12 @@ import 'claude_code.dart';
 /// The conversation with the assistant, under the launcher's search field:
 /// questions are typed there. Shows the setup while the assistant is off.
 class AiChatView extends ConsumerStatefulWidget {
-  const AiChatView({required this.onAsk, super.key});
+  const AiChatView({required this.onAsk, required this.field, super.key});
 
   final ValueChanged<String> onAsk;
+
+  /// Where questions are typed: under the conversation, or over the setup.
+  final Widget field;
 
   @override
   ConsumerState<AiChatView> createState() => _AiChatViewState();
@@ -40,9 +44,23 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
     final enabled = ref.watch(aiEnabledProvider);
     // Turning it on stays on the page: a key or model comes next.
     if (!enabled) _setup = true;
+    // A question asked from the setup shows its answer.
+    ref.listen(aiAssistantProvider.select((chat) => chat.busy), (_, busy) {
+      if (busy && _setup) setState(() => _setup = false);
+    });
     if (_setup) {
-      return AiSetupView(
-        onDone: enabled ? () => setState(() => _setup = false) : null,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: LauncherSheetMetrics.paddingTop),
+          widget.field,
+          const SizedBox(height: LauncherSheetMetrics.searchGap),
+          Expanded(
+            child: AiSetupView(
+              onDone: enabled ? () => setState(() => _setup = false) : null,
+            ),
+          ),
+        ],
       );
     }
     final chat = ref.watch(aiAssistantProvider);
@@ -57,6 +75,31 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 20, bottom: 6),
+          child: Row(
+            children: [
+              if (chat.busy)
+                _Pill(
+                  icon: Symbols.stopFilled,
+                  label: 'Stop',
+                  onTap: assistant.stop,
+                )
+              else if (entries.isNotEmpty)
+                _Pill(
+                  icon: Symbols.add,
+                  label: 'New chat',
+                  onTap: assistant.clear,
+                ),
+              const Spacer(),
+              _Pill(
+                icon: Symbols.tune,
+                label: 'Set up',
+                onTap: () => setState(() => _setup = true),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: entries.isEmpty
               ? Center(
@@ -122,31 +165,9 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
             onAllow: () => assistant.allow(true),
             onDecline: () => assistant.allow(false),
           ),
-        Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 12),
-          child: Row(
-            children: [
-              if (chat.busy)
-                _Pill(
-                  icon: Symbols.stopFilled,
-                  label: 'Stop',
-                  onTap: assistant.stop,
-                )
-              else if (entries.isNotEmpty)
-                _Pill(
-                  icon: Symbols.add,
-                  label: 'New chat',
-                  onTap: assistant.clear,
-                ),
-              const Spacer(),
-              _Pill(
-                icon: Symbols.tune,
-                label: 'Set up',
-                onTap: () => setState(() => _setup = true),
-              ),
-            ],
-          ),
-        ),
+        const SizedBox(height: 8),
+        widget.field,
+        const SizedBox(height: LauncherSheetMetrics.padding),
       ],
     );
   }

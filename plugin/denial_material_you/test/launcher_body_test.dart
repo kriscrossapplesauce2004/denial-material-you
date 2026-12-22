@@ -4,6 +4,7 @@ import 'package:denial_material_you/src/apps/app_catalog.dart';
 import 'package:denial_material_you/src/color/theme.dart';
 import 'package:denial_material_you/src/launcher/launcher_body.dart';
 import 'package:denial_material_you/src/launcher/launcher_files.dart';
+import 'package:denial_material_you/src/omnibox/omnibox_models.dart';
 import 'package:denial_material_you/src/omnibox/omnibox_controller.dart';
 import 'package:denial_material_you/src/omnibox/omnibox_views.dart';
 import 'package:denial_material_you/src/preferences.dart';
@@ -22,8 +23,11 @@ class _Strings implements LauncherStrings {
 }
 
 class _Preferences extends MaterialYouPreferencesController {
+  _Preferences(this.assistant);
+  final String assistant;
   @override
-  MaterialYouPreferences build() => const MaterialYouPreferences();
+  MaterialYouPreferences build() =>
+      MaterialYouPreferences(assistant: assistant);
   @override
   void update(MaterialYouPreferences next) => state = next;
 }
@@ -59,6 +63,7 @@ void main() {
     WidgetTester t, {
     List<String> recent = const [],
     Future<List<LauncherApplication>> Function(String)? search,
+    String assistant = 'off',
   }) async {
     launched = [];
     shortcuts = [];
@@ -75,7 +80,9 @@ void main() {
           launcherMemoryProvider.overrideWithValue(null),
           launcherFilesProvider.overrideWithValue(LauncherFiles()),
           desktopAppsProvider.overrideWithValue({id: _firefox}),
-          materialYouPreferencesProvider.overrideWith(_Preferences.new),
+          materialYouPreferencesProvider.overrideWith(
+            () => _Preferences(assistant),
+          ),
         ],
         child: MaterialApp(
           home: MaterialYouScope(
@@ -210,6 +217,31 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('Pin to taskbar'), findsOneWidget);
+  });
+
+  testWidgets('the assistant has its field under the conversation', (t) async {
+    await pump(t, assistant: 'claude');
+    final field = find.byType(EditableText).first;
+    final top = t.getCenter(field).dy;
+    await t.showKeyboard(field);
+    await t.enterText(field, 'what did I miss');
+    container.read(omniboxSessionProvider).openMode(OmniboxMode.assistant);
+    await t.pumpAndSettle();
+    expect(
+      t.getCenter(field).dy,
+      greaterThan(t.getCenter(find.text('What can I do for you?')).dy),
+    );
+    expect(t.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+    await t.enterText(field, 'and now');
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Ask'), findsOneWidget);
+    await t.tap(find.text('Set up'));
+    await t.pumpAndSettle();
+    expect(t.getCenter(field).dy, top);
+    container.read(omniboxSessionProvider).clearMode();
+    await t.enterText(field, '');
+    await t.pumpAndSettle();
+    expect(t.getCenter(field).dy, top);
   });
 
   testWidgets('other plugins answer too', (t) async {

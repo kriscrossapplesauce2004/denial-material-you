@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Runs install.sh against a stand-in for denial-plugins that keeps a selection
+# and, like the real one, builds only with exactly one desktop and one bar.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+tmp="$(mktemp -d)"; trap 'rm -rf -- "$tmp"' EXIT
+mkdir "$tmp/bin"; chmod 755 "$tmp"
+cat >"$tmp/bin/denial-plugins" <<'M'
+#!/usr/bin/env python3
+import json, os, sys
+f = os.environ['STATE']; s = json.load(open(f)); a = sys.argv[1:]
+def save(): json.dump(s, open(f, 'w'))
+if a[0] == 'list':
+    print(json.dumps({'plugins': [dict(name=k, **v) for k, v in s.items()]}, indent=2)); sys.exit()
+if a[0] == '--path':
+    s[a[1].split('/')[-1]] = {'kind': 'git', 'from': a[5], 'selected': True, 'installed': True}; save(); sys.exit()
+if a[0] == 'add': s[a[1]]['selected'] = True; save(); sys.exit()
+if a[0] == 'remove': s[a[1]]['selected'] = False; save(); sys.exit()
+on = [k for k, v in s.items() if v['selected']]
+desktops = [k for k in on if k.startswith('denial_desktop')]
+bars = [k for k in on if k in ('denial_top_bar', 'denial_taskbar', 'denial_material_you')]
+if len(desktops) != 1 or len(bars) > 1: sys.exit('conflict: %s' % on)
+if os.environ.get('NEWER') and desktops[0] != 'denial_desktop': sys.exit('does not compile')
+open(f + '.ran', 'w').write(' '.join(sorted(on)))
+M
+chmod 755 "$tmp/bin/denial-plugins"
+fresh() {
+  rm -rf "${tmp:?}/home"; mkdir "$tmp/home"; rm -f "$tmp/state.ran" "$tmp/conf"
+  echo '{"denial_desktop":{"kind":"builtin","from":"built in","selected":true,"installed":true},"denial_top_bar":{"kind":"builtin","from":"built in","selected":true,"installed":true},"denial_clock":{"kind":"builtin","from":"built in","selected":true,"installed":true}}' >"$tmp/state"
+  chmod -R a+rwX "$tmp"
+}
+as_user=(); ((EUID)) || as_user=(setpriv --reuid 65534 --regid 65534 --clear-groups)
+run() { # [NAME=VALUE...] [-- OPTIONS]
+  local vars=(); while (($#)) && [[ "$1" != -- ]]; do vars+=("$1"); shift; done; shift || true
+  "${as_user[@]}" env -u DENIAL_SHELL_PROFILE -u XDG_STATE_HOME HOME="$tmp/home" STATE="$tmp/state" \
+    DMY_SESSION_CONF="$tmp/conf" PATH="$tmp/bin:$PATH" ${vars[@]+"${vars[@]}"} \
+    bash -s -- "$@" <"$here/install.sh" >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
+}
+is() { # WHAT EXPECTED
+  local ran; ran="$(<"$tmp/state.ran")"
+  [[ "$ran" == "$2" ]] || { printf 'FAILED %s\n  ran:      %s\n  expected: %s\n' "$1" "$ran" "$2"; cat "$tmp/log"; exit 1; }
+  echo "ok  $1"
+}
+own='denial_clock denial_desktop denial_material_you'
+ours='denial_clock denial_desktop_material_you denial_material_you'
+stock='denial_clock denial_desktop denial_top_bar'
+
+fresh; run; is 'a computer keeps its desktop' "$own"
+run; is 'updating it changes nothing' "$own"
+run -- --phone; is 'a computer can ask for the phone part' "$ours"
+run; is 'and keeps it on updates' "$ours"
+run -- --remove; is 'removing brings everything back' "$stock"
+fresh; run DENIAL_SHELL_PROFILE=mobile; is 'a phone is recognized' "$ours"
+run; is 'updating over SSH keeps the phone part' "$ours"
+run DENIAL_SHELL_PROFILE=mobile -- --no-phone; is 'a phone can say no' "$own"
+run DENIAL_SHELL_PROFILE=mobile; is 'and that is remembered' "$own"
+run -- --remove; is 'removing on a phone' "$stock"
+fresh; printf '# DENIAL_SHELL_PROFILE=desktop\nDENIAL_SHELL_PROFILE="mobile"\n' >"$tmp/conf"; chmod a+r "$tmp/conf"
+run; is 'a phone is recognized over SSH' "$ours"
+fresh; echo '# DENIAL_SHELL_PROFILE=mobile' >"$tmp/conf"; run; is 'a commented setting does not count' "$own"
+fresh; run DENIAL_SHELL_PROFILE=mobile NEWER=1; is 'a Denial too new for the copy gets the rest' "$own"
+run DENIAL_SHELL_PROFILE=mobile; is 'and the phone part once it fits' "$ours"

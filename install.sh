@@ -8,7 +8,9 @@ set -euo pipefail
 
 REPO='https://github.com/kriscrossapplesauce2004/denial-material-you'
 PLUGIN='denial_material_you'
-PLUGIN_PATH='plugin/denial_material_you'
+# Denial's own desktop and phone mode with our changes, and what it stands in for.
+DESKTOP='denial_desktop_material_you'
+DENIAL_DESKTOP='denial_desktop'
 # Bars of Denial's own. Only one plugin can draw the bar.
 BARS='denial_top_bar denial_taskbar'
 
@@ -16,13 +18,18 @@ usage() {
   cat <<'TEXT'
 Installs Denial Material You, or updates it to the newest version.
 
+It finds out by itself whether this is a phone, and what to turn off.
+
+  --phone        the phone's parts on a computer too: phone mode, popups and
+                 lock screen, from a changed copy of Denial's desktop plugin
+  --no-phone     Denial's own phone mode, popups and lock screen
   --icons        also the Google icon theme
   --wallpapers   also the Googlebook wallpapers, about 170 MB from Google Drive
-  --all          both of those
+  --all          the icons and the wallpapers
   --ref REF      a branch, tag or commit instead of master
   --replace      use the published version in place of your own folder of it
   --no-apply     change the selection, but don't rebuild the desktop yet
-  --remove       turn the plugin off and bring back the bar it replaced
+  --remove       turn it all off and bring back what it replaced
   --yes          don't ask before installing Denial's plugin manager
   --help         this text
 TEXT
@@ -124,40 +131,98 @@ apply() {
       'denial-plugins undo     goes back to the plugins from before'
 }
 
+# Whether Denial runs phone mode here. Its own setting answers that; the last
+# two are for a shell outside the session, such as SSH.
+on_phone() {
+  local profile="${DENIAL_SHELL_PROFILE:-}" pid
+  if [[ -z "$profile" ]]; then
+    for pid in $(pgrep -u "$EUID" -x deniald 2>/dev/null || true); do
+      profile="$({ tr '\0' '\n' <"/proc/$pid/environ"; } 2>/dev/null |
+        sed -n 's/^DENIAL_SHELL_PROFILE=//p' || true)"
+    done
+  fi
+  if [[ -z "$profile" && -r "$session_conf" ]]; then
+    profile="$(sed -nE "s/^[[:space:]]*(export[[:space:]]+)?DENIAL_SHELL_PROFILE=[\"']?([a-z]+).*/\2/p" \
+      "$session_conf" | tail -n1)"
+  fi
+  [[ "$profile" == mobile ]]
+}
+
+# Denial needs exactly one desktop plugin, so one goes as the other comes.
+own_desktop() {
+  denial-plugins remove "$DESKTOP" >/dev/null
+  denial-plugins add "$DENIAL_DESKTOP" >/dev/null
+}
+
 remove() {
-  plugin_is "$PLUGIN" selected true || { step 'It isn’t on.'; return; }
+  local main=0 desktop=0
+  plugin_is "$PLUGIN" selected true && main=1
+  plugin_is "$DESKTOP" selected true && desktop=1
+  ((main || desktop)) || { step 'It isn’t on.'; return; }
   step 'Turning Denial Material You off'
-  denial-plugins remove "$PLUGIN" >/dev/null
-  local bars='denial_top_bar' bar
-  [[ -s "$replaced" ]] && bars="$(<"$replaced")"
-  for bar in $bars; do
-    note "Bringing back $bar"
-    denial-plugins add "$bar" >/dev/null
-  done
+  if ((desktop)); then
+    note "Bringing back $DENIAL_DESKTOP"
+    own_desktop
+  fi
+  if ((main)); then
+    denial-plugins remove "$PLUGIN" >/dev/null
+    local bars='denial_top_bar' bar
+    [[ -s "$replaced" ]] && bars="$(<"$replaced")"
+    for bar in $bars; do
+      note "Bringing back $bar"
+      denial-plugins add "$bar" >/dev/null
+    done
+  fi
   apply
-  rm -f -- "$replaced"
+  rm -f -- "$replaced" "$chosen"
   note 'Your settings are kept in case you come back.'
 }
 
-install() {
-  local known=0 from='' bar off=()
-  plugin_is "$PLUGIN" installed true && known=1
-  if [[ "$known" == 1 ]] && plugin_is "$PLUGIN" kind local; then
-    from="$(plugin_value "$PLUGIN" from)"
-    [[ "$replace" == 1 ]] ||
-      fail "You run it from your own folder, ${from:-somewhere local}, so I left it alone." \
-        "To update that copy:   git -C '$from' pull && denial-plugins apply" \
-        'To switch to the published one, run this again with --replace.'
-    denial-plugins remove "$PLUGIN" >/dev/null
-  fi
+# Stops before anything changes when NAME comes from a folder of the user's.
+check_folder() { # NAME
+  plugin_is "$1" installed true && plugin_is "$1" kind local || return 0
+  local from
+  from="$(plugin_value "$1" from)"
+  [[ "$replace" == 1 ]] ||
+    fail "You run $1 from your own folder, ${from:-somewhere local}, so I left it alone." \
+      "To update that copy:   git -C '$from' pull && denial-plugins apply" \
+      'To switch to the published one, run this again with --replace.'
+}
 
-  if [[ "$known" == 1 ]]; then
+add_published() { # NAME
+  if plugin_is "$1" installed true && plugin_is "$1" kind local; then
+    denial-plugins remove "$1" >/dev/null
+  fi
+  denial-plugins --path "plugin/$1" --ref "$ref" add "$REPO.git" >/dev/null ||
+    fail "The plugin manager couldn’t get $1 from $REPO ($ref)."
+}
+
+install() {
+  local bar off=()
+  # What was asked for, now or on an earlier run; else what is on; else what
+  # this machine is.
+  if [[ -n "$phone" ]]; then
+    mkdir -p "${chosen%/*}"
+    printf '%s\n' "$phone" >"$chosen"
+  elif [[ -s "$chosen" ]]; then
+    phone="$(<"$chosen")"
+  elif plugin_is "$DESKTOP" selected true; then
+    phone=1
+  elif on_phone; then
+    step 'This is a phone, so phone mode gets the look too'
+    phone=1
+  else
+    phone=0
+  fi
+  check_folder "$PLUGIN"
+  if [[ "$phone" == 1 ]]; then check_folder "$DESKTOP"; fi
+
+  if plugin_is "$PLUGIN" installed true; then
     step "Updating Denial Material You ($ref)"
   else
     step "Installing Denial Material You ($ref)"
   fi
-  denial-plugins --path "$PLUGIN_PATH" --ref "$ref" add "$REPO.git" >/dev/null ||
-    fail "The plugin manager couldn’t get it from $REPO ($ref)."
+  add_published "$PLUGIN"
 
   for bar in $BARS; do
     if plugin_is "$bar" selected true; then
@@ -172,16 +237,42 @@ install() {
     printf '%s\n' "${off[@]}" >"$replaced"
   fi
 
-  apply --update
+  if [[ "$phone" == 1 ]]; then
+    add_published "$DESKTOP"
+    if plugin_is "$DENIAL_DESKTOP" selected true; then
+      note "Swapping $DENIAL_DESKTOP for $DESKTOP"
+      denial-plugins remove "$DENIAL_DESKTOP" >/dev/null
+    fi
+  elif plugin_is "$DESKTOP" selected true; then
+    note "Bringing back $DENIAL_DESKTOP"
+    own_desktop
+  fi
+
+  if [[ "$phone" == 1 && "$apply" == 1 ]]; then
+    step 'Building the desktop and switching to it; your apps stay open'
+    # The copy of Denial's desktop is what a newer Denial is most likely to
+    # turn down, so the rest gets a try without it.
+    if ! denial-plugins apply --update; then
+      step "That didn’t build. Trying with Denial’s own phone mode and popups"
+      own_desktop
+      apply
+      note 'This look’s phone mode is off for now; Denial may be newer than it.'
+      note 'Run the same line again later, once there is an update.'
+    fi
+  else
+    apply --update
+  fi
   # Last: a download that fails here leaves the desktop done.
   extras
 }
 
 main() {
-  ref="${DMY_REF:-master}" icons=0 wallpapers=0 apply=1 yes=0 replace=0
+  ref="${DMY_REF:-master}" icons=0 wallpapers=0 apply=1 yes=0 replace=0 phone=''
   local removing=0
   while (($#)); do
     case "$1" in
+      --phone) phone=1 ;;
+      --no-phone) phone=0 ;;
       --icons) icons=1 ;;
       --wallpapers) wallpapers=1 ;;
       --all) icons=1 wallpapers=1 ;;
@@ -201,6 +292,8 @@ main() {
   : "${HOME:?}"
   local state="${XDG_STATE_HOME:-$HOME/.local/state}"
   replaced="$state/denial-material-you/replaced-bars"
+  chosen="$state/denial-material-you/phone"
+  session_conf="${DMY_SESSION_CONF:-/etc/denial/session.conf}"
   scratch="$(mktemp -d)"
   trap 'rm -rf -- "$scratch"' EXIT
 

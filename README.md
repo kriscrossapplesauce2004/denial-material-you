@@ -60,7 +60,7 @@ Go back to the plugins you had before:
 denial-plugins undo
 ```
 
-To go back to Denial's own bar:
+To turn it all off and go back to Denial's own look:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/kriscrossapplesauce2004/denial-material-you/master/install.sh | bash -s -- --remove
@@ -70,30 +70,29 @@ curl -fsSL https://raw.githubusercontent.com/kriscrossapplesauce2004/denial-mate
 
 ## Phone mode
 
-The phone's shade, tiles, notifications and popups are part of Denial itself,
-which a plugin can't replace. They are patches for a Denial you build yourself:
-see [patches](patches/README.md) for what each one does. The installer doesn't
-touch them.
+The phone gets the look too, and you don't build Denial from source. Run the
+same install line on the phone: it sees that Denial runs in phone mode there
+and adds the phone's part by itself.
 
-To apply the phone patch, from the root of your Denial checkout:
+Denial's desktop and phone mode are a plugin themselves, `denial_desktop`. The
+installer swaps it for `denial_desktop_material_you`, a copy with this
+repository's changes. The phone compiles the plugins itself, which can take a
+few minutes.
 
-```bash
-git apply /path/to/denial-material-you/patches/denial-desktop-googlebook-phone.patch
-```
+The copy is made from one version of Denial. If yours doesn't build it, the
+installer goes back to Denial's own phone mode and keeps the rest of the look.
+A newer Denial can also have phone features the copy lacks until this
+repository catches up.
 
-Then rebuild Denial. To update later, take the old patch out **before** you pull
-this repository, because the file changes with it:
+Two options overrule what it finds, and later runs remember them:
 
-```bash
-git apply -R /path/to/denial-material-you/patches/denial-desktop-googlebook-phone.patch
-```
+- `--no-phone` keeps Denial's own phone mode.
+- `--phone` adds the part on a computer as well. There it restyles the volume,
+  brightness and notification popups and the lock screen, and lets you click app
+  widgets on the desktop.
 
-```bash
-git -C /path/to/denial-material-you pull
-```
-
-Then apply the new one with the first command and rebuild. Keep a Denial build
-that works until the new one has started on your phone.
+Denial needs its package `denial-plugin-manager` for this, which it publishes
+for ARM64 on Pacman, APT and DNF. Its Alpine packages are x86-64 only.
 
 What you get:
 

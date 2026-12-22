@@ -4070,14 +4070,20 @@ class _OskKeyLabel extends StatelessWidget {
 class _Bubble {
   _Bubble(this.placed, this.panelWidth, [this.choices, this.selected = 0]) {
     final count = choices?.length ?? 1;
-    final most = math.max(1, math.min(8, (panelWidth / cellWidth).floor()));
+    final most = math.max(
+      1,
+      math.min(8, ((panelWidth - 2 * _edge) / cellWidth).floor()),
+    );
     rows = (count / most).ceil();
     columns = (count / rows).ceil();
     final center = placed.rect.center.dx;
     // To the right of the key as far as the panel goes, then to its left.
     left = math.max(
-      0,
-      math.min(center - cellWidth / 2, panelWidth - columns * cellWidth),
+      _edge,
+      math.min(
+        center - cellWidth / 2,
+        panelWidth - _edge - columns * cellWidth,
+      ),
     );
     final over = ((center - left) / cellWidth).floor().clamp(0, columns - 1);
     final across = List.generate(columns, (column) => column)
@@ -4090,6 +4096,9 @@ class _Bubble {
         (row: index ~/ columns, column: across[index % columns]),
     ];
   }
+
+  /// How far it stays from the sides of the panel.
+  static const _edge = 6.0;
 
   final _PlacedKey placed;
   final double panelWidth;

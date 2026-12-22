@@ -26852,7 +26852,7 @@ index 5b99fc9..17210c5 100644
    // Alt is held around the key; Ctrl travels with it. Super is already
    // down: the keyboard holds it between two taps.
 diff --git a/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_panel.dart b/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_panel.dart
-index 72d189a..50f4e40 100644
+index 72d189a..ae107d9 100644
 --- a/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_panel.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_panel.dart
 @@ -4,7 +4,6 @@ import 'dart:math' as math;
@@ -29111,7 +29111,7 @@ index 72d189a..50f4e40 100644
  enum _OskLabelSize { key, wide, shortcut }
  
  class _OskKeyLabel extends StatelessWidget {
-@@ -2906,102 +4064,168 @@ class _OskKeyLabel extends StatelessWidget {
+@@ -2906,102 +4064,177 @@ class _OskKeyLabel extends StatelessWidget {
    }
  }
  
@@ -29124,14 +29124,20 @@ index 72d189a..50f4e40 100644
 -  const _Bubble(this.placed, [this.choices, this.selected = 0]);
 +  _Bubble(this.placed, this.panelWidth, [this.choices, this.selected = 0]) {
 +    final count = choices?.length ?? 1;
-+    final most = math.max(1, math.min(8, (panelWidth / cellWidth).floor()));
++    final most = math.max(
++      1,
++      math.min(8, ((panelWidth - 2 * _edge) / cellWidth).floor()),
++    );
 +    rows = (count / most).ceil();
 +    columns = (count / rows).ceil();
 +    final center = placed.rect.center.dx;
 +    // To the right of the key as far as the panel goes, then to its left.
 +    left = math.max(
-+      0,
-+      math.min(center - cellWidth / 2, panelWidth - columns * cellWidth),
++      _edge,
++      math.min(
++        center - cellWidth / 2,
++        panelWidth - _edge - columns * cellWidth,
++      ),
 +    );
 +    final over = ((center - left) / cellWidth).floor().clamp(0, columns - 1);
 +    final across = List.generate(columns, (column) => column)
@@ -29144,6 +29150,9 @@ index 72d189a..50f4e40 100644
 +        (row: index ~/ columns, column: across[index % columns]),
 +    ];
 +  }
++
++  /// How far it stays from the sides of the panel.
++  static const _edge = 6.0;
  
    final _PlacedKey placed;
 +  final double panelWidth;
@@ -29342,7 +29351,7 @@ index 72d189a..50f4e40 100644
            ),
          ),
        ),
-@@ -3156,8 +4380,8 @@ class _SwipeTrailPainter extends CustomPainter {
+@@ -3156,8 +4389,8 @@ class _SwipeTrailPainter extends CustomPainter {
      }
      if (live.length < 2) return;
  
@@ -29353,7 +29362,7 @@ index 72d189a..50f4e40 100644
      final smoothed = <({Offset pos, double life, double speed})>[live.first];
      for (var i = 1; i < live.length - 1; i++) {
        final prev = live[i - 1];
-@@ -3219,8 +4443,7 @@ class _SwipeTrailPainter extends CustomPainter {
+@@ -3219,8 +4452,7 @@ class _SwipeTrailPainter extends CustomPainter {
        }
      }
  
@@ -29363,7 +29372,7 @@ index 72d189a..50f4e40 100644
      Path buildRibbon({
        required double widthScale,
        required double minLife,
-@@ -3238,7 +4461,7 @@ class _SwipeTrailPainter extends CustomPainter {
+@@ -3238,7 +4470,7 @@ class _SwipeTrailPainter extends CustomPainter {
          final head = tipWindow > 0.5
              ? (distFromTip / tipWindow).clamp(0.0, 1.0)
              : 1.0;
@@ -29372,21 +29381,19 @@ index 72d189a..50f4e40 100644
          final tipProfile = math.sqrt(head);
          final halfW =
              (_baseHalfWidth + _speedBoost * s.speed) *
-@@ -3265,47 +4488,10 @@ class _SwipeTrailPainter extends CustomPainter {
+@@ -3265,47 +4497,10 @@ class _SwipeTrailPainter extends CustomPainter {
      final headLife = spine.last.life;
      final baseAlpha = color.a * headLife.clamp(0.0, 1.0);
  
 -    // Pass 1: Soft outer energy aura.
 -    final auraPath = buildRibbon(widthScale: 1.75, minLife: 0.0, power: 1.35);
-     canvas.drawPath(
+-    canvas.drawPath(
 -      auraPath,
 -      Paint()
 -        ..style = PaintingStyle.fill
 -        ..color = color.withValues(alpha: baseAlpha * 0.34)
 -        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6.5),
-+      buildRibbon(widthScale: 1.0, minLife: 0.0, power: 1.2),
-+      Paint()..color = color.withValues(alpha: baseAlpha * 0.62),
-     );
+-    );
 -
 -    // Pass 2: Main slash ribbon (unified filled polygon, zero joint dots).
 -    final bladePath = buildRibbon(widthScale: 1.0, minLife: 0.0, power: 1.45);
@@ -29401,12 +29408,14 @@ index 72d189a..50f4e40 100644
 -    const white = Color(0xFFFFFFFF);
 -    final coreColor = Color.lerp(color, white, 0.76) ?? white;
 -    final corePath = buildRibbon(widthScale: 0.38, minLife: 0.32, power: 1.25);
--    canvas.drawPath(
+     canvas.drawPath(
 -      corePath,
 -      Paint()
 -        ..style = PaintingStyle.fill
 -        ..color = coreColor.withValues(alpha: baseAlpha * 0.92),
--    );
++      buildRibbon(widthScale: 1.0, minLife: 0.0, power: 1.2),
++      Paint()..color = color.withValues(alpha: baseAlpha * 0.62),
+     );
 -
 -    // Subtle glint right at the cutting edge while the finger is moving.
 -    if (trail.drawing && headLife > 0.5) {
@@ -29422,7 +29431,7 @@ index 72d189a..50f4e40 100644
    }
  
    @override
-@@ -3313,6 +4499,37 @@ class _SwipeTrailPainter extends CustomPainter {
+@@ -3313,6 +4508,37 @@ class _SwipeTrailPainter extends CustomPainter {
        oldDelegate.trail != trail || oldDelegate.color != color;
  }
  
@@ -29460,7 +29469,7 @@ index 72d189a..50f4e40 100644
  /// Three suggestions, the one a space commits in the middle, and at the
  /// right end the key that shows and hides the shortcut row, lit while it
  /// shows; none where [shortcuts] is null.
-@@ -3324,8 +4541,26 @@ class _SuggestionStrip extends StatelessWidget {
+@@ -3324,8 +4550,26 @@ class _SuggestionStrip extends StatelessWidget {
      required this.shortcuts,
      required this.onShortcuts,
      this.narrow = false,
@@ -29487,7 +29496,7 @@ index 72d189a..50f4e40 100644
    final List<String> words;
    final bool autoCommit;
    final ValueChanged<String>? onSelected;
-@@ -3334,23 +4569,96 @@ class _SuggestionStrip extends StatelessWidget {
+@@ -3334,23 +4578,96 @@ class _SuggestionStrip extends StatelessWidget {
  
    /// Between a split board's halves: a long word shrinks to fit its slot.
    final bool narrow;
@@ -29588,7 +29597,7 @@ index 72d189a..50f4e40 100644
          for (var index = 0; index < slots.length; index++) ...[
            if (index > 0) divider,
            Expanded(
-@@ -3360,22 +4668,41 @@ class _SuggestionStrip extends StatelessWidget {
+@@ -3360,22 +4677,41 @@ class _SuggestionStrip extends StatelessWidget {
                    ? null
                    : () => onSelected!(slots[index]!),
                child: Center(
@@ -29646,7 +29655,7 @@ index 72d189a..50f4e40 100644
                        ),
                      ),
                    ),
-@@ -3384,12 +4711,8 @@ class _SuggestionStrip extends StatelessWidget {
+@@ -3384,12 +4720,8 @@ class _SuggestionStrip extends StatelessWidget {
              ),
            ),
          ],
@@ -29661,7 +29670,7 @@ index 72d189a..50f4e40 100644
        ],
      );
    }
-@@ -3452,7 +4775,7 @@ class _CandidateStrip extends StatelessWidget {
+@@ -3452,7 +4784,7 @@ class _CandidateStrip extends StatelessWidget {
                ),
              ),
            ),
@@ -29670,7 +29679,7 @@ index 72d189a..50f4e40 100644
          Expanded(
            child: ListView.builder(
              // A new word starts at its first candidate.
-@@ -3483,7 +4806,7 @@ class _CandidateStrip extends StatelessWidget {
+@@ -3483,7 +4815,7 @@ class _CandidateStrip extends StatelessWidget {
              ),
            ),
          ),
@@ -29679,7 +29688,7 @@ index 72d189a..50f4e40 100644
          if (shortcuts != null)
            _ShortcutsToggle(
              width: _SuggestionStrip._toggleWidth,
-@@ -3507,47 +4830,27 @@ class _ShortcutsToggle extends StatelessWidget {
+@@ -3507,47 +4839,27 @@ class _ShortcutsToggle extends StatelessWidget {
    final VoidCallback onTap;
  
    @override
@@ -29739,7 +29748,7 @@ index 72d189a..50f4e40 100644
    space,
    backspace,
    enter,
-@@ -3570,15 +4873,9 @@ enum _OskControl {
+@@ -3570,15 +4882,9 @@ enum _OskControl {
  }
  
  class _OskRowData {
@@ -29756,7 +29765,7 @@ index 72d189a..50f4e40 100644
  
    /// With [columns], the row is as wide as that many letters, and leaves
    /// [sideKeys] letters of space at each side: its keys line up with a
-@@ -3595,18 +4892,24 @@ class _OskKeySpec {
+@@ -3595,18 +4901,24 @@ class _OskKeySpec {
      this.capital,
      this.part = 0,
    }) : control = null,
@@ -29787,7 +29796,7 @@ index 72d189a..50f4e40 100644
        part = 0;
  
    final String? value;
-@@ -3614,6 +4917,9 @@ class _OskKeySpec {
+@@ -3614,6 +4926,9 @@ class _OskKeySpec {
    final IconData? icon;
    final int flex;
  
@@ -29797,7 +29806,7 @@ index 72d189a..50f4e40 100644
    /// Another copy of a key the layers have, such as the split board's
    /// number pad: each copy lights alone under its finger.
    final int part;
-@@ -3629,7 +4935,8 @@ class _OskKeySpec {
+@@ -3629,7 +4944,8 @@ class _OskKeySpec {
          text.toUpperCase() != text.toLowerCase();
    }
  
@@ -29807,7 +29816,7 @@ index 72d189a..50f4e40 100644
  
    /// Acts as the finger lands and again and again while it stays.
    bool get repeats => switch (control) {
-@@ -3682,7 +4989,7 @@ class _OskKeySpec {
+@@ -3682,7 +4998,7 @@ class _OskKeySpec {
        return l10n.oskNumbersAndSymbolsKey;
      }
      if (control == _OskControl.extraSymbols) {
@@ -29816,7 +29825,7 @@ index 72d189a..50f4e40 100644
      }
      if (control == _OskControl.letters) {
        return l10n.oskLettersKey;
-@@ -3726,6 +5033,8 @@ class _OskKeySpec {
+@@ -3726,6 +5042,8 @@ class _OskKeySpec {
        _OskControl.symbols => l10n.oskNumbersAndSymbols,
        _OskControl.extraSymbols => l10n.oskMoreSymbols,
        _OskControl.letters => l10n.oskLetters,
@@ -29825,7 +29834,7 @@ index 72d189a..50f4e40 100644
        _OskControl.space => l10n.oskSpace,
        _OskControl.backspace => l10n.oskBackspace,
        _OskControl.enter => l10n.oskEnter,
-@@ -3838,6 +5147,8 @@ class _OskKeySpec {
+@@ -3838,6 +5156,8 @@ class _OskKeySpec {
  List<_OskRowData> _buildLetterRows(
    OskLetterLayout layout, {
    required bool languageKey,
@@ -29834,7 +29843,7 @@ index 72d189a..50f4e40 100644
  }) {
    final rows = layout.keys;
    final third = rows[2].length;
-@@ -3857,155 +5168,169 @@ List<_OskRowData> _buildLetterRows(
+@@ -3857,155 +5177,169 @@ List<_OskRowData> _buildLetterRows(
      row(rows[0]),
      row(rows[1]),
      _OskRowData([
@@ -30121,7 +30130,7 @@ index 72d189a..50f4e40 100644
      ),
    ]),
  ];
-@@ -4016,7 +5341,7 @@ const _ctrlKey = _OskKeySpec.control(_OskControl.ctrl, flex: 10);
+@@ -4016,7 +5350,7 @@ const _ctrlKey = _OskKeySpec.control(_OskControl.ctrl, flex: 10);
  const _altKey = _OskKeySpec.control(_OskControl.alt, flex: 10);
  const _superKey = _OskKeySpec.control(
    _OskControl.superKey,
@@ -30130,7 +30139,7 @@ index 72d189a..50f4e40 100644
    flex: 10,
  );
  const _deleteKey = _OskKeySpec.control(_OskControl.deleteKey, flex: 10);
-@@ -4026,22 +5351,22 @@ const _pageUpKey = _OskKeySpec.control(_OskControl.pageUpKey, flex: 10);
+@@ -4026,22 +5360,22 @@ const _pageUpKey = _OskKeySpec.control(_OskControl.pageUpKey, flex: 10);
  const _pageDownKey = _OskKeySpec.control(_OskControl.pageDownKey, flex: 10);
  const _leftKey = _OskKeySpec.control(
    _OskControl.arrowLeft,

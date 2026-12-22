@@ -15,6 +15,7 @@ if a[0] == 'list':
 if a[0] == '--path':
     s[a[1].split('/')[-1]] = {'kind': 'git', 'from': a[5], 'selected': True, 'installed': True}; save(); sys.exit()
 if a[0] == 'add': s[a[1]]['selected'] = True; save(); sys.exit()
+if a[0] == 'remove' and not s[a[1]]['selected']: sys.exit('%s is not a selected root' % a[1])
 if a[0] == 'remove': s[a[1]]['selected'] = False; save(); sys.exit()
 on = [k for k, v in s.items() if v['selected']]
 desktops = [k for k in on if k.startswith('denial_desktop')]
@@ -76,6 +77,9 @@ folder; before="$(<"$tmp/state")"
 if (run -- --yes) >/dev/null; then echo 'FAILED a local folder was replaced unasked'; exit 1; fi
 [[ "$(<"$tmp/state")" == "$before" ]]; echo 'ok  a local folder is not replaced unasked'
 run DENIAL_SHELL_PROFILE=mobile -- --replace; is '--replace switches to the published version' "$ours"
+folder; sed -i 's#"from": "/src/dmy", "selected": true#"from": "/src/dmy", "selected": false#' "$tmp/state"
+grep -q '"/src/dmy", "selected": false' "$tmp/state"
+run DENIAL_SHELL_PROFILE=mobile -- --replace; is 'a local folder that is turned off is replaced too' "$ours"
 folder
 python3 - "$here/install.sh" "$tmp" <<'PY'
 import os, pty, sys

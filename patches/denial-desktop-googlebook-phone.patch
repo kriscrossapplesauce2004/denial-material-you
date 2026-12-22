@@ -15,10 +15,10 @@ index 086e54e..9406b49 100644
          paragraph.constraints,
 diff --git a/dart_shell/test/state/mobile_quick_tile_edit_test.dart b/dart_shell/test/state/mobile_quick_tile_edit_test.dart
 new file mode 100644
-index 0000000..74a85cf
+index 0000000..bd885cc
 --- /dev/null
 +++ b/dart_shell/test/state/mobile_quick_tile_edit_test.dart
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,183 @@
 +import 'package:denial_desktop/src/state/mobile_quick_tile_edit.dart';
 +import 'package:denial_desktop/src/state/mobile_quick_tile_layout.dart';
 +import 'package:denial_flutter_sdk/settings.dart';
@@ -128,9 +128,13 @@ index 0000000..74a85cf
 +
 +  test('only the sizes a tile can be dragged between are taken', () {
 +    begin();
-+    edit().resize(MobileQuickTileIds.wifi, QuickTileSpan.large);
++    edit()
++      ..resize(MobileQuickTileIds.wifi, QuickTileSpan.tall)
++      ..resize(MobileQuickTileIds.wifi, QuickTileSpan.full);
 +    expect(state().sizes, isEmpty);
 +    expect(state().canUndo, isFalse);
++    edit().resize(MobileQuickTileIds.wifi, QuickTileSpan.large);
++    expect(state().sizes, {MobileQuickTileIds.wifi: QuickTileSpan.large});
 +  });
 +
 +  group('a layout nobody has edited fills its rows', () {
@@ -200,10 +204,10 @@ index 0000000..74a85cf
 +}
 diff --git a/dart_shell/test/widgets/quick_tile_press_test.dart b/dart_shell/test/widgets/quick_tile_press_test.dart
 new file mode 100644
-index 0000000..6107a17
+index 0000000..2ab4364
 --- /dev/null
 +++ b/dart_shell/test/widgets/quick_tile_press_test.dart
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,153 @@
 +import 'package:denial_desktop/src/state/mobile_quick_tile_layout.dart';
 +import 'package:denial_desktop/src/widgets/shade/quick_settings_tiles.dart';
 +import 'package:denial_flutter_sdk/localization.dart';
@@ -217,6 +221,8 @@ index 0000000..6107a17
 +Widget _host({
 +  VoidCallback? onTap,
 +  VoidCallback? onDetails,
++  Widget? mini,
++  void Function(String id, QuickTileSpan span)? onResize,
 +  QuickTileSpan span = QuickTileSpan.square,
 +}) => ProviderScope(
 +  child: MediaQuery(
@@ -231,6 +237,9 @@ index 0000000..6107a17
 +            child: SizedBox(
 +              width: 360,
 +              child: QuickSettingsTiles(
++                editing: onResize != null,
++                selected: onResize == null ? null : 'a',
++                onResize: onResize,
 +                visibleTiles: [
 +                  for (final id in ['a', 'b', 'c', 'd', 'e'])
 +                    QuickSettingsGridItem(
@@ -244,6 +253,7 @@ index 0000000..6107a17
 +                        active: false,
 +                        onTap: onTap ?? () {},
 +                        onDetails: onDetails,
++                        mini: mini,
 +                      ),
 +                    ),
 +                ],
@@ -295,6 +305,59 @@ index 0000000..6107a17
 +    expect((switched, opened), (1, 0));
 +    await tester.tapAt(tile.centerRight - const Offset(20, 0));
 +    expect((switched, opened), (1, 1));
++    await tester.pumpAndSettle();
++  });
++
++  testWidgets('a large tile also has a widget of its own', (tester) async {
++    final done = <String>[];
++    await tester.pumpWidget(
++      _host(
++        span: QuickTileSpan.large,
++        onTap: () => done.add('switch'),
++        onDetails: () => done.add('open'),
++        mini: GestureDetector(
++          behavior: HitTestBehavior.opaque,
++          onTap: () => done.add('mini'),
++          child: const SizedBox(width: double.infinity, height: 40),
++        ),
++      ),
++    );
++    final tile = _tile(tester, 'a');
++    await tester.tapAt(tile.topLeft + const Offset(30, 30));
++    await tester.tapAt(tile.topRight + const Offset(-20, 30));
++    await tester.tapAt(tile.bottomCenter - const Offset(0, 30));
++    expect(done, ['switch', 'open', 'mini']);
++    await tester.pumpAndSettle();
++  });
++
++  testWidgets('without one, a large tile has an on and off switch', (
++    tester,
++  ) async {
++    var switched = 0;
++    await tester.pumpWidget(
++      _host(span: QuickTileSpan.large, onTap: () => switched++),
++    );
++    await tester.tap(find.text('Off').first);
++    expect(switched, 0);
++    await tester.tap(find.text('On').first);
++    expect(switched, 1);
++    await tester.pumpAndSettle();
++  });
++
++  testWidgets('its edge drags down to large', (tester) async {
++    final sizes = <QuickTileSpan>[];
++    await tester.pumpWidget(
++      _host(
++        span: QuickTileSpan.wide,
++        onResize: (id, span) {
++          if (id == 'a') sizes.add(span);
++        },
++      ),
++    );
++    await tester.pumpAndSettle();
++    final handle = find.bySemanticsLabel('Resize tile');
++    await tester.drag(handle, const Offset(0, 60));
++    expect(sizes, [QuickTileSpan.large]);
 +    await tester.pumpAndSettle();
 +  });
 +}
@@ -1417,7 +1480,7 @@ index 26002f9..5148a9f 100644
    }
  }
 diff --git a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
-index b1a609d..e92263e 100644
+index b1a609d..40a844a 100644
 --- a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
 +++ b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
 @@ -49,7 +49,8 @@ enum QuickTileSpan {
@@ -1443,7 +1506,7 @@ index b1a609d..e92263e 100644
  
    /// Key under `ShellSettings.plugins` in `settings.json`.
    static const String settingsOptionId = 'denial_desktop.mobile_quick_tiles';
-@@ -71,6 +76,15 @@ class MobileQuickTileLayout {
+@@ -71,6 +76,16 @@ class MobileQuickTileLayout {
    final List<String> visible;
    final List<String> hidden;
  
@@ -1454,12 +1517,13 @@ index b1a609d..e92263e 100644
 +  static const Set<QuickTileSpan> userSizes = <QuickTileSpan>{
 +    QuickTileSpan.square,
 +    QuickTileSpan.wide,
++    QuickTileSpan.large,
 +  };
 +
    /// Parses the serialized JSON string stored in `ShellSettings.plugins`.
    /// Returns null when unset or malformed.
    static MobileQuickTileLayout? decode(Object? raw) {
-@@ -100,17 +114,32 @@ class MobileQuickTileLayout {
+@@ -100,17 +115,32 @@ class MobileQuickTileLayout {
            hidden.add(entry);
          }
        }
@@ -1494,7 +1558,7 @@ index b1a609d..e92263e 100644
  
    /// Reconciles [saved] against the tiles currently available on screen.
    ///
-@@ -120,10 +149,14 @@ class MobileQuickTileLayout {
+@@ -120,10 +150,14 @@ class MobileQuickTileLayout {
    /// are appended to [visible] unless listed in [defaultHiddenIds], and tiles
    /// absent from [availableIds] (removed plugins or unsupported hardware) are
    /// omitted.
@@ -1509,7 +1573,7 @@ index b1a609d..e92263e 100644
    }) {
      final dedupedAvailable = <String>[];
      final availableSet = <String>{};
-@@ -133,15 +166,23 @@ class MobileQuickTileLayout {
+@@ -133,15 +167,23 @@ class MobileQuickTileLayout {
        }
      }
      if (saved == null) {
@@ -1537,7 +1601,7 @@ index b1a609d..e92263e 100644
        );
      }
      final seen = <String>{};
-@@ -169,9 +210,39 @@ class MobileQuickTileLayout {
+@@ -169,9 +211,39 @@ class MobileQuickTileLayout {
      return MobileQuickTileLayout(
        visible: List<String>.unmodifiable(visible),
        hidden: List<String>.unmodifiable(hidden),
@@ -1577,7 +1641,7 @@ index b1a609d..e92263e 100644
    /// Builds the layout to persist when saving an edit session.
    ///
    /// Keeps any tile from [saved] that is still registered (for example, a
-@@ -182,6 +253,7 @@ class MobileQuickTileLayout {
+@@ -182,6 +254,7 @@ class MobileQuickTileLayout {
      required List<String> draftVisible,
      required List<String> draftHidden,
      required Set<String> registeredIds,
@@ -1585,7 +1649,7 @@ index b1a609d..e92263e 100644
    }) {
      final seen = <String>{};
      final visible = <String>[];
-@@ -211,6 +283,10 @@ class MobileQuickTileLayout {
+@@ -211,6 +284,10 @@ class MobileQuickTileLayout {
      return MobileQuickTileLayout(
        visible: List<String>.unmodifiable(visible),
        hidden: List<String>.unmodifiable(hidden),
@@ -1596,7 +1660,7 @@ index b1a609d..e92263e 100644
      );
    }
  
-@@ -219,7 +295,8 @@ class MobileQuickTileLayout {
+@@ -219,7 +296,8 @@ class MobileQuickTileLayout {
      if (identical(this, other)) return true;
      if (other is! MobileQuickTileLayout) return false;
      if (visible.length != other.visible.length ||
@@ -1606,7 +1670,7 @@ index b1a609d..e92263e 100644
        return false;
      }
      for (var i = 0; i < visible.length; i++) {
-@@ -228,12 +305,21 @@ class MobileQuickTileLayout {
+@@ -228,12 +306,21 @@ class MobileQuickTileLayout {
      for (var i = 0; i < hidden.length; i++) {
        if (hidden[i] != other.hidden[i]) return false;
      }
@@ -1630,7 +1694,7 @@ index b1a609d..e92263e 100644
  }
  
  /// Descriptor for a tile being packed into the 4-column grid.
-@@ -247,7 +333,7 @@ class QuickTileGridEntry {
+@@ -247,7 +334,7 @@ class QuickTileGridEntry {
  /// Both the shade and its dialogs fit controls to this four-column grid.
  abstract final class QuickSettingsGridMetrics {
    static const double capsule = 62;
@@ -1639,7 +1703,7 @@ index b1a609d..e92263e 100644
    static const double minimumWidth = capsule * 4 + gutter * 3;
  
    static double scaleFor(double width) =>
-@@ -281,7 +367,9 @@ class QuickTileGridGeometry {
+@@ -281,7 +368,9 @@ class QuickTileGridGeometry {
    double get row => capsule + gutter;
  
    double get pitch => column + gutter;
@@ -1650,7 +1714,7 @@ index b1a609d..e92263e 100644
  }
  
  /// Axis-aligned rectangle in grid coordinates (pure Dart, independent of UI).
-@@ -400,7 +488,7 @@ PackedQuickTileGrid packQuickTileGrid(
+@@ -400,7 +489,7 @@ PackedQuickTileGrid packQuickTileGrid(
      final box = QuickTileBox(
        left: geometry.pitch * c,
        top: geometry.row * r,
@@ -1682,6 +1746,31 @@ index 8989b46..2c94307 100644
    }
  
    /// Writes [profile], then shows the profile the system actually runs, so a
+diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_controls.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_controls.dart
+index d40118b..ce783d8 100644
+--- a/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_controls.dart
++++ b/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_controls.dart
+@@ -345,16 +345,16 @@ String bluetoothStatusLabel(BluetoothState state, AppLocalizations l10n) {
+   return l10n.commonOn;
+ }
+ 
+-IconData _deviceIcon(String icon) {
++IconData bluetoothDeviceIcon(String icon) {
+   if (icon.contains('audio') || icon.contains('headset')) {
+     return Icons.headphones_rounded;
+   }
+-  if (icon.contains('input') || icon.contains('keyboard')) {
+-    return Icons.keyboard_rounded;
+-  }
+   if (icon.contains('mouse')) {
+     return Icons.mouse_rounded;
+   }
++  if (icon.contains('input') || icon.contains('keyboard')) {
++    return Icons.keyboard_rounded;
++  }
+   if (icon.contains('phone')) {
+     return Icons.smartphone_rounded;
+   }
 diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_surface.dart
 index 3a233c3..456736f 100644
 --- a/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_surface.dart
@@ -1694,6 +1783,28 @@ index 3a233c3..456736f 100644
          onMoreSettings: () {
            _close();
            ConnectionSettingsPage.bluetooth.open(ref);
+diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_device_list.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_device_list.dart
+index f36d009..b5dc445 100644
+--- a/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_device_list.dart
++++ b/plugins/denial_desktop/lib/src/widgets/connectivity/bluetooth_device_list.dart
+@@ -212,7 +212,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
+     if (QuickTileDialogGrid.maybeOf(context) != null) {
+       return MobileConnectionTile(
+         key: ValueKey(device.objectPath),
+-        icon: _deviceIcon(device.icon),
++        icon: bluetoothDeviceIcon(device.icon),
+         title: device.name,
+         status: device.connected || device.blocked ? status : null,
+         semanticLabel: label,
+@@ -295,7 +295,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
+             child: Row(
+               children: [
+                 Icon(
+-                  _deviceIcon(device.icon),
++                  bluetoothDeviceIcon(device.icon),
+                   size: 23,
+                   color: device.connected
+                       ? context.shellTheme.accentPalette.onContainer
 diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart
 index 2c59512..d662152 100644
 --- a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart
@@ -1981,18 +2092,19 @@ index 2c59512..d662152 100644
      );
    }
 diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart
-index c0a6c99..fe97e43 100644
+index c0a6c99..4b7b59c 100644
 --- a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart
-@@ -7,6 +7,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
+@@ -7,6 +7,8 @@ import 'package:denial_flutter_sdk/system_services.dart';
  
  import '../../desktop/settings_application.dart';
  import '../shade/quick_settings_tiles.dart';
 +import '../shade/quick_tile_detail_surface.dart';
++import '../shade/quick_tile_widgets.dart';
  import '../shade/shade_live_scope.dart';
  
  class MobileDataTile extends ConsumerStatefulWidget {
-@@ -49,13 +50,14 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
+@@ -49,13 +51,15 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
                : state.operatorName)
          : l10n.mobileDisconnected;
      return _frozen = QuickTile(
@@ -2004,10 +2116,24 @@ index c0a6c99..fe97e43 100644
        enabled: state.canToggle && !_busy,
        busy: _busy,
        wide: true,
++      mini: const MobileDataMini(),
 +      onDetails: () => QuickTileDetail.mobileData.show(ref),
        onLongPress: () => ConnectionSettingsPage.mobile.open(ref),
        onTap: () async {
          setState(() {
+diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_controls.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_controls.dart
+index 8c2b673..92c0ece 100644
+--- a/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_controls.dart
++++ b/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_controls.dart
+@@ -364,7 +364,7 @@ class _WifiInlineButtonState extends State<_WifiInlineButton> {
+   }
+ }
+ 
+-IconData _strengthIcon(int strength) {
++IconData wifiStrengthIcon(int strength) {
+   if (strength >= 70) {
+     return Icons.wifi_rounded;
+   }
 diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_surface.dart
 index 548df3a..9ad0679 100644
 --- a/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_detail_surface.dart
@@ -2020,6 +2146,28 @@ index 548df3a..9ad0679 100644
          onMoreSettings: () {
            widget.onClose();
            ConnectionSettingsPage.wifi.open(ref);
+diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_network_list.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_network_list.dart
+index 775465f..1d8243b 100644
+--- a/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_network_list.dart
++++ b/plugins/denial_desktop/lib/src/widgets/connectivity/wifi_network_list.dart
+@@ -134,7 +134,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
+     if (QuickTileDialogGrid.maybeOf(context) != null) {
+       return MobileConnectionTile(
+         key: ValueKey(network.identity),
+-        icon: _strengthIcon(network.strength),
++        icon: wifiStrengthIcon(network.strength),
+         title: network.ssid,
+         status: status,
+         semanticLabel: label,
+@@ -201,7 +201,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
+             child: Row(
+               children: [
+                 Icon(
+-                  _strengthIcon(network.strength),
++                  wifiStrengthIcon(network.strength),
+                   size: 23,
+                   color: network.connected
+                       ? context.shellTheme.accentPalette.onContainer
 diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_level_popup.dart b/plugins/denial_desktop/lib/src/widgets/google/google_level_popup.dart
 new file mode 100644
 index 0000000..2eb32d6
@@ -5009,10 +5157,10 @@ index 3c7e9f9..09ca441 100644
        ),
      );
 diff --git a/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart b/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
-index 69f6392..9fa5218 100644
+index 69f6392..0aa22c4 100644
 --- a/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
-@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart'
+@@ -5,20 +5,24 @@ import 'package:material_ui/material_ui.dart'
  import 'package:flutter/widgets.dart';
  import 'package:flutter_riverpod/flutter_riverpod.dart';
  
@@ -5020,20 +5168,28 @@ index 69f6392..9fa5218 100644
  import 'package:denial_flutter_sdk/input.dart';
  import 'package:denial_flutter_sdk/localization.dart';
  import 'package:denial_flutter_sdk/motion.dart';
-@@ -16,8 +15,11 @@ import 'package:denial_flutter_sdk/system_services.dart'
+ import 'package:denial_flutter_sdk/popups.dart';
+ import 'package:denial_flutter_sdk/shell_theme.dart';
++import 'package:denial_flutter_sdk/shell.dart' show userAppWindowsProvider;
+ import 'package:denial_flutter_sdk/state.dart';
+ import 'package:denial_flutter_sdk/system_services.dart'
      show hapticsServiceProvider;
  import 'package:denial_flutter_sdk/tokens.dart';
  
+-/// The phone's power menu: lock, restart Denial, restart and power off as
+-/// round buttons on one glass island. All but lock ask for a second tap on
+-/// the same button, which lights up and says so. Restarting Denial is left
 +import '../google/google_look.dart';
 +import '../google/google_motion.dart';
++import '../shade/quick_tile_detail_surface.dart' show quickBatteryNote;
 +
- /// The phone's power menu: lock, restart Denial, restart and power off as
--/// round buttons on one glass island. All but lock ask for a second tap on
-+/// large buttons in two columns on one panel. All but lock ask for a second tap on
- /// the same button, which lights up and says so. Restarting Denial is left
++/// The phone's power menu: the battery, then lock and restart Denial as pills
++/// over restart and power off as large buttons. All but lock ask for a second
++/// tap on the same button, which lights up and says what will close. Restarting Denial is left
  /// out while locked: Denial starts unlocked.
  void showMobilePowerMenu(WidgetRef ref) {
-@@ -49,7 +51,9 @@ class _MobilePowerMenu extends ConsumerWidget {
+   final controller = ref.read(sessionPowerProvider.notifier);
+@@ -49,7 +53,9 @@ class _MobilePowerMenu extends ConsumerWidget {
      SessionPowerAction.powerOff,
    ];
  
@@ -5044,7 +5200,7 @@ index 69f6392..9fa5218 100644
  
    void _press(WidgetRef ref, SessionPowerAction action) {
      final state = ref.read(sessionPowerProvider);
-@@ -74,7 +78,6 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -74,7 +80,6 @@ class _MobilePowerMenu extends ConsumerWidget {
      final actions = locked
          ? _actions.where((action) => action != SessionPowerAction.restartDenial)
          : _actions;
@@ -5052,7 +5208,18 @@ index 69f6392..9fa5218 100644
      final l10n = context.l10n;
      final armed = state.confirmationAction;
      final note = switch (armed) {
-@@ -98,36 +101,38 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -86,6 +91,10 @@ class _MobilePowerMenu extends ConsumerWidget {
+         l10n.powerSessionUnavailable,
+       _ => null,
+     };
++    // How much is open is nobody's business on the lock screen.
++    final open = locked ? 0 : ref.watch(userAppWindowsProvider).length;
++    final battery = ref.watch(upowerProvider).snapshot?.batteries.firstOrNull;
++    final charge = battery?.percentage;
+     final radius = BorderRadius.circular(_radius);
+     return SafeArea(
+       minimum: const EdgeInsets.all(16),
+@@ -98,36 +107,46 @@ class _MobilePowerMenu extends ConsumerWidget {
              container: true,
              explicitChildNodes: true,
              label: l10n.mobilePowerMenuSemantics,
@@ -5082,6 +5249,11 @@ index 69f6392..9fa5218 100644
                      children: [
 -                      Row(
 -                        mainAxisSize: MainAxisSize.min,
++                      if (battery != null && charge != null)
++                        _Battery(
++                          charge: charge / 100,
++                          note: quickBatteryNote(battery),
++                        ),
 +                      Wrap(
 +                        spacing: _gap,
 +                        runSpacing: _gap,
@@ -5098,12 +5270,15 @@ index 69f6392..9fa5218 100644
 -                              onPressed: () => _press(ref, action),
 +                          for (final (index, action) in actions.indexed)
 +                            SizedBox(
-+                              // An odd last button takes its whole row.
-+                              width: index == actions.length - 1 && index.isEven
++                              // Without the one beside it, lock takes the row.
++                              width: locked && index == 0
 +                                  ? _width
 +                                  : (_width - _gap) / 2,
 +                              child: _MobilePowerButton(
 +                                action: action,
++                                tall:
++                                    action == SessionPowerAction.reboot ||
++                                    action == SessionPowerAction.powerOff,
 +                                enabled:
 +                                    !state.busy &&
 +                                    state.availabilityFor(action).enabled,
@@ -5116,16 +5291,20 @@ index 69f6392..9fa5218 100644
                          ],
                        ),
                        AnimatedSize(
-@@ -138,7 +143,7 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -138,16 +157,18 @@ class _MobilePowerMenu extends ConsumerWidget {
                          child: note == null
                              ? const SizedBox.shrink()
                              : Padding(
 -                                padding: const EdgeInsets.only(top: 20),
 +                                padding: const EdgeInsets.fromLTRB(8, 16, 8, 4),
                                  child: Text(
-                                   note,
+-                                  note,
++                                  armed == null || open == 0
++                                      ? note
++                                      : '$note\n${open == 1 ? '1 open app closes' : '$open open apps close'}',
                                    textAlign: TextAlign.center,
-@@ -147,7 +152,7 @@ class _MobilePowerMenu extends ConsumerWidget {
+                                   style: ShellText.base.copyWith(
+                                     color: armed == null
                                          ? context.shellColors.textSecondary
                                          : context.shellColors.panelText,
                                      fontSize: 14,
@@ -5134,16 +5313,109 @@ index 69f6392..9fa5218 100644
                                    ),
                                  ),
                                ),
-@@ -186,7 +191,7 @@ class _MobilePowerButton extends StatefulWidget {
+@@ -164,9 +185,80 @@ class _MobilePowerMenu extends ConsumerWidget {
+   }
+ }
+ 
++/// What is left of the battery, which is often why the phone goes off.
++class _Battery extends StatelessWidget {
++  const _Battery({required this.charge, required this.note});
++
++  final double charge;
++  final String note;
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    final low = charge <= 0.15;
++    return Padding(
++      padding: const EdgeInsets.fromLTRB(8, 4, 8, 18),
++      child: Column(
++        crossAxisAlignment: CrossAxisAlignment.start,
++        children: [
++          Row(
++            crossAxisAlignment: CrossAxisAlignment.baseline,
++            textBaseline: TextBaseline.alphabetic,
++            spacing: 10,
++            children: [
++              Text(
++                '${(charge * 100).round()}%',
++                style: ShellText.base.copyWith(
++                  color: scheme.onSurface,
++                  fontSize: 32,
++                  height: 1.1,
++                  fontWeight: FontWeight.w500,
++                ),
++              ),
++              Expanded(
++                child: Text(
++                  note,
++                  maxLines: 1,
++                  overflow: TextOverflow.ellipsis,
++                  textAlign: TextAlign.end,
++                  style: ShellText.base.copyWith(
++                    color: scheme.onSurfaceVariant,
++                    fontSize: 14,
++                  ),
++                ),
++              ),
++            ],
++          ),
++          const SizedBox(height: 10),
++          ClipRRect(
++            borderRadius: BorderRadius.circular(5),
++            child: ColoredBox(
++              color: scheme.surfaceContainerHighest,
++              child: SizedBox(
++                width: double.infinity,
++                child: FractionallySizedBox(
++                  alignment: AlignmentDirectional.centerStart,
++                  widthFactor: charge.clamp(0.0, 1.0),
++                  child: ColoredBox(
++                    color: low
++                        ? context.shellColors.performanceBad
++                        : scheme.primary,
++                    child: const SizedBox(height: 10),
++                  ),
++                ),
++              ),
++            ),
++          ),
++        ],
++      ),
++    );
++  }
++}
++
+ class _MobilePowerButton extends StatefulWidget {
+   const _MobilePowerButton({
+     required this.action,
++    required this.tall,
+     required this.enabled,
+     required this.armed,
+     required this.busy,
+@@ -174,6 +266,9 @@ class _MobilePowerButton extends StatefulWidget {
+   });
+ 
+   final SessionPowerAction action;
++
++  /// The icon over the name, not beside it.
++  final bool tall;
+   final bool enabled;
+ 
+   /// Tapped once: the next tap does it.
+@@ -186,7 +281,9 @@ class _MobilePowerButton extends StatefulWidget {
  }
  
  class _MobilePowerButtonState extends State<_MobilePowerButton> {
 -  static const double _size = 76;
-+  static const double _height = 88;
++  double get _height => widget.tall ? 108 : 60;
++
++  double get _iconSize => widget.tall ? 30 : 22;
  
    bool _pressed = false;
  
-@@ -197,22 +202,23 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
+@@ -197,22 +294,23 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
    @override
    Widget build(BuildContext context) {
      final colors = context.shellColors;
@@ -5176,7 +5448,7 @@ index 69f6392..9fa5218 100644
      final label = switch (widget.action) {
        SessionPowerAction.lock => l10n.powerActionLock,
        SessionPowerAction.restartDenial => l10n.powerActionRestartDenial,
-@@ -229,41 +235,43 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
+@@ -229,41 +327,54 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
          onTapCancel: () => _setPressed(false),
          onTapUp: (_) => _setPressed(false),
          onTap: widget.enabled ? widget.onPressed : null,
@@ -5201,8 +5473,38 @@ index 69f6392..9fa5218 100644
 -                        padding: const EdgeInsets.all(24),
 -                        child: CircularProgressIndicator(
 -                          strokeWidth: 2.5,
--                          color: foreground,
--                        ),
++        child: GoogleSpring(
++          value: _pressed ? 0.95 : 1,
++          builder: (context, scale, child) =>
++              Transform.scale(scale: scale, child: child),
++          child: GoogleSurface(
++            height: _height,
++            color: fill,
++            radius: _pressed || widget.armed
++                ? 18
++                : widget.tall
++                ? 32
++                : _height / 2,
++            child: Flex(
++              direction: widget.tall ? Axis.vertical : Axis.horizontal,
++              mainAxisAlignment: MainAxisAlignment.center,
++              spacing: 8,
++              children: [
++                SizedBox.square(
++                  dimension: _iconSize,
++                  child: widget.busy
++                      ? Padding(
++                          padding: const EdgeInsets.all(3),
++                          child: CircularProgressIndicator(
++                            strokeWidth: 2.5,
++                            color: foreground,
++                          ),
++                        )
++                      : Icon(
++                          _icon(widget.action),
++                          size: _iconSize,
+                           color: foreground,
+                         ),
 -                      )
 -                    : Icon(_icon(widget.action), size: 32, color: foreground),
 -              ),
@@ -5213,38 +5515,17 @@ index 69f6392..9fa5218 100644
 -              style: ShellText.cardTitle.copyWith(
 -                color: widget.enabled ? colors.panelText : colors.textTertiary,
 -              ),
-+        child: GoogleSpring(
-+          value: _pressed ? 0.95 : 1,
-+          builder: (context, scale, child) =>
-+              Transform.scale(scale: scale, child: child),
-+          child: GoogleSurface(
-+            height: _height,
-+            color: fill,
-+            radius: _pressed || widget.armed ? 22 : _height / 2,
-+            child: Column(
-+              mainAxisAlignment: MainAxisAlignment.center,
-+              children: [
-+                SizedBox.square(
-+                  dimension: 28,
-+                  child: widget.busy
-+                      ? Padding(
-+                          padding: const EdgeInsets.all(3),
-+                          child: CircularProgressIndicator(
-+                            strokeWidth: 2.5,
-+                            color: foreground,
-+                          ),
-+                        )
-+                      : Icon(_icon(widget.action), size: 28, color: foreground),
 +                ),
-+                const SizedBox(height: 6),
-+                Text(
-+                  label,
-+                  maxLines: 1,
-+                  overflow: TextOverflow.ellipsis,
-+                  style: ShellText.base.copyWith(
-+                    color: foreground,
-+                    fontSize: 14,
-+                    fontWeight: FontWeight.w500,
++                Flexible(
++                  child: Text(
++                    label,
++                    maxLines: 1,
++                    overflow: TextOverflow.ellipsis,
++                    style: ShellText.base.copyWith(
++                      color: foreground,
++                      fontSize: 15,
++                      fontWeight: FontWeight.w500,
++                    ),
 +                  ),
 +                ),
 +              ],
@@ -6761,7 +7042,7 @@ index 0000000..de1277c
 +  );
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
-index e4dfeb3..4ceefbf 100644
+index e4dfeb3..2f64999 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 @@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
@@ -6773,7 +7054,7 @@ index e4dfeb3..4ceefbf 100644
  import 'package:denial_flutter_sdk/localization.dart';
  import 'package:denial_flutter_sdk/system_services.dart';
  import 'package:denial_flutter_sdk/settings.dart';
-@@ -46,20 +48,23 @@ import '../session/mobile_power_menu.dart';
+@@ -46,20 +48,25 @@ import '../session/mobile_power_menu.dart';
  import 'package:denial_flutter_sdk/effects.dart';
  
  import '../liquid/water_reveal.dart';
@@ -6787,6 +7068,8 @@ index e4dfeb3..4ceefbf 100644
 +import 'quick_settings_editor.dart';
  import 'quick_settings_tiles.dart';
 +import 'quick_tile_detail_surface.dart';
++import 'quick_tile_mini.dart';
++import 'quick_tile_widgets.dart';
  
  import 'mobile_notification_history.dart';
  import 'shade_backdrop_scene.dart';
@@ -6800,7 +7083,7 @@ index e4dfeb3..4ceefbf 100644
  import '../../state/phone_desk.dart';
  
  enum ShadePage { notifications, quickSettings }
-@@ -67,10 +72,16 @@ enum ShadePage { notifications, quickSettings }
+@@ -67,10 +74,16 @@ enum ShadePage { notifications, quickSettings }
  /// The scene's backdrop frosted once, when the translucent shade can show it
  /// in place of live material.
  WindowBackdropCache? _frostedShadeBackdrop(BuildContext context) =>
@@ -6818,7 +7101,7 @@ index e4dfeb3..4ceefbf 100644
  final _blurFraction = Animatable<double>.fromCallback(
    ColorOsShadeMotion.blurFraction,
  );
-@@ -125,7 +136,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
+@@ -125,7 +138,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
        ),
        (_, isClosed) {
          if (isClosed) {
@@ -6827,7 +7110,7 @@ index e4dfeb3..4ceefbf 100644
          }
        },
      );
-@@ -148,83 +159,101 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
+@@ -148,83 +161,101 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
      final onPageChanged = widget.onPageChanged;
      final contents = sheet ?? progress;
  
@@ -6997,7 +7280,7 @@ index e4dfeb3..4ceefbf 100644
                ),
              ),
            ),
-@@ -337,24 +366,17 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+@@ -337,24 +368,17 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
      final header = widget.header;
      final child = widget.child;
      final theme = ShellTheme.of(context);
@@ -7033,7 +7316,7 @@ index e4dfeb3..4ceefbf 100644
      // Scale the fill's own alpha instead of wrapping a full-screen
      // RepaintBoundary in FadeTransition: avoids pushing a 1080x2400
      // OpacityLayer slice fallback during shade motion and lets Stagecraft fold
-@@ -364,19 +386,8 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+@@ -364,19 +388,8 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
        builder: (context, _) {
          final opacity = ColorOsShadeMotion.blurFraction(progress.value);
          if (opacity <= 0) return const SizedBox.shrink();
@@ -7055,7 +7338,7 @@ index e4dfeb3..4ceefbf 100644
          );
        },
      );
-@@ -393,7 +404,7 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+@@ -393,7 +406,7 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
            child: WindowBackdropCache(
              backdrop: cache.backdrop,
              motion: cache.motion,
@@ -7064,7 +7347,7 @@ index e4dfeb3..4ceefbf 100644
              overlayOpacity: fade,
              child: Stack(
                fit: StackFit.expand,
-@@ -421,17 +432,7 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+@@ -421,17 +434,7 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
                  WindowBackdropCache(
                    backdrop: cache.backdrop,
                    motion: cache.motion,
@@ -7083,7 +7366,7 @@ index e4dfeb3..4ceefbf 100644
                    overlayOpacity: fade,
                    child: _slide(context, offset, child),
                  ),
-@@ -861,8 +862,6 @@ class _ControlCenterPage extends ConsumerStatefulWidget {
+@@ -861,8 +864,6 @@ class _ControlCenterPage extends ConsumerStatefulWidget {
  
  class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
    final ScrollController _scrollController = ScrollController();
@@ -7092,7 +7375,7 @@ index e4dfeb3..4ceefbf 100644
    Widget? _frozen;
  
    @override
-@@ -871,22 +870,6 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
+@@ -871,22 +872,6 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
      super.dispose();
    }
  
@@ -7115,7 +7398,7 @@ index e4dfeb3..4ceefbf 100644
    @override
    Widget build(BuildContext context) {
      if (!widget.active || !ShadeLiveScope.of(context)) {
-@@ -907,42 +890,21 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
+@@ -907,42 +892,21 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
              SizedBox(
                height:
                    ShadeHeaderClock.blockHeight *
@@ -7168,7 +7451,7 @@ index e4dfeb3..4ceefbf 100644
                    ),
                  ),
                ),
-@@ -1022,22 +984,21 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1022,22 +986,21 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
      required this.progress,
      this.active = true,
      required this.scrollController,
@@ -7195,7 +7478,7 @@ index e4dfeb3..4ceefbf 100644
      final savedLayout = ref.watch(mobileQuickTileSavedLayoutProvider);
      final hasPowerProfile = ref.watch(
        quickSettingsProvider.select((state) => state.profile != null),
-@@ -1087,111 +1048,139 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1087,111 +1050,139 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
      }
  
      addItem(
@@ -7368,7 +7651,7 @@ index e4dfeb3..4ceefbf 100644
          ),
        );
      }
-@@ -1201,6 +1190,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1201,6 +1192,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
            QuickSettingsGridItem(
              id: tile.id,
              span: QuickTileSpan.square,
@@ -7377,7 +7660,16 @@ index e4dfeb3..4ceefbf 100644
              child: QuickTile(
                key: ValueKey(tile.id),
                icon: state.icon,
-@@ -1219,54 +1210,97 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1210,6 +1203,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+               enabled: state.enabled,
+               busy: state.busy,
+               onTap: () => tile.activate(ref),
++              onDetails: () => PluginTilePage.show(ref, tile),
++              onLongPress: () => PluginTilePage.show(ref, tile),
+             ),
+           ),
+         );
+@@ -1219,54 +1214,97 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
        addItem(triggerItem, normalVisible: hasTriggerApp, editVisible: true);
      }
      addItem(
@@ -7513,32 +7805,93 @@ index e4dfeb3..4ceefbf 100644
      );
    }
  }
-@@ -1316,6 +1350,7 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
-             .show(
-               keyName: 'wifi-details',
-               debugLabel: 'Wi-Fi details',
-+              barrierColor: shadePageBarrier,
-               builder: (_, handle) =>
-                   WifiDetailSurface(onClose: handle.close, quickSettings: true),
-             );
-@@ -1374,6 +1409,7 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
-             .show(
-               keyName: 'bluetooth-details',
-               debugLabel: 'Bluetooth details',
-+              barrierColor: shadePageBarrier,
-               builder: (_, handle) =>
-                   BluetoothDetailSurface(onClose: handle.close),
-             );
-@@ -1401,6 +1437,8 @@ class _PowerProfileQuickTile extends LiveGatedConsumerWidget {
+@@ -1301,6 +1339,18 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
+         wifi.wirelessHardwareEnabled &&
+         wifi.radioPermission != NetworkPermission.denied &&
+         !wifi.radioChanging;
++    void openDetails() {
++      ref
++          .read(shellPopupControllerProvider.notifier)
++          .show(
++            keyName: 'wifi-details',
++            debugLabel: 'Wi-Fi details',
++            barrierColor: shadePageBarrier,
++            builder: (_, handle) =>
++                WifiDetailSurface(onClose: handle.close, quickSettings: true),
++          );
++    }
++
+     return QuickTile(
+       icon: Icons.wifi_rounded,
+       title: l10n.commonWifi,
+@@ -1310,16 +1360,8 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
+       busy: wifi.radioChanging,
+       onTap: networkController.toggleWireless,
+       onLongPress: () => ConnectionSettingsPage.wifi.open(ref),
+-      onDetails: () {
+-        ref
+-            .read(shellPopupControllerProvider.notifier)
+-            .show(
+-              keyName: 'wifi-details',
+-              debugLabel: 'Wi-Fi details',
+-              builder: (_, handle) =>
+-                  WifiDetailSurface(onClose: handle.close, quickSettings: true),
+-            );
+-      },
++      onDetails: openDetails,
++      mini: WifiMini(onOpen: openDetails),
+       wide: true,
+     );
+   }
+@@ -1359,6 +1401,18 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
+         bluetooth.serviceAvailable &&
+         bluetooth.available &&
+         !bluetooth.powerChanging;
++    void openDetails() {
++      ref
++          .read(shellPopupControllerProvider.notifier)
++          .show(
++            keyName: 'bluetooth-details',
++            debugLabel: 'Bluetooth details',
++            barrierColor: shadePageBarrier,
++            builder: (_, handle) =>
++                BluetoothDetailSurface(onClose: handle.close),
++          );
++    }
++
+     return QuickTile(
+       icon: Icons.bluetooth_rounded,
+       title: l10n.commonBluetooth,
+@@ -1368,16 +1422,8 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
+       busy: bluetooth.powerChanging,
+       onTap: bluetoothController.togglePower,
+       onLongPress: () => ConnectionSettingsPage.bluetooth.open(ref),
+-      onDetails: () {
+-        ref
+-            .read(shellPopupControllerProvider.notifier)
+-            .show(
+-              keyName: 'bluetooth-details',
+-              debugLabel: 'Bluetooth details',
+-              builder: (_, handle) =>
+-                  BluetoothDetailSurface(onClose: handle.close),
+-            );
+-      },
++      onDetails: openDetails,
++      mini: BluetoothMini(onOpen: openDetails),
+       wide: true,
+     );
+   }
+@@ -1401,6 +1447,9 @@ class _PowerProfileQuickTile extends LiveGatedConsumerWidget {
        title: quickSettingsProfileLabel(profile, l10n),
        active: profile != PowerProfile.balanced,
        onTap: quickSettingsController.cycleProfile,
 +      onDetails: () => QuickTileDetail.power.show(ref),
++      mini: const PowerModeMini(),
 +      onLongPress: () => QuickTileDetail.power.show(ref),
      );
    }
  }
-@@ -1423,14 +1461,16 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
+@@ -1423,14 +1472,17 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
      );
      final l10n = context.l10n;
      return QuickTile(
@@ -7554,20 +7907,49 @@ index e4dfeb3..4ceefbf 100644
        enabled: loaded,
        onTap: notificationController.toggleDoNotDisturb,
 +      onDetails: () => QuickTileDetail.doNotDisturb.show(ref),
++      mini: const QuietMini(),
 +      onLongPress: () => QuickTileDetail.doNotDisturb.show(ref),
      );
    }
  }
-@@ -1485,6 +1525,8 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
+@@ -1443,17 +1495,20 @@ class _TriggerPointsQuickTile extends LiveGatedConsumerWidget {
+     final triggerAppTitle = ref.watch(
+       referenceShellProvider.select((state) => state.foregroundWindow?.title),
+     );
++    void edit() {
++      final appId = ref.read(referenceShellProvider).foregroundWindow?.appId;
++      if (appId == null) return;
++      ref.read(referenceShellProvider.notifier).closeQuickSettings();
++      ref.read(triggerPointsEditorProvider.notifier).open(appId);
++    }
++
+     return QuickTile(
+       icon: Icons.gamepad_rounded,
+       title: context.l10n.triggerPointsTile,
+       subtitle: triggerAppTitle,
+       active: false,
+-      onTap: () {
+-        final appId = ref.read(referenceShellProvider).foregroundWindow?.appId;
+-        if (appId == null) return;
+-        ref.read(referenceShellProvider.notifier).closeQuickSettings();
+-        ref.read(triggerPointsEditorProvider.notifier).open(appId);
+-      },
++      mini: QuickTileMiniButton(label: 'Edit', onTap: edit),
++      onTap: edit,
+     );
+   }
+ }
+@@ -1485,6 +1540,9 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
        enabled: !rotationLock.busy,
        busy: rotationLock.busy,
        onTap: () => ref.read(rotationLockProvider.notifier).toggle(),
 +      onDetails: () => QuickTileDetail.autoRotate.show(ref),
++      mini: const RotationMini(),
 +      onLongPress: () => QuickTileDetail.autoRotate.show(ref),
      );
    }
  }
-@@ -1511,6 +1553,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
+@@ -1511,6 +1569,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
        enabled: !recording.busy,
        busy: recording.busy,
        onTap: () => ref.read(screenRecordingProvider.notifier).toggle(),
@@ -7576,20 +7958,31 @@ index e4dfeb3..4ceefbf 100644
      );
    }
  }
-@@ -1562,6 +1606,8 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
+@@ -1532,6 +1592,8 @@ class _DesktopModeQuickTile extends LiveGatedConsumerWidget {
+       subtitle: isDesktop ? l10n.commonOn : l10n.commonOff,
+       active: isDesktop,
+       wide: true,
++      onDetails: () => QuickTileDetail.desktopMode.show(ref),
++      onLongPress: () => QuickTileDetail.desktopMode.show(ref),
+       onTap: () {
+         ref.read(referenceShellProvider.notifier).closeQuickSettings();
+         ref.read(referenceShellPresentationProvider.notifier).toggle();
+@@ -1562,6 +1624,9 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
          ref.read(hapticsServiceProvider).pulse();
          unawaited(ref.read(airplaneModeProvider.notifier).toggle());
        },
 +      onDetails: () => QuickTileDetail.airplane.show(ref),
++      mini: const RadiosMini(),
 +      onLongPress: () => QuickTileDetail.airplane.show(ref),
      );
    }
  }
-@@ -1589,15 +1635,10 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
+@@ -1589,15 +1654,11 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
          ref.read(hapticsServiceProvider).pulse();
          ref.read(flashlightProvider.notifier).toggle();
        },
 +      onDetails: () => QuickTileDetail.flashlight.show(ref),
++      mini: const FlashlightMini(),
        onLongPress: () {
          ref.read(hapticsServiceProvider).heavyClick();
 -        ref
@@ -7603,7 +7996,7 @@ index e4dfeb3..4ceefbf 100644
        },
      );
    }
-@@ -1711,27 +1752,114 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
+@@ -1711,27 +1772,114 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
        ),
      );
      final controller = ref.read(displayBrightnessProvider.notifier);
@@ -7739,7 +8132,7 @@ index e4dfeb3..4ceefbf 100644
        },
      );
    }
-@@ -1747,25 +1875,45 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
+@@ -1747,25 +1895,45 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
  
    @override
    Widget buildLive(BuildContext context, WidgetRef ref) {
@@ -7798,7 +8191,7 @@ index e4dfeb3..4ceefbf 100644
  class _SaturationRangeBar extends LiveGatedConsumerWidget {
    const _SaturationRangeBar({this.active = true});
  
-@@ -1778,11 +1926,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1778,11 +1946,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    Widget buildLive(BuildContext context, WidgetRef ref) {
      final grade = ref.watch(desktopSaturationProvider);
      final controller = ref.read(desktopSaturationProvider.notifier);
@@ -7814,7 +8207,7 @@ index e4dfeb3..4ceefbf 100644
        valueText: (value) =>
            '${((saturationFromBar(value) + 1) * 100).round()}%',
        onChanged: (value) => controller.set(value, save: false),
-@@ -1791,32 +1939,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1791,32 +1959,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    }
  }
  
@@ -7848,15 +8241,19 @@ index e4dfeb3..4ceefbf 100644
    const _EmptyNotifications();
  
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
-index ccdcf48..702328d 100644
+index ccdcf48..bda6a79 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
-@@ -1,9 +1,9 @@
+@@ -1,9 +1,13 @@
  import 'dart:math' as math;
  
 -import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
 +import 'package:flutter/gestures.dart'
-+    show LongPressGestureRecognizer, TapGestureRecognizer;
++    show
++        LongPressGestureRecognizer,
++        PanGestureRecognizer,
++        PointerDeviceKind,
++        TapGestureRecognizer;
  import 'package:material_ui/material_ui.dart'
 -    show CircularProgressIndicator, Icons, IconData;
 -import 'package:flutter/foundation.dart' show ValueListenable;
@@ -7864,7 +8261,7 @@ index ccdcf48..702328d 100644
  import 'package:flutter/scheduler.dart';
  import 'package:flutter/services.dart';
  import 'package:flutter/widgets.dart';
-@@ -12,12 +12,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -12,13 +16,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
  import 'package:denial_flutter_sdk/localization.dart';
  import 'package:denial_flutter_sdk/motion.dart';
  import 'package:denial_flutter_sdk/system_services.dart';
@@ -7877,9 +8274,11 @@ index ccdcf48..702328d 100644
 +import '../google/google_look.dart';
 +import '../google/google_motion.dart';
  import '../liquid/water_reveal.dart';
++import 'quick_tile_mini.dart';
  import 'shade_reference_geometry.dart';
  
-@@ -48,38 +47,79 @@ class QuickSettingsGridItem {
+ /// Tiles inside a dialog share its glass and the grid of its header.
+@@ -48,38 +52,82 @@ class QuickSettingsGridItem {
      required this.id,
      required this.span,
      required this.child,
@@ -7896,7 +8295,7 @@ index ccdcf48..702328d 100644
 +  final IconData icon;
 +  final String label;
 +
-+  /// Whether the user can drag it between one and two columns.
++  /// Whether the user can drag it to another size.
 +  final bool resizable;
 +
 +  QuickSettingsGridItem sized(QuickTileSpan? size) =>
@@ -7916,10 +8315,12 @@ index ccdcf48..702328d 100644
 -  required bool toVisible,
 -  required int toIndex,
 -});
-+/// Tells a [QuickTile] placed in the grid how much of it it has.
++/// Tells a [QuickTile] placed in the grid how much of it it has, and how high
++/// one row is.
 +class QuickTileSpanScope extends InheritedWidget {
 +  const QuickTileSpanScope({
 +    required this.span,
++    required this.row,
 +    required super.child,
 +    super.key,
 +  });
@@ -7928,13 +8329,14 @@ index ccdcf48..702328d 100644
 -/// in [editing] mode it shows hidden tiles below a thin horizontal separator
 -/// line and allows long-press dragging any tile to reorder or toggle visibility.
 +  final QuickTileSpan span;
++  final double row;
 +
-+  static QuickTileSpan? maybeOf(BuildContext context) =>
-+      context.dependOnInheritedWidgetOfExactType<QuickTileSpanScope>()?.span;
++  static QuickTileSpanScope? maybeOf(BuildContext context) =>
++      context.dependOnInheritedWidgetOfExactType<QuickTileSpanScope>();
 +
 +  @override
 +  bool updateShouldNotify(QuickTileSpanScope oldWidget) =>
-+      span != oldWidget.span;
++      span != oldWidget.span || row != oldWidget.row;
 +}
 +
 +/// The grid of quick-settings tiles. In [editing] mode a tap selects a tile,
@@ -7971,7 +8373,7 @@ index ccdcf48..702328d 100644
    final ScrollController? scrollController;
    final Animation<double>? expansionProgress;
  
-@@ -91,11 +131,14 @@ class QuickSettingsTiles extends ConsumerStatefulWidget {
+@@ -91,11 +139,14 @@ class QuickSettingsTiles extends ConsumerStatefulWidget {
  }
  
  class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
@@ -7987,7 +8389,7 @@ index ccdcf48..702328d 100644
    final GlobalKey _gridKey = GlobalKey(debugLabel: 'quick-settings-tiles-grid');
    late final Ticker _autoScrollTicker = createTicker(_onAutoScrollTick);
    Duration _lastAutoScrollElapsed = Duration.zero;
-@@ -113,14 +156,10 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -113,14 +164,10 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
    Offset _dragGlobalPosition = Offset.zero;
  
    QuickTileGridGeometry? _geometry;
@@ -8002,11 +8404,11 @@ index ccdcf48..702328d 100644
 +  List<QuickTileGridEntry> _entries = const <QuickTileGridEntry>[];
 +  List<PlacedQuickTile> _placed = const <PlacedQuickTile>[];
 +  bool _dropRemoves = false;
-+  double _resizeTravel = 0;
++  Offset _resizeTravel = Offset.zero;
  
    @override
    void didUpdateWidget(covariant QuickSettingsTiles oldWidget) {
-@@ -139,9 +178,14 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -139,9 +186,14 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
  
    void _endDrag({bool notify = true}) {
      _stopAutoScroll();
@@ -8022,7 +8424,7 @@ index ccdcf48..702328d 100644
      } else {
        _dragId = null;
      }
-@@ -155,6 +199,38 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -155,6 +207,45 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
      }
    }
  
@@ -8043,17 +8445,24 @@ index ccdcf48..702328d 100644
 +    final geometry = _geometry;
 +    if (geometry == null) return;
 +    // The grid runs left to right in every language.
-+    _resizeTravel += details.delta.dx;
-+    final wide = tile.span == QuickTileSpan.wide;
-+    if (!wide && _resizeTravel > geometry.pitch * 0.4) {
-+      _resize(tile.id, QuickTileSpan.wide);
-+    } else if (wide && _resizeTravel < -geometry.pitch * 0.4) {
-+      _resize(tile.id, QuickTileSpan.square);
-+    }
++    _resizeTravel += details.delta;
++    final across = _resizeTravel.dx / geometry.pitch;
++    final down = _resizeTravel.dy / geometry.row;
++    const enough = 0.4;
++    final next = switch (tile.span) {
++      QuickTileSpan.large when across < -enough => QuickTileSpan.square,
++      QuickTileSpan.large when down < -enough => QuickTileSpan.wide,
++      QuickTileSpan.large => null,
++      _ when down > enough => QuickTileSpan.large,
++      QuickTileSpan.wide when across < -enough => QuickTileSpan.square,
++      QuickTileSpan.square when across > enough => QuickTileSpan.wide,
++      _ => null,
++    };
++    if (next != null) _resize(tile.id, next);
 +  }
 +
 +  void _resize(String id, QuickTileSpan span) {
-+    _resizeTravel = 0;
++    _resizeTravel = Offset.zero;
 +    ref.read(hapticsServiceProvider).tick();
 +    widget.onResize?.call(id, span);
 +  }
@@ -8061,7 +8470,7 @@ index ccdcf48..702328d 100644
    void _handleLongPressStart(LongPressStartDetails details) {
      if (!widget.editing) return;
      final box = _gridKey.currentContext?.findRenderObject() as RenderBox?;
-@@ -163,6 +239,7 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -163,6 +254,7 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
      for (final tile in _placed) {
        if (tile.box.contains(local.dx, local.dy)) {
          ref.read(hapticsServiceProvider).heavyClick();
@@ -8069,7 +8478,7 @@ index ccdcf48..702328d 100644
          setState(() {
            _dragId = tile.id;
            _dragSpan = tile.span;
-@@ -189,7 +266,10 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -189,7 +281,10 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
  
    void _handleLongPressEnd(LongPressEndDetails _) => _endDrag();
  
@@ -8081,7 +8490,7 @@ index ccdcf48..702328d 100644
  
    void _updateDropTarget() {
      final dragId = _dragId;
-@@ -203,16 +283,16 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -203,16 +298,16 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
        dragSpan: _dragSpan,
        centerX: centerX,
        centerY: centerY,
@@ -8106,7 +8515,7 @@ index ccdcf48..702328d 100644
    }
  
    void _syncAutoScroll() {
-@@ -288,7 +368,6 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -288,7 +383,6 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
      final animDuration = MediaQuery.disableAnimationsOf(context)
          ? Duration.zero
          : Motion.cardSettle;
@@ -8114,7 +8523,7 @@ index ccdcf48..702328d 100644
  
      return LayoutBuilder(
        builder: (context, constraints) {
-@@ -318,7 +397,6 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -318,7 +412,6 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
  
          final itemById = <String, QuickSettingsGridItem>{
            for (final item in widget.visibleTiles) item.id: item,
@@ -8122,19 +8531,20 @@ index ccdcf48..702328d 100644
          };
          final visibleEntries = [
            for (final item in widget.visibleTiles)
-@@ -344,7 +422,10 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -344,7 +437,11 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                      width: placed.box.width,
                      height: placed.box.height,
                      child: reveal(
 -                      itemById[placed.id]!.child,
 +                      QuickTileSpanScope(
 +                        span: placed.span,
++                        row: geometry.capsule,
 +                        child: itemById[placed.id]!.child,
 +                      ),
                        cell: (placed.row, placed.column),
                      ),
                    ),
-@@ -353,55 +434,24 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -353,55 +450,24 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
            );
          }
  
@@ -8199,7 +8609,7 @@ index ccdcf48..702328d 100644
              if (tile.id != _liftedId) tile,
            ?lifted,
          ];
-@@ -426,32 +476,19 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -426,32 +492,19 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                        ..onLongPressCancel = _handleLongPressCancel;
                    },
                  ),
@@ -8239,25 +8649,25 @@ index ccdcf48..702328d 100644
                    AnimatedPositioned(
                      key: const ValueKey('qs-edit-placeholder'),
                      duration: animDuration,
-@@ -463,14 +500,12 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -463,14 +516,10 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                      child: IgnorePointer(
                        child: DecoratedBox(
                          decoration: BoxDecoration(
 -                          color: theme.accent.withValues(alpha: 0.12),
-+                          color: scheme.primary.withValues(alpha: 0.12),
-                           borderRadius: BorderRadius.circular(
+-                          borderRadius: BorderRadius.circular(
 -                            theme.scaledRadius(
 -                              ShadeReferenceGeometry.cardRadius,
 -                            ),
-+                            slot.box.height / 2,
-                           ),
+-                          ),
++                          color: scheme.primary.withValues(alpha: 0.12),
++                          borderRadius: BorderRadius.circular(_outline(slot)),
                            border: Border.all(
 -                            color: theme.accent.withValues(alpha: 0.45),
 +                            color: scheme.primary.withValues(alpha: 0.45),
                              width: 1.5,
                            ),
                          ),
-@@ -496,33 +531,28 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -496,33 +545,28 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                      height: placed.id == _dragId
                          ? _dragSize.height
                          : placed.box.height,
@@ -8311,7 +8721,7 @@ index ccdcf48..702328d 100644
                ],
              ),
            ),
-@@ -530,10 +560,102 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
+@@ -530,10 +574,132 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
        },
      );
    }
@@ -8348,7 +8758,7 @@ index ccdcf48..702328d 100644
 +              child: AnimatedContainer(
 +                duration: duration,
 +                foregroundDecoration: BoxDecoration(
-+                  borderRadius: BorderRadius.circular(placed.box.height / 2),
++                  borderRadius: BorderRadius.circular(_outline(placed)),
 +                  border: Border.all(
 +                    color: selected
 +                        ? scheme.primary
@@ -8362,6 +8772,7 @@ index ccdcf48..702328d 100644
 +                      : gridBackdrop,
 +                  child: QuickTileSpanScope(
 +                    span: placed.span,
++                    row: _geometry?.capsule ?? placed.box.height,
 +                    child: QuickTileEditScope(child: item.child),
 +                  ),
 +                ),
@@ -8373,18 +8784,35 @@ index ccdcf48..702328d 100644
 +    );
 +  }
 +
++  static double _outline(PlacedQuickTile tile) =>
++      tile.span.rows > 1 ? QuickTile.largeRadius : tile.box.height / 2;
++
 +  Widget _resizeHandle(PlacedQuickTile placed, ColorScheme scheme) {
-+    final next = placed.span == QuickTileSpan.wide
-+        ? QuickTileSpan.square
-+        : QuickTileSpan.wide;
++    final next = switch (placed.span) {
++      QuickTileSpan.square => QuickTileSpan.wide,
++      QuickTileSpan.wide => QuickTileSpan.large,
++      _ => QuickTileSpan.square,
++    };
 +    return Semantics(
 +      button: true,
 +      label: 'Resize tile',
-+      child: GestureDetector(
++      onTap: () => _resize(placed.id, next),
++      child: RawGestureDetector(
 +        behavior: HitTestBehavior.opaque,
-+        onTap: () => _resize(placed.id, next),
-+        onHorizontalDragStart: (_) => _resizeTravel = 0,
-+        onHorizontalDragUpdate: (details) => _handleResizeDrag(details, placed),
++        gestures: {
++          TapGestureRecognizer:
++              GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
++                TapGestureRecognizer.new,
++                (tap) => tap.onTap = () => _resize(placed.id, next),
++              ),
++          _ResizeRecognizer:
++              GestureRecognizerFactoryWithHandlers<_ResizeRecognizer>(
++                _ResizeRecognizer.new,
++                (drag) => drag
++                  ..onStart = ((_) => _resizeTravel = Offset.zero)
++                  ..onUpdate = (details) => _handleResizeDrag(details, placed),
++              ),
++        },
 +        child: Center(
 +          child: DecoratedBox(
 +            decoration: BoxDecoration(
@@ -8397,6 +8825,15 @@ index ccdcf48..702328d 100644
 +      ),
 +    );
 +  }
++}
++
++/// Takes a drag before the page under it can scroll.
++class _ResizeRecognizer extends PanGestureRecognizer {
++  @override
++  bool hasSufficientGlobalDistanceToAccept(
++    PointerDeviceKind pointerDeviceKind,
++    double? deviceTouchSlop,
++  ) => globalDistanceMoved.abs() > 6;
 +}
 +
 +/// Tiles on the edit page show as they are while off, whatever their state.
@@ -8413,10 +8850,31 @@ index ccdcf48..702328d 100644
 -/// A single quick-settings tile. Animates its surface between the off and
 -/// active (accent) states.
 +/// A single quick-settings tile, solid as on a Pixel or a Googlebook.
++///
++/// Of one cell, it is a switch. Of two, its icon switches and its name opens
++/// [onDetails]. Of two by two, it has [mini] under them, or else a switch.
  class QuickTile extends StatefulWidget {
    const QuickTile({
      super.key,
-@@ -570,81 +692,27 @@ class QuickTile extends StatefulWidget {
+@@ -550,8 +716,11 @@ class QuickTile extends StatefulWidget {
+     this.detailsExpanded,
+     this.isAction = false,
+     this.semanticLabel,
++    this.mini,
+   });
+ 
++  static const double largeRadius = 28;
++
+   final IconData icon;
+   final String title;
+   final String? subtitle;
+@@ -565,86 +734,88 @@ class QuickTile extends StatefulWidget {
+   final bool? detailsExpanded;
+   final bool isAction;
+   final String? semanticLabel;
++  final Widget? mini;
+ 
+   @override
    State<QuickTile> createState() => _QuickTileState();
  }
  
@@ -8431,11 +8889,11 @@ index ccdcf48..702328d 100644
 -  /// elsewhere, pours from the middle.
 -  double _tapAt = 0.5;
 -  DateTime _tappedAt = DateTime(0);
-+  bool _pressed = false;
- 
+-
 -  ValueListenable<double>? _reveal;
 -  double _revealAmount = 1;
--
++  bool _pressed = false;
+ 
 -  @override
 -  void didChangeDependencies() {
 -    super.didChangeDependencies();
@@ -8454,9 +8912,11 @@ index ccdcf48..702328d 100644
 -    final amount = _reveal!.value;
 -    _pour.stir(amount, amount - _revealAmount, fromEmpty: _revealAmount <= 0);
 -    _revealAmount = amount;
--  }
--
--  @override
++  void _press(bool pressed) {
++    if (_pressed != pressed) setState(() => _pressed = pressed);
+   }
+ 
+   @override
 -  void didUpdateWidget(covariant QuickTile oldWidget) {
 -    super.didUpdateWidget(oldWidget);
 -    if (oldWidget.active == widget.active) return;
@@ -8478,12 +8938,17 @@ index ccdcf48..702328d 100644
 -    if (width <= 0) return;
 -    _tapAt = (details.localPosition.dx / width).clamp(0.05, 0.95).toDouble();
 -    _tappedAt = DateTime.now();
-+  void _press(bool pressed) {
-+    if (_pressed != pressed) setState(() => _pressed = pressed);
++  Widget build(BuildContext context) {
++    final scope = QuickTileSpanScope.maybeOf(context);
++    final span = scope?.span;
++    if (scope != null && span == QuickTileSpan.large) {
++      return _buildLarge(context, scope.row);
++    }
++    return _buildRow(context, span, scope?.row);
    }
  
-   @override
-   Widget build(BuildContext context) {
+-  @override
+-  Widget build(BuildContext context) {
 -    final theme = ShellTheme.of(context);
 -    final accent = theme.accentPalette;
 -    final off = _TileInk(
@@ -8493,17 +8958,62 @@ index ccdcf48..702328d 100644
 -    final on = _TileInk(
 -      foreground: accent.onPrimary,
 -      secondary: accent.onPrimary.withValues(alpha: 0.78),
--    );
++  /// The tile of one row, with a mini widget under it.
++  Widget _buildLarge(BuildContext context, double row) {
++    final scheme = GoogleLook.of(context);
++    return RepaintBoundary(
++      child: _surface(
++        color: _resting(context, scheme),
++        radius: QuickTile.largeRadius,
++        child: LayoutBuilder(
++          builder: (context, constraints) => Column(
++            children: [
++              SizedBox(
++                height: math.min(row, constraints.maxHeight),
++                child: _buildRow(context, QuickTileSpan.large, row),
++              ),
++              // While it grows there is no room yet.
++              if (constraints.maxHeight > row + QuickTileMiniButton.height + 8)
++                Expanded(
++                  child: Padding(
++                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
++                    child: Center(
++                      child:
++                          widget.mini ??
++                          QuickTileMiniChoices<bool>(
++                            choices: const [
++                              (false, 'Off', null),
++                              (true, 'On', null),
++                            ],
++                            value: widget.active,
++                            onChanged: widget.enabled && !widget.busy
++                                ? (on) {
++                                    if (on != widget.active) widget.onTap();
++                                  }
++                                : null,
++                          ),
++                    ),
++                  ),
++                ),
++            ],
++          ),
++        ),
++      ),
+     );
 -    final radius = theme.scaledRadius(ShadeReferenceGeometry.cardRadius);
--
-+    final span = QuickTileSpanScope.maybeOf(context);
++  }
+ 
++  bool get _large =>
++      QuickTileSpanScope.maybeOf(context)?.span == QuickTileSpan.large;
++
++  Widget _buildRow(BuildContext context, QuickTileSpan? span, double? row) {
 +    final wide = span == null
 +        ? widget.wide
 +        : span.columns >= QuickTileSpan.wide.columns;
 +    // On a wide tile that opens a list, the icon switches and the name opens.
 +    final split =
 +        wide && widget.onDetails != null && widget.detailsExpanded == null;
-+    if (split) return _buildSplit(context);
++    if (split) return _buildSplit(context, row);
      return Semantics(
        button: true,
 -      explicitChildNodes: widget.onDetails != null,
@@ -8511,7 +9021,7 @@ index ccdcf48..702328d 100644
        enabled: widget.enabled || widget.onLongPress != null,
        toggled: widget.isAction ? null : widget.active,
        label:
-@@ -677,527 +745,287 @@ class _QuickTileState extends State<QuickTile>
+@@ -677,527 +848,294 @@ class _QuickTileState extends State<QuickTile>
          },
          child: GestureDetector(
            behavior: HitTestBehavior.opaque,
@@ -8531,9 +9041,10 @@ index ccdcf48..702328d 100644
 -                ? _buildWide(off, on, radius)
 -                : _buildSmall(off, on, radius),
 +            child: LayoutBuilder(
-+              builder: (context, constraints) => wide
-+                  ? _buildWide(constraints.maxHeight)
-+                  : _buildSmall(constraints.maxHeight),
++              builder: (context, constraints) {
++                final height = _rowHeight(constraints, row);
++                return wide ? _buildWide(height) : _buildSmall(height);
++              },
 +            ),
            ),
          ),
@@ -8548,11 +9059,15 @@ index ccdcf48..702328d 100644
 -      content: (ink) => Padding(
 -        padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
 -        child: Row(
++  /// Tiles on their way to another size are higher than their row.
++  static double _rowHeight(BoxConstraints constraints, double? row) =>
++      math.min(constraints.maxHeight, row ?? constraints.maxHeight);
++
 +  /// Two buttons on one tile: the icon switches, the rest opens the list.
-+  Widget _buildSplit(BuildContext context) => RepaintBoundary(
++  Widget _buildSplit(BuildContext context, double? row) => RepaintBoundary(
 +    child: LayoutBuilder(
 +      builder: (context, constraints) => _wideSurface(
-+        constraints.maxHeight,
++        _rowHeight(constraints, row),
 +        child: Stack(
 +          fit: StackFit.expand,
            children: [
@@ -8574,7 +9089,7 @@ index ccdcf48..702328d 100644
 +                  onLongPress: widget.onLongPress,
 +                  onSecondaryTap: widget.onLongPress,
 +                  child: ExcludeSemantics(
-+                    child: _wideContent(constraints.maxHeight),
++                    child: _wideContent(_rowHeight(constraints, row)),
 +                  ),
 +                ),
 +              ),
@@ -8583,7 +9098,7 @@ index ccdcf48..702328d 100644
 +              start: 0,
 +              top: 0,
 +              bottom: 0,
-+              width: constraints.maxHeight,
++              width: _rowHeight(constraints, row),
 +              child: Semantics(
 +                button: true,
 +                enabled: widget.enabled,
@@ -8660,6 +9175,8 @@ index ccdcf48..702328d 100644
 +  /// keeps its body and lights the icon, the part that switches. A row of a
 +  /// page keeps to the page and shows it in its text and a check.
 +  Widget _wideSurface(double height, {required Widget child}) {
++    // The tile around it is the surface.
++    if (_large) return child;
 +    final scheme = GoogleLook.of(context);
 +    final active = widget.active && !QuickTileEditScope.of(context);
 +    return _surface(
@@ -8669,7 +9186,7 @@ index ccdcf48..702328d 100644
 +    );
 +  }
 +
-+  bool get _fills => widget.onDetails == null && !_onPage;
++  bool get _fills => widget.onDetails == null && !_onPage && !_large;
 +
 +  bool get _onPage => QuickTileDialogGrid.maybeOf(context) != null;
 +
@@ -9164,11 +9681,7 @@ index ccdcf48..702328d 100644
 -    // A small tile sloshes less than a tall bar.
 -    _surface.target = LiquidTuning.surfaceTarget(
 -      (_level.velocity - _slack.velocity) * _height * 0.6,
-+          : color == scheme.primary
-+          ? scheme.onSurface
-+          : scheme.primary,
-+      child: child,
-     );
+-    );
 -    _surface.step(dt);
 -    final nextLevel = level;
 -    final visibleSurface = nextLevel > 0 && nextLevel < 1;
@@ -9189,7 +9702,7 @@ index ccdcf48..702328d 100644
 -    if (visibleSurface || nextLevel != prevLevel || nowPhase != prevPhase) {
 -      _moved();
 -    }
-   }
+-  }
 -
 -  @override
 -  void dispose() {
@@ -9241,7 +9754,11 @@ index ccdcf48..702328d 100644
 -    final shape = RRect.fromRectAndRadius(
 -      Offset.zero & size,
 -      Radius.circular(math.min(radius, size.shortestSide / 2)),
--    );
++          : color == scheme.primary
++          ? scheme.onSurface
++          : scheme.primary,
++      child: child,
+     );
 -    final level = pour.level;
 -    if (level >= 1) {
 -      canvas.drawRRect(shape, Paint()..color = colors.on);
@@ -9271,7 +9788,7 @@ index ccdcf48..702328d 100644
 -          ..color = border,
 -      );
 -    }
--  }
+   }
 -
 -  @override
 -  bool shouldRepaint(_TileSurfacePainter oldDelegate) =>
@@ -9281,7 +9798,7 @@ index ccdcf48..702328d 100644
  }
  
  class _TileDetailsButton extends StatefulWidget {
-@@ -1274,248 +1102,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
+@@ -1274,248 +1212,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
    }
  }
  
@@ -9591,7 +10108,7 @@ index ccdcf48..702328d 100644
          onShowFocusHighlight: (focused) => setState(() => _focused = focused),
          shortcuts: const <ShortcutActivator, Intent>{
            SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-@@ -1524,23 +1204,65 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1524,23 +1314,65 @@ class _RoundButtonState extends State<_RoundButton> {
          actions: <Type, Action<Intent>>{
            ActivateIntent: CallbackAction<ActivateIntent>(
              onInvoke: (_) {
@@ -9667,7 +10184,7 @@ index ccdcf48..702328d 100644
            ),
          ),
        ),
-@@ -1548,6 +1270,46 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1548,6 +1380,46 @@ class _RoundButtonState extends State<_RoundButton> {
    }
  }
  
@@ -9716,16 +10233,17 @@ index ccdcf48..702328d 100644
    PowerProfile.performance => Icons.speed_rounded,
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart
 new file mode 100644
-index 0000000..44afd4a
+index 0000000..90aa154
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart
-@@ -0,0 +1,698 @@
+@@ -0,0 +1,777 @@
 +import 'dart:async';
 +
 +import 'package:material_ui/material_ui.dart' show Icons;
 +import 'package:flutter/widgets.dart';
 +import 'package:flutter_riverpod/flutter_riverpod.dart';
 +
++import 'package:denial_flutter_sdk/dashboard.dart' show ShellQuickTile;
 +import 'package:denial_flutter_sdk/localization.dart';
 +import 'package:denial_flutter_sdk/popups.dart';
 +import 'package:denial_flutter_sdk/settings.dart';
@@ -9734,6 +10252,9 @@ index 0000000..44afd4a
 +
 +import '../../desktop/settings_application.dart';
 +import '../../state/quick_settings.dart';
++import '../../state/reference_shell_controller.dart';
++import '../../state/reference_shell_presentation.dart';
++import '../../state/reference_shell_profile.dart';
 +import '../connectivity/mobile_connection_dialog.dart';
 +import '../google/google_slider.dart';
 +import 'quick_settings_tiles.dart';
@@ -9748,6 +10269,7 @@ index 0000000..44afd4a
 +  doNotDisturb,
 +  autoRotate,
 +  recording,
++  desktopMode,
 +  airplane,
 +  flashlight;
 +
@@ -9808,6 +10330,7 @@ index 0000000..44afd4a
 +    QuickTileDetail.doNotDisturb => _doNotDisturb(),
 +    QuickTileDetail.autoRotate => _autoRotate(),
 +    QuickTileDetail.recording => _recording(),
++    QuickTileDetail.desktopMode => _desktopMode(),
 +    QuickTileDetail.airplane => _airplane(),
 +    QuickTileDetail.flashlight => _flashlight(),
 +  };
@@ -9911,7 +10434,7 @@ index 0000000..44afd4a
 +        if (battery != null && charge != null) ...[
 +          ShadePageHero(
 +            value: '${charge.round()}%',
-+            note: _batteryNote(battery),
++            note: quickBatteryNote(battery),
 +          ),
 +          ShadePageLevel(
 +            level: charge / 100,
@@ -9958,27 +10481,6 @@ index 0000000..44afd4a
 +        ..._screenOff(),
 +      ],
 +    );
-+  }
-+
-+  static String _batteryNote(UPowerBattery battery) {
-+    String time(Duration left) => [
-+      if (left.inHours > 0) '${left.inHours} h',
-+      if (left.inMinutes % 60 > 0) '${left.inMinutes % 60} min',
-+    ].join(' ');
-+    final empty = battery.timeToEmpty;
-+    final full = battery.timeToFull;
-+    return switch (battery.state) {
-+      UPowerBatteryState.fullyCharged => 'Fully charged',
-+      UPowerBatteryState.pendingCharge => 'Plugged in, not charging',
-+      UPowerBatteryState.charging =>
-+        full != null && full.inMinutes > 0
-+            ? 'Full in ${time(full)}'
-+            : 'Charging',
-+      _ =>
-+        empty != null && empty.inMinutes > 0
-+            ? 'About ${time(empty)} left'
-+            : 'On battery',
-+    };
 +  }
 +
 +  /// How long the screen stays on by itself. Left out when a battery-only
@@ -10223,6 +10725,38 @@ index 0000000..44afd4a
 +    );
 +  }
 +
++  Widget _desktopMode() {
++    final desktop =
++        ref.watch(referenceShellPresentationProvider) ==
++        ReferenceShellProfile.desktop;
++    void change() {
++      widget.onClose();
++      ref.read(referenceShellProvider.notifier).closeQuickSettings();
++      ref.read(referenceShellPresentationProvider.notifier).toggle();
++    }
++
++    return _page(
++      title: context.l10n.shellPresentationDesktop,
++      settings: 'display',
++      children: [
++        ShadePageRow(
++          icon: Icons.smartphone_rounded,
++          title: 'Phone',
++          subtitle: 'One app at a time, with gestures',
++          selected: !desktop,
++          onTap: desktop ? change : () {},
++        ),
++        ShadePageRow(
++          icon: Icons.desktop_windows_rounded,
++          title: 'Desktop',
++          subtitle: 'Windows, a taskbar and a pointer',
++          selected: desktop,
++          onTap: desktop ? () {} : change,
++        ),
++      ],
++    );
++  }
++
 +  Widget _airplane() {
 +    final l10n = context.l10n;
 +    final state = ref.watch(airplaneModeProvider);
@@ -10343,6 +10877,68 @@ index 0000000..44afd4a
 +  }
 +}
 +
++/// What the battery is doing and for how long still.
++String quickBatteryNote(UPowerBattery battery) {
++  String time(Duration left) => [
++    if (left.inHours > 0) '${left.inHours} h',
++    if (left.inMinutes % 60 > 0) '${left.inMinutes % 60} min',
++  ].join(' ');
++  final empty = battery.timeToEmpty;
++  final full = battery.timeToFull;
++  return switch (battery.state) {
++    UPowerBatteryState.fullyCharged => 'Fully charged',
++    UPowerBatteryState.pendingCharge => 'Plugged in, not charging',
++    UPowerBatteryState.charging =>
++      full != null && full.inMinutes > 0 ? 'Full in ${time(full)}' : 'Charging',
++    _ =>
++      empty != null && empty.inMinutes > 0
++          ? 'About ${time(empty)} left'
++          : 'On battery',
++  };
++}
++
++/// The page behind a plugin's tile. A plugin gives its tile no settings, so
++/// this is a big switch with all the tile says about itself.
++class PluginTilePage extends ConsumerWidget {
++  const PluginTilePage({required this.tile, required this.onClose, super.key});
++
++  static void show(WidgetRef ref, ShellQuickTile tile) => ref
++      .read(shellPopupControllerProvider.notifier)
++      .show(
++        keyName: 'quick-tile-plugin',
++        debugLabel: 'Quick settings ${tile.id}',
++        barrierColor: shadePageBarrier,
++        builder: (_, handle) =>
++            PluginTilePage(tile: tile, onClose: handle.close),
++      );
++
++  final ShellQuickTile tile;
++  final VoidCallback onClose;
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final state = tile.watch(context, ref);
++    return _Page(
++      title: state?.title ?? '',
++      onBack: onClose,
++      onSettings: null,
++      children: [
++        if (state == null)
++          const ShadePageSection('This is not available any more')
++        else
++          ShadePageSwitch(
++            title: 'Use ${state.title}',
++            note: state.subtitle,
++            value: state.active,
++            onChanged: state.enabled && !state.busy
++                ? (_) => tile.activate(ref)
++                : null,
++          ),
++      ],
++    );
++  }
++}
++
 +class _Page extends StatelessWidget {
 +  const _Page({
 +    required this.title,
@@ -10416,6 +11012,479 @@ index 0000000..44afd4a
 +    _timer?.cancel();
 +    _timer = null;
 +    if (state != null) state = null;
++  }
++}
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_mini.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_mini.dart
+new file mode 100644
+index 0000000..fd50b63
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_mini.dart
+@@ -0,0 +1,169 @@
++import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
++import 'package:flutter/widgets.dart';
++
++import '../google/google_look.dart';
++import '../google/google_motion.dart';
++
++/// Buttons side by side in a tile of two by two, one of them chosen.
++class QuickTileMiniChoices<T> extends StatelessWidget {
++  const QuickTileMiniChoices({
++    required this.choices,
++    required this.value,
++    required this.onChanged,
++    super.key,
++  });
++
++  /// Shown as its icon, or as its label without one.
++  final List<(T, String, IconData?)> choices;
++  final T? value;
++  final ValueChanged<T>? onChanged;
++
++  @override
++  Widget build(BuildContext context) => Row(
++    spacing: 5,
++    children: [
++      for (final (choice, label, icon) in choices)
++        Expanded(
++          child: QuickTileMiniButton(
++            label: label,
++            icon: icon,
++            on: choice == value,
++            onTap: onChanged == null ? null : () => onChanged!(choice),
++          ),
++        ),
++    ],
++  );
++}
++
++class QuickTileMiniButton extends StatefulWidget {
++  const QuickTileMiniButton({
++    required this.label,
++    required this.onTap,
++    this.icon,
++    this.showLabel = false,
++    this.on = false,
++    this.busy = false,
++    super.key,
++  });
++
++  final String label;
++  final IconData? icon;
++
++  /// Shows the label beside the icon, not only to screen readers.
++  final bool showLabel;
++  final bool on;
++  final bool busy;
++  final VoidCallback? onTap;
++
++  static const double height = 46;
++
++  @override
++  State<QuickTileMiniButton> createState() => _QuickTileMiniButtonState();
++}
++
++class _QuickTileMiniButtonState extends State<QuickTileMiniButton> {
++  bool _pressed = false;
++
++  void _press(bool pressed) {
++    if (_pressed != pressed) setState(() => _pressed = pressed);
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    final onTap = widget.busy ? null : widget.onTap;
++    final ink = (widget.on ? scheme.onPrimary : scheme.onSurface).withValues(
++      alpha: widget.onTap == null ? 0.4 : 1,
++    );
++    final fill = widget.on
++        ? scheme.primary
++        : scheme.onSurface.withValues(alpha: 0.1);
++    final icon = widget.icon;
++    return Semantics(
++      button: true,
++      enabled: onTap != null,
++      selected: widget.on,
++      label: widget.label,
++      onTap: onTap,
++      child: ExcludeSemantics(
++        child: GestureDetector(
++          behavior: HitTestBehavior.opaque,
++          onTapDown: onTap == null ? null : (_) => _press(true),
++          onTapUp: (_) => _press(false),
++          onTapCancel: () => _press(false),
++          onTap: onTap,
++          child: GoogleSurface(
++            height: QuickTileMiniButton.height,
++            color: _pressed
++                ? Color.alphaBlend(
++                    scheme.onSurface.withValues(alpha: 0.1),
++                    fill,
++                  )
++                : fill,
++            radius: widget.on || _pressed ? 14 : QuickTileMiniButton.height / 2,
++            child: Padding(
++              padding: const EdgeInsets.symmetric(horizontal: 6),
++              child: Row(
++                mainAxisAlignment: MainAxisAlignment.center,
++                spacing: 8,
++                children: [
++                  if (widget.busy)
++                    SizedBox.square(
++                      dimension: 18,
++                      child: CircularProgressIndicator(
++                        strokeWidth: 2,
++                        color: ink,
++                      ),
++                    )
++                  else if (icon != null)
++                    Icon(icon, size: 21, color: ink),
++                  if (icon == null || widget.showLabel)
++                    Flexible(
++                      child: Text(
++                        widget.label,
++                        maxLines: 1,
++                        softWrap: false,
++                        overflow: TextOverflow.ellipsis,
++                        style: TextStyle(
++                          color: ink,
++                          fontSize: 14,
++                          fontWeight: FontWeight.w500,
++                          decoration: TextDecoration.none,
++                        ),
++                      ),
++                    ),
++                ],
++              ),
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
++
++/// What a mini widget says when there is nothing to press.
++class QuickTileMiniNote extends StatelessWidget {
++  const QuickTileMiniNote(this.text, {super.key});
++
++  final String text;
++
++  @override
++  Widget build(BuildContext context) => Align(
++    alignment: AlignmentDirectional.centerStart,
++    child: Padding(
++      padding: const EdgeInsets.symmetric(horizontal: 8),
++      child: Text(
++        text,
++        maxLines: 2,
++        overflow: TextOverflow.ellipsis,
++        style: TextStyle(
++          color: GoogleLook.of(context).onSurfaceVariant,
++          fontSize: 13,
++          height: 1.2,
++          decoration: TextDecoration.none,
++        ),
++      ),
++    ),
++  );
++}
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_widgets.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_widgets.dart
+new file mode 100644
+index 0000000..ee174ad
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_widgets.dart
+@@ -0,0 +1,292 @@
++import 'dart:async';
++
++import 'package:material_ui/material_ui.dart' show Icons;
++import 'package:flutter/widgets.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++
++import 'package:denial_flutter_sdk/localization.dart';
++import 'package:denial_flutter_sdk/settings.dart';
++import 'package:denial_flutter_sdk/state.dart';
++import 'package:denial_flutter_sdk/system_services.dart';
++
++import '../../state/quick_settings.dart';
++import '../connectivity/bluetooth_detail_surface.dart' show bluetoothDeviceIcon;
++import '../connectivity/wifi_detail_surface.dart' show wifiStrengthIcon;
++import '../google/google_look.dart';
++import '../google/google_slider.dart';
++import 'quick_settings_tiles.dart'
++    show quickSettingsProfileIcon, quickSettingsProfileLabel;
++import 'quick_tile_detail_surface.dart' show quietTimerProvider;
++import 'quick_tile_mini.dart';
++import 'shade_live_scope.dart';
++import 'shade_page.dart' show ShadePageSignal;
++
++/// The best other network around: a tap joins it, or opens the list if it
++/// still wants a password.
++class WifiMini extends LiveGatedConsumerWidget {
++  const WifiMini({required this.onOpen, super.key});
++
++  final VoidCallback onOpen;
++
++  @override
++  Widget buildLive(BuildContext context, WidgetRef ref) {
++    final state = ref.watch(networkConnectivityProvider);
++    final wifi = state.snapshot;
++    if (!wifi.wifiDeviceAvailable || !wifi.wirelessEnabled) {
++      return const QuickTileMiniNote('Turn on to see networks');
++    }
++    final current = wifi.connectedNetwork?.ssid;
++    final others =
++        [
++          for (final network in wifi.networks)
++            if (!network.connected &&
++                network.supported &&
++                network.ssid.trim().isNotEmpty &&
++                network.ssid != current)
++              network,
++        ]..sort((a, b) {
++          if (a.saved != b.saved) return a.saved ? -1 : 1;
++          return b.strength.compareTo(a.strength);
++        });
++    final best = others.firstOrNull;
++    if (best == null) {
++      return QuickTileMiniButton(
++        label: 'All networks',
++        icon: Icons.wifi_find_rounded,
++        showLabel: true,
++        onTap: onOpen,
++      );
++    }
++    final ready = best.saved || !best.security.requiresPassword;
++    return QuickTileMiniButton(
++      label: best.ssid,
++      icon: wifiStrengthIcon(best.strength),
++      showLabel: true,
++      busy: state.busyNetworks.contains(best.identity),
++      onTap: ready && best.connectable
++          ? () => unawaited(
++              ref.read(networkConnectivityProvider.notifier).connect(best),
++            )
++          : onOpen,
++    );
++  }
++}
++
++/// The paired devices, lit while connected.
++class BluetoothMini extends LiveGatedConsumerWidget {
++  const BluetoothMini({required this.onOpen, super.key});
++
++  final VoidCallback onOpen;
++
++  @override
++  Widget buildLive(BuildContext context, WidgetRef ref) {
++    final state = ref.watch(bluetoothProvider);
++    if (!state.available || !state.powered) {
++      return const QuickTileMiniNote('Turn on to see devices');
++    }
++    final paired = [
++      for (final device in state.devices)
++        if (device.paired && device.connected) device,
++      for (final device in state.devices)
++        if (device.paired && !device.connected) device,
++    ].take(3).toList();
++    if (paired.isEmpty) {
++      return QuickTileMiniButton(
++        label: 'Pair a device',
++        icon: Icons.add_rounded,
++        showLabel: true,
++        onTap: onOpen,
++      );
++    }
++    return Row(
++      spacing: 5,
++      children: [
++        for (final device in paired)
++          Expanded(
++            child: QuickTileMiniButton(
++              label: device.name,
++              icon: bluetoothDeviceIcon(device.icon),
++              showLabel: paired.length == 1,
++              on: device.connected,
++              busy: state.busyDevices.contains(device.objectPath),
++              onTap: () => unawaited(
++                ref.read(bluetoothProvider.notifier).toggleConnection(device),
++              ),
++            ),
++          ),
++      ],
++    );
++  }
++}
++
++class PowerModeMini extends LiveGatedConsumerWidget {
++  const PowerModeMini({super.key});
++
++  @override
++  Widget buildLive(BuildContext context, WidgetRef ref) {
++    final (profile, profiles) = ref.watch(
++      quickSettingsProvider.select((state) => (state.profile, state.profiles)),
++    );
++    return QuickTileMiniChoices<String>(
++      choices: [
++        for (final choice in profiles)
++          (
++            choice,
++            quickSettingsProfileLabel(choice, context.l10n),
++            quickSettingsProfileIcon(choice),
++          ),
++      ],
++      value: profile,
++      onChanged: ref.read(quickSettingsProvider.notifier).selectProfile,
++    );
++  }
++}
++
++class QuietMini extends LiveGatedConsumerWidget {
++  const QuietMini({super.key});
++
++  @override
++  Widget buildLive(BuildContext context, WidgetRef ref) {
++    final ready = ref.watch(
++      shellSettingsSyncStatusProvider.select(
++        (status) => status.phase == ShellSettingsSyncPhase.ready,
++      ),
++    );
++    return QuickTileMiniChoices<int>(
++      choices: const [
++        (30, '30 m', null),
++        (60, '1 h', null),
++        (120, '2 h', null),
++      ],
++      value: ref.watch(quietTimerProvider)?.minutes,
++      onChanged: ready ? ref.read(quietTimerProvider.notifier).start : null,
++    );
++  }
++}
++
++class FlashlightMini extends LiveGatedConsumerWidget {
++  const FlashlightMini({super.key});
++
++  @override
++  Widget buildLive(BuildContext context, WidgetRef ref) {
++    final state = ref.watch(flashlightProvider);
++    final controller = ref.read(flashlightProvider.notifier);
++    return SizedBox(
++      height: QuickTileMiniButton.height,
++      child: Semantics(
++        label: 'Flashlight strength',
++        child: GoogleSlider(
++          icon: Icons.flashlight_on_rounded,
++          iconAtEnd: true,
++          iconSize: 20,
++          value: state.on ? state.level : 0,
++          onChanged: controller.setLevel,
++          onChangeEnd: controller.commitLevel,
++        ),
++      ),
++    );
++  }
++}
++
++/// The radios airplane mode turns off, which may come back one by one.
++class RadiosMini extends LiveGatedConsumerWidget {
++  const RadiosMini({super.key});
++
++  @override
++  Widget buildLive(BuildContext context, WidgetRef ref) {
++    final wifi = ref.watch(networkConnectivityProvider);
++    final network = wifi.snapshot;
++    final bluetooth = ref.watch(bluetoothProvider);
++    return Row(
++      spacing: 5,
++      children: [
++        Expanded(
++          child: QuickTileMiniButton(
++            label: context.l10n.commonWifi,
++            icon: Icons.wifi_rounded,
++            on: network.wifiDeviceAvailable && network.wirelessEnabled,
++            busy: wifi.radioChanging,
++            onTap:
++                network.wifiDeviceAvailable &&
++                    network.wirelessHardwareEnabled &&
++                    network.radioPermission != NetworkPermission.denied
++                ? ref.read(networkConnectivityProvider.notifier).toggleWireless
++                : null,
++          ),
++        ),
++        Expanded(
++          child: QuickTileMiniButton(
++            label: context.l10n.commonBluetooth,
++            icon: Icons.bluetooth_rounded,
++            on: bluetooth.available && bluetooth.powered,
++            busy: bluetooth.powerChanging,
++            onTap: bluetooth.available
++                ? ref.read(bluetoothProvider.notifier).togglePower
++                : null,
++          ),
++        ),
++      ],
++    );
++  }
++}
++
++class RotationMini extends LiveGatedConsumerWidget {
++  const RotationMini({super.key});
++
++  @override
++  Widget buildLive(BuildContext context, WidgetRef ref) {
++    final state = ref.watch(rotationLockProvider);
++    return QuickTileMiniChoices<bool>(
++      choices: const [
++        (false, 'Turn with the device', Icons.screen_rotation_rounded),
++        (true, 'Keep it this way', Icons.screen_lock_rotation_rounded),
++      ],
++      value: state.locked,
++      onChanged: state.supported && !state.busy
++          ? (locked) {
++              if (locked != state.locked) {
++                unawaited(ref.read(rotationLockProvider.notifier).toggle());
++              }
++            }
++          : null,
++    );
++  }
++}
++
++class MobileDataMini extends LiveGatedConsumerWidget {
++  const MobileDataMini({super.key});
++
++  @override
++  Widget buildLive(BuildContext context, WidgetRef ref) {
++    final state = ref.watch(mobileNetworkProvider).value;
++    if (state == null || !state.registered) {
++      return const QuickTileMiniNote('No service');
++    }
++    return Padding(
++      padding: const EdgeInsets.symmetric(horizontal: 8),
++      child: Row(
++        children: [
++          Expanded(
++            child: Text(
++              state.technology.isEmpty
++                  ? '${state.strength}%'
++                  : state.technology,
++              maxLines: 1,
++              overflow: TextOverflow.ellipsis,
++              style: TextStyle(
++                color: GoogleLook.of(context).onSurface,
++                fontSize: 24,
++                fontWeight: FontWeight.w500,
++                decoration: TextDecoration.none,
++              ),
++            ),
++          ),
++          SizedBox(
++            height: 40,
++            child: FittedBox(child: ShadePageSignal(strength: state.strength)),
++          ),
++        ],
++      ),
++    );
 +  }
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/shade_backdrop_scene.dart b/plugins/denial_desktop/lib/src/widgets/shade/shade_backdrop_scene.dart
@@ -12576,7 +13645,7 @@ index 7dbfd7b..2bb081d 100644
          ),
        ),
 diff --git a/plugins/denial_desktop/test/mobile_quick_tile_layout_test.dart b/plugins/denial_desktop/test/mobile_quick_tile_layout_test.dart
-index ff8294e..d9c8e44 100644
+index ff8294e..15e07c4 100644
 --- a/plugins/denial_desktop/test/mobile_quick_tile_layout_test.dart
 +++ b/plugins/denial_desktop/test/mobile_quick_tile_layout_test.dart
 @@ -10,8 +10,10 @@ void main() {
@@ -12615,7 +13684,7 @@ index ff8294e..d9c8e44 100644
 +    test('unknown sizes are dropped', () {
 +      final layout = MobileQuickTileLayout.decode(
 +        '{"visible":["a","b","c"],"hidden":[],'
-+        '"sizes":{"a":"wide","b":"large","c":7}}',
++        '"sizes":{"a":"wide","b":"tall","c":7}}',
 +      );
 +      expect(layout!.sizes, {'a': QuickTileSpan.wide});
 +    });

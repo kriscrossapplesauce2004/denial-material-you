@@ -22,6 +22,7 @@ import 'app_pill_geometry.dart';
 import 'app_pill_preview.dart';
 import 'app_signals.dart';
 import 'bar_math.dart';
+import 'phone_button.dart' show SendToPhoneItem;
 import 'shelf_animations.dart';
 
 /// The short vertical line between pinned apps and running ones.
@@ -1558,6 +1559,12 @@ class _AppPillState extends ConsumerState<_AppPill>
                       widget.windows.length > 1 ? 'Minimize all' : 'Minimize',
                     ),
                   ),
+                SendToPhoneItem(
+                  window: nativeWindows
+                      .where((w) => !w.minimized)
+                      .firstOrNull,
+                  onRun: _hidePreviewNow,
+                ),
                 if (nativeWindows.isNotEmpty)
                   MenuItemButton(
                     leadingIcon: Icon(

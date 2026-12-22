@@ -20,6 +20,7 @@ import '../widgets/motion.dart';
 import 'app_pills.dart';
 import 'app_signals.dart';
 import 'bar_math.dart';
+import 'phone_button.dart';
 import 'shelf_animations.dart';
 import 'shelf_components.dart';
 import 'shelf_customizer.dart';
@@ -173,7 +174,7 @@ class _ShelfSurfaceState extends ConsumerState<_ShelfSurface> {
       style: prefs.shelfLauncherStyle,
       onPressed: services.toggleLauncher,
     ),
-    'phone' => const _PhoneButton(),
+    'phone' => ShelfPhoneButton(monitorId: widget.monitorId),
     'workspaces' =>
       workspacesEnabled
           ? WorkspacesButton(monitorId: widget.monitorId)
@@ -1012,33 +1013,6 @@ class _LauncherButton extends StatelessWidget {
       transparentFill: style == 'icon',
       onPressed: onPressed,
       child: icon,
-    );
-  }
-}
-
-/// The phone button. Denial Connect will own it; until then it says so.
-class _PhoneButton extends StatelessWidget {
-  const _PhoneButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final sys = MaterialYouScope.of(context).sys;
-    return ShellMenuAnchor(
-      debugLabel: 'Phone menu',
-      alignmentOffset: const Offset(0, -8),
-      menuChildren: const [
-        MenuItemButton(
-          leadingIcon: Icon(Icons.phonelink_rounded, size: 18),
-          child: Text('Phone connection is coming in Denial Connect'),
-        ),
-      ],
-      builder: (context, menu, _) => ShelfUtilityButton(
-        label: 'Phone',
-        width: ShelfMetrics.phoneWidth,
-        radius: ShelfMetrics.phoneRadius,
-        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-        child: Icon(Icons.phone_android_rounded, size: 22, color: sys.onShelf),
-      ),
     );
   }
 }

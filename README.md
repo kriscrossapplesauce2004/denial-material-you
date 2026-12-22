@@ -116,8 +116,12 @@ What you get:
   recents
 - a keyboard laid out like Gboard: Android's symbol pages, held keys for digits
   and accents, emoji with search, clipboard, text editing keys, a number pad,
-  one-handed mode and a choice of height. Slide on the space bar to move the cursor and from Backspace
-  to delete words
+  one-handed mode and a choice of height. Slide on the space bar to move the
+  cursor and from Backspace to delete words
+- autocorrect of its own: it reads the words before the one you type, suggests
+  the next one, sends a touch between two letters to the likelier letter and
+  learns the words you use, on the phone only. Its strength and the rest are
+  under Tools > Autocorrect on the keyboard
 - a preview of the screenshot you just took
 
 ### With a monitor

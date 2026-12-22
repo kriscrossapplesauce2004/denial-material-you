@@ -113,6 +113,7 @@ class OskStore {
 
   /// Null when nothing is saved, or nothing that can be read.
   Future<Object?> read() async {
+    await _saving;
     try {
       return jsonDecode(await file.readAsString());
     } on Object {

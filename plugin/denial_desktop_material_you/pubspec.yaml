@@ -78,6 +78,8 @@ denial_plugin:
     max: 1
 flutter:
   uses-material-design: true
+  assets:
+    - assets/keyboard/en.model.gz
   fonts:
     - family: GoogleSansFlex
       fonts:

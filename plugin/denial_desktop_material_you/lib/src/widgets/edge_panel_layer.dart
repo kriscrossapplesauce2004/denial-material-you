@@ -781,6 +781,8 @@ class _EdgePanelHandle extends ConsumerWidget {
         (settings) => settings.appearance.hideGesturePills,
       ),
     );
+    final view = MediaQuery.sizeOf(context);
+    final upright = view.width <= view.height;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragStart: (_) => controller.startEdgePanelDrag(),
@@ -794,7 +796,8 @@ class _EdgePanelHandle extends ConsumerWidget {
       child: SizedBox(
         height: _height,
         child: Center(
-          child: pillHidden
+          // An upright phone has an arrow under the keys instead.
+          child: pillHidden || upright
               ? null
               : Container(
                   width: _pillWidth,

@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ColorScheme;
 
 import '../google/google_look.dart';
 import '../symbols.dart';
 
 /// What the sheet keyboard shows in place of its keys.
-enum OskTray { more, emoji, clipboard, edit, options }
+enum OskTray { more, emoji, clipboard, edit, options, text }
 
 /// What a tray or an offer can do to the editor the keyboard types into.
 class OskTyping {
@@ -65,6 +66,12 @@ class OskTools {
   search;
 }
 
+/// A letter key, and what stands on the sheet like one: in the dark a touch
+/// lighter than the scheme's lightest container.
+Color oskKeyColor(ColorScheme scheme) => scheme.brightness == Brightness.light
+    ? scheme.surfaceContainerHighest
+    : Color.lerp(scheme.surfaceContainerHighest, scheme.onSurface, 0.026)!;
+
 /// A round button of the strip or a tray.
 class OskToolButton extends StatelessWidget {
   const OskToolButton({
@@ -101,21 +108,23 @@ class OskToolButton extends StatelessWidget {
           height: 48,
           child: Center(
             child: Container(
-              width: 40,
-              height: 40,
+              width: filled ? 48 : 40,
+              height: filled ? 48 : 40,
               decoration: BoxDecoration(
                 color: selected
                     ? scheme.secondaryContainer
                     : filled
-                    ? scheme.surfaceContainerHighest
+                    ? oskKeyColor(scheme)
                     : null,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(24),
               ),
               child: Icon(
                 icon,
-                size: 28,
+                size: icon == Symbols.gridViewFilled ? 36 : 28,
                 color: selected
                     ? scheme.onSecondaryContainer
+                    : filled || icon == Symbols.gridViewFilled
+                    ? scheme.onSurface
                     : scheme.onSurfaceVariant,
               ),
             ),
@@ -324,11 +333,12 @@ class OskChip extends StatelessWidget {
               height: 48,
               child: Center(
                 child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+                  height: 46,
+                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 20, 0),
                   decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(19),
+                    color: oskKeyColor(scheme),
+                    borderRadius: BorderRadius.circular(23),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

@@ -274,6 +274,7 @@ abstract final class Symbols {
   static const spaceBar = IconData(0xe256, fontFamily: _outlined, fontPackage: _package);
   static const speaker = IconData(0xe32d, fontFamily: _outlined, fontPackage: _package);
   static const speakerFilled = IconData(0xe32d, fontFamily: _solid, fontPackage: _package);
+  static const spellcheck = IconData(0xe8ce, fontFamily: _outlined, fontPackage: _package);
   static const speed = IconData(0xe9e4, fontFamily: _outlined, fontPackage: _package);
   static const speedFilled = IconData(0xe9e4, fontFamily: _solid, fontPackage: _package);
   static const sportsEsports = IconData(0xe6ec, fontFamily: _outlined, fontPackage: _package);

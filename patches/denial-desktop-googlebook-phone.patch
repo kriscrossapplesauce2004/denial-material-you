@@ -10418,10 +10418,10 @@ index 0000000..b7bf7ef
 +}
 diff --git a/plugins/denial_desktop/lib/src/state/osk_fit.dart b/plugins/denial_desktop/lib/src/state/osk_fit.dart
 new file mode 100644
-index 0000000..7e548ef
+index 0000000..070bcae
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/state/osk_fit.dart
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,137 @@
 +import 'dart:async';
 +import 'dart:convert';
 +import 'dart:io';
@@ -10537,6 +10537,7 @@ index 0000000..7e548ef
 +
 +  /// Null when nothing is saved, or nothing that can be read.
 +  Future<Object?> read() async {
++    await _saving;
 +    try {
 +      return jsonDecode(await file.readAsString());
 +    } on Object {
@@ -10555,6 +10556,112 @@ index 0000000..7e548ef
 +      } on Object {
 +        // A convenience; typing never waits for it.
 +      }
++    });
++  }
++}
+diff --git a/plugins/denial_desktop/lib/src/state/osk_typing.dart b/plugins/denial_desktop/lib/src/state/osk_typing.dart
+new file mode 100644
+index 0000000..5b31954
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/state/osk_typing.dart
+@@ -0,0 +1,100 @@
++import 'dart:async';
++
++import 'package:flutter/foundation.dart' show immutable;
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++
++import 'osk_fit.dart' show oskStoreProvider;
++
++/// How readily the keyboard corrects.
++enum OskAutocorrect { off, gentle, normal, strong }
++
++/// What the keyboard does with the words typed on it.
++@immutable
++class OskTypingHabits {
++  const OskTypingHabits({
++    this.autocorrect,
++    this.nextWords = true,
++    this.likelyKeys = true,
++    this.learns = true,
++  });
++
++  static const regular = OskTypingHabits();
++
++  /// Null until it is chosen here: Denial's own setting stands.
++  final OskAutocorrect? autocorrect;
++
++  /// Offers the next word after a space.
++  final bool nextWords;
++
++  /// A touch between two letters goes to the likelier one.
++  final bool likelyKeys;
++
++  /// Remembers the words this person writes.
++  final bool learns;
++
++  OskTypingHabits copyWith({
++    OskAutocorrect? autocorrect,
++    bool? nextWords,
++    bool? likelyKeys,
++    bool? learns,
++  }) => OskTypingHabits(
++    autocorrect: autocorrect ?? this.autocorrect,
++    nextWords: nextWords ?? this.nextWords,
++    likelyKeys: likelyKeys ?? this.likelyKeys,
++    learns: learns ?? this.learns,
++  );
++
++  @override
++  bool operator ==(Object other) =>
++      other is OskTypingHabits &&
++      other.autocorrect == autocorrect &&
++      other.nextWords == nextWords &&
++      other.likelyKeys == likelyKeys &&
++      other.learns == learns;
++
++  @override
++  int get hashCode => Object.hash(autocorrect, nextWords, likelyKeys, learns);
++}
++
++final oskTypingProvider =
++    NotifierProvider<OskTypingController, OskTypingHabits>(
++      OskTypingController.new,
++    );
++
++class OskTypingController extends Notifier<OskTypingHabits> {
++  static const _file = 'keyboard-typing.json';
++
++  bool _changed = false;
++
++  @override
++  OskTypingHabits build() {
++    unawaited(_load());
++    return OskTypingHabits.regular;
++  }
++
++  Future<void> _load() async {
++    final saved = await ref.read(oskStoreProvider(_file)).read();
++    // What the user changed meanwhile is newer.
++    if (!ref.mounted || _changed || saved is! Map) return;
++    state = OskTypingHabits(
++      autocorrect: OskAutocorrect.values
++          .where((value) => value.name == saved['autocorrect'])
++          .firstOrNull,
++      nextWords: saved['nextWords'] != false,
++      likelyKeys: saved['likelyKeys'] != false,
++      learns: saved['learns'] != false,
++    );
++  }
++
++  void change(OskTypingHabits habits) {
++    if (habits == state) return;
++    _changed = true;
++    state = habits;
++    ref.read(oskStoreProvider(_file)).write({
++      'autocorrect': ?habits.autocorrect?.name,
++      'nextWords': habits.nextWords,
++      'likelyKeys': habits.likelyKeys,
++      'learns': habits.learns,
 +    });
 +  }
 +}
@@ -14583,7 +14690,7 @@ index 0000000..ee2d7ce
 +  }
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/edge_panel_layer.dart b/plugins/denial_desktop/lib/src/widgets/edge_panel_layer.dart
-index a3fd5b9..11954e5 100644
+index a3fd5b9..711268a 100644
 --- a/plugins/denial_desktop/lib/src/widgets/edge_panel_layer.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/edge_panel_layer.dart
 @@ -15,7 +15,9 @@ import 'gesture_pill_tuck.dart';
@@ -14671,16 +14778,28 @@ index a3fd5b9..11954e5 100644
  
    @override
    Widget build(BuildContext context, WidgetRef ref) {
-@@ -777,7 +792,7 @@ class _EdgePanelHandle extends ConsumerWidget {
+@@ -766,6 +781,8 @@ class _EdgePanelHandle extends ConsumerWidget {
+         (settings) => settings.appearance.hideGesturePills,
+       ),
+     );
++    final view = MediaQuery.sizeOf(context);
++    final upright = view.width <= view.height;
+     return GestureDetector(
+       behavior: HitTestBehavior.opaque,
+       onVerticalDragStart: (_) => controller.startEdgePanelDrag(),
+@@ -777,16 +794,17 @@ class _EdgePanelHandle extends ConsumerWidget {
        },
        onVerticalDragCancel: () => controller.endEdgePanelDrag(0.0),
        child: SizedBox(
 -        height: ReferenceShellMetrics.oskHandleHeight,
 +        height: _height,
          child: Center(
-           child: pillHidden
+-          child: pillHidden
++          // An upright phone has an arrow under the keys instead.
++          child: pillHidden || upright
                ? null
-@@ -786,7 +801,7 @@ class _EdgePanelHandle extends ConsumerWidget {
+               : Container(
+                   width: _pillWidth,
                    height: PillLiquid.restThickness,
                    decoration: BoxDecoration(
                      color: context.shellColors.gesturePill.withValues(
@@ -14689,7 +14808,7 @@ index a3fd5b9..11954e5 100644
                      ),
                      borderRadius: BorderRadius.circular(
                        PillLiquid.restThickness / 2,
-@@ -818,16 +833,10 @@ class _EdgePanelContent extends ConsumerWidget {
+@@ -818,16 +836,10 @@ class _EdgePanelContent extends ConsumerWidget {
          ShellBackdropBlur(
            separateChild: true,
            blur: theme.effectivePanelOpacity < 1.0,
@@ -22975,6 +23094,339 @@ index 0000000..3c085e6
 +
 +/// The same for the period of a web or mail address.
 +const List<String> oskAddressEndings = ['.com', '.org', '.net', '.io', '.eu'];
+diff --git a/plugins/denial_desktop/lib/src/widgets/osk/osk_brain.dart b/plugins/denial_desktop/lib/src/widgets/osk/osk_brain.dart
+new file mode 100644
+index 0000000..7d0f3f6
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/osk/osk_brain.dart
+@@ -0,0 +1,327 @@
++import 'dart:async';
++import 'dart:io';
++import 'dart:isolate';
++import 'dart:typed_data';
++
++import 'package:denial_flutter_sdk/environment.dart';
++import 'package:denial_flutter_sdk/platform.dart';
++import 'package:denial_flutter_sdk/settings.dart';
++import 'package:flutter/foundation.dart' show visibleForTesting;
++import 'package:flutter/services.dart' show rootBundle;
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++
++import '../../state/osk_fit.dart' show OskStore, oskStoreProvider;
++import '../../state/osk_typing.dart';
++import '../symbols.dart';
++import 'osk_engine.dart';
++import 'osk_model.dart';
++import 'shell_osk_panel.dart' show ShellOskLesson, ShellOskWordRequest;
++
++/// The keyboard's own reader of words, in an isolate of its own. Denial's
++/// answers while it loads, for languages it has no words of, and for swipes.
++final oskBrainProvider = Provider.family<OskBrain, DenialBridge>((ref, bridge) {
++  final brain = OskBrain(
++    others: bridge.textPredictions,
++    ask: (word) => bridge.requestTextPrediction(
++      serial: word.serial,
++      word: word.word,
++      touchX: word.touchX,
++      touchY: word.touchY,
++      manualCapital: word.manualCapital,
++    ),
++    store: ref.watch(oskStoreProvider('keyboard-words.json')),
++    dictionaries: _dictionaries(ref.watch(startupEnvironmentProvider).values),
++  );
++  ref
++    ..onDispose(brain.dispose)
++    ..listen(
++      oskTypingProvider,
++      (_, habits) => brain.habits = habits,
++      fireImmediately: true,
++    )
++    ..listen(
++      shellSettingsProvider.select((settings) {
++        final active = settings.osk.resolvedActivePredictionLanguage;
++        return active ?? settings.osk.predictionLanguages.join(' ');
++      }),
++      (_, languages) => unawaited(brain.speak(languages.split(' '))),
++      fireImmediately: true,
++    );
++  return brain;
++});
++
++List<String> _dictionaries(Map<String, String> environment) {
++  final home = environment['XDG_DATA_HOME'] ?? '';
++  final shared = environment['XDG_DATA_DIRS'] ?? '';
++  return [
++    if (home.isNotEmpty) home else '${environment['HOME']}/.local/share',
++    ...(shared.isEmpty ? '/usr/local/share:/usr/share' : shared).split(':'),
++  ].where((root) => root.startsWith('/')).toList();
++}
++
++class OskBrain {
++  OskBrain({
++    required Stream<DenialTextPrediction> others,
++    required this.ask,
++    required this.store,
++    this.dictionaries = const [],
++    @visibleForTesting this.loadEnglish = _bundledEnglish,
++  }) {
++    _others = others.listen(_answers.add);
++  }
++
++  /// Denial's engine.
++  final void Function(ShellOskWordRequest word) ask;
++  final OskStore store;
++
++  /// The data directories that may hold Denial's word lists.
++  final List<String> dictionaries;
++  final Future<Uint8List> Function() loadEnglish;
++
++  OskTypingHabits habits = OskTypingHabits.regular;
++
++  late final StreamSubscription<DenialTextPrediction> _others;
++  final _answers = StreamController<DenialTextPrediction>.broadcast();
++  List<String> _languages = const [];
++  Isolate? _isolate;
++  SendPort? _engine;
++  ReceivePort? _port;
++  int _loads = 0;
++  bool _disposed = false;
++
++  /// The question the engine is at, and the newest one after it.
++  ShellOskWordRequest? _asked;
++  ShellOskWordRequest? _next;
++  Timer? _save;
++  Future<void> _saved = Future.value();
++
++  /// What may come next, as of the last answer.
++  OskOdds? odds;
++
++  Stream<DenialTextPrediction> get answers => _answers.stream;
++
++  bool get ready => _engine != null;
++
++  // The plugin that ships the symbols ships the words.
++  static Future<Uint8List> _bundledEnglish() async {
++    final package = Symbols.keyboard.fontPackage;
++    return Uint8List.sublistView(
++      await rootBundle.load('packages/$package/assets/keyboard/en.model.gz'),
++    );
++  }
++
++  /// Loads the words of [languages]. Without those of each one, Denial's
++  /// engine keeps answering.
++  Future<void> speak(List<String> languages) async {
++    final load = ++_loads;
++    await _stop();
++    _languages = languages;
++    Uint8List? english;
++    final lists = <Uint8List>[];
++    try {
++      for (final language in languages) {
++        if (language == 'en') {
++          english = await loadEnglish();
++        } else {
++          lists.add(await _list(language));
++        }
++      }
++    } on Object {
++      // No such words here.
++      return;
++    }
++    final memory = await store.read();
++    if (_disposed || load != _loads) return;
++    final port = ReceivePort();
++    try {
++      final isolate = await Isolate.spawn(
++        _run,
++        (port.sendPort, english, lists, memory),
++        debugName: 'keyboard',
++        onExit: port.sendPort,
++      );
++      if (_disposed || load != _loads) {
++        isolate.kill(priority: Isolate.immediate);
++        port.close();
++        return;
++      }
++      _isolate = isolate;
++      _port = port..listen(_heard);
++    } on Object {
++      port.close();
++    }
++  }
++
++  Future<Uint8List> _list(String language) async {
++    if (!RegExp(r'^[A-Za-z_-]+$').hasMatch(language)) {
++      throw ArgumentError.value(language);
++    }
++    for (final root in dictionaries) {
++      final file = File('$root/denial/dictionaries/$language.words.gz');
++      if (await file.exists()) return file.readAsBytes();
++    }
++    throw StateError('no words for $language');
++  }
++
++  void _heard(Object? message) {
++    switch (message) {
++      case final SendPort engine:
++        _engine = engine;
++      case final OskAnswer answer:
++        final asked = _asked;
++        _asked = null;
++        if (asked != null) _tell(asked, answer);
++        final next = _next;
++        _next = null;
++        if (next != null) _send(next);
++      case final Map<Object?, Object?> memory:
++        store.write(memory);
++        _keeping?.complete();
++        _keeping = null;
++      case null:
++        // It ended by itself: Denial's engine takes over.
++        final open = _next ?? _asked;
++        _engine = _isolate = _asked = _next = odds = null;
++        _port?.close();
++        if (open != null && open.word.isNotEmpty) ask(open);
++    }
++  }
++
++  void _tell(ShellOskWordRequest asked, OskAnswer answer) {
++    odds = answer.odds == null
++        ? null
++        : OskOdds(asked.before, asked.word, answer.odds!, answer.ahead!);
++    // A newer question is on its way already.
++    if (_next != null || _answers.isClosed) return;
++    _answers.add(
++      DenialTextPrediction(
++        serial: asked.serial,
++        word: asked.word,
++        correction: answer.correction,
++        suggestions: answer.suggestions,
++        languages: _languages,
++      ),
++    );
++  }
++
++  void question(ShellOskWordRequest word) {
++    if (word.greeting) {
++      ask(word);
++    } else if (_engine == null) {
++      if (word.word.isNotEmpty) ask(word);
++    } else if (_asked != null) {
++      _next = word;
++    } else {
++      _send(word);
++    }
++  }
++
++  void _send(ShellOskWordRequest word) {
++    _asked = word;
++    _engine?.send((
++      word.letters,
++      OskQuestion(
++        word: word.word,
++        before: word.before,
++        fromStart: word.fromStart,
++        touches: [
++          for (final (index, x) in word.touchX.indexed) (x, word.touchY[index]),
++        ],
++        manualCapital: word.manualCapital,
++        next: habits.nextWords,
++        correction: switch (habits.autocorrect) {
++          OskAutocorrect.gentle => OskCorrection.careful,
++          OskAutocorrect.strong => OskCorrection.bold,
++          _ => OskCorrection.normal,
++        },
++      ),
++    ));
++  }
++
++  void learn(ShellOskLesson lesson) {
++    if (!habits.learns || _engine == null) return;
++    _engine!.send(
++      OskLesson(
++        before: lesson.before,
++        fromStart: lesson.fromStart,
++        word: lesson.word,
++        ownCapital: lesson.ownCapital,
++        insteadOf: lesson.insteadOf,
++      ),
++    );
++    _save ??= Timer(const Duration(seconds: 5), _keep);
++  }
++
++  Completer<void>? _keeping;
++
++  Future<void> _keep() {
++    _save?.cancel();
++    _save = null;
++    final engine = _engine;
++    if (engine == null) return Future.value();
++    final keeping = _keeping ??= Completer<void>();
++    engine.send(_Order.save);
++    return _saved = keeping.future.timeout(
++      const Duration(seconds: 2),
++      onTimeout: () {},
++    );
++  }
++
++  /// Forgets every word learned.
++  void forget() {
++    _save?.cancel();
++    _save = null;
++    _engine?.send(_Order.forget);
++    store.write(OskMemory().toJson());
++  }
++
++  Future<void> _stop() async {
++    if (_save != null) await _keep();
++    await _saved;
++    _engine = null;
++    _asked = _next = null;
++    odds = null;
++    _port?.close();
++    _port = null;
++    _isolate?.kill();
++    _isolate = null;
++  }
++
++  void dispose() {
++    _disposed = true;
++    unawaited(_others.cancel());
++    unawaited(_stop().whenComplete(_answers.close));
++  }
++}
++
++enum _Order { save, forget }
++
++void _run((SendPort, Uint8List?, List<Uint8List>, Object?) start) {
++  final (out, english, lists, saved) = start;
++  final engine = OskEngine(
++    OskModel.load(english: english, lists: lists),
++    memory: OskMemory(saved),
++  );
++  final port = ReceivePort();
++  out.send(port.sendPort);
++  port.listen((message) {
++    switch (message) {
++      case (final List<List<String>> letters, final OskQuestion question):
++        engine.place(letters);
++        OskAnswer answer;
++        try {
++          answer = engine.answer(question);
++        } on Object {
++          // One odd word never silences the rest.
++          answer = const OskAnswer();
++        }
++        out.send(answer);
++      case final OskLesson lesson:
++        engine.learn(lesson);
++      case _Order.save:
++        out.send(engine.memory.toJson());
++      case _Order.forget:
++        engine.memory = OskMemory();
++    }
++  });
++}
 diff --git a/plugins/denial_desktop/lib/src/widgets/osk/osk_clipboard.dart b/plugins/denial_desktop/lib/src/widgets/osk/osk_clipboard.dart
 new file mode 100644
 index 0000000..572fae2
@@ -26021,6 +26473,986 @@ index 0000000..9ad9493
 +/// The emoji that come in skin tones.
 +const String oskEmojiToned =
 +    '👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 🫷 🫸 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦵 🦶 👂 🦻 👃 👶 🧒 👦 👧 🧑 👱 👨 🧔 👩 🧑‍🦰 🧑‍🦱 🧑‍🦳 🧑‍🦲 🧓 👴 👵 🙍 🙎 🙅 🙆 💁 🙋 🧏 🙇 🤦 🤷 🧑‍⚕️ 🧑‍🎓 🧑‍🏫 🧑‍⚖️ 🧑‍🌾 🧑‍🍳 🧑‍🔧 🧑‍🏭 🧑‍💼 🧑‍🔬 🧑‍💻 🧑‍🎤 🧑‍🎨 🧑‍✈️ 🧑‍🚀 🧑‍🚒 👮 🕵️ 💂 🥷 👷 🫅 🤴 👸 👳 👲 🧕 🤵 👰 🤰 🫃 🫄 🤱 🧑‍🍼 👼 🎅 🤶 🧑‍🎄 🦸 🦹 🧙 🧚 🧛 🧜 🧝 💆 💇 🚶 🧍 🧎 🧑‍🦯 🧑‍🦼 🧑‍🦽 🏃 💃 🕺 🕴️ 👯 🧖 🧗 🏇 🏂 🏌️ 🏄 🚣 🏊 ⛹️ 🏋️ 🚴 🚵 🤸 🤼 🤽 🤾 🤹 🧘 🛀 🛌 👭 👫 👬 💏 💑';
+diff --git a/plugins/denial_desktop/lib/src/widgets/osk/osk_engine.dart b/plugins/denial_desktop/lib/src/widgets/osk/osk_engine.dart
+new file mode 100644
+index 0000000..4a7c34f
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/osk/osk_engine.dart
+@@ -0,0 +1,974 @@
++import 'dart:math' as math;
++import 'dart:typed_data';
++
++import 'osk_model.dart';
++
++/// How readily the keyboard puts another word in place of the typed one.
++enum OskCorrection { careful, normal, bold }
++
++/// What the engine needs to know of the word being typed.
++class OskQuestion {
++  const OskQuestion({
++    required this.word,
++    this.before = '',
++    this.fromStart = true,
++    this.touches = const [],
++    this.manualCapital = false,
++    this.correction = OskCorrection.normal,
++    this.next = true,
++  });
++
++  final String word;
++
++  /// The text before [word], as far as the keyboard knows it: all of it
++  /// when [fromStart].
++  final String before;
++  final bool fromStart;
++
++  /// Where each letter of [word] was touched: how far from the middle of
++  /// its key, across in keys and down in rows. Not finite where unknown.
++  final List<(double, double)> touches;
++
++  /// The capital is the person's own: probably a name.
++  final bool manualCapital;
++  final OskCorrection correction;
++
++  /// Offers the word after, when none is being typed.
++  final bool next;
++}
++
++class OskAnswer {
++  const OskAnswer({
++    this.correction,
++    this.suggestions = const [],
++    this.odds,
++    this.ahead,
++  });
++
++  /// What a space puts in place of the word.
++  final String? correction;
++  final List<String> suggestions;
++
++  /// The chance of each letter to come next, and last the apostrophe's.
++  final Float64List? odds;
++
++  /// The same once one more letter is typed, a row for each letter.
++  final Float64List? ahead;
++}
++
++/// The letters that may come after [word], where [before] stands before it.
++class OskOdds {
++  const OskOdds(this.before, this.word, this.now, this.ahead);
++
++  final String before, word;
++  final Float64List now, ahead;
++
++  /// Less likely than this is as likely as this: anything may be typed.
++  static const least = 0.0015;
++
++  /// The chance of each letter after [word], from one letter behind too.
++  /// Null when these are the odds of another word.
++  double Function(String letter)? after(String before, String word) {
++    if (before != this.before) return null;
++    final lower = word.toLowerCase(), own = this.word.toLowerCase();
++    final int row;
++    if (lower == own) {
++      row = -1;
++    } else if (lower.length == own.length + 1 && lower.startsWith(own)) {
++      row = lower.codeUnitAt(own.length) - 0x61;
++      if (row < 0 || row > 25) return null;
++    } else {
++      return null;
++    }
++    return (letter) {
++      final code = letter.length == 1 ? letter.codeUnitAt(0) - 0x61 : -1;
++      if (code < 0 || code > 25) return least;
++      final chance = row < 0 ? now[code] : ahead[row * 27 + code];
++      return math.max(chance, least);
++    };
++  }
++
++  /// How unlikely a touch [dx] keys and [dy] rows from the middle of a key
++  /// is meant for it, when its letter has this [chance].
++  static double cost(double dx, double dy, double chance) =>
++      (dx * dx + dy * dy * 1.5625) / (2 * 0.24 * 0.24) - math.log(chance);
++
++  /// A touch this near the middle of a key means that key.
++  static bool sure(double dx, double dy) => dx.abs() < 0.26 && dy.abs() < 0.3;
++}
++
++/// A word this person wrote.
++class OskLesson {
++  const OskLesson({
++    required this.word,
++    this.before = '',
++    this.fromStart = true,
++    this.ownCapital = false,
++    this.insteadOf,
++  });
++
++  final String word, before;
++  final bool fromStart, ownCapital;
++
++  /// The correction they took back to have [word] stand.
++  final String? insteadOf;
++}
++
++/// What this person writes: words and pairs of words, with their counts.
++class OskMemory {
++  OskMemory([Object? saved]) {
++    if (saved is! Map) return;
++    void take(Object? from, Map<String, int> to) {
++      if (from is! Map) return;
++      for (final MapEntry(:key, :value) in from.entries) {
++        if (key is String && value is int && value > 0) to[key] = value;
++      }
++    }
++
++    take(saved['words'], words);
++    take(saved['pairs'], pairs);
++    if (saved['kept'] case final List<Object?> words) {
++      kept.addAll(words.whereType<String>());
++    }
++    _total = words.values.fold(0, (sum, count) => sum + count);
++  }
++
++  static const _mostWords = 3000;
++  static const _mostPairs = 8000;
++
++  /// A word this person wrote this often is one.
++  static const known = 2;
++
++  /// The words as they were written last, by count.
++  final Map<String, int> words = {};
++  final Map<String, int> pairs = {};
++  final Map<String, String> _written = {};
++  int _total = 0;
++
++  /// Words this person took a correction of back for.
++  final Set<String> kept = {};
++
++  bool get isEmpty => words.isEmpty && pairs.isEmpty;
++
++  Map<String, Object> toJson() => {
++    'words': words,
++    'pairs': pairs,
++    'kept': kept.toList(),
++  };
++
++  void keep(String word) {
++    kept.add(word.toLowerCase());
++    if (kept.length > 500) kept.remove(kept.first);
++  }
++
++  bool knows(String word) => count(word) >= known;
++
++  void learn(String? before, String word, {int times = 1}) {
++    words[word] = (words[word] ?? 0) + times;
++    _total += times;
++    _written.clear();
++    if (before != null) {
++      final pair = '${before.toLowerCase()} ${word.toLowerCase()}';
++      pairs[pair] = (pairs[pair] ?? 0) + times;
++    }
++    if (words.length > _mostWords) {
++      _halve(words);
++      _total = words.values.fold(0, (sum, count) => sum + count);
++    }
++    if (pairs.length > _mostPairs) _halve(pairs);
++  }
++
++  /// Old habits fade: what was written once and never again goes first.
++  static void _halve(Map<String, int> counts) {
++    counts
++      ..updateAll((_, count) => count ~/ 2)
++      ..removeWhere((_, count) => count == 0);
++  }
++
++  /// Takes one use of [word] back.
++  void unlearn(String? before, String word) {
++    void less(Map<String, int> counts, String key) {
++      final count = counts[key];
++      if (count == null) return;
++      count > 1 ? counts[key] = count - 1 : counts.remove(key);
++    }
++
++    if (words.containsKey(word)) _total--;
++    less(words, word);
++    if (before != null) {
++      less(pairs, '${before.toLowerCase()} ${word.toLowerCase()}');
++    }
++    _written.clear();
++  }
++
++  /// [word] as this person writes it, when they do.
++  String? written(String word) {
++    if (_written.isEmpty) {
++      for (final word in words.keys) {
++        final lower = word.toLowerCase();
++        final other = _written[lower];
++        if (other == null || words[other]! < words[word]!) {
++          _written[lower] = word;
++        }
++      }
++    }
++    return _written[word.toLowerCase()];
++  }
++
++  int count(String word) => words[written(word)] ?? 0;
++
++  double chance(String? before, String word) {
++    final own = count(word) / (_total + 60);
++    if (before == null) return own;
++    final lower = before.toLowerCase();
++    final pair = pairs['$lower ${word.toLowerCase()}'] ?? 0;
++    return (pair + 3 * own) / (count(before) + 3);
++  }
++}
++
++/// Numbers the engine weighs by, all in nats: a cost of c is as unlikely as
++/// e^-c. They were fitted on typed test sentences.
++class OskWeights {
++  const OskWeights({
++    this.spread = 0.32,
++    this.slip = 9,
++    this.missing = 4.2,
++    this.missingTwin = 3.2,
++    this.missingApostrophe = 0.6,
++    this.extra = 6.4,
++    this.extraTwin = 3.6,
++    this.swap = 3.8,
++    this.gap = 5.5,
++    this.unknown = 11,
++    this.unknownLetter = 1.3,
++    this.language = 0.88,
++    this.margin = 1.5,
++    this.wordMargin = 10,
++    this.reach = 2,
++    this.letterReach = 1.1,
++    this.wordReach = 6,
++    this.alone = 0.25,
++  });
++
++  /// How far touches scatter around a key's middle, in keys.
++  final double spread;
++
++  /// Another key altogether, a letter left out, one too many, two swapped.
++  final double slip, missing, missingTwin, missingApostrophe;
++  final double extra, extraTwin, swap;
++
++  /// A space left out.
++  final double gap;
++
++  /// A word nobody knows, and each of its letters.
++  final double unknown, unknownLetter;
++  final double language;
++
++  /// How much likelier another word must be, over one nobody knows and
++  /// over a real one.
++  final double margin, wordMargin;
++
++  /// How far from the touches another word may be: for one nobody knows, and
++  /// for each of its letters, and for a real one.
++  final double reach, letterReach, wordReach;
++
++  /// How much of a word's chance is its own, whatever stands before it.
++  final double alone;
++}
++
++class _Guess {
++  _Guess(
++    this.text,
++    this.fits,
++    double language, {
++    this.whole = true,
++    this.capitals = false,
++  }) : score = fits + language;
++
++  final String text;
++
++  /// What the touches say against it, and that with what the words say.
++  final double fits, score;
++
++  /// Not a longer word that only starts this way.
++  final bool whole;
++  final bool capitals;
++}
++
++/// Reads a word from where the fingers landed and what was written before.
++class OskEngine {
++  OskEngine(this.model, {OskMemory? memory, this.weights = const OskWeights()})
++    : memory = memory ?? OskMemory();
++
++  final OskModel model;
++  OskMemory memory;
++  final OskWeights weights;
++
++  /// For fitting [weights]: the cost of the typed word, whether it is one,
++  /// and the guesses.
++  void Function(
++    double plain,
++    double literal,
++    bool isWord,
++    List<(String, double, double)> guesses,
++  )?
++  onRead;
++
++  /// How much of a guess goes by this person's own habits.
++  static const _habit = 0.25;
++
++  /// The middle of each key on a US board, in keys.
++  static final _x = Float64List(27), _y = Float64List(27);
++
++  /// A row is this much higher than a key is wide.
++  static const _row = 1.25;
++
++  static const _rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
++  List<String> _board = const [];
++
++  /// Where the letters are, a row a string; those of another alphabet, or
++  /// with an accent, have no place.
++  void place(List<List<String>> rows) {
++    final board = [for (final row in rows) row.join()];
++    if (board.length == _board.length &&
++        board.indexed.every((row) => row.$2 == _board[row.$1])) {
++      return;
++    }
++    _board = board;
++    _x.fillRange(0, 27, double.nan);
++    _y.fillRange(0, 27, double.nan);
++    final widest = rows.fold(0, (most, row) => math.max(most, row.length));
++    for (final (down, row) in rows.indexed) {
++      for (final (across, letter) in row.indexed) {
++        final code = letter.codeUnitAt(0) - 0x61;
++        if (letter.length != 1 || code < 0 || code > 25) continue;
++        _x[code] = (widest - row.length) / 2 + across;
++        _y[code] = down * _row;
++      }
++    }
++  }
++
++  void _ensurePlaced() {
++    if (_board.isEmpty) place([for (final row in _rows) row.split('')]);
++  }
++
++  static final _ends = RegExp(r'[.!?\n]');
++  static final _token = RegExp(r"[A-Za-zÀ-ÖØ-öø-ÿ']+|[0-9]+");
++
++  /// The two words before the one being typed.
++  ({int first, int second, String? last}) context(
++    String before, {
++    bool fromStart = true,
++  }) {
++    final from = before.lastIndexOf(_ends) + 1;
++    final tokens = [
++      for (final match in _token.allMatches(before, from)) match[0]!,
++    ];
++    final starts = fromStart || from > 0;
++    int number(int back) => tokens.length < back
++        ? starts && tokens.length == back - 1
++              ? oskSentenceStart
++              : oskUnknownWord
++        : model.numberOf(tokens[tokens.length - back]);
++    return (
++      first: number(2),
++      second: number(1),
++      last: tokens.isEmpty ? null : tokens.last,
++    );
++  }
++
++  double _chance(int first, int second, String? last, int word) {
++    final common =
++        (1 - weights.alone) * model.chance(first, second, word) +
++        weights.alone * model.chanceOf(word);
++    if (memory.isEmpty) return common;
++    return (1 - _habit) * common +
++        _habit * memory.chance(last, model.words[word]);
++  }
++
++  double _cost(double chance) => -math.log(math.max(chance, 1e-12));
++
++  OskAnswer answer(OskQuestion question) {
++    _ensurePlaced();
++    final (:first, :second, :last) = context(
++      question.before,
++      fromStart: question.fromStart,
++    );
++    final typed = question.word;
++    if (typed.isEmpty) {
++      final odds = _odds(const [], first, second);
++      return OskAnswer(
++        suggestions: question.next ? _following(first, second, last) : const [],
++        odds: odds?.now,
++        ahead: odds?.ahead,
++      );
++    }
++    final keys = oskKeysOf(typed);
++    if (keys == null || keys.length > 24) return const OskAnswer();
++    final style = _Style.of(typed);
++    final n = keys.length;
++
++    // How badly each touch fits each key.
++    final fit = List.generate(n, (_) => Float64List(27));
++    final downs = Float64List(n), acrosses = Float64List(n);
++    var plain = 0.0;
++    final spread = 2 * weights.spread * weights.spread;
++    for (var i = 0; i < n; i++) {
++      final key = keys[i];
++      var x = _x[key], y = _y[key];
++      if (i < question.touches.length &&
++          question.touches[i].$1.isFinite &&
++          question.touches[i].$2.isFinite) {
++        x += question.touches[i].$1;
++        y += question.touches[i].$2 * _row;
++      }
++      acrosses[i] = x;
++      downs[i] = y;
++      for (var other = 0; other < 27; other++) {
++        final dx = _x[other] - x, dy = _y[other] - y;
++        final far = (dx * dx + dy * dy) / spread;
++        fit[i][other] = far.isFinite ? math.min(far, weights.slip) : 12;
++      }
++      if (key == 26 || !_x[key].isFinite) fit[i][key] = 0;
++      plain += fit[i][key];
++    }
++
++    final guesses = <String, _Guess>{};
++    void offer(_Guess guess) {
++      final other = guesses[guess.text];
++      if (other == null || guess.score < other.score) {
++        guesses[guess.text] = guess;
++      }
++    }
++
++    double cost(int word) =>
++        weights.language * _cost(_chance(first, second, last, word));
++
++    // Whole words near what was typed.
++    final search = _Search(this, keys, fit, plain)..run();
++    for (final (node, fits) in search.found) {
++      for (var i = model.low[node]; i < model.own[node]; i++) {
++        final word = model.wordAt(i);
++        if (model.offensive(word)) continue;
++        offer(
++          _Guess(
++            model.words[word],
++            fits,
++            cost(word),
++            capitals: _hasCapitals(model.words[word]),
++          ),
++        );
++      }
++    }
++    // This person's own words, which the model may not have.
++    for (final MapEntry(key: word, value: times) in memory.words.entries) {
++      if (times < OskMemory.known || model.numberOf(word) >= 0) continue;
++      final own = oskKeysOf(word);
++      if (own == null || (own.length - n).abs() > 2) continue;
++      final fits = search.compare(own);
++      if (fits > search.most) continue;
++      offer(
++        _Guess(
++          word,
++          fits,
++          _cost(_habit * memory.chance(last, word)),
++          capitals: _hasCapitals(word),
++        ),
++      );
++    }
++    _split(keys, fit, acrosses, downs, plain, first, second, last, offer);
++
++    // The word as typed.
++    final number = model.numberOf(typed);
++    final written = number >= 0 ? model.words[number] : null;
++    final habit =
++        memory.kept.contains(typed.toLowerCase()) ||
++        number < 0 && memory.knows(typed);
++    // "monday" is not how Monday is written, but "Hello" is hello.
++    final isWord =
++        habit ||
++        (written != null &&
++            (written == typed ||
++                !_hasCapitals(written) ||
++                style == _Style.upper));
++    final double literal;
++    if (isWord) {
++      literal =
++          plain +
++          (number >= 0
++              ? cost(number)
++              : _cost(_habit * memory.chance(last, typed)));
++    } else {
++      literal =
++          plain +
++          weights.unknown +
++          weights.unknownLetter * n -
++          (question.manualCapital ? 4 : 0);
++    }
++
++    // Longer words that start this way, for the strip.
++    _complete(search, first, second, last, offer);
++
++    final sorted = guesses.values.toList()
++      ..sort((a, b) => a.score.compareTo(b.score));
++    onRead?.call(plain, literal, isWord, [
++      for (final guess in sorted)
++        if (guess.whole) (guess.text, guess.fits, guess.score),
++    ]);
++    final name = question.manualCapital && style != _Style.lower;
++    String shown(_Guess guess) => guess.capitals && style != _Style.upper
++        ? guess.text
++        : style.apply(guess.text);
++
++    String? correction;
++    final shortcut = habit ? null : model.shortcuts[typed.toLowerCase()];
++    if (shortcut != null && (!name || _hasCapitals(shortcut))) {
++      correction = _hasCapitals(shortcut) ? shortcut : style.apply(shortcut);
++    } else if (n > 1 && !habit && style != _Style.mixed) {
++      final reach =
++          plain +
++          (isWord
++              ? weights.wordReach
++              : weights.reach + weights.letterReach * n);
++      final best = sorted
++          .where(
++            (guess) =>
++                guess.whole && guess.fits <= reach && (!name || guess.capitals),
++          )
++          .firstOrNull;
++      final ease = switch (question.correction) {
++        OskCorrection.careful => 3.0,
++        OskCorrection.normal => 0.0,
++        OskCorrection.bold => -1.5,
++      };
++      final margin = isWord ? weights.wordMargin + ease : weights.margin + ease;
++      if (best != null && literal - best.score >= margin) {
++        correction = shown(best);
++      }
++    }
++    if (correction == typed) correction = null;
++    final suggestions = <String>[];
++    for (final guess in sorted) {
++      final text = shown(guess);
++      if (text == typed || text == correction || suggestions.contains(text)) {
++        continue;
++      }
++      suggestions.add(text);
++      if (suggestions.length == 4) break;
++    }
++    final odds = _odds(keys, first, second);
++    return OskAnswer(
++      correction: correction,
++      suggestions: suggestions,
++      odds: odds?.now,
++      ahead: odds?.ahead,
++    );
++  }
++
++  /// How likely each letter is after [word].
++  Float64List? oddsAfter(String word, String before) {
++    final keys = oskKeysOf(word);
++    final (:first, :second, last: _) = context(before);
++    return keys == null ? null : _odds(keys, first, second)?.now;
++  }
++
++  void learn(OskLesson lesson) {
++    var last = context(lesson.before, fromStart: lesson.fromStart).last;
++    void each(String text, void Function(String? before, String word) apply) {
++      var before = last;
++      for (final word in text.split(' ')) {
++        final keys = oskKeysOf(word);
++        if (keys == null || keys.isEmpty || keys.length > 24) return;
++        final number = model.numberOf(word);
++        final style = _Style.of(word);
++        final written = number >= 0
++            ? model.words[number]
++            : style == _Style.capital && !lesson.ownCapital
++            ? word.toLowerCase()
++            : word;
++        apply(before, written);
++        before = written;
++      }
++    }
++
++    if (lesson.insteadOf case final other?) {
++      each(other, memory.unlearn);
++      memory.keep(lesson.word);
++    }
++    each(
++      lesson.word,
++      (before, word) => memory.learn(
++        before,
++        word,
++        times: lesson.insteadOf == null ? 1 : OskMemory.known,
++      ),
++    );
++  }
++
++  static bool _hasCapitals(String word) => word != word.toLowerCase();
++
++  /// Two words with no space between, or a letter where the space was meant.
++  void _split(
++    List<int> keys,
++    List<Float64List> fit,
++    Float64List acrosses,
++    Float64List downs,
++    double plain,
++    int first,
++    int second,
++    String? last,
++    void Function(_Guess guess) offer,
++  ) {
++    final n = keys.length;
++    int likeliest(int from, int to) {
++      if (to - from > 1 || keys[from] == 0 || keys[from] == 8) {
++        final node = model.find(keys, from, to);
++        if (node < 0) return -1;
++        var best = -1;
++        for (var i = model.low[node]; i < model.own[node]; i++) {
++          final word = model.wordAt(i);
++          if (model.offensive(word)) continue;
++          if (best < 0 || model.chanceOf(word) > model.chanceOf(best)) {
++            best = word;
++          }
++        }
++        return best;
++      }
++      return -1;
++    }
++
++    void both(int end, int start, double fits) {
++      final left = likeliest(0, end);
++      if (left < 0) return;
++      final right = likeliest(start, n);
++      if (right < 0) return;
++      final words = '${model.words[left]} ${model.words[right]}';
++      offer(
++        _Guess(
++          words,
++          fits,
++          weights.language *
++              (_cost(_chance(first, second, last, left)) +
++                  _cost(_chance(second, left, model.words[left], right))),
++          capitals: _hasCapitals(words),
++        ),
++      );
++    }
++
++    for (var i = 1; i < n; i++) {
++      if (n > 3) both(i, i, plain + weights.gap);
++      // The space bar is under the middle of the last row.
++      if (i < n - 1 && downs[i] > 1.5 * _row) {
++        final down = 3 * _row - downs[i];
++        final aside = math.max(0.0, (acrosses[i] - 4.6).abs() - 1.9);
++        final far =
++            (down * down + aside * aside) /
++            (2 * weights.spread * weights.spread);
++        both(
++          i,
++          i + 1,
++          plain - fit[i][keys[i]] + math.min(far, weights.slip) + 0.5,
++        );
++      }
++    }
++  }
++
++  void _complete(
++    _Search search,
++    int first,
++    int second,
++    String? last,
++    void Function(_Guess guess) offer,
++  ) {
++    double lost(int length) => 1.2 + 0.35 * (length - search.keys.length);
++    void add(int word, double fits) {
++      if (model.offensive(word)) return;
++      final text = model.words[word];
++      offer(
++        _Guess(
++          text,
++          fits,
++          lost(text.length) + _cost(_chance(first, second, last, word)),
++          whole: false,
++          capitals: _hasCapitals(text),
++        ),
++      );
++    }
++
++    final starts = search.starts..sort((a, b) => a.$2.compareTo(b.$2));
++    for (final (node, fits) in starts.take(6)) {
++      for (final word in _likeliest(node, 4)) {
++        add(word, fits);
++      }
++    }
++    // Words often written after the one before.
++    final node = model.find(search.keys);
++    if (node < 0) return;
++    final low = model.own[node], high = model.high[node];
++    model.followers(first, second, (word, chance) {
++      final place = model.placeOf(word);
++      if (place >= low && place < high && chance > 1e-4) {
++        add(word, search.plain);
++      }
++    });
++    for (final MapEntry(key: word, value: times) in memory.words.entries) {
++      if (times < OskMemory.known || model.numberOf(word) >= 0) continue;
++      final own = oskKeysOf(word);
++      if (own == null || own.length <= search.keys.length) continue;
++      if (search.keys.indexed.any((key) => own[key.$1] != key.$2)) continue;
++      offer(
++        _Guess(
++          word,
++          search.plain,
++          lost(own.length) + _cost(_habit * memory.chance(last, word)),
++          whole: false,
++          capitals: _hasCapitals(word),
++        ),
++      );
++    }
++  }
++
++  /// The [count] likeliest words below [node].
++  List<int> _likeliest(int node, int count) {
++    final found = <int>[];
++    final open = <(double, int, int)>[];
++    void push(double chance, int node, int word) {
++      var at = open.length;
++      open.add((chance, node, word));
++      while (at > 0 && open[at - 1].$1 > chance) {
++        open[at] = open[at - 1];
++        at--;
++      }
++      open[at] = (chance, node, word);
++    }
++
++    for (var below = model.child[node]; below >= 0; below = model.next[below]) {
++      push(model.best[below], below, -1);
++    }
++    while (open.isNotEmpty && found.length < count) {
++      final (_, at, word) = open.removeLast();
++      if (word >= 0) {
++        found.add(word);
++        continue;
++      }
++      for (var i = model.low[at]; i < model.own[at]; i++) {
++        final word = model.wordAt(i);
++        push(model.chanceOf(word), -1, word);
++      }
++      for (var below = model.child[at]; below >= 0; below = model.next[below]) {
++        push(model.best[below], below, -1);
++      }
++    }
++    return found;
++  }
++
++  /// The words most often written next.
++  List<String> _following(int first, int second, String? last) {
++    final chances = <String, double>{};
++    model.followers(first, second, (word, chance) {
++      if (model.offensive(word)) return;
++      final text = model.words[word];
++      chances[text] = (chances[text] ?? 0) + (1 - _habit) * chance;
++    });
++    if (last != null) {
++      final start = '${last.toLowerCase()} ';
++      for (final pair in memory.pairs.keys) {
++        if (!pair.startsWith(start)) continue;
++        final word = pair.substring(start.length);
++        final number = model.numberOf(word);
++        final text =
++            memory.written(word) ?? (number >= 0 ? model.words[number] : word);
++        chances[text] =
++            (chances[text] ?? 0) + _habit * memory.chance(last, word);
++      }
++    }
++    final sorted = chances.entries.toList()
++      ..sort((a, b) => b.value.compareTo(a.value));
++    return [for (final MapEntry(:key) in sorted.take(3)) key];
++  }
++
++  /// How likely each letter is after [keys].
++  ({Float64List now, Float64List ahead})? _odds(
++    List<int> keys,
++    int first,
++    int second,
++  ) {
++    final node = model.find(keys);
++    if (node < 0) return null;
++    final odds = Float64List(27), ahead = Float64List(27 * 27);
++    final low = model.own[node], high = model.high[node];
++    final nodes = <int>[
++      for (var below = model.child[node]; below >= 0; below = model.next[below])
++        below,
++    ];
++    final left = model.followers(first, second, (word, chance) {
++      final place = model.placeOf(word);
++      if (place < low || place >= high) return;
++      for (final below in nodes) {
++        if (place < model.high[below]) {
++          final row = model.symbol[below];
++          odds[row] += chance;
++          if (place < model.own[below]) return;
++          var after = model.child[below];
++          while (after >= 0 && place >= model.high[after]) {
++            after = model.next[after];
++          }
++          if (after >= 0) ahead[row * 27 + model.symbol[after]] += chance;
++          return;
++        }
++      }
++    });
++    for (final below in nodes) {
++      final row = model.symbol[below];
++      odds[row] += left * model.mass[below];
++      var sum = 0.0;
++      for (
++        var after = model.child[below];
++        after >= 0;
++        after = model.next[after]
++      ) {
++        sum += ahead[row * 27 + model.symbol[after]] +=
++            left * model.mass[after];
++      }
++      if (sum <= 0) continue;
++      for (var i = 0; i < 27; i++) {
++        ahead[row * 27 + i] /= sum;
++      }
++    }
++    final whole = odds.fold(0.0, (sum, chance) => sum + chance);
++    if (whole <= 0) return null;
++    for (var i = 0; i < 27; i++) {
++      odds[i] /= whole;
++    }
++    return (now: odds, ahead: ahead);
++  }
++}
++
++enum _Style {
++  lower,
++  capital,
++  upper,
++  mixed;
++
++  static _Style of(String word) {
++    final lower = word.toLowerCase();
++    if (word == lower) return _Style.lower;
++    final rest = word.substring(1);
++    if (rest == lower.substring(1)) return _Style.capital;
++    return word == word.toUpperCase() ? _Style.upper : _Style.mixed;
++  }
++
++  String apply(String word) => switch (this) {
++    _Style.lower || _Style.mixed => word,
++    _Style.upper => word.toUpperCase(),
++    _Style.capital => word[0].toUpperCase() + word.substring(1),
++  };
++}
++
++/// Walks the tree of words with one row of edit costs for each letter.
++class _Search {
++  _Search(this.engine, this.keys, this.fit, this.plain)
++    : n = keys.length,
++      most = plain + math.min(13, 3.5 + 1.6 * keys.length);
++
++  final OskEngine engine;
++  final List<int> keys;
++  final List<Float64List> fit;
++
++  /// The cost of the word as it was typed.
++  final double plain;
++  final int n;
++
++  /// Costlier than this is another word altogether.
++  final double most;
++
++  final List<(int, double)> found = [];
++  final List<(int, double)> starts = [];
++  late final List<Float64List> _rowsOf = List.generate(
++    n + 4,
++    (_) => Float64List(n + 1),
++  );
++  late final Float64List _extra = Float64List.fromList([
++    for (var i = 0; i < n; i++)
++      i > 0 && keys[i] == keys[i - 1]
++          ? engine.weights.extraTwin
++          : engine.weights.extra,
++  ]);
++  final List<int> _path = [];
++
++  void _begin() {
++    final row = _rowsOf[0];
++    row[0] = 0;
++    for (var i = 1; i <= n; i++) {
++      row[i] = row[i - 1] + _extra[i - 1];
++    }
++    _path.clear();
++  }
++
++  /// Fills the row under [_path], which ends in [key]; the least cost in it.
++  double _step(int depth, int key) {
++    final weights = engine.weights;
++    final above = _rowsOf[depth], row = _rowsOf[depth + 1];
++    final before = depth > 0 ? _path[depth - 1] : -1;
++    final missing = key == 26
++        ? weights.missingApostrophe
++        : key == before
++        ? weights.missingTwin
++        : weights.missing;
++    row[0] = above[0] + missing;
++    var least = row[0];
++    for (var i = 1; i <= n; i++) {
++      var value = above[i - 1] + fit[i - 1][key];
++      final left = above[i] + missing;
++      if (left < value) value = left;
++      final more = row[i - 1] + _extra[i - 1];
++      if (more < value) value = more;
++      if (i > 1 &&
++          before >= 0 &&
++          before != key &&
++          keys[i - 1] == before &&
++          keys[i - 2] == key) {
++        final swapped =
++            _rowsOf[depth - 1][i - 2] +
++            weights.swap +
++            fit[i - 1][before] +
++            fit[i - 2][key];
++        if (swapped < value) value = swapped;
++      }
++      row[i] = value;
++      if (value < least) least = value;
++    }
++    return least;
++  }
++
++  void run() {
++    _begin();
++    _walk(0, 0);
++  }
++
++  void _walk(int parent, int depth) {
++    if (depth >= n + 3) return;
++    final model = engine.model;
++    for (var node = model.child[parent]; node >= 0; node = model.next[node]) {
++      _path.length = depth;
++      _path.add(model.symbol[node]);
++      if (_step(depth, model.symbol[node]) > most) continue;
++      final cost = _rowsOf[depth + 1][n];
++      if (cost <= most) {
++        if (model.own[node] > model.low[node]) found.add((node, cost));
++        if (cost <= plain + 5 && depth + 1 >= n - 1) starts.add((node, cost));
++      }
++      _walk(node, depth + 1);
++    }
++  }
++
++  /// The cost of reading [word] in what was typed.
++  double compare(List<int> word) {
++    _begin();
++    for (final (depth, key) in word.indexed) {
++      _path.add(key);
++      if (_step(depth, key) > most) return double.infinity;
++    }
++    return _rowsOf[word.length][n];
++  }
++}
 diff --git a/plugins/denial_desktop/lib/src/widgets/osk/osk_layouts.dart b/plugins/denial_desktop/lib/src/widgets/osk/osk_layouts.dart
 index 460ba52..024c1f9 100644
 --- a/plugins/denial_desktop/lib/src/widgets/osk/osk_layouts.dart
@@ -26044,13 +27476,388 @@ index 460ba52..024c1f9 100644
  /// Accented letters a long press offers, per language.
  const oskAccents = <String, Map<String, List<String>>>{
    'it': {
+diff --git a/plugins/denial_desktop/lib/src/widgets/osk/osk_model.dart b/plugins/denial_desktop/lib/src/widgets/osk/osk_model.dart
+new file mode 100644
+index 0000000..2b9a5cc
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/osk/osk_model.dart
+@@ -0,0 +1,370 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:math' as math;
++import 'dart:typed_data';
++
++/// Where a sentence starts, as the word before; see [OskModel.cost].
++const oskSentenceStart = 0;
++
++/// A word nobody knows, as the word before.
++const oskUnknownWord = -1;
++
++const _plain = {
++  'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a', //
++  'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e', 'ì': 'i', 'í': 'i', 'î': 'i', //
++  'ï': 'i', 'ò': 'o', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o', 'ø': 'o', //
++  'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u', 'ÿ': 'y', 'ç': 'c', 'ñ': 'n', //
++  'ß': 's',
++};
++
++/// The keys that spell [word], as 0 to 25 for the letters and 26 for the
++/// apostrophe; null when it takes others.
++List<int>? oskKeysOf(String word) {
++  final keys = <int>[];
++  for (final character in word.toLowerCase().split('')) {
++    final code = (_plain[character] ?? character).codeUnitAt(0);
++    if (code == 0x27) {
++      keys.add(26);
++    } else if (code >= 0x61 && code <= 0x7a) {
++      keys.add(code - 0x61);
++    } else {
++      return null;
++    }
++  }
++  return keys;
++}
++
++/// The words of the languages in use, how likely each is after the ones
++/// before it, and a tree of their spellings. `tools/keyboard/build_model.py`
++/// makes the English one; other languages come from Denial's word lists,
++/// which know no neighbors.
++class OskModel {
++  OskModel._();
++
++  /// [english] is the packed model, [lists] Denial's `<language>.words.gz`.
++  factory OskModel.load({
++    Uint8List? english,
++    List<Uint8List> lists = const [],
++  }) {
++    final model = OskModel._();
++    if (english == null) {
++      model._startRows(Uint32List(1), Uint8List(1));
++    } else {
++      model._readPacked(Uint8List.fromList(gzip.decode(english)));
++    }
++    for (final list in lists) {
++      model._readList(list);
++    }
++    model._buildTree();
++    return model;
++  }
++
++  /// By number, as they are written; number 0 is the start of a sentence.
++  final List<String> words = [''];
++  final List<double> _chance = [0];
++  final List<bool> _offensive = [false];
++  final Map<String, int> _numbers = {};
++  final Map<String, String> shortcuts = {};
++
++  // The pairs of word w are those from _pairStart[w] to _pairStart[w + 1],
++  // by second word; the triples of pair p in the same way.
++  late Uint32List _pairStart;
++  late Uint8List _wordBackoff;
++  Int32List _pairWord = Int32List(0);
++  Uint8List _pairCost = Uint8List(0);
++  Uint8List _pairBackoff = Uint8List(0);
++  Uint32List _tripleStart = Uint32List(1);
++  Int32List _tripleWord = Int32List(0);
++  Uint8List _tripleCost = Uint8List(0);
++
++  // The tree. A node holds the words from low to high of [_sorted]; those
++  // spelled by the node itself come first.
++  late Int32List _sorted;
++  late Int32List _place;
++  late Int32List child;
++  late Int32List next;
++  late Uint8List symbol;
++  late Int32List low;
++  late Int32List own;
++  late Int32List high;
++
++  /// The chance of any word below a node, and of its likeliest one.
++  late Float64List mass;
++  late Float64List best;
++
++  static final _twentieths = Float64List.fromList([
++    for (var cost = 0; cost < 256; cost++) math.exp(-cost / 20),
++  ]);
++
++  void _startRows(Uint32List starts, Uint8List backoffs) {
++    _pairStart = starts;
++    _wordBackoff = backoffs;
++  }
++
++  void _readPacked(Uint8List bytes) {
++    final data = ByteData.sublistView(bytes);
++    if (bytes.length < 20 || latin1.decode(bytes.sublist(0, 4)) != 'DKM1') {
++      throw const FormatException('not a keyboard model');
++    }
++    final count = data.getUint32(4, Endian.little);
++    final pairs = data.getUint32(8, Endian.little);
++    final triples = data.getUint32(12, Endian.little);
++    final fixes = data.getUint32(16, Endian.little);
++    var at = 20;
++    String text() {
++      final end = at + 1 + bytes[at];
++      final text = utf8.decode(Uint8List.sublistView(bytes, at + 1, end));
++      at = end;
++      return text;
++    }
++
++    int varint() {
++      var value = 0;
++      for (var shift = 0; ; shift += 7) {
++        final byte = bytes[at++];
++        value |= (byte & 127) << shift;
++        if (byte < 128) return value;
++      }
++    }
++
++    for (var i = 0; i < count; i++) {
++      final word = text();
++      _add(word, math.exp(-bytes[at] / 10), bytes[at + 1] != 0);
++      at += 2;
++    }
++    for (var i = 0; i < fixes; i++) {
++      final typed = text();
++      shortcuts[typed] = text();
++    }
++    final starts = Uint32List(count + 2);
++    final backoffs = Uint8List(count + 1);
++    for (var word = 0; word <= count; word++) {
++      starts[word + 1] = starts[word] + data.getUint32(at, Endian.little);
++      backoffs[word] = bytes[at + 4];
++      at += 5;
++    }
++    _startRows(starts, backoffs);
++    _pairWord = Int32List(pairs);
++    _pairCost = Uint8List(pairs);
++    _pairBackoff = Uint8List(pairs);
++    for (var word = 0; word <= count; word++) {
++      var second = 0;
++      for (var pair = starts[word]; pair < starts[word + 1]; pair++) {
++        _pairWord[pair] = second += varint();
++        _pairCost[pair] = bytes[at++];
++        _pairBackoff[pair] = bytes[at++];
++      }
++    }
++    _tripleStart = Uint32List(pairs + 1);
++    for (var pair = 0; pair < pairs; pair++) {
++      _tripleStart[pair + 1] =
++          _tripleStart[pair] + (_pairBackoff[pair] == 255 ? 0 : varint());
++    }
++    _tripleWord = Int32List(triples);
++    _tripleCost = Uint8List(triples);
++    for (var pair = 0; pair < pairs; pair++) {
++      var third = 0;
++      for (var i = _tripleStart[pair]; i < _tripleStart[pair + 1]; i++) {
++        _tripleWord[i] = third += varint();
++        _tripleCost[i] = bytes[at++];
++      }
++    }
++  }
++
++  void _readList(Uint8List packed) {
++    final found = <(String, double, bool)>[];
++    var whole = 0.0;
++    for (final line in const LineSplitter().convert(
++      utf8.decode(gzip.decode(packed)),
++    )) {
++      if (line.startsWith('#')) continue;
++      final parts = line.split('\t');
++      if (parts.length < 2) continue;
++      if (parts[0].startsWith('>')) {
++        // A fix in one language may be a word in another.
++        shortcuts.putIfAbsent(parts[0].substring(1), () => parts[1]);
++        continue;
++      }
++      final chance = math
++          .pow(1.15, (int.tryParse(parts[1]) ?? 0) - 255)
++          .toDouble();
++      whole += chance;
++      found.add((parts[0], chance, parts.length > 2));
++    }
++    for (final (word, chance, offensive) in found) {
++      _add(word, chance / whole, offensive);
++    }
++    shortcuts.removeWhere((typed, _) => _numbers.containsKey(typed));
++  }
++
++  void _add(String word, double chance, bool offensive) {
++    final lower = word.toLowerCase();
++    final known = _numbers[lower];
++    if (known != null) {
++      _chance[known] = math.max(_chance[known], chance);
++      return;
++    }
++    _numbers[lower] = words.length;
++    words.add(word);
++    _chance.add(chance);
++    _offensive.add(offensive);
++  }
++
++  void _buildTree() {
++    final keys = <(String, int)>[
++      for (var word = 1; word < words.length; word++)
++        if (oskKeysOf(words[word]) case final keys? when keys.isNotEmpty)
++          (String.fromCharCodes(keys), word),
++    ]..sort((a, b) => a.$1.compareTo(b.$1));
++    _sorted = Int32List(keys.length);
++    _place = Int32List(words.length)..fillRange(0, words.length, -1);
++    final children = <int>[-1], nexts = <int>[-1], symbols = <int>[0];
++    final lows = <int>[0], owns = <int>[0], highs = <int>[keys.length];
++    final path = <int>[0], last = <int>[-1];
++    var before = '';
++    for (final (place, (key, word)) in keys.indexed) {
++      _sorted[place] = word;
++      _place[word] = place;
++      var shared = 0;
++      while (shared < before.length &&
++          shared < key.length &&
++          before.codeUnitAt(shared) == key.codeUnitAt(shared)) {
++        shared++;
++      }
++      while (path.length > shared + 1) {
++        highs[path.removeLast()] = place;
++        last.removeLast();
++      }
++      for (var depth = shared; depth < key.length; depth++) {
++        final node = children.length;
++        children.add(-1);
++        nexts.add(-1);
++        symbols.add(key.codeUnitAt(depth));
++        lows.add(place);
++        owns.add(place);
++        highs.add(keys.length);
++        if (last.last < 0) {
++          children[path.last] = node;
++        } else {
++          nexts[last.last] = node;
++        }
++        last.last = node;
++        path.add(node);
++        last.add(-1);
++      }
++      owns[path.last] = place + 1;
++      before = key;
++    }
++    child = Int32List.fromList(children);
++    next = Int32List.fromList(nexts);
++    symbol = Uint8List.fromList(symbols);
++    low = Int32List.fromList(lows);
++    own = Int32List.fromList(owns);
++    high = Int32List.fromList(highs);
++    mass = Float64List(children.length);
++    best = Float64List(children.length);
++    // Children come after their parents.
++    for (var node = children.length - 1; node >= 0; node--) {
++      for (var i = low[node]; i < own[node]; i++) {
++        final chance = _chance[_sorted[i]];
++        mass[node] += chance;
++        best[node] = math.max(best[node], chance);
++      }
++      for (var below = child[node]; below >= 0; below = next[below]) {
++        mass[node] += mass[below];
++        best[node] = math.max(best[node], best[below]);
++      }
++    }
++  }
++
++  /// The number of [word], capitals aside; [oskUnknownWord] for none.
++  int numberOf(String word) => _numbers[word.toLowerCase()] ?? oskUnknownWord;
++
++  bool offensive(int word) => _offensive[word];
++
++  double chanceOf(int word) => _chance[word];
++
++  int wordAt(int place) => _sorted[place];
++
++  int placeOf(int word) => _place[word];
++
++  /// The node [keys] lead to; -1 for none.
++  int find(List<int> keys, [int from = 0, int? to]) {
++    var node = 0;
++    for (var i = from; i < (to ?? keys.length); i++) {
++      var below = child[node];
++      while (below >= 0 && symbol[below] != keys[i]) {
++        below = next[below];
++      }
++      if (below < 0) return -1;
++      node = below;
++    }
++    return node;
++  }
++
++  static int _search(Int32List list, int from, int to, int value) {
++    var low = from, high = to;
++    while (low < high) {
++      final middle = (low + high) >> 1;
++      if (list[middle] < value) {
++        low = middle + 1;
++      } else {
++        high = middle;
++      }
++    }
++    return low < to && list[low] == value ? low : -1;
++  }
++
++  int _pair(int first, int second) =>
++      first < 0 || first + 1 >= _pairStart.length
++      ? -1
++      : _search(_pairWord, _pairStart[first], _pairStart[first + 1], second);
++
++  /// The chance of [word] after [first] and [second].
++  double chance(int first, int second, int word) {
++    var chance = _chance[word];
++    if (second < 0 || second + 1 >= _pairStart.length) return chance;
++    if (_pairStart[second] == _pairStart[second + 1]) return chance;
++    chance *= _twentieths[_wordBackoff[second]];
++    final pair = _pair(second, word);
++    if (pair >= 0) chance += _twentieths[_pairCost[pair]];
++    final context = _pair(first, second);
++    if (context < 0 || _pairBackoff[context] == 255) return chance;
++    chance *= _twentieths[_pairBackoff[context]];
++    final triple = _search(
++      _tripleWord,
++      _tripleStart[context],
++      _tripleStart[context + 1],
++      word,
++    );
++    if (triple >= 0) chance += _twentieths[_tripleCost[triple]];
++    return chance;
++  }
++
++  /// Calls [each] with the words seen after [first] and [second] and the
++  /// part of their chance that comes from there, and returns what is left
++  /// of every word's own chance.
++  double followers(
++    int first,
++    int second,
++    void Function(int word, double chance) each,
++  ) {
++    if (second < 0 ||
++        second + 1 >= _pairStart.length ||
++        _pairStart[second] == _pairStart[second + 1]) {
++      return 1;
++    }
++    var left = 1.0;
++    final context = _pair(first, second);
++    if (context >= 0 && _pairBackoff[context] != 255) {
++      left = _twentieths[_pairBackoff[context]];
++      for (var i = _tripleStart[context]; i < _tripleStart[context + 1]; i++) {
++        each(_tripleWord[i], _twentieths[_tripleCost[i]]);
++      }
++    }
++    for (var i = _pairStart[second]; i < _pairStart[second + 1]; i++) {
++      each(_pairWord[i], left * _twentieths[_pairCost[i]]);
++    }
++    return left * _twentieths[_wordBackoff[second]];
++  }
++}
 diff --git a/plugins/denial_desktop/lib/src/widgets/osk/osk_more.dart b/plugins/denial_desktop/lib/src/widgets/osk/osk_more.dart
 new file mode 100644
-index 0000000..58d0547
+index 0000000..5cbd60a
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/osk/osk_more.dart
-@@ -0,0 +1,197 @@
-+import 'package:denial_flutter_sdk/settings.dart';
+@@ -0,0 +1,188 @@
 +import 'package:flutter/widgets.dart';
 +import 'package:flutter_riverpod/flutter_riverpod.dart';
 +
@@ -26070,11 +27877,6 @@ index 0000000..58d0547
 +  Widget build(BuildContext context, WidgetRef ref) {
 +    final fit = ref.watch(oskFitProvider);
 +    final change = ref.read(oskFitProvider.notifier).change;
-+    final vibrate = ref.watch(
-+      shellSettingsProvider.select(
-+        (settings) => settings.sound.keyboardVibration,
-+      ),
-+    );
 +    final view = MediaQuery.sizeOf(context);
 +    // Only the upright board has a size and a hand.
 +    final upright = view.width <= view.height;
@@ -26111,17 +27913,14 @@ index 0000000..58d0547
 +        ),
 +      ],
 +      _Pill(
++        icon: Symbols.spellcheck,
++        label: 'Autocorrect',
++        onTap: () => typing.show(OskTray.text),
++      ),
++      _Pill(
 +        icon: Symbols.contentPaste,
 +        label: 'Clipboard',
 +        onTap: () => typing.show(OskTray.clipboard),
-+      ),
-+      _Pill(
-+        icon: Symbols.mobileVibrate,
-+        label: 'Vibration',
-+        on: vibrate,
-+        onTap: () => ref
-+            .read(shellSettingsProvider.notifier)
-+            .setKeyboardVibration(!vibrate),
 +      ),
 +    ];
 +    return LayoutBuilder(
@@ -26462,10 +28261,10 @@ index 0000000..7ffd90a
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/osk/osk_options.dart b/plugins/denial_desktop/lib/src/widgets/osk/osk_options.dart
 new file mode 100644
-index 0000000..c8eaefb
+index 0000000..192fc6e
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/osk/osk_options.dart
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,187 @@
 +import 'package:denial_flutter_sdk/settings.dart';
 +import 'package:flutter/widgets.dart';
 +import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26505,7 +28304,7 @@ index 0000000..c8eaefb
 +              children: [
 +                // Only the upright board has a size and a hand.
 +                if (view.width <= view.height) ...[
-+                  _Choice(
++                  OskChoice(
 +                    height: height,
 +                    icon: Symbols.height,
 +                    label: 'Height',
@@ -26514,7 +28313,7 @@ index 0000000..c8eaefb
 +                    onSelected: (index) =>
 +                        change(fit.copyWith(size: OskSize.values[index])),
 +                  ),
-+                  _Choice(
++                  OskChoice(
 +                    height: height,
 +                    icon: Symbols.backHand,
 +                    label: 'Hand',
@@ -26523,7 +28322,7 @@ index 0000000..c8eaefb
 +                    onSelected: (index) =>
 +                        change(fit.copyWith(hand: OskHand.values[index])),
 +                  ),
-+                  _Choice(
++                  OskChoice(
 +                    height: height,
 +                    icon: Symbols.pin,
 +                    label: 'Number row',
@@ -26533,7 +28332,7 @@ index 0000000..c8eaefb
 +                        change(fit.copyWith(numberRow: index == 1)),
 +                  ),
 +                ],
-+                _Choice(
++                OskChoice(
 +                  height: height,
 +                  icon: Symbols.mobileVibrate,
 +                  label: 'Vibration',
@@ -26558,15 +28357,16 @@ index 0000000..c8eaefb
 +  }
 +}
 +
-+/// A line with its choices side by side, the current one filled.
-+class _Choice extends StatelessWidget {
-+  const _Choice({
++/// A line of a tray with its choices side by side, the current one filled.
++class OskChoice extends StatelessWidget {
++  const OskChoice({
 +    required this.height,
 +    required this.icon,
 +    required this.label,
 +    required this.options,
 +    required this.selected,
 +    required this.onSelected,
++    super.key,
 +  });
 +
 +  final double height;
@@ -26652,23 +28452,147 @@ index 0000000..c8eaefb
 +    );
 +  }
 +}
+diff --git a/plugins/denial_desktop/lib/src/widgets/osk/osk_text.dart b/plugins/denial_desktop/lib/src/widgets/osk/osk_text.dart
+new file mode 100644
+index 0000000..cb6a73a
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/osk/osk_text.dart
+@@ -0,0 +1,117 @@
++import 'package:denial_flutter_sdk/settings.dart';
++import 'package:denial_flutter_sdk/state.dart';
++import 'package:flutter/widgets.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++
++import '../../state/osk_typing.dart';
++import '../symbols.dart';
++import 'osk_brain.dart';
++import 'osk_options.dart';
++import 'osk_tools.dart';
++
++/// What the keyboard makes of the words typed on it.
++class OskTextTray extends ConsumerStatefulWidget {
++  const OskTextTray({required this.typing, super.key});
++
++  final OskTyping typing;
++
++  @override
++  ConsumerState<OskTextTray> createState() => _OskTextTrayState();
++}
++
++class _OskTextTrayState extends ConsumerState<OskTextTray> {
++  /// Forgetting takes a second tap.
++  bool _asking = false;
++  bool _forgot = false;
++
++  void _forget() {
++    if (_asking) {
++      ref.read(oskBrainProvider(ref.read(denialBridgeProvider))).forget();
++    }
++    setState(() {
++      _forgot = _asking;
++      _asking = !_asking;
++    });
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final habits = ref.watch(oskTypingProvider);
++    final change = ref.read(oskTypingProvider.notifier).change;
++    final corrects = ref.watch(
++      shellSettingsProvider.select((settings) => settings.osk.autocorrect),
++    );
++    final autocorrect =
++        habits.autocorrect ??
++        (corrects ? OskAutocorrect.normal : OskAutocorrect.off);
++    return OskTrayFrame(
++      typing: widget.typing,
++      child: LayoutBuilder(
++        builder: (context, constraints) {
++          final height = (constraints.maxHeight / 4).clamp(48.0, 56.0);
++          OskChoice onOff(
++            IconData icon,
++            String label,
++            bool on,
++            OskTypingHabits Function(bool on) habits,
++          ) => OskChoice(
++            height: height,
++            icon: icon,
++            label: label,
++            options: const ['Off', 'On'],
++            selected: on ? 1 : 0,
++            onSelected: (index) => change(habits(index == 1)),
++          );
++          return SingleChildScrollView(
++            child: Column(
++              children: [
++                OskChoice(
++                  height: height,
++                  icon: Symbols.spellcheck,
++                  label: 'Autocorrect',
++                  options: const ['Off', 'Gentle', 'Normal', 'Strong'],
++                  selected: autocorrect.index,
++                  onSelected: (index) => change(
++                    habits.copyWith(autocorrect: OskAutocorrect.values[index]),
++                  ),
++                ),
++                onOff(
++                  Symbols.textFields,
++                  'Next word',
++                  habits.nextWords,
++                  (on) => habits.copyWith(nextWords: on),
++                ),
++                onOff(
++                  Symbols.touchApp,
++                  'Smart touch',
++                  habits.likelyKeys,
++                  (on) => habits.copyWith(likelyKeys: on),
++                ),
++                OskChoice(
++                  height: height,
++                  icon: Symbols.history,
++                  label: 'Learn words',
++                  options: [
++                    'Off',
++                    'On',
++                    if (_asking)
++                      'Tap to confirm'
++                    else if (_forgot)
++                      'Forgotten'
++                    else
++                      'Forget all',
++                  ],
++                  selected: habits.learns ? 1 : 0,
++                  onSelected: (index) {
++                    if (index == 2) return _forget();
++                    change(habits.copyWith(learns: index == 1));
++                  },
++                ),
++              ],
++            ),
++          );
++        },
++      ),
++    );
++  }
++}
 diff --git a/plugins/denial_desktop/lib/src/widgets/osk/osk_tools.dart b/plugins/denial_desktop/lib/src/widgets/osk/osk_tools.dart
 new file mode 100644
-index 0000000..325012c
+index 0000000..6a075a1
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/osk/osk_tools.dart
-@@ -0,0 +1,376 @@
+@@ -0,0 +1,386 @@
 +import 'dart:async';
 +
 +import 'package:denial_flutter_sdk/localization.dart';
 +import 'package:flutter/foundation.dart' show ValueListenable;
 +import 'package:flutter/widgets.dart';
++import 'package:material_ui/material_ui.dart' show ColorScheme;
 +
 +import '../google/google_look.dart';
 +import '../symbols.dart';
 +
 +/// What the sheet keyboard shows in place of its keys.
-+enum OskTray { more, emoji, clipboard, edit, options }
++enum OskTray { more, emoji, clipboard, edit, options, text }
 +
 +/// What a tray or an offer can do to the editor the keyboard types into.
 +class OskTyping {
@@ -26725,6 +28649,12 @@ index 0000000..325012c
 +  search;
 +}
 +
++/// A letter key, and what stands on the sheet like one: in the dark a touch
++/// lighter than the scheme's lightest container.
++Color oskKeyColor(ColorScheme scheme) => scheme.brightness == Brightness.light
++    ? scheme.surfaceContainerHighest
++    : Color.lerp(scheme.surfaceContainerHighest, scheme.onSurface, 0.026)!;
++
 +/// A round button of the strip or a tray.
 +class OskToolButton extends StatelessWidget {
 +  const OskToolButton({
@@ -26761,21 +28691,23 @@ index 0000000..325012c
 +          height: 48,
 +          child: Center(
 +            child: Container(
-+              width: 40,
-+              height: 40,
++              width: filled ? 48 : 40,
++              height: filled ? 48 : 40,
 +              decoration: BoxDecoration(
 +                color: selected
 +                    ? scheme.secondaryContainer
 +                    : filled
-+                    ? scheme.surfaceContainerHighest
++                    ? oskKeyColor(scheme)
 +                    : null,
-+                borderRadius: BorderRadius.circular(20),
++                borderRadius: BorderRadius.circular(24),
 +              ),
 +              child: Icon(
 +                icon,
-+                size: 28,
++                size: icon == Symbols.gridViewFilled ? 36 : 28,
 +                color: selected
 +                    ? scheme.onSecondaryContainer
++                    : filled || icon == Symbols.gridViewFilled
++                    ? scheme.onSurface
 +                    : scheme.onSurfaceVariant,
 +              ),
 +            ),
@@ -26984,11 +28916,12 @@ index 0000000..325012c
 +              height: 48,
 +              child: Center(
 +                child: Container(
-+                  height: 38,
-+                  padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
++                  height: 46,
++                  margin: const EdgeInsets.symmetric(horizontal: 6),
++                  padding: const EdgeInsets.fromLTRB(16, 0, 20, 0),
 +                  decoration: BoxDecoration(
-+                    color: scheme.surfaceContainerHighest,
-+                    borderRadius: BorderRadius.circular(19),
++                    color: oskKeyColor(scheme),
++                    borderRadius: BorderRadius.circular(23),
 +                  ),
 +                  child: Row(
 +                    mainAxisSize: MainAxisSize.min,
@@ -27035,19 +28968,21 @@ index 0000000..325012c
 +  }
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_host.dart b/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_host.dart
-index 5b99fc9..dc4b7f5 100644
+index 5b99fc9..d043683 100644
 --- a/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_host.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_host.dart
-@@ -7,12 +7,20 @@ import 'package:denial_flutter_sdk/system_services.dart';
+@@ -7,12 +7,23 @@ import 'package:denial_flutter_sdk/system_services.dart';
  import 'package:flutter/widgets.dart';
  import 'package:flutter_riverpod/flutter_riverpod.dart';
  
 +import '../../state/osk_fit.dart';
  import '../../state/osk_split.dart';
++import '../../state/osk_typing.dart';
  import '../../state/phone_desk.dart';
  import '../../state/reference_shell_controller.dart';
  import '../../state/reference_shell_profile.dart';
  import '../input_deck/input_deck_touchpad.dart';
++import 'osk_brain.dart';
 +import 'osk_clipboard.dart';
 +import 'osk_edit.dart';
 +import 'osk_emoji.dart';
@@ -27055,11 +28990,21 @@ index 5b99fc9..dc4b7f5 100644
 +import 'osk_more.dart';
 +import 'osk_offers.dart';
 +import 'osk_options.dart';
++import 'osk_text.dart';
 +import 'osk_tools.dart';
  import 'shell_osk_panel.dart';
  
  /// Connects [ShellOskPanel] to the compositor bridge, haptics, active layout,
-@@ -77,6 +85,13 @@ class ShellOskHost extends ConsumerWidget {
+@@ -45,6 +56,8 @@ class ShellOskHost extends ConsumerWidget {
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+     final DenialBridge activeBridge = bridge ?? ref.read(denialBridgeProvider);
++    final brain = ref.watch(oskBrainProvider(activeBridge));
++    final habits = ref.watch(oskTypingProvider);
+     final haptics = ref.read(hapticsServiceProvider);
+     // Read now: the keyboard lets go of Super as it closes, after this
+     // widget is gone.
+@@ -77,6 +90,13 @@ class ShellOskHost extends ConsumerWidget {
          : null;
      final settingsController = ref.read(shellSettingsProvider.notifier);
  
@@ -27073,23 +29018,27 @@ index 5b99fc9..dc4b7f5 100644
      final String? layoutName;
      final VoidCallback? onNextLayout;
      if (osk.canCyclePredictionLanguage) {
-@@ -96,7 +111,15 @@ class ShellOskHost extends ConsumerWidget {
+@@ -96,8 +116,18 @@ class ShellOskHost extends ConsumerWidget {
        layoutName: layoutName,
        onNextLayout: onNextLayout,
        onKeyDown: vibrate ? haptics.tick : null,
 +      onControlDown: vibrate ? haptics.pulse : null,
 +      onHold: vibrate ? haptics.pulse : null,
        onSwipeKey: vibrate && swipeVibrate ? haptics.textureTick : null,
+-      autocorrect: osk.autocorrect,
 +      onSlide: vibrate ? haptics.textureTick : null,
 +      fit: ref.watch(oskFitProvider),
 +      onHand: (hand) {
 +        final fit = ref.read(oskFitProvider);
 +        ref.read(oskFitProvider.notifier).change(fit.copyWith(hand: hand));
 +      },
-       autocorrect: osk.autocorrect,
++      autocorrect: habits.autocorrect == null
++          ? osk.autocorrect
++          : habits.autocorrect != OskAutocorrect.off,
        showKeyPopup: osk.keyPopup,
        split: ref.watch(oskSplitProvider),
-@@ -109,6 +132,7 @@ class ShellOskHost extends ConsumerWidget {
+       onKey: (intent) => sendShellOskIntent(activeBridge, intent),
+@@ -109,25 +139,25 @@ class ShellOskHost extends ConsumerWidget {
            activeBridge.releaseKeyboardKey('Super');
          }
        },
@@ -27097,7 +29046,33 @@ index 5b99fc9..dc4b7f5 100644
        shortcuts: shortcuts,
        onShortcutsChanged: onShortcutsChanged,
        onStripDragStart: onStripDragStart,
-@@ -144,6 +168,19 @@ class ShellOskHost extends ConsumerWidget {
+       onStripDragUpdate: onStripDragUpdate,
+       onStripDragEnd: onStripDragEnd,
+       onStripDragCancel: onStripDragCancel,
++      onClose: presentation == ShellOskPresentation.sheet
++          ? shell.dismissEdgePanel
++          : null,
+       touchpad: touchpadSettings == null
+           ? null
+           : InputDeckTouchpad(bridge: activeBridge, settings: touchpadSettings),
+       textInputState: activeBridge.currentTextInputState,
+       textInputStates: activeBridge.textInputStates,
+-      predictions: activeBridge.textPredictions,
+-      onPredict: (word) => activeBridge.requestTextPrediction(
+-        serial: word.serial,
+-        word: word.word,
+-        touchX: word.touchX,
+-        touchY: word.touchY,
+-        manualCapital: word.manualCapital,
+-      ),
++      predictions: brain.answers,
++      onPredict: brain.question,
++      odds: habits.likelyKeys ? () => brain.odds : null,
++      onLearn: brain.learn,
+       onSwipe: (swipe) => activeBridge.requestSwipePrediction(
+         serial: swipe.serial,
+         x: swipe.x,
+@@ -144,6 +174,20 @@ class ShellOskHost extends ConsumerWidget {
    }
  }
  
@@ -27108,6 +29083,7 @@ index 5b99fc9..dc4b7f5 100644
 +    OskTray.clipboard => OskClipboardTray(typing: typing),
 +    OskTray.edit => OskEditTray(typing: typing),
 +    OskTray.options => OskOptionsTray(typing: typing),
++    OskTray.text => OskTextTray(typing: typing),
 +  },
 +  offer: (context, typing, idle) => OskOffer(typing: typing, idle: idle),
 +  search: (context, query, typing) =>
@@ -27118,7 +29094,7 @@ index 5b99fc9..dc4b7f5 100644
    // Alt is held around the key; Ctrl travels with it. Super is already
    // down: the keyboard holds it between two taps.
 diff --git a/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_panel.dart b/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_panel.dart
-index 72d189a..e1fce8f 100644
+index 72d189a..9c3ccc7 100644
 --- a/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_panel.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/osk/shell_osk_panel.dart
 @@ -4,7 +4,6 @@ import 'dart:math' as math;
@@ -27129,7 +29105,7 @@ index 72d189a..e1fce8f 100644
  import 'package:flutter/scheduler.dart' show Ticker;
  import 'package:flutter/widgets.dart';
  import 'package:flutter_svg/flutter_svg.dart';
-@@ -14,9 +13,15 @@ import 'package:denial_flutter_sdk/platform.dart';
+@@ -14,9 +13,16 @@ import 'package:denial_flutter_sdk/platform.dart';
  import 'package:denial_flutter_sdk/shell_theme.dart';
  import 'package:denial_flutter_sdk/tokens.dart';
  
@@ -27138,6 +29114,7 @@ index 72d189a..e1fce8f 100644
 +import 'package:denial_desktop/src/widgets/google/google_look.dart';
 +import 'package:denial_desktop/src/widgets/osk/osk_alternates.dart';
  import 'package:denial_desktop/src/widgets/osk/osk_denial_mark.dart';
++import 'package:denial_desktop/src/widgets/osk/osk_engine.dart' show OskOdds;
  import 'package:denial_desktop/src/widgets/osk/osk_layouts.dart';
 +import 'package:denial_desktop/src/widgets/osk/osk_tools.dart';
 +
@@ -27145,7 +29122,64 @@ index 72d189a..e1fce8f 100644
  
  enum ShellOskKeyAction { text, key, space, backspace, enter, replace }
  
-@@ -165,6 +170,13 @@ class ShellOskSwipe {
+@@ -111,11 +117,28 @@ class ShellOskWordRequest {
+     required this.touchX,
+     required this.touchY,
+     required this.manualCapital,
++    this.before = '',
++    this.fromStart = false,
++    this.letters = const [],
++    this.greeting = false,
+   });
+ 
+   final int serial;
++
++  /// Empty to ask what may come next.
+   final String word;
+ 
++  /// The text before the word that the keyboard knows of: all there is when
++  /// [fromStart].
++  final String before;
++  final bool fromStart;
++
++  /// The rows of letters shown.
++  final List<List<String>> letters;
++
++  /// Only asks which languages are there.
++  final bool greeting;
++
+   /// Where each letter's key was touched, in key pitches from its center;
+   /// NaN when unknown. One per character, or both empty.
+   final List<double> touchX;
+@@ -125,6 +148,27 @@ class ShellOskWordRequest {
+   final bool manualCapital;
+ }
+ 
++/// A word that was written and now stands.
++class ShellOskLesson {
++  const ShellOskLesson({
++    required this.word,
++    required this.before,
++    required this.fromStart,
++    required this.ownCapital,
++    this.insteadOf,
++  });
++
++  final String word;
++
++  /// As in [ShellOskWordRequest].
++  final String before;
++  final bool fromStart;
++  final bool ownCapital;
++
++  /// The correction that was taken back for [word].
++  final String? insteadOf;
++}
++
+ /// A finger's path across the letters, from touch down to lift.
+ class ShellOskSwipe {
+   const ShellOskSwipe({
+@@ -165,6 +209,13 @@ class ShellOskSwipe {
  /// a key at the strip's right end shows and hides that row. Ctrl and Alt
  /// hold for the next key; Backspace and the arrows repeat while held.
  ///
@@ -27159,7 +29193,7 @@ index 72d189a..e1fce8f 100644
  /// The letters follow [layout]. With [onNextLayout] a language key beside
  /// the numbers key switches to the next layout, and the space bar names
  /// the current one, [layoutName].
-@@ -178,7 +190,12 @@ class ShellOskPanel extends StatefulWidget {
+@@ -178,7 +229,12 @@ class ShellOskPanel extends StatefulWidget {
      this.onKey,
      this.onSuperChanged,
      this.onKeyDown,
@@ -27172,15 +29206,26 @@ index 72d189a..e1fce8f 100644
      this.autocorrect = true,
      this.showKeyPopup = true,
      this.split = true,
-@@ -199,6 +216,7 @@ class ShellOskPanel extends StatefulWidget {
+@@ -186,6 +242,8 @@ class ShellOskPanel extends StatefulWidget {
+     this.textInputStates,
+     this.predictions,
+     this.onPredict,
++    this.odds,
++    this.onLearn,
+     this.onSwipe,
+     this.inputMethodPanels,
+     this.onCandidate,
+@@ -198,7 +256,9 @@ class ShellOskPanel extends StatefulWidget {
+     this.onStripDragUpdate,
      this.onStripDragEnd,
      this.onStripDragCancel,
++    this.onClose,
      this.touchpad,
 +    this.tools,
    });
  
    final ShellOskPresentation presentation;
-@@ -219,9 +237,25 @@ class ShellOskPanel extends StatefulWidget {
+@@ -219,9 +279,25 @@ class ShellOskPanel extends StatefulWidget {
    /// A finger landed on a key.
    final VoidCallback? onKeyDown;
  
@@ -27206,7 +29251,28 @@ index 72d189a..e1fce8f 100644
    /// Replaces a mistyped word with its top correction on space or punctuation.
    final bool autocorrect;
  
-@@ -277,6 +311,9 @@ class ShellOskPanel extends StatefulWidget {
+@@ -243,6 +319,13 @@ class ShellOskPanel extends StatefulWidget {
+   /// Answers to [onPredict]. Without them the panel has no strip.
+   final Stream<DenialTextPrediction>? predictions;
+   final ValueChanged<ShellOskWordRequest>? onPredict;
++
++  /// Which letters may come next, by the last answer: a touch between two
++  /// goes to the likelier. Nothing of it shows.
++  final ValueGetter<OskOdds?>? odds;
++
++  /// A word was written, where writing is not secret.
++  final ValueChanged<ShellOskLesson>? onLearn;
+   final ValueChanged<ShellOskSwipe>? onSwipe;
+ 
+   /// An input method's candidates while it composes: the strip shows them
+@@ -273,10 +356,16 @@ class ShellOskPanel extends StatefulWidget {
+   final ValueChanged<double>? onStripDragEnd;
+   final VoidCallback? onStripDragCancel;
+ 
++  /// Puts the keyboard away: an arrow under the keys of an upright phone.
++  final VoidCallback? onClose;
++
+   /// Shown between a split board's halves where it fits: the touchpad of
    /// desktop mode.
    final Widget? touchpad;
  
@@ -27216,7 +29282,7 @@ index 72d189a..e1fce8f 100644
    @override
    State<ShellOskPanel> createState() => _ShellOskPanelState();
  }
-@@ -300,17 +337,32 @@ abstract final class _ContentType {
+@@ -300,17 +389,35 @@ abstract final class _ContentType {
  
    static const purposeNormal = 0;
    static const purposeAlpha = 1;
@@ -27236,6 +29302,9 @@ index 72d189a..e1fce8f 100644
 +  _Touch(this.key, this.position) : start = position;
  
    _PlacedKey key;
++
++  /// The key under the finger as it landed.
++  _OskKeySpec? landed;
    Offset position;
 +  final Offset start;
    final Stopwatch held = Stopwatch()..start();
@@ -27250,7 +29319,7 @@ index 72d189a..e1fce8f 100644
    /// The key already acted; lifting the finger only releases it.
    bool done = false;
  
-@@ -328,6 +380,10 @@ class _Touch {
+@@ -328,6 +435,10 @@ class _Touch {
    /// The finger swipes: it types no key, and its path is the word.
    bool swiping = false;
  
@@ -27261,7 +29330,7 @@ index 72d189a..e1fce8f 100644
    /// The key under a swiping finger.
    _OskKeySpec? swipeKey;
  }
-@@ -350,9 +406,16 @@ class _SwipedWord {
+@@ -350,9 +461,16 @@ class _SwipedWord {
  }
  
  class _StripSuggestions {
@@ -27280,7 +29349,7 @@ index 72d189a..e1fce8f 100644
  
    final List<String> words;
  
-@@ -374,6 +437,21 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -374,6 +492,21 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
    static const _longPress = Duration(milliseconds: 450);
    static const _repeatDelay = Duration(milliseconds: 400);
    static const _repeatInterval = Duration(milliseconds: 55);
@@ -27302,7 +29371,7 @@ index 72d189a..e1fce8f 100644
    static const _editorSyncGrace = Duration(milliseconds: 200);
  
    /// How far a finger travels from where it landed, in key pitches, before
-@@ -392,6 +470,25 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -392,6 +525,25 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
    _OskGeometry? _geometry;
    bool _visible = true;
  
@@ -27328,7 +29397,16 @@ index 72d189a..e1fce8f 100644
    _OskLayer _layer = _OskLayer.letters;
    _Shift _shift = _Shift.off;
  
-@@ -442,8 +539,32 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -432,6 +584,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+   );
+ 
+   /// The word last asked about, and its answer once it came.
++  /// The question about the word to come, while it is open.
++  int? _nextSerial;
+   String? _requestedWord;
+   DenialTextPrediction? _prediction;
+ 
+@@ -442,8 +596,32 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
    Set<String> _languages = const {};
    final _rejectedCorrections = <String>{};
    _Autocorrection? _undo;
@@ -27361,7 +29439,15 @@ index 72d189a..e1fce8f 100644
    final _lastOskEdit = Stopwatch();
    int? _pendingSwipeSerial;
    _Shift _pendingSwipeShift = _Shift.off;
-@@ -537,6 +658,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -526,6 +704,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+         touchX: const [],
+         touchY: const [],
+         manualCapital: false,
++        greeting: true,
+       ),
+     );
+   }
+@@ -537,6 +716,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      if (visible == _visible) return;
      _visible = visible;
      // The mobile sheet is retained while hidden: each showing starts fresh.
@@ -27370,7 +29456,7 @@ index 72d189a..e1fce8f 100644
      _releaseAll();
      _beginEditor();
    }
-@@ -546,6 +669,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -546,6 +727,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      unawaited(_inputSubscription?.cancel());
      unawaited(_predictionSubscription?.cancel());
      unawaited(_candidateSubscription?.cancel());
@@ -27378,7 +29464,7 @@ index 72d189a..e1fce8f 100644
      _releaseAll();
      if (_superArmed) widget.onSuperChanged?.call(false);
      _recognizer.dispose();
-@@ -554,6 +678,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -554,6 +736,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      _trail.dispose();
      _strip.dispose();
      _candidates.dispose();
@@ -27387,7 +29473,7 @@ index 72d189a..e1fce8f 100644
      super.dispose();
    }
  
-@@ -568,6 +694,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -568,6 +752,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
              previous.contentPurpose != input.contentPurpose ||
              previous.contentHint != input.contentHint);
      if (begins) {
@@ -27399,7 +29485,7 @@ index 72d189a..e1fce8f 100644
        setState(_beginEditor);
      } else if (input.inputMethod != previous?.inputMethod) {
        // An input method takes the field a moment after it opens: drop the
-@@ -584,6 +715,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -584,6 +773,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
            input.active != previous?.active;
        var needsRebuild = enterChanged;
        if (input.active &&
@@ -27407,7 +29493,7 @@ index 72d189a..e1fce8f 100644
            input.textBeforeCursor != null &&
            (input.textBeforeCursor != previous?.textBeforeCursor ||
                input.textBeforeCursorAtStart !=
-@@ -614,6 +746,129 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -614,6 +804,129 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      }
    }
  
@@ -27537,7 +29623,7 @@ index 72d189a..e1fce8f 100644
    void _noteOskEdit() {
      _lastOskEdit
        ..reset()
-@@ -656,9 +911,18 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -656,9 +969,18 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      // to another editor, between two Tabs.
      _ctrlArmed = false;
      _altArmed = false;
@@ -27556,7 +29642,7 @@ index 72d189a..e1fce8f 100644
      _rejectedCorrections.clear();
      _lastOskEdit
        ..stop()
-@@ -669,7 +933,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -669,7 +991,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      _requestedWord = null;
      _prediction = null;
      _strip.value = const _StripSuggestions.empty();
@@ -27565,7 +29651,7 @@ index 72d189a..e1fce8f 100644
      _shiftAutomatic = false;
      _shift = active && input.contentHint & _ContentType.hintUppercase != 0
          ? _Shift.locked
-@@ -680,7 +944,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -680,7 +1002,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
    _AutoCapitals get _autoCapitals {
      final input = _input;
      // An input method composes what the keys spell; a capital changes it.
@@ -27574,7 +29660,7 @@ index 72d189a..e1fce8f 100644
        return _AutoCapitals.none;
      }
      final hint = input.contentHint;
-@@ -780,7 +1044,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -780,7 +1102,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
    /// Suggestions suit the editor, and no input method offers its own.
    bool get _predicts {
      final input = _input;
@@ -27586,12 +29672,77 @@ index 72d189a..e1fce8f 100644
        return false;
      }
      if (input.legacy ||
-@@ -885,11 +1152,20 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -841,14 +1166,19 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+     if (word == _requestedWord) return;
+     _requestedWord = word;
+     _prediction = null;
++    _nextSerial = null;
+     if (word.isEmpty || !_predicts) {
+       _strip.value = const _StripSuggestions.empty();
+-      return;
++      if (!_predicts) return;
++      _nextSerial = _predictionSerial + 1;
+     }
+     widget.onPredict?.call(
+       ShellOskWordRequest(
+         serial: ++_predictionSerial,
+         word: word,
++        before: _typed.substring(0, _typed.length - word.length),
++        fromStart: _typedFromStart,
++        letters: _layout.keys,
+         touchX: [for (final touch in _wordTouches) touch.dx],
+         touchY: [for (final touch in _wordTouches) touch.dy],
+         manualCapital: _wordManualCapital,
+@@ -856,6 +1186,39 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+     );
+   }
+ 
++  /// The words that may come next, while nothing of one is typed.
++  void _showNext(DenialTextPrediction prediction) {
++    _nextSerial = null;
++    if (!_typed.endsWith(' ') || !_typedSinceBegin || _deleted != null) return;
++    final next = {
++      for (final word in prediction.suggestions)
++        _formatSwipedWord(word, _shift),
++    }.toList();
++    if (next.isEmpty) return;
++    final undo = _undo;
++    _strip.value = _StripSuggestions(
++      words: [
++        next.first,
++        // The word a correction took the place of keeps its way back.
++        if (undo != null && undo.typed.trim().isNotEmpty) '“${undo.typed}”',
++        ...next.skip(1),
++      ].take(3).toList(growable: false),
++    );
++  }
++
++  void _teach(String word, String before, {bool capital = false, String? not}) {
++    if (word.isEmpty || !_predicts) return;
++    widget.onLearn?.call(
++      ShellOskLesson(
++        word: word,
++        before: before,
++        fromStart: _typedFromStart,
++        ownCapital: capital,
++        insteadOf: not,
++      ),
++    );
++  }
++
+   String _formatSwipedWord(String word, _Shift shift) {
+     if (word.isEmpty || shift == _Shift.off) return word;
+     if (shift == _Shift.locked) return word.toUpperCase();
+@@ -885,11 +1248,24 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
        }
        return;
      }
 +    _engineAnswers = true;
      if (word.isEmpty) {
++      if (prediction.serial == _nextSerial) {
++        _showNext(prediction);
++        return;
++      }
 +      if (prediction.serial == _liveSerial) {
 +        _showLiveWord(prediction);
 +        return;
@@ -27608,7 +29759,7 @@ index 72d189a..e1fce8f 100644
        final shift = _pendingSwipeShift;
        final committed = _formatSwipedWord(best, shift);
        final alts = <String>[
-@@ -905,7 +1181,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -905,7 +1281,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
        final prefix = _needsSwipeSpace ? ' ' : '';
        final beforeShift = _shift;
        _noteOskEdit();
@@ -27617,7 +29768,7 @@ index 72d189a..e1fce8f 100644
        _remember(prefix + committed);
        _undo = null;
        _autoSpace = false;
-@@ -921,6 +1197,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -921,6 +1297,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
        }
        _updateAutoShift();
        if (_shift != beforeShift) setState(() {});
@@ -27625,7 +29776,7 @@ index 72d189a..e1fce8f 100644
        return;
      }
      if (word != _requestedWord) {
-@@ -938,6 +1215,21 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -938,6 +1315,21 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
        ].take(3).toList(growable: false),
        autoCommit: committed != null,
      );
@@ -27647,7 +29798,7 @@ index 72d189a..e1fce8f 100644
    }
  
    /// A space or punctuation mark that replaces a mistyped word with its
-@@ -955,18 +1247,22 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -955,18 +1347,22 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
          _rejectedCorrections.contains(word.toLowerCase())) {
        return null;
      }
@@ -27672,7 +29823,33 @@ index 72d189a..e1fce8f 100644
          _replaceTyped(swiped.word, choice);
          final reordered = [
            choice,
-@@ -985,9 +1281,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -979,15 +1375,34 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+       return;
+     }
+     final word = _word;
+-    if (word.isEmpty) return;
++    final undo = _undo;
++    if (undo != null && choice == '“${undo.typed}”') {
++      widget.onKeyDown?.call();
++      _backspace();
++      return;
++    }
++    if (word.isEmpty && !_typed.endsWith(' ')) return;
+     widget.onKeyDown?.call();
+     _noteOskEdit();
++    _teach(
++      choice,
++      _typed.substring(0, _typed.length - word.length),
++      capital: _wordManualCapital,
++    );
++    if (word.isEmpty) {
++      _emit(ShellOskKeyIntent.text('$choice '));
++      _update(() {
++        _remember('$choice ');
++        _autoSpace = true;
++      });
++      return;
++    }
      _update(() {
        if (choice == word) {
          _rejectedCorrections.add(word.toLowerCase());
@@ -27684,7 +29861,7 @@ index 72d189a..e1fce8f 100644
        }
        _replaceTyped(word, '$choice ');
        _autoSpace = true;
-@@ -1001,14 +1297,61 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1001,14 +1416,61 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
  
    /// The layout's own accents first, then those of the languages
    /// predictions are installed for.
@@ -27747,9 +29924,70 @@ index 72d189a..e1fce8f 100644
    Offset _touchOffset(_Touch touch) {
      final geometry = _geometry;
      if (geometry == null) return _unknownTouch;
-@@ -1024,8 +1367,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1021,11 +1483,71 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+ 
+   // Touches, called by the recognizer.
+ 
++  /// The key a touch at [position] is meant for. Between two letters the one
++  /// that goes on with the word has the wider reach; the middle of a key is
++  /// always its own.
++  _PlacedKey? _meantKey(Offset position) {
++    final geometry = _geometry;
++    final key = geometry?.keyAt(position);
++    if (geometry == null ||
++        key == null ||
++        !key.spec.isLetter ||
++        _layer != _OskLayer.letters ||
++        _queueLimit != null ||
++        _ctrlArmed ||
++        _altArmed ||
++        _superArmed ||
++        !_predicts) {
++      return key;
++    }
++    final odds = widget.odds?.call();
++    if (odds == null) return key;
++    Offset from(_PlacedKey key) => Offset(
++      (position.dx - key.rect.center.dx) / geometry.pitch,
++      (position.dy - key.rect.center.dy) / geometry.rowPitch,
++    );
++    final off = from(key);
++    if (OskOdds.sure(off.dx, off.dy)) return key;
++    var word = _word;
++    final before = _typed.substring(0, _typed.length - word.length);
++    // This finger types the letters still held.
++    for (final touch in _touches.values) {
++      if (touch.done) continue;
++      final held = touch.key.spec;
++      if (!held.isLetter || touch.swiping) return key;
++      word += held.value ?? '';
++    }
++    final chance = odds.after(before, word);
++    if (chance == null) return key;
++    var meant = key;
++    var least = double.infinity;
++    for (final row in geometry.rows) {
++      for (final other in row) {
++        if (!other.spec.isLetter) continue;
++        final off = from(other);
++        if (off.dx.abs() > 0.95 || off.dy.abs() > 0.95) continue;
++        final cost = OskOdds.cost(
++          off.dx,
++          off.dy,
++          chance(other.spec.value ?? ''),
++        );
++        if (cost < least) {
++          least = cost;
++          meant = other;
++        }
++      }
++    }
++    return meant;
++  }
++
    bool _touchDown(int pointer, Offset position, Duration time) {
-     final key = _geometry?.keyAt(position);
+-    final key = _geometry?.keyAt(position);
++    final key = _meantKey(position);
      if (!_visible || key == null) return false;
 -    // A swipe is one finger's.
 -    if (_touches.values.any((touch) => touch.swiping)) return false;
@@ -27761,7 +29999,7 @@ index 72d189a..e1fce8f 100644
      final swipes =
          _touches.isEmpty &&
          _swipes &&
-@@ -1041,7 +1387,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1041,21 +1563,28 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
          _recognizer.claim(other);
          touch.done = true;
          touch.longPress?.cancel();
@@ -27770,8 +30008,11 @@ index 72d189a..e1fce8f 100644
        }
      }
      for (final touch in _touches.values) {
-@@ -1050,12 +1396,18 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
-     final touch = _Touch(key, position);
+       touch.path = null;
+     }
+-    final touch = _Touch(key, position);
++    final touch = _Touch(key, position)
++      ..landed = _geometry?.keyAt(position)?.spec;
      if (swipes) touch.path = [(position: position, time: time)];
      _touches[pointer] = touch;
 -    widget.onKeyDown?.call();
@@ -27792,7 +30033,7 @@ index 72d189a..e1fce8f 100644
        touch.longPress = Timer(_longPress, () => _openAccents(touch));
      }
      final control = key.spec.control;
-@@ -1063,17 +1415,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1063,17 +1592,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
        touch.done = true;
        // A key with Ctrl, Alt, or Super acts once.
        final repeat = !_ctrlArmed && !_altArmed && !_superArmed;
@@ -27812,7 +30053,7 @@ index 72d189a..e1fce8f 100644
        }
        return true;
      }
-@@ -1086,12 +1431,44 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1086,12 +1608,44 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
          _handleControl(control!, key.spec);
        case _OskControl.symbols:
          touch.longPress = Timer(_longPress, () => _armCtrl(touch));
@@ -27857,7 +30098,7 @@ index 72d189a..e1fce8f 100644
    void _touchMove(int pointer, Offset position, Duration time) {
      final touch = _touches[pointer];
      final geometry = _geometry;
-@@ -1107,9 +1484,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1107,9 +1661,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
          touch.swipeKey = under;
          widget.onSwipeKey?.call();
        }
@@ -27870,7 +30111,7 @@ index 72d189a..e1fce8f 100644
      if (path != null &&
          touch.accents == null &&
          (position - path.first.position).distance >=
-@@ -1119,16 +1498,14 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1119,16 +1675,14 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      }
      final accents = touch.accents;
      if (accents != null) {
@@ -27893,7 +30134,17 @@ index 72d189a..e1fce8f 100644
        }
        return;
      }
-@@ -1143,13 +1520,150 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1136,6 +1690,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+     if (touch.key.hit.inflate(geometry.slideMargin).contains(position)) return;
+     final next = geometry.keyAt(position);
+     if (next == null || next.spec == touch.key.spec) return;
++    // Still where it landed, which was meant for the key beside.
++    if (next.spec == touch.landed) return;
++    touch.landed = null;
+     // The finger slid to another key: it types that one instead.
+     touch.longPress?.cancel();
+     touch.longPress = null;
+@@ -1143,13 +1700,150 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      touch.key = next;
      _pressed.press(next.spec);
      _popup.value = widget.showKeyPopup && next.spec.showsPopup
@@ -28046,7 +30297,7 @@ index 72d189a..e1fce8f 100644
    /// The finger swipes from here on: its key does not type, and the trail
    /// starts where it landed.
    void _startSwipe(_Touch touch) {
-@@ -1163,14 +1677,40 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1163,14 +1857,40 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      _trail.begin([for (final sample in touch.path!) sample.position]);
    }
  
@@ -28092,7 +30343,7 @@ index 72d189a..e1fce8f 100644
      final start = path.first.time;
      final milliseconds = <int>[];
      var last = 0;
-@@ -1178,14 +1718,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1178,14 +1898,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
        last = math.max(last, (sample.time - start).inMilliseconds);
        milliseconds.add(last);
      }
@@ -28107,7 +30358,7 @@ index 72d189a..e1fce8f 100644
      onSwipe(
        ShellOskSwipe(
          serial: serial,
-@@ -1202,6 +1735,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1202,6 +1915,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
          milliseconds: milliseconds,
        ),
      );
@@ -28115,7 +30366,7 @@ index 72d189a..e1fce8f 100644
    }
  
    void _openAccents(_Touch touch) {
-@@ -1210,8 +1744,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1210,8 +1924,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      if (touch.done || accents.isEmpty) return;
      touch.accents = accents;
      touch.accent = 0;
@@ -28126,7 +30377,7 @@ index 72d189a..e1fce8f 100644
    }
  
    void _touchUp(int pointer) {
-@@ -1220,19 +1754,46 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1220,19 +1934,46 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      if (touch.swiping) {
        _trail.end();
        widget.onKeyDown?.call();
@@ -28176,7 +30427,7 @@ index 72d189a..e1fce8f 100644
      _release(touch, pointer: pointer);
    }
  
-@@ -1242,6 +1803,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1242,6 +1983,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
        _repeat?.cancel();
        _repeat = null;
      }
@@ -28186,7 +30437,7 @@ index 72d189a..e1fce8f 100644
      _pressed.lift(touch.key.spec, heldFor: touch.held.elapsed);
      if (_popup.value?.placed.spec == touch.key.spec) _popup.value = null;
    }
-@@ -1254,6 +1818,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1254,6 +1998,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      _repeat?.cancel();
      _repeat = null;
      _pressed.clear();
@@ -28194,7 +30445,7 @@ index 72d189a..e1fce8f 100644
      _popup.value = null;
      _trail.clear();
    }
-@@ -1268,13 +1833,18 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1268,13 +2013,18 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      final undo = _undo;
      final swiped = _swiped;
      final autoSpace = _autoSpace;
@@ -28213,7 +30464,7 @@ index 72d189a..e1fce8f 100644
      if ((_layer, _shift, _ctrlArmed, _altArmed, _superArmed) != before) {
        setState(() {});
      }
-@@ -1305,9 +1875,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1305,9 +2055,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
          _autoSpace &&
          _typed.endsWith(' ')) {
        _noteOskEdit();
@@ -28225,7 +30476,7 @@ index 72d189a..e1fce8f 100644
        });
        return;
      }
-@@ -1315,10 +1886,22 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1315,10 +2066,22 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
        _sendSeparator(ShellOskKeyIntent.text(text), text);
        return;
      }
@@ -28250,7 +30501,7 @@ index 72d189a..e1fce8f 100644
          if (_word.isEmpty) {
            _wordManualCapital = capital && !_shiftAutomatic;
          }
-@@ -1328,28 +1911,85 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1328,28 +2091,102 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
        }
        _remember(text);
        if (_shift == _Shift.once && spec.isLetter) {
@@ -28323,8 +30574,25 @@ index 72d189a..e1fce8f 100644
 +    }
 +    if (text == ' ' && _endSentence()) return;
      _noteOskEdit();
++    final before = _typed.substring(0, _typed.length - word.length);
++    final capital = _wordManualCapital;
++    final fromStart = _typedFromStart;
++    final doubtful =
++        _prediction?.correction != null &&
++        !_rejectedCorrections.contains(word.toLowerCase());
      _update(() {
        final correction = _correctWord(text);
++      // A word the engine would change, where it may not, teaches nothing.
++      if (word.isNotEmpty && _predicts && (correction != null || !doubtful)) {
++        widget.onLearn?.call(
++          ShellOskLesson(
++            word: correction?.correction ?? word,
++            before: before,
++            fromStart: fromStart,
++            ownCapital: capital,
++          ),
++        );
++      }
        if (correction == null) {
 -        widget.onKey?.call(intent);
 +        _emit(intent);
@@ -28339,7 +30607,7 @@ index 72d189a..e1fce8f 100644
        if (nextLayer != null && nextLayer != _layer) {
          _layer = nextLayer;
          _shift = _Shift.off;
-@@ -1370,6 +2010,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1370,6 +2207,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
          _setLayer(_OskLayer.symbols);
        case _OskControl.letters:
          _setLayer(_OskLayer.letters);
@@ -28350,7 +30618,7 @@ index 72d189a..e1fce8f 100644
        case _OskControl.space:
          _sendTyped(const ShellOskKeyIntent.space(), ' ');
        case _OskControl.backspace:
-@@ -1474,7 +2118,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1474,7 +2315,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      if (swiped != null) {
        final full = swiped.prefix + swiped.word;
        _noteOskEdit();
@@ -28359,12 +30627,20 @@ index 72d189a..e1fce8f 100644
        _update(() {
          _replaceTyped(full, '');
          _strip.value = const _StripSuggestions.empty();
-@@ -1487,12 +2131,12 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1487,12 +2328,20 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
        final typed = undo.typed + undo.separator;
        _rejectedCorrections.add(undo.typed.toLowerCase());
        _noteOskEdit();
 -      widget.onKey?.call(ShellOskKeyIntent.replace(corrected, typed));
 +      _emit(ShellOskKeyIntent.replace(corrected, typed));
++      if (undo.typed.trim().isNotEmpty && _typed.endsWith(corrected)) {
++        _teach(
++          undo.typed,
++          _typed.substring(0, _typed.length - corrected.length),
++          capital: undo.typed != undo.typed.toLowerCase(),
++          not: undo.correction,
++        );
++      }
        _update(() => _replaceTyped(corrected, typed));
        return;
      }
@@ -28374,7 +30650,7 @@ index 72d189a..e1fce8f 100644
      _update(() {
        if (_typed.isNotEmpty) {
          _typed = _dropLastCodePoint(_typed);
-@@ -1550,8 +2194,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1550,8 +2399,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      }
      _OskLayer? nextLayer;
      if (intent.action == ShellOskKeyAction.space &&
@@ -28386,7 +30662,7 @@ index 72d189a..e1fce8f 100644
      }
      _sendSeparator(intent, text, nextLayer: nextLayer);
    }
-@@ -1559,7 +2204,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1559,7 +2409,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
    /// A key after which the panel no longer knows what precedes the cursor.
    void _sendCursorKey(ShellOskKeyIntent intent) {
      _noteOskEdit();
@@ -28395,7 +30671,7 @@ index 72d189a..e1fce8f 100644
      _update(() {
        _ctrlArmed = false;
        _altArmed = false;
-@@ -1581,24 +2226,92 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1581,24 +2431,92 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
      return widget.layout ?? _usLayout;
    }
  
@@ -28493,7 +30769,7 @@ index 72d189a..e1fce8f 100644
    void _toggleShortcuts() {
      widget.onKeyDown?.call();
      widget.onShortcutsChanged?.call(!widget.shortcuts);
-@@ -1606,7 +2319,6 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1606,7 +2524,6 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
  
    @override
    Widget build(BuildContext context) {
@@ -28501,7 +30777,7 @@ index 72d189a..e1fce8f 100644
      final deck = widget.presentation == ShellOskPresentation.deck;
      final safeBottom = deck ? 0.0 : MediaQuery.paddingOf(context).bottom;
      final suggestions =
-@@ -1620,6 +2332,20 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1620,6 +2537,20 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
          !deck &&
          ReferenceShellMetrics.oskShortcutsAtSides(view, split: widget.split);
      final shortcutRow = !deck && widget.shortcuts && !atSides && !split;
@@ -28522,7 +30798,7 @@ index 72d189a..e1fce8f 100644
      _ctrlOnSymbols = !deck && !atSides && !shortcutRow && !split;
  
      return LayoutBuilder(
-@@ -1639,7 +2365,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1639,25 +2570,67 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
              ? 10.0
              : split
              ? 32.0
@@ -28530,23 +30806,53 @@ index 72d189a..e1fce8f 100644
 +            : atSides
 +            ? (compact ? 8.0 : 12.0)
 +            : (constraints.maxWidth * 0.036).clamp(8.0, 24.0).toDouble();
++        // The panel grew by the shortcut row; the other rows keep their size.
++        final shortcutSpace = shortcutRow
++            ? ReferenceShellMetrics.oskShortcutRowExtent
++            : 0.0;
++        // The user's row of digits has room of its own too; a password's
++        // takes it from the letters.
++        final numberSpace = _numbersShown
++            ? fit.numberRow
++                  ? ReferenceShellMetrics.oskNumberRowExtent
++                  : 50.0
++            : 0.0;
++        final foot = math.max(safeBottom + 6, compact ? 22.0 : 26.0);
++        // Keys keep Gboard's shape, not much taller than wide; what an
++        // upright phone has beyond that goes under them, to the arrow that
++        // puts the keyboard away.
++        final spareHeight =
++            constraints.maxHeight -
++            stripHeight -
++            shortcutSpace -
++            numberSpace -
++            constraints.maxWidth * 0.1158 * fit.size.scale * rows.length;
++        final bar = fits && widget.onClose != null && spareHeight >= 46
++            ? math.min(spareHeight, 88.0)
++            : 0.0;
          final padding = deck
              ? const EdgeInsets.all(10.0)
              : EdgeInsets.fromLTRB(
-@@ -1648,16 +2376,29 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                  horizontalPadding,
-                 math.max(safeBottom + 6, compact ? 22.0 : 26.0),
+-                suggestions != null && !split ? 2.0 : (compact ? 10.0 : 14.0),
++                suggestions != null && !split
++                    ? (bar > 0 ? 8.0 : 2.0)
++                    : (compact ? 10.0 : 14.0),
+                 horizontalPadding,
+-                math.max(safeBottom + 6, compact ? 22.0 : 26.0),
++                bar > 0 ? 8.0 : foot,
                );
 -        final keyGap = compact ? 5.0 : 6.0;
 -        final rowGap = compact ? 6.0 : 7.0;
 +        // Gboard's proportions: a sixth of a key between two keys, and more
 +        // than twice that between two rows.
 +        final roomy = !deck && !split && !atSides;
++        final tallRow = roomy ? 1.0 : _tallRow;
 +        final keyGap = roomy
 +            ? (constraints.maxWidth * 0.0134).clamp(5.0, 9.0).toDouble()
 +            : (compact ? 5.0 : 6.0);
 +        final rowGap = roomy
-+            ? (constraints.maxHeight * 0.048).clamp(6.0, 20.0).toDouble()
++            ? (constraints.maxHeight * 0.042).clamp(6.0, 18.0).toDouble()
 +            : (compact ? 6.0 : 7.0);
 +        // A one-handed board leaves the far side to its own two buttons.
 +        final spare = fit.hand == OskHand.both
@@ -28554,8 +30860,9 @@ index 72d189a..e1fce8f 100644
 +            : math.max(56.0, constraints.maxWidth * 0.16);
          final size = Size(
 -          constraints.maxWidth,
+-          math.max(0, constraints.maxHeight - stripHeight),
 +          constraints.maxWidth - spare,
-           math.max(0, constraints.maxHeight - stripHeight),
++          math.max(0, constraints.maxHeight - stripHeight - bar),
          );
          final deckSides = deck && size.width >= 640;
          final double rowHeight;
@@ -28566,29 +30873,22 @@ index 72d189a..e1fce8f 100644
          if (deck) {
            final units =
                rows.length + (rows.length - 1) * (_tallRow - 1) + _deckTopRow;
-@@ -1672,24 +2413,42 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1672,24 +2645,31 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                      : _deckFunctionRow)
                : _deckCompactShortcutRow;
          } else {
 -          final maxRowHeight = rows.length <= 4
 -              ? (compact ? 78.0 : 88.0)
 -              : (compact ? 70.0 : 76.0);
+-          // The panel grew by the shortcut row; the other rows keep their size.
+-          final shortcutSpace = shortcutRow
+-              ? ReferenceShellMetrics.oskShortcutRowExtent
+-              : 0.0;
 +          final maxRowHeight =
 +              (rows.length <= 4
 +                  ? (compact ? 78.0 : 88.0)
 +                  : (compact ? 70.0 : 76.0)) *
 +              math.max(1, fit.size.scale);
-           // The panel grew by the shortcut row; the other rows keep their size.
-           final shortcutSpace = shortcutRow
-               ? ReferenceShellMetrics.oskShortcutRowExtent
-               : 0.0;
-+          // The user's row of digits has room of its own too; a password's
-+          // takes it from the letters.
-+          final numberSpace = _numbersShown
-+              ? fit.numberRow
-+                    ? ReferenceShellMetrics.oskNumberRowExtent
-+                    : 50.0
-+              : 0.0;
            // Rows always fit the panel, however short a landscape view makes it.
            rowHeight =
                ((size.height -
@@ -28596,7 +30896,8 @@ index 72d189a..e1fce8f 100644
                            shortcutSpace -
 +                          numberSpace -
                            rowGap * (rows.length - 1)) /
-                       (rows.length + (rows.length - 1) * (_tallRow - 1)))
+-                      (rows.length + (rows.length - 1) * (_tallRow - 1)))
++                      (rows.length + (rows.length - 1) * (tallRow - 1)))
                    .clamp(0.0, maxRowHeight)
                    .toDouble();
 -          topRow = shortcutRow ? _shortcutRow : null;
@@ -28614,7 +30915,7 @@ index 72d189a..e1fce8f 100644
          }
          final ({double keys, double side})? sides;
          if (deckSides) {
-@@ -1731,6 +2490,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1731,8 +2711,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                  rowHeight: rowHeight,
                  topRow: topRow,
                  topRowHeight: topRowHeight,
@@ -28622,8 +30923,11 @@ index 72d189a..e1fce8f 100644
 +                upperRowHeight: upperRowHeight,
                  sides: sides,
                  deckSides: deckSides,
++                tallRow: tallRow,
                );
-@@ -1755,16 +2516,18 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+         final strip = suggestions == null
+             ? null
+@@ -1755,16 +2738,18 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                clipBehavior: Clip.none,
                children: [
                  Positioned.fill(
@@ -28648,7 +30952,7 @@ index 72d189a..e1fce8f 100644
                                spaceLabel: spaceLabel,
                                shift: _shift,
                                ctrlArmed: _ctrlArmed,
-@@ -1773,11 +2536,17 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1773,11 +2758,17 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                                ctrlOnSymbols: _ctrlOnSymbols,
                                enterAction: _enterAction,
                                pressed: _pressed.listenableFor(key.spec),
@@ -28668,7 +30972,7 @@ index 72d189a..e1fce8f 100644
                    ),
                  ),
                  if (strip != null && stripRect != null)
-@@ -1804,7 +2573,6 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1804,7 +2795,6 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                        : _KeyPopup(
                            bubble: bubble,
                            capital: _shift != _Shift.off,
@@ -28676,13 +30980,11 @@ index 72d189a..e1fce8f 100644
                          ),
                  ),
                ],
-@@ -1812,9 +2580,53 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1812,7 +2802,53 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
            ),
          );
          if (strip == null || stripRect != null) return keys;
 -        return Column(children: [strip, keys]);
--      },
--    );
 +        final tray = _tray;
 +        final tools = widget.tools;
 +        if (tray != null && tools != null && !deck) {
@@ -28691,7 +30993,7 @@ index 72d189a..e1fce8f 100644
 +              strip,
 +              SizedBox.fromSize(
 +                key: ValueKey(tray),
-+                size: Size(constraints.maxWidth, size.height),
++                size: Size(constraints.maxWidth, size.height + bar),
 +                child: _TrayReveal(
 +                  child: Padding(
 +                    padding: EdgeInsets.fromLTRB(
@@ -28726,14 +31028,14 @@ index 72d189a..e1fce8f 100644
 +                  keys,
 +                ],
 +              ),
++            if (bar > 0)
++              _closes(_CloseBar(height: bar, onTap: widget.onClose!)),
 +          ],
 +        );
-+      },
-+    );
+       },
+     );
    }
- 
-   /// The suggestions, or the input method's candidates while it composes:
-@@ -1843,19 +2655,39 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+@@ -1843,19 +2879,49 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                onShortcuts: _toggleShortcuts,
                narrow: narrow,
              )
@@ -28778,12 +31080,102 @@ index 72d189a..e1fce8f 100644
 +              },
              ),
      );
-     if (!narrow) strip = SizedBox(height: height, child: strip);
+-    if (!narrow) strip = SizedBox(height: height, child: strip);
++    if (!narrow) {
++      // The buttons at the ends stand over the outer keys.
++      final side = deck
++          ? 0.0
++          : (MediaQuery.sizeOf(context).width * 0.036 - 4).clamp(0.0, 20.0);
++      strip = Container(
++        height: height,
++        padding: EdgeInsets.symmetric(horizontal: side.toDouble()),
++        child: strip,
++      );
++    }
 +    strip = RepaintBoundary(child: strip);
      if (deck) {
        strip = DecoratedBox(
          decoration: BoxDecoration(
-@@ -2338,7 +3170,7 @@ class _OskGeometry {
+@@ -1866,24 +2932,64 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
+         child: strip,
+       );
+     }
+-    if (widget.onStripDragStart != null ||
+-        widget.onStripDragUpdate != null ||
+-        widget.onStripDragEnd != null) {
+-      strip = GestureDetector(
+-        behavior: HitTestBehavior.opaque,
+-        onVerticalDragStart: (_) => widget.onStripDragStart?.call(),
+-        onVerticalDragUpdate: (details) =>
+-            widget.onStripDragUpdate?.call(details.delta.dy),
+-        onVerticalDragEnd: (details) =>
+-            widget.onStripDragEnd?.call(details.primaryVelocity ?? 0.0),
+-        onVerticalDragCancel: () => widget.onStripDragCancel?.call(),
+-        child: strip,
+-      );
++    return _closes(strip);
++  }
++
++  /// A drag down on [child] closes the sheet.
++  Widget _closes(Widget child) {
++    if (widget.onStripDragStart == null &&
++        widget.onStripDragUpdate == null &&
++        widget.onStripDragEnd == null) {
++      return child;
+     }
+-    return strip;
++    return GestureDetector(
++      behavior: HitTestBehavior.opaque,
++      onVerticalDragStart: (_) => widget.onStripDragStart?.call(),
++      onVerticalDragUpdate: (details) =>
++          widget.onStripDragUpdate?.call(details.delta.dy),
++      onVerticalDragEnd: (details) =>
++          widget.onStripDragEnd?.call(details.primaryVelocity ?? 0.0),
++      onVerticalDragCancel: () => widget.onStripDragCancel?.call(),
++      child: child,
++    );
+   }
+ }
+ 
++/// Under the keys: an arrow at the side that puts the keyboard away.
++class _CloseBar extends StatelessWidget {
++  const _CloseBar({required this.height, required this.onTap});
++
++  final double height;
++  final VoidCallback onTap;
++
++  @override
++  Widget build(BuildContext context) => SizedBox(
++    height: height,
++    child: Align(
++      alignment: Alignment.centerLeft,
++      child: Semantics(
++        button: true,
++        label: 'Hide keyboard',
++        child: GestureDetector(
++          behavior: HitTestBehavior.opaque,
++          onTap: onTap,
++          child: SizedBox(
++            width: 124,
++            height: height,
++            child: RepaintBoundary(
++              child: Icon(
++                Symbols.keyboardArrowDown,
++                size: 30,
++                color: GoogleLook.of(context).onSurface,
++              ),
++            ),
++          ),
++        ),
++      ),
++    ),
++  );
++}
++
+ /// Takes the panel's touches in the gesture arena. A key types only once
+ /// this recognizer owns its touch, so a gesture above the panel that wins
+ /// first cancels the key instead of typing it.
+@@ -2338,7 +3444,7 @@ class _OskGeometry {
      );
    }
  
@@ -28792,7 +31184,7 @@ index 72d189a..e1fce8f 100644
    /// rows are [sides].keys wide in the middle, and the shortcut keys stand
    /// in blocks three [sides].side keys wide at the edges, beside the two
    /// bottom rows: Esc and Tab over Ctrl and Alt on the left, the arrows as
-@@ -2352,6 +3184,8 @@ class _OskGeometry {
+@@ -2352,12 +3458,15 @@ class _OskGeometry {
      required double rowHeight,
      _OskRowData? topRow,
      double topRowHeight = 0,
@@ -28800,8 +31192,16 @@ index 72d189a..e1fce8f 100644
 +    double upperRowHeight = 0,
      ({double keys, double side})? sides,
      bool deckSides = false,
++    double tallRow = _tallRow,
    }) {
-@@ -2396,7 +3230,7 @@ class _OskGeometry {
+     final count = data.length;
+     double heightOf(int index) =>
+-        index == count - 1 ? rowHeight : rowHeight * _tallRow;
++        index == count - 1 ? rowHeight : rowHeight * tallRow;
+     final top =
+         size.height -
+         padding.bottom -
+@@ -2396,7 +3505,7 @@ class _OskGeometry {
            width: keysWidth,
            inset: row.columns > 0
                ? row.sideKeys * (keysWidth + keyGap) / row.columns
@@ -28810,7 +31210,7 @@ index 72d189a..e1fce8f 100644
            y: y,
            height: height,
            keyGap: keyGap,
-@@ -2493,12 +3327,26 @@ class _OskGeometry {
+@@ -2493,12 +3602,26 @@ class _OskGeometry {
            keyGap: keyGap,
            hit: Rect.fromLTRB(
              deckSides ? leftEdge : 0,
@@ -28838,7 +31238,24 @@ index 72d189a..e1fce8f 100644
        if (sides != null && deckSides) {
          shortcuts
            ..addAll(
-@@ -2588,6 +3436,10 @@ class _OskGeometry {
+@@ -2563,12 +3686,14 @@ class _OskGeometry {
+     required Rect hit,
+   }) {
+     final flex = keys.fold<int>(0, (sum, key) => sum + key.flex);
+-    final unit = (width - 2 * inset - keyGap * (keys.length - 1)) / flex;
++    // Each key brings its gap, so keys of rows with other widths among them
++    // stand in the same columns.
++    final unit = (width - 2 * inset + keyGap) / flex;
+     var x = left + inset;
+     final placed = <_PlacedKey>[];
+     for (var column = 0; column < keys.length; column++) {
+       final spec = keys[column];
+-      final keyWidth = unit * spec.flex;
++      final keyWidth = unit * spec.flex - keyGap;
+       placed.add(
+         _PlacedKey(
+           spec,
+@@ -2588,6 +3713,10 @@ class _OskGeometry {
  
    final List<List<_PlacedKey>> rows;
  
@@ -28849,7 +31266,7 @@ index 72d189a..e1fce8f 100644
    /// The shortcut keys, in their row or at the sides.
    final List<_PlacedKey> shortcuts;
    final List<_PlacedKey> keys;
-@@ -2644,6 +3496,7 @@ class _OskKeyCap extends StatelessWidget {
+@@ -2644,6 +3773,7 @@ class _OskKeyCap extends StatelessWidget {
      required this.spec,
      this.deck = false,
      this.keyHeight = 0,
@@ -28857,7 +31274,7 @@ index 72d189a..e1fce8f 100644
      this.spaceLabel,
      required this.shift,
      required this.ctrlArmed,
-@@ -2652,12 +3505,17 @@ class _OskKeyCap extends StatelessWidget {
+@@ -2652,12 +3782,17 @@ class _OskKeyCap extends StatelessWidget {
      required this.ctrlOnSymbols,
      required this.enterAction,
      required this.pressed,
@@ -28875,7 +31292,7 @@ index 72d189a..e1fce8f 100644
  
    /// Shown on the space bar in place of its icon.
    final String? spaceLabel;
-@@ -2668,32 +3526,239 @@ class _OskKeyCap extends StatelessWidget {
+@@ -2668,32 +3803,243 @@ class _OskKeyCap extends StatelessWidget {
    final bool ctrlOnSymbols;
    final DenialTextInputEnterAction enterAction;
    final ValueListenable<bool> pressed;
@@ -28937,9 +31354,7 @@ index 72d189a..e1fce8f 100644
 +        ? (scheme.primaryContainer, scheme.onPrimaryContainer)
 +        : letter
 +        ? (
-+            light
-+                ? scheme.surfaceContainerLowest
-+                : scheme.surfaceContainerHighest,
++            light ? scheme.surfaceContainerLowest : oskKeyColor(scheme),
 +            scheme.onSurface,
 +          )
 +        : spec.isShortcut
@@ -28974,13 +31389,16 @@ index 72d189a..e1fce8f 100644
 +      ),
 +    );
 +
++    final narrow = keyWidth < 44;
++    // The upright board's keys are wide and low: their signs fill them.
++    final upright = keyHeight < keyWidth * 1.3;
 +    Widget content;
 +    switch (control) {
 +      case _OskControl.pad:
 +        content = label('1 2\n3 4', 17, FontWeight.w500);
 +      case _OskControl.shift:
 +        content = CustomPaint(
-+          size: Size.square(math.min(37, keyHeight * 0.62)),
++          size: Size.square(math.min(37, keyHeight * (upright ? 0.66 : 0.62))),
 +          painter: _ShiftGlyphPainter(
 +            color: ink,
 +            filled: capital,
@@ -29014,13 +31432,13 @@ index 72d189a..e1fce8f 100644
 +      case _OskControl.backspace:
 +        content = Icon(
 +          Symbols.backspace,
-+          size: math.min(40, keyHeight * 0.66),
++          size: math.min(40, keyHeight * (upright ? 0.74 : 0.66)),
 +          color: ink,
 +        );
 +      case _OskControl.enter:
 +        content = Icon(
 +          _enterIcon(enterAction),
-+          size: math.min(40, keyHeight * 0.66),
++          size: math.min(40, keyHeight * (upright ? 0.74 : 0.66)),
 +          color: ink,
 +        );
 +      // Few text fonts have it.
@@ -29040,14 +31458,16 @@ index 72d189a..e1fce8f 100644
 +            l10n: l10n,
 +          ),
 +          control == null
-+              ? math.min(math.min(32, keyHeight * 0.48), keyWidth * 0.66)
++              ? math.min(
++                  math.min(36, keyHeight * (upright ? 0.585 : 0.48)),
++                  keyWidth * (upright ? 0.7 : 0.66),
++                )
 +              : spec.isShortcut
 +              ? 15
-+              : 22,
++              : math.min(22, keyWidth * 0.34),
 +          control == null ? FontWeight.w400 : FontWeight.w500,
 +        );
 +    }
-+    final narrow = keyWidth < 44;
 +    if (emojiHint) {
 +      content = Column(
 +        mainAxisAlignment: MainAxisAlignment.center,
@@ -29088,6 +31508,7 @@ index 72d189a..e1fce8f 100644
 +                      style: ShellText.base.copyWith(
 +                        color: scheme.onSurfaceVariant,
 +                        fontSize: narrow ? 11 : 14,
++                        fontWeight: FontWeight.w500,
 +                        height: 1,
 +                      ),
 +                    ),
@@ -29124,7 +31545,7 @@ index 72d189a..e1fce8f 100644
      final baseBackground = highlighted
          ? accentPalette.container
          : control == _OskControl.space
-@@ -2701,35 +3766,25 @@ class _OskKeyCap extends StatelessWidget {
+@@ -2701,35 +4047,25 @@ class _OskKeyCap extends StatelessWidget {
          : control != null
          ? surface(colors.surfaceContainer)
          : surface(colors.surfaceContainerHigh);
@@ -29166,7 +31587,7 @@ index 72d189a..e1fce8f 100644
          ? (keyHeight * 0.32).clamp(18.0, 30.0)
          : (spec.isShortcut ? 26.0 : 30.0);
  
-@@ -2783,7 +3838,7 @@ class _OskKeyCap extends StatelessWidget {
+@@ -2783,7 +4119,7 @@ class _OskKeyCap extends StatelessWidget {
          ? colors.textSecondary
          : foregroundFor(false);
      final pressedContentColor = isLabeledSpace
@@ -29175,7 +31596,7 @@ index 72d189a..e1fce8f 100644
          : foregroundFor(true);
      final staticChild = unpressedContentColor == pressedContentColor
          ? Center(child: buildContent(unpressedContentColor))
-@@ -2804,47 +3859,36 @@ class _OskKeyCap extends StatelessWidget {
+@@ -2804,47 +4140,36 @@ class _OskKeyCap extends StatelessWidget {
                    baseBackground,
                    highlighted
                        ? accentPalette.onContainer
@@ -29250,7 +31671,7 @@ index 72d189a..e1fce8f 100644
  
            Widget cap = DecoratedBox(
              decoration: decoration,
-@@ -2856,7 +3900,7 @@ class _OskKeyCap extends StatelessWidget {
+@@ -2856,7 +4181,7 @@ class _OskKeyCap extends StatelessWidget {
                    ),
                  ),
            );
@@ -29259,7 +31680,7 @@ index 72d189a..e1fce8f 100644
              cap = Transform.scale(scale: 0.97, child: cap);
            }
            return cap;
-@@ -2866,6 +3910,191 @@ class _OskKeyCap extends StatelessWidget {
+@@ -2866,6 +4191,191 @@ class _OskKeyCap extends StatelessWidget {
    }
  }
  
@@ -29451,7 +31872,7 @@ index 72d189a..e1fce8f 100644
  enum _OskLabelSize { key, wide, shortcut }
  
  class _OskKeyLabel extends StatelessWidget {
-@@ -2906,102 +4135,177 @@ class _OskKeyLabel extends StatelessWidget {
+@@ -2906,102 +4416,177 @@ class _OskKeyLabel extends StatelessWidget {
    }
  }
  
@@ -29691,7 +32112,7 @@ index 72d189a..e1fce8f 100644
            ),
          ),
        ),
-@@ -3156,8 +4460,8 @@ class _SwipeTrailPainter extends CustomPainter {
+@@ -3156,8 +4741,8 @@ class _SwipeTrailPainter extends CustomPainter {
      }
      if (live.length < 2) return;
  
@@ -29702,7 +32123,7 @@ index 72d189a..e1fce8f 100644
      final smoothed = <({Offset pos, double life, double speed})>[live.first];
      for (var i = 1; i < live.length - 1; i++) {
        final prev = live[i - 1];
-@@ -3219,8 +4523,7 @@ class _SwipeTrailPainter extends CustomPainter {
+@@ -3219,8 +4804,7 @@ class _SwipeTrailPainter extends CustomPainter {
        }
      }
  
@@ -29712,7 +32133,7 @@ index 72d189a..e1fce8f 100644
      Path buildRibbon({
        required double widthScale,
        required double minLife,
-@@ -3238,7 +4541,7 @@ class _SwipeTrailPainter extends CustomPainter {
+@@ -3238,7 +4822,7 @@ class _SwipeTrailPainter extends CustomPainter {
          final head = tipWindow > 0.5
              ? (distFromTip / tipWindow).clamp(0.0, 1.0)
              : 1.0;
@@ -29721,21 +32142,19 @@ index 72d189a..e1fce8f 100644
          final tipProfile = math.sqrt(head);
          final halfW =
              (_baseHalfWidth + _speedBoost * s.speed) *
-@@ -3265,47 +4568,10 @@ class _SwipeTrailPainter extends CustomPainter {
+@@ -3265,47 +4849,10 @@ class _SwipeTrailPainter extends CustomPainter {
      final headLife = spine.last.life;
      final baseAlpha = color.a * headLife.clamp(0.0, 1.0);
  
 -    // Pass 1: Soft outer energy aura.
 -    final auraPath = buildRibbon(widthScale: 1.75, minLife: 0.0, power: 1.35);
-     canvas.drawPath(
+-    canvas.drawPath(
 -      auraPath,
 -      Paint()
 -        ..style = PaintingStyle.fill
 -        ..color = color.withValues(alpha: baseAlpha * 0.34)
 -        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6.5),
-+      buildRibbon(widthScale: 1.0, minLife: 0.0, power: 1.2),
-+      Paint()..color = color.withValues(alpha: baseAlpha * 0.62),
-     );
+-    );
 -
 -    // Pass 2: Main slash ribbon (unified filled polygon, zero joint dots).
 -    final bladePath = buildRibbon(widthScale: 1.0, minLife: 0.0, power: 1.45);
@@ -29750,12 +32169,14 @@ index 72d189a..e1fce8f 100644
 -    const white = Color(0xFFFFFFFF);
 -    final coreColor = Color.lerp(color, white, 0.76) ?? white;
 -    final corePath = buildRibbon(widthScale: 0.38, minLife: 0.32, power: 1.25);
--    canvas.drawPath(
+     canvas.drawPath(
 -      corePath,
 -      Paint()
 -        ..style = PaintingStyle.fill
 -        ..color = coreColor.withValues(alpha: baseAlpha * 0.92),
--    );
++      buildRibbon(widthScale: 1.0, minLife: 0.0, power: 1.2),
++      Paint()..color = color.withValues(alpha: baseAlpha * 0.62),
+     );
 -
 -    // Subtle glint right at the cutting edge while the finger is moving.
 -    if (trail.drawing && headLife > 0.5) {
@@ -29771,7 +32192,7 @@ index 72d189a..e1fce8f 100644
    }
  
    @override
-@@ -3313,6 +4579,37 @@ class _SwipeTrailPainter extends CustomPainter {
+@@ -3313,6 +4860,37 @@ class _SwipeTrailPainter extends CustomPainter {
        oldDelegate.trail != trail || oldDelegate.color != color;
  }
  
@@ -29809,7 +32230,7 @@ index 72d189a..e1fce8f 100644
  /// Three suggestions, the one a space commits in the middle, and at the
  /// right end the key that shows and hides the shortcut row, lit while it
  /// shows; none where [shortcuts] is null.
-@@ -3324,8 +4621,23 @@ class _SuggestionStrip extends StatelessWidget {
+@@ -3324,8 +4902,23 @@ class _SuggestionStrip extends StatelessWidget {
      required this.shortcuts,
      required this.onShortcuts,
      this.narrow = false,
@@ -29833,7 +32254,7 @@ index 72d189a..e1fce8f 100644
    final List<String> words;
    final bool autoCommit;
    final ValueChanged<String>? onSelected;
-@@ -3334,23 +4646,113 @@ class _SuggestionStrip extends StatelessWidget {
+@@ -3334,23 +4927,113 @@ class _SuggestionStrip extends StatelessWidget {
  
    /// Between a split board's halves: a long word shrinks to fit its slot.
    final bool narrow;
@@ -29951,7 +32372,7 @@ index 72d189a..e1fce8f 100644
          for (var index = 0; index < slots.length; index++) ...[
            if (index > 0) divider,
            Expanded(
-@@ -3360,22 +4762,41 @@ class _SuggestionStrip extends StatelessWidget {
+@@ -3360,22 +5043,41 @@ class _SuggestionStrip extends StatelessWidget {
                    ? null
                    : () => onSelected!(slots[index]!),
                child: Center(
@@ -30009,7 +32430,7 @@ index 72d189a..e1fce8f 100644
                        ),
                      ),
                    ),
-@@ -3384,12 +4805,8 @@ class _SuggestionStrip extends StatelessWidget {
+@@ -3384,12 +5086,8 @@ class _SuggestionStrip extends StatelessWidget {
              ),
            ),
          ],
@@ -30024,7 +32445,7 @@ index 72d189a..e1fce8f 100644
        ],
      );
    }
-@@ -3452,7 +4869,7 @@ class _CandidateStrip extends StatelessWidget {
+@@ -3452,7 +5150,7 @@ class _CandidateStrip extends StatelessWidget {
                ),
              ),
            ),
@@ -30033,7 +32454,7 @@ index 72d189a..e1fce8f 100644
          Expanded(
            child: ListView.builder(
              // A new word starts at its first candidate.
-@@ -3483,7 +4900,7 @@ class _CandidateStrip extends StatelessWidget {
+@@ -3483,7 +5181,7 @@ class _CandidateStrip extends StatelessWidget {
              ),
            ),
          ),
@@ -30042,7 +32463,7 @@ index 72d189a..e1fce8f 100644
          if (shortcuts != null)
            _ShortcutsToggle(
              width: _SuggestionStrip._toggleWidth,
-@@ -3507,47 +4924,28 @@ class _ShortcutsToggle extends StatelessWidget {
+@@ -3507,47 +5205,28 @@ class _ShortcutsToggle extends StatelessWidget {
    final VoidCallback onTap;
  
    @override
@@ -30103,7 +32524,7 @@ index 72d189a..e1fce8f 100644
    space,
    backspace,
    enter,
-@@ -3570,15 +4968,9 @@ enum _OskControl {
+@@ -3570,15 +5249,9 @@ enum _OskControl {
  }
  
  class _OskRowData {
@@ -30120,7 +32541,7 @@ index 72d189a..e1fce8f 100644
  
    /// With [columns], the row is as wide as that many letters, and leaves
    /// [sideKeys] letters of space at each side: its keys line up with a
-@@ -3594,19 +4986,28 @@ class _OskKeySpec {
+@@ -3594,19 +5267,28 @@ class _OskKeySpec {
      this.flex = 10,
      this.capital,
      this.part = 0,
@@ -30155,7 +32576,7 @@ index 72d189a..e1fce8f 100644
        part = 0;
  
    final String? value;
-@@ -3614,10 +5015,16 @@ class _OskKeySpec {
+@@ -3614,10 +5296,16 @@ class _OskKeySpec {
    final IconData? icon;
    final int flex;
  
@@ -30172,7 +32593,7 @@ index 72d189a..e1fce8f 100644
    /// The capital where it is not the letter's `toUpperCase`.
    final String? capital;
  
-@@ -3629,7 +5036,8 @@ class _OskKeySpec {
+@@ -3629,7 +5317,8 @@ class _OskKeySpec {
          text.toUpperCase() != text.toLowerCase();
    }
  
@@ -30182,7 +32603,7 @@ index 72d189a..e1fce8f 100644
  
    /// Acts as the finger lands and again and again while it stays.
    bool get repeats => switch (control) {
-@@ -3682,7 +5090,7 @@ class _OskKeySpec {
+@@ -3682,7 +5371,7 @@ class _OskKeySpec {
        return l10n.oskNumbersAndSymbolsKey;
      }
      if (control == _OskControl.extraSymbols) {
@@ -30191,7 +32612,7 @@ index 72d189a..e1fce8f 100644
      }
      if (control == _OskControl.letters) {
        return l10n.oskLettersKey;
-@@ -3726,6 +5134,8 @@ class _OskKeySpec {
+@@ -3726,6 +5415,8 @@ class _OskKeySpec {
        _OskControl.symbols => l10n.oskNumbersAndSymbols,
        _OskControl.extraSymbols => l10n.oskMoreSymbols,
        _OskControl.letters => l10n.oskLetters,
@@ -30200,7 +32621,7 @@ index 72d189a..e1fce8f 100644
        _OskControl.space => l10n.oskSpace,
        _OskControl.backspace => l10n.oskBackspace,
        _OskControl.enter => l10n.oskEnter,
-@@ -3838,6 +5248,8 @@ class _OskKeySpec {
+@@ -3838,6 +5529,8 @@ class _OskKeySpec {
  List<_OskRowData> _buildLetterRows(
    OskLetterLayout layout, {
    required bool languageKey,
@@ -30209,7 +32630,7 @@ index 72d189a..e1fce8f 100644
  }) {
    final rows = layout.keys;
    final third = rows[2].length;
-@@ -3857,155 +5269,180 @@ List<_OskRowData> _buildLetterRows(
+@@ -3857,155 +5550,180 @@ List<_OskRowData> _buildLetterRows(
      row(rows[0]),
      row(rows[1]),
      _OskRowData([
@@ -30467,16 +32888,16 @@ index 72d189a..e1fce8f 100644
 +    const _OskKeySpec.text('+'),
 +    ..._padDigits('1 2 3'),
 +    const _OskKeySpec.text('-', flex: 15),
-+  ]),
-+  _OskRowData([const _OskKeySpec.text('('), ..._padDigits('4 5 6'), _spaceKey]),
-+  _OskRowData([
-+    const _OskKeySpec.text(')'),
-+    ..._padDigits('7 8 9'),
-+    _backspaceKey,
    ]),
++  _OskRowData([const _OskKeySpec.text('('), ..._padDigits('4 5 6'), _spaceKey]),
    _OskRowData([
 -    _OskKeySpec.control(_OskControl.letters, flex: 17),
 -    _OskKeySpec.text(',', flex: 10),
++    const _OskKeySpec.text(')'),
++    ..._padDigits('7 8 9'),
++    _backspaceKey,
++  ]),
++  _OskRowData([
 +    const _OskKeySpec.control(_OskControl.letters, flex: 10),
 +    ..._padDigits('* 0 #'),
 +    _enterKey,
@@ -30507,7 +32928,7 @@ index 72d189a..e1fce8f 100644
      ),
    ]),
  ];
-@@ -4016,7 +5453,7 @@ const _ctrlKey = _OskKeySpec.control(_OskControl.ctrl, flex: 10);
+@@ -4016,7 +5734,7 @@ const _ctrlKey = _OskKeySpec.control(_OskControl.ctrl, flex: 10);
  const _altKey = _OskKeySpec.control(_OskControl.alt, flex: 10);
  const _superKey = _OskKeySpec.control(
    _OskControl.superKey,
@@ -30516,7 +32937,7 @@ index 72d189a..e1fce8f 100644
    flex: 10,
  );
  const _deleteKey = _OskKeySpec.control(_OskControl.deleteKey, flex: 10);
-@@ -4026,22 +5463,22 @@ const _pageUpKey = _OskKeySpec.control(_OskControl.pageUpKey, flex: 10);
+@@ -4026,22 +5744,22 @@ const _pageUpKey = _OskKeySpec.control(_OskControl.pageUpKey, flex: 10);
  const _pageDownKey = _OskKeySpec.control(_OskControl.pageDownKey, flex: 10);
  const _leftKey = _OskKeySpec.control(
    _OskControl.arrowLeft,
@@ -42659,10 +45080,10 @@ index 0000000..3b40b41
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/symbols.dart b/plugins/denial_desktop/lib/src/widgets/symbols.dart
 new file mode 100644
-index 0000000..7a54fb0
+index 0000000..e8ba9c0
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/symbols.dart
-@@ -0,0 +1,429 @@
+@@ -0,0 +1,430 @@
 +import 'package:flutter/widgets.dart' show IconData;
 +
 +const _package = 'denial_desktop';
@@ -42939,6 +45360,7 @@ index 0000000..7a54fb0
 +  static const spaceBar = IconData(0xe256, fontFamily: _outlined, fontPackage: _package);
 +  static const speaker = IconData(0xe32d, fontFamily: _outlined, fontPackage: _package);
 +  static const speakerFilled = IconData(0xe32d, fontFamily: _solid, fontPackage: _package);
++  static const spellcheck = IconData(0xe8ce, fontFamily: _outlined, fontPackage: _package);
 +  static const speed = IconData(0xe9e4, fontFamily: _outlined, fontPackage: _package);
 +  static const speedFilled = IconData(0xe9e4, fontFamily: _solid, fontPackage: _package);
 +  static const sportsEsports = IconData(0xe6ec, fontFamily: _outlined, fontPackage: _package);
@@ -46163,6 +48585,230 @@ index 0000000..8f0b75c
 +    await tester.pump(const Duration(seconds: 1));
 +  });
 +}
+diff --git a/plugins/denial_desktop/test/osk_engine_test.dart b/plugins/denial_desktop/test/osk_engine_test.dart
+new file mode 100644
+index 0000000..936c7ae
+--- /dev/null
++++ b/plugins/denial_desktop/test/osk_engine_test.dart
+@@ -0,0 +1,218 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++import 'package:denial_desktop/src/state/osk_fit.dart';
++import 'package:denial_desktop/src/state/osk_typing.dart';
++import 'package:denial_desktop/src/widgets/osk/osk_brain.dart';
++import 'package:denial_desktop/src/widgets/osk/osk_engine.dart';
++import 'package:denial_desktop/src/widgets/osk/osk_model.dart';
++import 'package:denial_desktop/src/widgets/osk/shell_osk_panel.dart';
++import 'package:denial_flutter_sdk/platform.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++Uint8List pack(List<int> bytes) => Uint8List.fromList(gzip.encode(bytes));
++
++/// Denial's format: a word, its frequency, and what else there is to it.
++final list = pack(
++  utf8.encode(
++    'the\t240\nof\t225\nyou\t230\nhello\t200\nfrom\t215\nform\t190\n'
++    'Monday\t180\ncar\t195\nin\t228\ngood\t205\nthere\t210\nshit\t190\t!\n'
++    'shot\t150\n>dont\tdon\'t\ndon\'t\t215\n',
++  ),
++);
++
++/// The packed format of tools/keyboard/build_model.py, with three words and
++/// one pair: "red" is followed by "car", never by "cat".
++Uint8List pairs() {
++  final out = BytesBuilder()..add(ascii.encode('DKM1'));
++  void number(int value) => out.add(
++    Uint8List(4)..buffer.asByteData().setUint32(0, value, Endian.little),
++  );
++  for (final count in [3, 1, 0, 0]) {
++    number(count);
++  }
++  for (final (word, cost) in [('red', 30), ('cat', 20), ('car', 30)]) {
++    out
++      ..addByte(word.length)
++      ..add(ascii.encode(word))
++      ..add([cost, 0]);
++  }
++  for (final count in [0, 1, 0, 0]) {
++    number(count);
++    out.addByte(count == 0 ? 0 : 40);
++  }
++  // The third word, likely, with nothing known after the two.
++  out.add([3, 4, 255]);
++  return pack(out.takeBytes());
++}
++
++void main() {
++  OskEngine engine() => OskEngine(OskModel.load(lists: [list]));
++  String? fix(OskEngine engine, String word, {String before = ''}) =>
++      engine.answer(OskQuestion(word: word, before: before)).correction;
++
++  test('corrects slips, swaps and missing spaces, and leaves words alone', () {
++    final it = engine();
++    expect(fix(it, 'teh'), 'the');
++    expect(fix(it, 'Hrllo'), 'Hello');
++    expect(fix(it, 'monday'), 'Monday');
++    expect(fix(it, 'dont'), "don't");
++    expect(fix(it, 'inthe'), 'in the');
++    expect(fix(it, 'hello'), isNull);
++    expect(fix(it, 'form'), isNull);
++    expect(fix(it, 'xqzkjw'), isNull);
++  });
++
++  test('a name written with a capital of its own stays', () {
++    final it = engine();
++    const name = OskQuestion(
++      word: 'Hrllo',
++      before: 'I am ',
++      manualCapital: true,
++    );
++    expect(it.answer(name).correction, isNull);
++  });
++
++  test('never offers a rude word', () {
++    final answer = engine().answer(const OskQuestion(word: 'shi'));
++    expect([answer.correction, ...answer.suggestions], isNot(contains('shit')));
++    expect(fix(engine(), 'shit'), isNull);
++  });
++
++  test('where the finger landed decides between two words', () {
++    final it = engine();
++    String? at(double x) => it
++        .answer(
++          OskQuestion(
++            word: 'dar',
++            touches: [(x, 0.45), const (0, 0), const (0, 0)],
++          ),
++        )
++        .correction;
++    expect(at(0.5), 'car');
++    expect(at(-0.5), isNot('car'));
++  });
++
++  test('the word before says what comes next', () {
++    final it = OskEngine(OskModel.load(english: pairs()));
++    expect(it.answer(const OskQuestion(word: '', before: 'red ')).suggestions, [
++      'car',
++    ]);
++    final after = it.answer(const OskQuestion(word: 'ca', before: 'red '));
++    expect(after.odds![17], greaterThan(after.odds![19]));
++    final alone = it.answer(const OskQuestion(word: 'ca'));
++    expect(alone.odds![19], greaterThan(alone.odds![17]));
++  });
++
++  test('odds hold for the next letter too, and only in their place', () {
++    final it = engine();
++    final answer = it.answer(const OskQuestion(word: 'th', before: 'in '));
++    final odds = OskOdds('in ', 'th', answer.odds!, answer.ahead!);
++    expect(odds.after('in ', 'Th')!('e'), greaterThan(0.9));
++    expect(odds.after('in ', 'the')!('r'), greaterThan(0.9));
++    expect(odds.after('in ', 'the')!('x'), OskOdds.least);
++    expect(odds.after('on ', 'th'), isNull);
++    expect(odds.after('in ', 'ther'), isNull);
++  });
++
++  test('learns words, and what a correction was taken back for', () {
++    final it = engine();
++    expect(fix(it, 'thr'), 'the');
++    it
++      ..learn(const OskLesson(word: 'the', before: 'in '))
++      ..learn(const OskLesson(word: 'thr', before: 'in ', insteadOf: 'the'));
++    expect(fix(it, 'thr'), isNull);
++    expect(it.memory.count('the'), 0);
++    for (var i = 0; i < 2; i++) {
++      it.learn(const OskLesson(word: 'Zorblax', ownCapital: true));
++    }
++    final saved = OskMemory(jsonDecode(jsonEncode(it.memory.toJson())));
++    final later = OskEngine(it.model, memory: saved);
++    expect(fix(later, 'thr'), isNull);
++    expect(fix(later, 'zorblsx'), 'Zorblax');
++  });
++
++  group('in its isolate', () {
++    late Directory root;
++    late List<ShellOskWordRequest> denial;
++    late OskBrain brain;
++
++    setUp(() async {
++      root = await Directory.systemTemp.createTemp('osk');
++      await File('${root.path}/denial/dictionaries/xx.words.gz')
++          .create(recursive: true)
++          .then((file) => file.writeAsBytes(list));
++      denial = [];
++      brain = OskBrain(
++        others: const Stream.empty(),
++        ask: denial.add,
++        store: OskStore(File('${root.path}/words.json')),
++        dictionaries: [root.path],
++      );
++    });
++    tearDown(() async {
++      brain.dispose();
++      await Future<void>.delayed(const Duration(milliseconds: 50));
++      await root.delete(recursive: true);
++    });
++
++    ShellOskWordRequest ask(int serial, String word) => ShellOskWordRequest(
++      serial: serial,
++      word: word,
++      touchX: const [],
++      touchY: const [],
++      manualCapital: false,
++      letters: [
++        for (final row in ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']) row.split(''),
++      ],
++    );
++
++    Future<void> ready() async {
++      await brain.speak(['xx']);
++      while (!brain.ready) {
++        await Future<void>.delayed(const Duration(milliseconds: 5));
++      }
++    }
++
++    test('Denial answers until it is ready, or without words', () async {
++      brain.question(ask(1, 'teh'));
++      await brain.speak(['yy']);
++      brain.question(ask(2, 'teh'));
++      expect(denial.map((word) => word.serial), [1, 2]);
++    });
++
++    test('answers the newest question and keeps what it learned', () async {
++      await ready();
++      final answers = <DenialTextPrediction>[];
++      final heard = brain.answers.listen(answers.add);
++      brain
++        ..question(ask(1, 't'))
++        ..question(ask(2, 'te'))
++        ..question(ask(3, 'teh'));
++      while (answers.isEmpty || answers.last.serial != 3) {
++        await Future<void>.delayed(const Duration(milliseconds: 5));
++      }
++      expect(answers.last.correction, 'the');
++      expect(answers.map((answer) => answer.serial), isNot(contains(2)));
++      expect(denial, isEmpty);
++      const word = ShellOskLesson(
++        word: 'zorblax',
++        before: '',
++        fromStart: true,
++        ownCapital: false,
++      );
++      brain
++        ..learn(word)
++        ..habits = const OskTypingHabits(learns: false)
++        ..learn(word);
++      // Another language: what was learned is written first.
++      await brain.speak(['yy']);
++      expect(
++        (await brain.store.read())! as Map,
++        containsPair('words', {'zorblax': 1}),
++      );
++      await heard.cancel();
++    });
++  });
++}
 diff --git a/plugins/denial_desktop/test/phone_shell.dart b/plugins/denial_desktop/test/phone_shell.dart
 new file mode 100644
 index 0000000..e663328
@@ -47359,13 +50005,15 @@ index 0000000..3017f58
 +}
 diff --git a/plugins/denial_desktop/test/shell_osk_typing_test.dart b/plugins/denial_desktop/test/shell_osk_typing_test.dart
 new file mode 100644
-index 0000000..8fc1897
+index 0000000..d85a5c4
 --- /dev/null
 +++ b/plugins/denial_desktop/test/shell_osk_typing_test.dart
-@@ -0,0 +1,653 @@
+@@ -0,0 +1,747 @@
 +import 'dart:async';
++import 'dart:typed_data';
 +
 +import 'package:denial_desktop/src/state/osk_fit.dart';
++import 'package:denial_desktop/src/widgets/osk/osk_engine.dart';
 +import 'package:denial_desktop/src/widgets/osk/osk_layouts.dart';
 +import 'package:denial_desktop/src/widgets/osk/osk_tools.dart';
 +import 'package:denial_desktop/src/widgets/osk/shell_osk_panel.dart';
@@ -47418,6 +50066,12 @@ index 0000000..8fc1897
 +    }
 +    log.add('${intent.action.name} ${intent.text ?? intent.key}');
 +  }
++
++  /// The words the engine expects after a space, and the letters.
++  List<String> next = const [];
++  OskOdds? odds;
++  final learned = <String>[];
++  int closed = 0;
 +
 +  void _answer(
 +    int serial,
@@ -47485,8 +50139,12 @@ index 0000000..8fc1897
 +                  request.serial,
 +                  request.word,
 +                  corrections[request.word.toLowerCase()],
-+                  request.word.isEmpty ? const [] : ['${request.word}s'],
++                  request.word.isEmpty ? next : ['${request.word}s'],
 +                ),
++                odds: () => odds,
++                onLearn: (lesson) =>
++                    learned.add('${lesson.insteadOf ?? ''}>${lesson.word}'),
++                onClose: () => closed++,
 +                onSwipe: (swipe) {
 +                  swipes++;
 +                  _answer(swipe.serial, '', live ?? swiped.first, const [
@@ -47602,7 +50260,8 @@ index 0000000..8fc1897
 +      final typist = _Typist(tester);
 +      await typist.show(before: 'a');
 +      final board = tester.getRect(find.byType(ShellOskPanel));
-+      for (var y = board.top + 56; y < board.bottom; y += 13) {
++      final under = tester.getRect(find.bySemanticsLabel('Hide keyboard')).top;
++      for (var y = board.top + 56; y < under; y += 13) {
 +        for (var x = 1.0; x < board.width; x += 11) {
 +          final felt = typist.feels.length;
 +          final finger = await tester.startGesture(Offset(x, y));
@@ -48013,6 +50672,87 @@ index 0000000..8fc1897
 +    expect(rebuilt.where((name) => name.contains('KeyCap')), isEmpty);
 +    expect(rebuilt, isNot(contains('ShellOskPanel')));
 +    await finger.up();
++    await typist.end();
++  });
++
++  testWidgets('a touch between two letters goes to the likelier one', (
++    tester,
++  ) async {
++    final typist = _Typist(tester)..corrections = {};
++    await typist.show(before: 'a ');
++    final now = Float64List(27)..[4] = 0.95;
++    typist.odds = OskOdds('a ', 'th', now, Float64List(27 * 27));
++    final r = tester.getCenter(find.bySemanticsLabel('r'));
++    final e = tester.getCenter(find.bySemanticsLabel('e'));
++    Future<void> touch(double across) async {
++      final finger = await tester.startGesture(Offset.lerp(r, e, across)!);
++      // A trembling finger stays with the key it was meant for.
++      await finger.moveBy(const Offset(1, 1));
++      await finger.up();
++      await typist.wait(60);
++    }
++
++    await typist.type('th');
++    await touch(0.4);
++    expect(typist.text, 'a the');
++    await typist.type('<');
++    // The middle of a key is its own.
++    await touch(0.1);
++    expect(typist.text, 'a thr');
++    // Those odds are not of this word.
++    await touch(0.4);
++    expect(typist.text, 'a thrr');
++    await typist.end();
++  });
++
++  testWidgets('offers the next word, and types it with its space', (
++    tester,
++  ) async {
++    final typist = _Typist(tester)..next = const ['world', 'there'];
++    await typist.show(before: '');
++    await typist.type('hello ', every: 80);
++    await typist.wait(60);
++    await tester.tap(find.text('world'));
++    await typist.wait(60);
++    expect(typist.text.toLowerCase(), 'hello world ');
++    await typist.type('.');
++    expect(typist.text.toLowerCase(), 'hello world.');
++    expect(typist.learned.map((word) => word.toLowerCase()), [
++      '>hello',
++      '>world',
++    ]);
++    await typist.end();
++  });
++
++  testWidgets('a taken back correction teaches the word, a secret nothing', (
++    tester,
++  ) async {
++    final typist = _Typist(tester)..next = const ['cat'];
++    await typist.show(before: 'a ');
++    await typist.type('teh ', every: 80);
++    await typist.wait(60);
++    expect(typist.text, 'a the ');
++    await tester.tap(find.text('“teh”'));
++    await typist.wait(60);
++    expect(typist.text, 'a teh ');
++    expect(typist.learned, ['>the', 'the>teh']);
++    typist.learned.clear();
++    // Another keyboard, over a password.
++    await tester.pumpWidget(const SizedBox());
++    await typist.show(purpose: 8, hint: 0xC0);
++    await typist.type('secret ');
++    expect(typist.learned, isEmpty);
++    await typist.end();
++  });
++
++  testWidgets('the arrow under the keys puts the keyboard away', (
++    tester,
++  ) async {
++    final typist = _Typist(tester);
++    await typist.show(before: 'a');
++    await tester.tap(find.bySemanticsLabel('Hide keyboard'));
++    expect(typist.closed, 1);
++    expect(typist.text, 'a');
 +    await typist.end();
 +  });
 +}

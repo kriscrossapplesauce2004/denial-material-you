@@ -66,6 +66,16 @@ sed -i '/^  fonts:$/a\
     - family: GoogleSansFlex\
       fonts:\
         - asset: assets/fonts/GoogleSansFlex.ttf' "$plugin/pubspec.yaml"
+# The words the keyboard corrects and predicts with.
+mkdir -p "$plugin/assets/keyboard"
+cp "$here"/tools/keyboard/{en.model.gz,README.md} "$plugin/assets/keyboard/"
+sed -i '/^  uses-material-design: true$/a\
+  assets:\
+    - assets/keyboard/en.model.gz' "$plugin/pubspec.yaml"
+if ! grep -q 'assets/keyboard/en.model.gz' "$plugin/pubspec.yaml"; then
+  echo 'The keyboard is left without its words.' >&2
+  exit 1
+fi
 if grep -rn 'denial_material_you/GoogleSans' "$plugin/lib" ||
   ! grep -q 'family: GoogleSansFlex' "$plugin/pubspec.yaml"; then
   echo 'The font still depends on the other plugin.' >&2

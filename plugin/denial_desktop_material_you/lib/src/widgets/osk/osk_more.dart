@@ -1,4 +1,3 @@
-import 'package:denial_flutter_sdk/settings.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,11 +17,6 @@ class OskMoreTray extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final fit = ref.watch(oskFitProvider);
     final change = ref.read(oskFitProvider.notifier).change;
-    final vibrate = ref.watch(
-      shellSettingsProvider.select(
-        (settings) => settings.sound.keyboardVibration,
-      ),
-    );
     final view = MediaQuery.sizeOf(context);
     // Only the upright board has a size and a hand.
     final upright = view.width <= view.height;
@@ -59,17 +53,14 @@ class OskMoreTray extends ConsumerWidget {
         ),
       ],
       _Pill(
+        icon: Symbols.spellcheck,
+        label: 'Autocorrect',
+        onTap: () => typing.show(OskTray.text),
+      ),
+      _Pill(
         icon: Symbols.contentPaste,
         label: 'Clipboard',
         onTap: () => typing.show(OskTray.clipboard),
-      ),
-      _Pill(
-        icon: Symbols.mobileVibrate,
-        label: 'Vibration',
-        on: vibrate,
-        onTap: () => ref
-            .read(shellSettingsProvider.notifier)
-            .setKeyboardVibration(!vibrate),
       ),
     ];
     return LayoutBuilder(

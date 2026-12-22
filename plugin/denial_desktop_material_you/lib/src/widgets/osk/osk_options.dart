@@ -37,7 +37,7 @@ class OskOptionsTray extends ConsumerWidget {
               children: [
                 // Only the upright board has a size and a hand.
                 if (view.width <= view.height) ...[
-                  _Choice(
+                  OskChoice(
                     height: height,
                     icon: Symbols.height,
                     label: 'Height',
@@ -46,7 +46,7 @@ class OskOptionsTray extends ConsumerWidget {
                     onSelected: (index) =>
                         change(fit.copyWith(size: OskSize.values[index])),
                   ),
-                  _Choice(
+                  OskChoice(
                     height: height,
                     icon: Symbols.backHand,
                     label: 'Hand',
@@ -55,7 +55,7 @@ class OskOptionsTray extends ConsumerWidget {
                     onSelected: (index) =>
                         change(fit.copyWith(hand: OskHand.values[index])),
                   ),
-                  _Choice(
+                  OskChoice(
                     height: height,
                     icon: Symbols.pin,
                     label: 'Number row',
@@ -65,7 +65,7 @@ class OskOptionsTray extends ConsumerWidget {
                         change(fit.copyWith(numberRow: index == 1)),
                   ),
                 ],
-                _Choice(
+                OskChoice(
                   height: height,
                   icon: Symbols.mobileVibrate,
                   label: 'Vibration',
@@ -90,15 +90,16 @@ class OskOptionsTray extends ConsumerWidget {
   }
 }
 
-/// A line with its choices side by side, the current one filled.
-class _Choice extends StatelessWidget {
-  const _Choice({
+/// A line of a tray with its choices side by side, the current one filled.
+class OskChoice extends StatelessWidget {
+  const OskChoice({
     required this.height,
     required this.icon,
     required this.label,
     required this.options,
     required this.selected,
     required this.onSelected,
+    super.key,
   });
 
   final double height;

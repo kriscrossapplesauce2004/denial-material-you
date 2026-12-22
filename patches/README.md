@@ -1,9 +1,14 @@
 # Denial patches
 
-The plugin can only change what Denial's plugin SDK exposes. These patches
-change Denial's own desktop for the rest. They are made against Denial commit
-`15b033b` and don't depend on each other, so apply the ones you want, in any
-order, from the root of a Denial checkout, then rebuild Denial's desktop:
+These change Denial's own desktop, `denial_desktop`, where Denial's plugin SDK
+has no way in. You don't need to apply them: the installer uses
+[`denial_desktop_material_you`](../plugin/denial_desktop_material_you), which is
+that desktop with all of them in it, on phones and wherever you ask for it.
+
+They are here for building Denial yourself, and as the source of that plugin.
+They are made against the Denial commit in [`BASE`](BASE) and don't depend on
+each other, so apply the ones you want, in any order, from the root of a Denial
+checkout, then rebuild Denial's desktop:
 
 ```bash
 git apply /path/to/denial-material-you/patches/*.patch
@@ -26,3 +31,12 @@ one: `git apply -R` with the old file, which is in this repository's history.
 Volume and brightness popups moved on the desktop in Settings, under Overlays,
 keep the older horizontal card. At their default place they follow the
 Googlebook: volume at the right edge, brightness at the top.
+
+## Updating the plugin
+
+After changing a patch, or to move to a newer Denial, write the plugin again
+from a Denial checkout. Without a commit it uses the one in `BASE`:
+
+```bash
+tools/build-desktop-plugin /path/to/denial
+```

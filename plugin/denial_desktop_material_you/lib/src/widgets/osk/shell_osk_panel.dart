@@ -1298,8 +1298,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   /// The layout's own accents first, then those of the languages
   /// predictions are installed for.
   ///
-  /// The letters hold the digits and signs of the first page too, ahead of
-  /// accents the layout itself has no use for.
+  /// The top letters hold the digits too, ahead of accents the layout itself
+  /// has no use for.
   List<String> _accentsFor(_OskKeySpec spec) {
     if (!spec.isLetter) {
       return spec.value == null
@@ -1308,7 +1308,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           ? oskAddressEndings
           : oskAlternates[spec.value] ?? const [];
     }
-    final digit = _hintFor(spec);
+    final digit = _digitFor(spec);
     final own = oskAccents[_layout.language]?[spec.value];
     return {
       if (own == null) ?digit,
@@ -1322,31 +1322,23 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
 
   bool get _latin => _layout.keys.any((row) => row.contains('e'));
 
-  /// What stands in the place of [spec] on the page of digits and signs; over
-  /// a row of digits of their own the top letters hold brackets instead. The
-  /// deck has the room for both.
-  String? _hintFor(_OskKeySpec spec) {
-    final value = spec.value;
-    if (value == null ||
-        widget.presentation == ShellOskPresentation.deck ||
+  /// The digit above [spec] on a real keyboard: the first ten keys of the
+  /// top row. The deck has a row of digits of its own.
+  String? _digitFor(_OskKeySpec spec) {
+    if (widget.presentation == ShellOskPresentation.deck ||
+        _numbersShown ||
         _layer != _OskLayer.letters) {
       return null;
     }
-    final signs = [
-      _numbersShown ? r'%\|=[]<>{}' : '1234567890',
-      r'@#$_&-+()',
-      '*"\':;!?',
-    ];
-    for (final (row, held) in signs.indexed) {
-      final index = _layout.keys[row].indexOf(value);
-      if (index >= 0) return index < held.length ? held[index] : null;
-    }
-    return null;
+    final index = _layout.keys.first.indexOf(spec.value ?? '');
+    return index < 0 || index > 9 ? null : '${(index + 1) % 10}';
   }
 
-  /// The comma beside the space bar opens the emoji when held.
+  /// The comma beside the space bar opens the emoji when held, where the
+  /// language key has taken the place of theirs.
   bool _holdsEmoji(_OskKeySpec spec) =>
       _emojiKey &&
+      _onNextLayout != null &&
       _layer == _OskLayer.letters &&
       spec.side &&
       spec.value == ',';
@@ -2020,6 +2012,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         _setLayer(_OskLayer.letters);
       case _OskControl.pad:
         _setLayer(_OskLayer.pad);
+      case _OskControl.emoji:
+        _setTray(OskTray.emoji);
       case _OskControl.space:
         _sendTyped(const ShellOskKeyIntent.space(), ' ');
       case _OskControl.backspace:
@@ -2232,7 +2226,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     return widget.layout ?? _usLayout;
   }
 
-  (OskLetterLayout, bool, String)? _lettersFor;
+  (OskLetterLayout, bool, bool, String)? _lettersFor;
   List<_OskRowData> _letters = const [];
 
   List<_OskRowData> get _letterRows {
@@ -2240,6 +2234,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     final key = (
       _layout,
       _onNextLayout != null,
+      _emojiKey,
       switch (purpose) {
         _ContentType.purposeUrl => '/',
         _ContentType.purposeEmail => '@',
@@ -2248,7 +2243,12 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     );
     if (_lettersFor != key) {
       _lettersFor = key;
-      _letters = _buildLetterRows(_layout, languageKey: key.$2, mark: key.$3);
+      _letters = _buildLetterRows(
+        _layout,
+        languageKey: key.$2,
+        emojiKey: key.$3,
+        mark: key.$4,
+      );
     }
     return _letters;
   }
@@ -2365,7 +2365,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
             ? 10.0
             : split
             ? 32.0
-            : (compact ? 8.0 : 12.0);
+            : atSides
+            ? (compact ? 8.0 : 12.0)
+            : (constraints.maxWidth * 0.036).clamp(8.0, 24.0).toDouble();
         final padding = deck
             ? const EdgeInsets.all(10.0)
             : EdgeInsets.fromLTRB(
@@ -2374,11 +2376,15 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 horizontalPadding,
                 math.max(safeBottom + 6, compact ? 22.0 : 26.0),
               );
-        final keyGap = compact ? 5.0 : 6.0;
-        // Gboard's rows stand twice as far apart as its keys.
-        final rowGap = deck || split
-            ? (compact ? 6.0 : 7.0)
-            : (constraints.maxHeight * 0.034).clamp(6.0, 12.0).toDouble();
+        // Gboard's proportions: a sixth of a key between two keys, and more
+        // than twice that between two rows.
+        final roomy = !deck && !split && !atSides;
+        final keyGap = roomy
+            ? (constraints.maxWidth * 0.0134).clamp(5.0, 9.0).toDouble()
+            : (compact ? 5.0 : 6.0);
+        final rowGap = roomy
+            ? (constraints.maxHeight * 0.048).clamp(6.0, 20.0).toDouble()
+            : (compact ? 6.0 : 7.0);
         // A one-handed board leaves the far side to its own two buttons.
         final spare = fit.hand == OskHand.both
             ? 0.0
@@ -2531,7 +2537,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                               enterAction: _enterAction,
                               pressed: _pressed.listenableFor(key.spec),
                               movingCursor: _movingCursor,
-                              hint: _hintFor(key.spec),
+                              corner: ((geometry.pitch - keyGap) * 0.2)
+                                  .clamp(8.0, 14.0)
+                                  .toDouble(),
+                              hint: _digitFor(key.spec),
                               emojiHint: _holdsEmoji(key.spec),
                               onActivate: () => _commit(key.spec),
                             ),
@@ -3497,6 +3506,7 @@ class _OskKeyCap extends StatelessWidget {
     required this.enterAction,
     required this.pressed,
     required this.movingCursor,
+    this.corner = 12,
     this.hint,
     this.emojiHint = false,
     required this.onActivate,
@@ -3517,6 +3527,9 @@ class _OskKeyCap extends StatelessWidget {
   final DenialTextInputEnterAction enterAction;
   final ValueListenable<bool> pressed;
   final ValueListenable<bool> movingCursor;
+
+  /// The radius of the keys that are not round: a fifth of a letter's width.
+  final double corner;
 
   /// What a hold offers first, small in the corner.
   final String? hint;
@@ -3563,6 +3576,7 @@ class _OskKeyCap extends StatelessWidget {
     final letter =
         control == null && !spec.side ||
         control == _OskControl.space ||
+        control == _OskControl.emoji ||
         control == _OskControl.pad;
     // Shift shows its state in its arrow alone.
     final (color, ink) = selected && control != _OskControl.shift
@@ -3612,7 +3626,7 @@ class _OskKeyCap extends StatelessWidget {
         content = label('1 2\n3 4', 17, FontWeight.w500);
       case _OskControl.shift:
         content = CustomPaint(
-          size: const Size.square(29),
+          size: Size.square(math.min(37, keyHeight * 0.62)),
           painter: _ShiftGlyphPainter(
             color: ink,
             filled: capital,
@@ -3644,14 +3658,26 @@ class _OskKeyCap extends StatelessWidget {
                 ),
         );
       case _OskControl.backspace:
-        content = Icon(Symbols.backspace, size: 29, color: ink);
+        content = Icon(
+          Symbols.backspace,
+          size: math.min(40, keyHeight * 0.66),
+          color: ink,
+        );
       case _OskControl.enter:
-        content = Icon(_enterIcon(enterAction), size: 31, color: ink);
+        content = Icon(
+          _enterIcon(enterAction),
+          size: math.min(40, keyHeight * 0.66),
+          color: ink,
+        );
       // Few text fonts have it.
       case null when spec.value == '✓':
         content = Icon(Symbols.check, size: 26, color: ink);
       case _ when spec.icon != null && control != _OskControl.superKey:
-        content = Icon(spec.icon, size: 26, color: ink);
+        content = Icon(
+          spec.icon,
+          size: math.min(34, keyHeight * 0.58),
+          color: ink,
+        );
       default:
         content = label(
           spec.labelText(
@@ -3693,7 +3719,7 @@ class _OskKeyCap extends StatelessWidget {
         color: color,
         ink: ink,
         pill: pill,
-        radius: context.shellTheme.borderRadius(spec.isShortcut ? 20 : 8),
+        radius: context.shellTheme.borderRadius(spec.isShortcut ? 20 : corner),
         child: hint == null
             ? Center(child: content)
             : Stack(
@@ -3707,7 +3733,7 @@ class _OskKeyCap extends StatelessWidget {
                       hint,
                       style: ShellText.base.copyWith(
                         color: scheme.onSurfaceVariant,
-                        fontSize: narrow ? 9.5 : 12.5,
+                        fontSize: narrow ? 11 : 14,
                         height: 1,
                       ),
                     ),
@@ -4919,6 +4945,7 @@ enum _OskControl {
   extraSymbols,
   letters,
   pad,
+  emoji,
   space,
   backspace,
   enter,
@@ -5108,6 +5135,7 @@ class _OskKeySpec {
       _OskControl.extraSymbols => l10n.oskMoreSymbols,
       _OskControl.letters => l10n.oskLetters,
       _OskControl.pad => 'Number pad',
+      _OskControl.emoji => 'Emoji',
       _OskControl.space => l10n.oskSpace,
       _OskControl.backspace => l10n.oskBackspace,
       _OskControl.enter => l10n.oskEnter,
@@ -5220,6 +5248,7 @@ class _OskKeySpec {
 List<_OskRowData> _buildLetterRows(
   OskLetterLayout layout, {
   required bool languageKey,
+  required bool emojiKey,
   required String mark,
 }) {
   final rows = layout.keys;
@@ -5251,7 +5280,11 @@ List<_OskRowData> _buildLetterRows(
     _bottomRow(
       _OskControl.symbols,
       mark: mark,
-      second: languageKey ? _languageKey : null,
+      second: languageKey
+          ? _languageKey
+          : emojiKey
+          ? _emojiKeySpec
+          : null,
     ),
   ];
 }
@@ -5259,6 +5292,11 @@ List<_OskRowData> _buildLetterRows(
 const _languageKey = _OskKeySpec.control(
   _OskControl.language,
   icon: Symbols.language,
+  flex: 10,
+);
+const _emojiKeySpec = _OskKeySpec.control(
+  _OskControl.emoji,
+  icon: Symbols.emojiEmotions,
   flex: 10,
 );
 const _padKey = _OskKeySpec.control(

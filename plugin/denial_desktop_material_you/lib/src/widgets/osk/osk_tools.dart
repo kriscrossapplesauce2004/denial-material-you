@@ -113,7 +113,7 @@ class OskToolButton extends StatelessWidget {
               ),
               child: Icon(
                 icon,
-                size: 26,
+                size: 28,
                 color: selected
                     ? scheme.onSecondaryContainer
                     : scheme.onSurfaceVariant,
@@ -327,13 +327,13 @@ class OskChip extends StatelessWidget {
                   height: 38,
                   padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
                   decoration: BoxDecoration(
-                    color: scheme.secondaryContainer,
+                    color: scheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(19),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(icon, size: 20, color: scheme.onSecondaryContainer),
+                      Icon(icon, size: 20, color: scheme.onSurface),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -341,7 +341,7 @@ class OskChip extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: scheme.onSecondaryContainer,
+                            color: scheme.onSurface,
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
                             height: 1.2,
@@ -356,9 +356,7 @@ class OskChip extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: scheme.onSecondaryContainer.withValues(
-                                alpha: 0.72,
-                              ),
+                              color: scheme.onSurface.withValues(alpha: 0.72),
                               fontSize: 14,
                               height: 1.2,
                             ),

@@ -60,3 +60,45 @@ run; is 'a phone is recognized over SSH' "$ours"
 fresh; echo '# DENIAL_SHELL_PROFILE=mobile' >"$tmp/conf"; run; is 'a commented setting does not count' "$own"
 fresh; run DENIAL_SHELL_PROFILE=mobile NEWER=1; is 'a Denial too new for the copy gets the rest' "$own"
 run DENIAL_SHELL_PROFILE=mobile; is 'and the phone part once it fits' "$ours"
+
+# From a local folder: refused without a terminal, asked for with one.
+folder() {
+  fresh
+  python3 - "$tmp/state" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1]))
+s['denial_top_bar']['selected'] = False
+s['denial_material_you'] = {'kind': 'local', 'from': '/src/dmy', 'selected': True, 'installed': True}
+json.dump(s, open(sys.argv[1], 'w'))
+PY
+}
+folder; before="$(<"$tmp/state")"
+if (run -- --yes) >/dev/null; then echo 'FAILED a local folder was replaced unasked'; exit 1; fi
+[[ "$(<"$tmp/state")" == "$before" ]]; echo 'ok  a local folder is not replaced unasked'
+run DENIAL_SHELL_PROFILE=mobile -- --replace; is '--replace switches to the published version' "$ours"
+folder
+python3 - "$here/install.sh" "$tmp" <<'PY'
+import os, pty, sys
+script, tmp = sys.argv[1:]
+code = open(script, 'rb').read()
+r, w = os.pipe()
+pid, fd = pty.fork()
+if pid == 0:
+    os.close(w); os.dup2(r, 0); os.close(r)
+    if os.geteuid() == 0:
+        os.setgroups([]); os.setgid(65534); os.setuid(65534)
+    os.execvpe('bash', ['bash'], {'HOME': tmp + '/home', 'STATE': tmp + '/state',
+        'DENIAL_SHELL_PROFILE': 'mobile', 'PATH': tmp + '/bin:' + os.environ['PATH']})
+os.close(r); os.write(w, code); os.close(w)
+out, sent = b'', False
+while True:
+    try: data = os.read(fd, 4096)
+    except OSError: break
+    if not data: break
+    out += data
+    if b'[y/N]' in out and not sent: os.write(fd, b'y\n'); sent = True
+status = os.waitpid(pid, 0)[1]
+open(tmp + '/log', 'wb').write(out)
+if status or not sent: sys.exit(out.decode())
+PY
+is 'answering yes switches too' "$ours"

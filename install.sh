@@ -27,7 +27,8 @@ It finds out by itself whether this is a phone, and what to turn off.
   --wallpapers   also the Googlebook wallpapers, about 170 MB from Google Drive
   --all          the icons and the wallpapers
   --ref REF      a branch, tag or commit instead of master
-  --replace      use the published version in place of your own folder of it
+  --replace      switch from a local folder to the published version without
+                 asking; the folder itself is not changed
   --no-apply     change the selection, but don't rebuild the desktop yet
   --remove       turn it all off and bring back what it replaced
   --yes          don't ask before installing Denial's plugin manager
@@ -50,12 +51,12 @@ fail() {
 }
 
 # The script itself comes in on standard input, so answers can't.
-confirm() {
-  [[ "$yes" == 1 ]] && return 0
+ask() {
   local answer=''
   { printf '%s [y/N] ' "$1" >/dev/tty && read -r answer </dev/tty; } 2>/dev/null || return 1
   [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]
 }
+confirm() { [[ "$yes" == 1 ]] || ask "$1"; }
 
 # One plugin per line, whatever way the manager lays its JSON out.
 plugins() {
@@ -94,7 +95,7 @@ install_manager() {
     fail 'Nothing was changed. Install it with the line above, then run this again.'
   $command </dev/tty
   command -v denial-plugins >/dev/null ||
-    fail 'The package is in, but denial-plugins isn’t on your PATH.'
+    fail 'The package is installed, but denial-plugins is not on your PATH.'
 }
 
 extras() {
@@ -126,7 +127,7 @@ apply() {
   fi
   step 'Building the desktop and switching to it; your apps stay open'
   denial-plugins apply "$@" ||
-    fail 'That didn’t work, so the desktop that ran before still does.' \
+    fail 'The build failed, so the previous desktop is still running.' \
       'denial-plugins status   says why' \
       'denial-plugins undo     goes back to the plugins from before'
 }
@@ -158,7 +159,7 @@ remove() {
   local main=0 desktop=0
   plugin_is "$PLUGIN" selected true && main=1
   plugin_is "$DESKTOP" selected true && desktop=1
-  ((main || desktop)) || { step 'It isn’t on.'; return; }
+  ((main || desktop)) || { step 'Denial Material You is not turned on.'; return; }
   step 'Turning Denial Material You off'
   if ((desktop)); then
     note "Bringing back $DENIAL_DESKTOP"
@@ -175,18 +176,25 @@ remove() {
   fi
   apply
   rm -f -- "$replaced" "$chosen"
-  note 'Your settings are kept in case you come back.'
+  note 'Your settings are kept.'
 }
 
-# Stops before anything changes when NAME comes from a folder of the user's.
+# Asks before anything changes when NAME comes from a folder of the user's.
+# --yes doesn't answer this one; --replace does.
 check_folder() { # NAME
   plugin_is "$1" installed true && plugin_is "$1" kind local || return 0
   local from
   from="$(plugin_value "$1" from)"
-  [[ "$replace" == 1 ]] ||
-    fail "You run $1 from your own folder, ${from:-somewhere local}, so I left it alone." \
-      "To update that copy:   git -C '$from' pull && denial-plugins apply" \
-      'To switch to the published one, run this again with --replace.'
+  [[ "$replace" == 1 ]] && return 0
+  step "$1 is installed from a local folder:"
+  note "${from:-unknown folder}"
+  if ask 'Switch to the published version? The folder itself is not changed.'; then
+    replace=1
+    return 0
+  fi
+  fail 'Nothing was changed.' \
+    'To switch to the published version, run this again with --replace.' \
+    "To update the local folder instead: git -C '$from' pull && denial-plugins apply"
 }
 
 add_published() { # NAME
@@ -209,7 +217,7 @@ install() {
   elif plugin_is "$DESKTOP" selected true; then
     phone=1
   elif on_phone; then
-    step 'This is a phone, so phone mode gets the look too'
+    step 'Phone detected: including phone mode'
     phone=1
   else
     phone=0
@@ -253,11 +261,11 @@ install() {
     # The copy of Denial's desktop is what a newer Denial is most likely to
     # turn down, so the rest gets a try without it.
     if ! denial-plugins apply --update; then
-      step "That didn’t build. Trying with Denial’s own phone mode and popups"
+      step "The build failed. Trying again with Denial’s own phone mode and popups"
       own_desktop
       apply
-      note 'This look’s phone mode is off for now; Denial may be newer than it.'
-      note 'Run the same line again later, once there is an update.'
+      note 'The changed phone mode is off. It may not support this version of Denial yet.'
+      note 'To try again after an update, run the same line.'
     fi
   else
     apply --update
@@ -283,7 +291,7 @@ main() {
       --remove) removing=1 ;;
       --yes | -y) yes=1 ;;
       --help | -h) usage; return ;;
-      *) usage >&2; fail "I don’t know $1." ;;
+      *) usage >&2; fail "Unknown option: $1" ;;
     esac
     shift
   done
@@ -298,7 +306,7 @@ main() {
   trap 'rm -rf -- "$scratch"' EXIT
 
   if ! command -v denial-plugins >/dev/null; then
-    [[ "$removing" == 1 ]] && fail 'Denial’s plugin manager isn’t installed, so neither is this.'
+    [[ "$removing" == 1 ]] && fail 'Denial’s plugin manager isn’t installed, so there is nothing to remove.'
     command -v deniald >/dev/null || command -v denial-session >/dev/null ||
       fail 'This is a look for the Denial desktop, and Denial isn’t installed.' \
         'Get Denial first: https://denialwm.org'

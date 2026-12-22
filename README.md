@@ -24,21 +24,25 @@ Google Drive):
 curl -fsSL https://raw.githubusercontent.com/kriscrossapplesauce2004/denial-material-you/master/install.sh | bash -s -- --all
 ```
 
-If you run the plugin from a folder of your own, the installer stops and says so
-instead of installing over it. Add `--replace` to switch to the published
-version.
+If the plugin is installed from a local folder, the installer asks before it
+switches to the published version. The folder itself is not changed. To switch
+without being asked:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kriscrossapplesauce2004/denial-material-you/master/install.sh | bash -s -- --replace
+```
 
 ## Try it out
 
-Once the desktop is back, a quick tour:
+After installing, these are worth trying:
 
-- **Download something big.** A ring in the top bar fills up as it goes and ends
+- **Download a large file.** A ring in the top bar fills up as it goes and ends
   in a tick. Click it for the details.
 - **Type `timer 1m tea` in the launcher.** It counts down in the top bar.
 - **Open quick settings.** On a wide tile the icon switches it, and the rest
   opens a page with its settings. Right-click or hold a small tile for the same
   page.
-- **Right-click things.** The desktop, its icons, the taskbar and the clock all
+- **Use the right-click menus.** The desktop, its icons, the taskbar and the clock all
   have menus.
 - **Change your wallpaper.** Everything takes its color from it.
 - **Ask the launcher's assistant.** It is off until you set it up, with Claude

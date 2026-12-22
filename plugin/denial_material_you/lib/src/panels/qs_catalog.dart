@@ -26,13 +26,7 @@ final class QsTileView {
     this.on = false,
     this.enabled = true,
     this.busy = false,
-    this.level,
-    this.onLevel,
   });
-
-  /// For a tile that is also a slider: how far it is up, and how to set it.
-  final double? level;
-  final ValueChanged<double>? onLevel;
 
   final String id;
   final IconData icon;
@@ -203,8 +197,6 @@ List<QsTileView> watchQsTiles(
             ? '${(flashlight.level * 100).round().clamp(1, 100)}%'
             : l10n.commonOff,
         on: flashlight.on,
-        level: flashlight.level,
-        onLevel: ref.read(flashlightProvider.notifier).setLevel,
         onTap: () => ref.read(flashlightProvider.notifier).toggle(),
       ),
     if (song != null || editing)

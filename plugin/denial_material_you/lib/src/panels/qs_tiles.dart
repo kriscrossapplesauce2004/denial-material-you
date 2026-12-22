@@ -11,7 +11,6 @@ import '../widgets/motion.dart';
 import 'qs_catalog.dart';
 import 'qs_math.dart';
 import 'qs_media_tile.dart';
-import 'qs_mini.dart';
 import 'qs_plugin_cards.dart';
 
 /// The 4-column grid under the Wi-Fi and Bluetooth tiles: Denial's own quick
@@ -46,7 +45,6 @@ class _QsToggleGridSectionState extends ConsumerState<QsToggleGridSection> {
     final layout = resolveQsTiles(
       saved: prefs.quickTiles,
       compact: prefs.compactTiles,
-      large: prefs.largeTiles,
       hidden: prefs.hiddenTiles,
       available: tiles.keys.toList(),
     );
@@ -94,11 +92,10 @@ class _QsToggleGridSectionState extends ConsumerState<QsToggleGridSection> {
 
 /// A Quick Settings tile: a solid stadium, darker than the panel, that turns
 /// into a rounded square and fills with the accent when it is on.
-/// Small tiles show only the icon (the label is the tooltip); larger ones
-/// show the icon in its chip with the label beside it, and the largest a
-/// mini widget under them. As on a Googlebook, the icon switches and the rest
-/// opens the settings; a small tile is all icon, so a right click or a long
-/// press does.
+/// Small tiles show only the icon (the label is the tooltip); wide ones show
+/// the icon in its chip with the label beside it. As on Android, the icon
+/// switches and the rest opens the settings; a small tile is all icon, so a
+/// right click or a long press does. Only the player is larger.
 class QsPillTile extends StatelessWidget {
   const QsPillTile({
     required this.tile,
@@ -115,9 +112,7 @@ class QsPillTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final QsTileView(:icon, :label, :subtitle, :on, :busy, :onTap) = tile;
     final enabled = tile.enabled && !busy;
-    if (size != QsTileSize.small && tile.id == DenialQuickTiles.media) {
-      return QsMediaTile(size: size);
-    }
+    if (tile.id == DenialQuickTiles.media) return const QsMediaTile();
     if (size != QsTileSize.small) {
       return QsWideTile(
         icon: icon,
@@ -126,11 +121,6 @@ class QsPillTile extends StatelessWidget {
         on: on,
         onToggle: enabled ? onTap : null,
         onOpen: onOpen,
-        level: size == QsTileSize.wide && on ? tile.level : null,
-        onLevel: tile.onLevel,
-        below: size == QsTileSize.large
-            ? QsMiniWidget(tile: tile, onOpen: onOpen)
-            : null,
       );
     }
     final sys = MaterialYouScope.of(context).sys;
@@ -193,8 +183,7 @@ ShapeBorder _tileShape(double height, double on) => RoundedRectangleBorder(
 /// A two-column tile (Wi-Fi, Bluetooth, or any tile made wide). The body
 /// stays dark; only the icon chip lights up when the tile is on. Both turn
 /// from round into rounded squares. The icon toggles; the label opens
-/// the details when there are any, otherwise it toggles too. With something
-/// [below], the tile is two rows high.
+/// the details when there are any, otherwise it toggles too.
 class QsWideTile extends StatelessWidget {
   const QsWideTile({
     required this.icon,
@@ -203,17 +192,8 @@ class QsWideTile extends StatelessWidget {
     required this.on,
     required this.onToggle,
     this.onOpen,
-    this.below,
-    this.level,
-    this.onLevel,
     super.key,
   });
-
-  /// How far the tile is filled, for one that is also a slider.
-  final double? level;
-
-  /// Dragging along the tile sets the level.
-  final ValueChanged<double>? onLevel;
 
   final IconData icon;
   final String title;
@@ -223,7 +203,6 @@ class QsWideTile extends StatelessWidget {
   final bool on;
   final VoidCallback? onToggle;
   final VoidCallback? onOpen;
-  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
@@ -313,16 +292,9 @@ class QsWideTile extends StatelessWidget {
       spring: LiquidSprings.layout,
       builder: (context, t, content) => Material(
         color: sys.control,
-        shape: below != null
-            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))
-            : _tileShape(QsLayoutMetrics.gridTileHeight, t.clamp(0.0, 1.0)),
+        shape: _tileShape(QsLayoutMetrics.gridTileHeight, t.clamp(0.0, 1.0)),
         clipBehavior: Clip.antiAlias,
-        child: _LevelFill(
-          level: level,
-          onLevel: onLevel,
-          color: sys.controlOn.withValues(alpha: 0.32),
-          child: content!,
-        ),
+        child: content,
       ),
       // Over the whole tile, so its highlight fills the pill. The icon
       // sits on top and takes its own presses.
@@ -332,65 +304,7 @@ class QsWideTile extends StatelessWidget {
         focusColor: sys.onPanel.withValues(alpha: 0.08),
         highlightColor: sys.onPanel.withValues(alpha: 0.08),
         splashFactory: NoSplash.splashFactory,
-        child: below == null
-            ? head
-            : Column(
-                children: [
-                  SizedBox(height: QsLayoutMetrics.gridTileHeight, child: head),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(9, 0, 9, 9),
-                      child: Center(child: below),
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-/// Fills a tile up to [level], and lets a drag along it change the level.
-class _LevelFill extends StatelessWidget {
-  const _LevelFill({
-    required this.level,
-    required this.onLevel,
-    required this.color,
-    required this.child,
-  });
-
-  final double? level;
-  final ValueChanged<double>? onLevel;
-  final Color color;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final level = this.level;
-    if (level == null) return child;
-    return LayoutBuilder(
-      builder: (context, box) => GestureDetector(
-        onHorizontalDragUpdate: onLevel == null
-            ? null
-            : (d) => onLevel!(
-                (d.localPosition.dx / box.maxWidth).clamp(0.01, 1.0),
-              ),
-        child: Stack(
-          fit: StackFit.passthrough,
-          children: [
-            Positioned.fill(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FractionallySizedBox(
-                  widthFactor: level.clamp(0.0, 1.0),
-                  heightFactor: 1,
-                  child: ColoredBox(color: color),
-                ),
-              ),
-            ),
-            child,
-          ],
-        ),
+        child: head,
       ),
     );
   }
@@ -407,7 +321,7 @@ const _sectionIcons = <String, IconData>{
 /// Edit tiles: the current tiles in an outlined box, laid out exactly as on
 /// the main page, then every tile grouped by section. Tap a tile in the box
 /// to select it (Remove takes it out), drag or tap the handle on its trailing
-/// edge to make it small, wide or large, drag tiles to reorder them or out of the
+/// edge to make it small or wide, drag tiles to reorder them or out of the
 /// box to remove them, and tap + to add one.
 class QsEditPage extends ConsumerStatefulWidget {
   const QsEditPage({required this.onBack, super.key});
@@ -418,20 +332,13 @@ class QsEditPage extends ConsumerStatefulWidget {
 
 class _QsEditPageState extends ConsumerState<QsEditPage> {
   final _undo =
-      <
-        ({
-          List<String> order,
-          List<String> compact,
-          List<String> large,
-          List<String> hidden,
-        })
-      >[];
+      <({List<String> order, List<String> compact, List<String> hidden})>[];
   String? _selected;
   String? _hovered;
 
   /// The tile whose edge is being dragged, and its size under the pointer.
   /// It is saved once, on release.
-  ({String key, double width, double height})? _resize;
+  ({String key, double width})? _resize;
   var _available = const <String>[];
 
   ({List<String> order, Map<String, QsTileSize> sizes}) get _layout {
@@ -439,18 +346,12 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
     return resolveQsTiles(
       saved: prefs.quickTiles,
       compact: prefs.compactTiles,
-      large: prefs.largeTiles,
       hidden: prefs.hiddenTiles,
       available: _available,
     );
   }
 
-  void _write(
-    List<String> order,
-    List<String> compact,
-    List<String> large,
-    List<String> hidden,
-  ) {
+  void _write(List<String> order, List<String> compact, List<String> hidden) {
     final prefs = ref.read(materialYouPreferencesProvider);
     ref
         .read(materialYouPreferencesProvider.notifier)
@@ -458,7 +359,6 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
           prefs.copyWith(
             quickTiles: List.unmodifiable(order),
             compactTiles: List.unmodifiable(compact),
-            largeTiles: List.unmodifiable(large),
             hiddenTiles: List.unmodifiable(hidden),
           ),
         );
@@ -474,23 +374,16 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
     _undo.add((
       order: prefs.quickTiles,
       compact: prefs.compactTiles,
-      large: prefs.largeTiles,
       hidden: prefs.hiddenTiles,
     ));
     final sizes = {...layout.sizes, if (size != null) size.$1: size.$2};
     // A removed tile keeps its size for when it comes back.
-    List<String> sized(QsTileSize wanted, List<String> before) => [
-      for (final id in before)
+    _write(order ?? layout.order, [
+      for (final id in prefs.compactTiles)
         if (!sizes.containsKey(id)) id,
       for (final MapEntry(:key, :value) in sizes.entries)
-        if (value == wanted) key,
-    ];
-    _write(
-      order ?? layout.order,
-      sized(QsTileSize.small, prefs.compactTiles),
-      sized(QsTileSize.large, prefs.largeTiles),
-      hidden ?? prefs.hiddenTiles,
-    );
+        if (value == QsTileSize.small) key,
+    ], hidden ?? prefs.hiddenTiles);
   }
 
   void _remove(String key) {
@@ -546,16 +439,11 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
     const height = QsLayoutMetrics.gridTileHeight;
     final cell = (width - gap * (columns - 1)) / columns;
     final wideWidth = cell * 2 + gap;
-    final tall = qsTileExtent(2);
     final resize = _resize;
-    // Only the largest size is two rows high.
-    QsTileSize sizeAt(double w, double h) => h > (height + tall) / 2
-        ? QsTileSize.large
-        : w > (cell + wideWidth) / 2
-        ? QsTileSize.wide
-        : QsTileSize.small;
+    QsTileSize sizeAt(double w) =>
+        w > (cell + wideWidth) / 2 ? QsTileSize.wide : QsTileSize.small;
     QsTileSize sizeOf(String key) =>
-        resize?.key == key ? sizeAt(resize!.width, resize.height) : sizes[key]!;
+        resize?.key == key ? sizeAt(resize!.width) : sizes[key]!;
 
     final packed = placeQsTiles(order, sizeOf);
     final places = [
@@ -586,7 +474,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                   : place.left,
               top: place.top,
               width: resize?.key == place.key ? resize!.width : place.width,
-              height: resize?.key == place.key ? resize!.height : place.height,
+              height: place.height,
               following: resize?.key == place.key,
               onHover: (inside) => setState(() {
                 if (inside) {
@@ -595,39 +483,33 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                   _hovered = null;
                 }
               }),
-              handle:
-                  resize?.key == place.key ||
-                      resize == null &&
-                          (_hovered == place.key || selected == place.key)
+              // The player has one size.
+              handle: place.size == QsTileSize.large
+                  ? null
+                  : resize?.key == place.key ||
+                        resize == null &&
+                            (_hovered == place.key || selected == place.key)
                   ? _ResizeHandle(
                       sys: sys,
                       active: resize?.key == place.key,
-                      onTap: () => _setSize(place.key, place.size.next),
+                      onTap: () => _setSize(place.key, place.size.other),
                       onStart: () => setState(
-                        () => _resize = (
-                          key: place.key,
-                          width: place.width,
-                          height: place.height,
-                        ),
+                        () => _resize = (key: place.key, width: place.width),
                       ),
                       onDrag: (travel, from) => setState(
                         () => _resize = (
                           key: place.key,
-                          width: (from.width + travel.dx).clamp(
-                            cell,
-                            wideWidth,
-                          ),
-                          height: (from.height + travel.dy).clamp(height, tall),
+                          width: (from + travel).clamp(cell, wideWidth),
                         ),
                       ),
                       onEnd: () {
                         final end = _resize;
                         setState(() => _resize = null);
                         if (end != null) {
-                          _setSize(end.key, sizeAt(end.width, end.height));
+                          _setSize(end.key, sizeAt(end.width));
                         }
                       },
-                      size: Size(place.width, place.height),
+                      width: place.width,
                     )
                   : null,
               child: slot(
@@ -761,12 +643,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                         onPressed: () {
                           final last = _undo.removeLast();
                           setState(() => _selected = null);
-                          _write(
-                            last.order,
-                            last.compact,
-                            last.large,
-                            last.hidden,
-                          );
+                          _write(last.order, last.compact, last.hidden);
                         },
                       ),
                     const SizedBox(width: 4),
@@ -1116,13 +993,13 @@ class _PlacedTile extends StatelessWidget {
   }
 }
 
-/// The bar on a tile's trailing edge. Drag it sideways or down, or tap it for
-/// the next size. The whole end of the tile grabs it, not just the bar.
+/// The bar on a tile's trailing edge. Drag it sideways, or tap it for the
+/// other size. The whole end of the tile grabs it, not just the bar.
 class _ResizeHandle extends StatefulWidget {
   const _ResizeHandle({
     required this.sys,
     required this.active,
-    required this.size,
+    required this.width,
     required this.onTap,
     required this.onStart,
     required this.onDrag,
@@ -1136,11 +1013,11 @@ class _ResizeHandle extends StatefulWidget {
   final SystemRoles sys;
   final bool active;
 
-  /// The tile's settled size, from which a drag starts.
-  final Size size;
+  /// The tile's settled width, from which a drag starts.
+  final double width;
   final VoidCallback onTap;
   final VoidCallback onStart;
-  final void Function(Offset travel, Size from) onDrag;
+  final void Function(double travel, double from) onDrag;
   final VoidCallback onEnd;
 
   @override
@@ -1150,8 +1027,8 @@ class _ResizeHandle extends StatefulWidget {
 class _ResizeHandleState extends State<_ResizeHandle> {
   static const _barWidth = 6.0;
 
-  var _start = Offset.zero;
-  var _from = Size.zero;
+  var _start = 0.0;
+  var _from = 0.0;
   var _hovered = false;
 
   @override
@@ -1161,7 +1038,7 @@ class _ResizeHandleState extends State<_ResizeHandle> {
       button: true,
       label: 'Resize tile',
       child: MouseRegion(
-        cursor: SystemMouseCursors.resizeUpLeftDownRight,
+        cursor: SystemMouseCursors.resizeLeftRight,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: RawGestureDetector(
@@ -1178,12 +1055,12 @@ class _ResizeHandleState extends State<_ResizeHandle> {
                   (drag) => drag
                     ..dragStartBehavior = DragStartBehavior.down
                     ..onStart = (d) {
-                      _start = d.globalPosition;
-                      _from = widget.size;
+                      _start = d.globalPosition.dx;
+                      _from = widget.width;
                       widget.onStart();
                     }
                     ..onUpdate = (d) {
-                      widget.onDrag(d.globalPosition - _start, _from);
+                      widget.onDrag(d.globalPosition.dx - _start, _from);
                     }
                     ..onEnd = ((_) => widget.onEnd())
                     ..onCancel = () {

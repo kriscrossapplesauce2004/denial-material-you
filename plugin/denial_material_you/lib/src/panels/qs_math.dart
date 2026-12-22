@@ -70,7 +70,7 @@ enum QsTileSize {
   /// The icon switches, the name opens the page.
   wide(2, 1),
 
-  /// The same with a mini widget under them.
+  /// Only for what is a widget by itself, such as the player.
   large(2, 2);
 
   const QsTileSize(this.columns, this.rows);
@@ -78,7 +78,8 @@ enum QsTileSize {
   final int columns;
   final int rows;
 
-  QsTileSize get next => values[(index + 1) % values.length];
+  /// The size a switch goes to from this one; it has only the first two.
+  QsTileSize get other => this == small ? wide : small;
 }
 
 typedef QsTilePlace = ({String key, int column, int row, QsTileSize size});
@@ -359,16 +360,17 @@ const qsTileSections = <(String, List<String>)>[
 
 /// The user's tiles completed with the [available] ones they have not placed
 /// or hidden yet. Saved tiles that are unavailable now keep their place in
-/// [order]. New tiles start small at the end, except the connections and the
-/// player: they are wide, and Wi-Fi and Bluetooth come first.
+/// [order]. New tiles start small at the end, except the connections: they are
+/// wide, and Wi-Fi and Bluetooth come first. The player follows those, always
+/// two by two.
 ({List<String> order, Map<String, QsTileSize> sizes}) resolveQsTiles({
   required List<String> saved,
   required List<String> compact,
   required List<String> hidden,
   required List<String> available,
-  List<String> large = const [],
 }) {
   const leading = {DenialQuickTiles.wifi, DenialQuickTiles.bluetooth};
+  const player = DenialQuickTiles.media;
   final added = [
     for (final id in available)
       if (!saved.contains(id) && !hidden.contains(id)) id,
@@ -377,19 +379,21 @@ const qsTileSections = <(String, List<String>)>[
     ...added.where(leading.contains),
     for (final id in saved)
       if (!hidden.contains(id)) id,
-    ...added.where((id) => !leading.contains(id)),
+    ...added.where((id) => !leading.contains(id) && id != player),
   ];
+  if (added.contains(player)) {
+    order.insert(order.lastIndexWhere(leading.contains) + 1, player);
+  }
   return (
     order: order,
     sizes: {
       for (final id in order)
-        id: large.contains(id)
+        id: id == player
             ? QsTileSize.large
             : compact.contains(id) ||
                   added.contains(id) &&
                       !leading.contains(id) &&
-                      id != DenialQuickTiles.mobileData &&
-                      id != DenialQuickTiles.media
+                      id != DenialQuickTiles.mobileData
             ? QsTileSize.small
             : QsTileSize.wide,
     },

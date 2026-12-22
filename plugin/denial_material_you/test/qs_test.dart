@@ -10,7 +10,6 @@ void main() {
     final prefs = const MaterialYouPreferences().copyWith(
       quickTiles: [DenialQuickTiles.dnd, 'some_plugin.vpn'],
       compactTiles: ['some_plugin.vpn'],
-      largeTiles: [DenialQuickTiles.dnd],
       hiddenTiles: [DenialQuickTiles.airplaneMode],
     );
     expect(MaterialYouPreferences.fromToml(prefs.toToml()), prefs);
@@ -113,16 +112,44 @@ void main() {
       final r = resolveQsTiles(
         saved: const ['p.tile'],
         compact: const ['p.tile'],
-        large: const ['builtin:wifi'],
         hidden: const [],
         available: const ['builtin:wifi', 'builtin:bluetooth', 'p.tile'],
       );
       expect(r.order, ['builtin:wifi', 'builtin:bluetooth', 'p.tile']);
       expect(r.sizes.values, [
-        QsTileSize.large,
+        QsTileSize.wide,
         QsTileSize.wide,
         QsTileSize.small,
       ]);
+    });
+    test('only the player is two by two, and it follows the connections', () {
+      final fresh = resolveQsTiles(
+        saved: const [],
+        compact: const [],
+        hidden: const [],
+        available: [...DenialQuickTiles.grid, DenialQuickTiles.media, 'p.tile'],
+      );
+      expect(fresh.order.take(3), [
+        DenialQuickTiles.wifi,
+        DenialQuickTiles.bluetooth,
+        DenialQuickTiles.media,
+      ]);
+      expect(fresh.order.toSet().length, fresh.order.length);
+      expect(
+        [
+          for (final MapEntry(:key, :value) in fresh.sizes.entries)
+            if (value == QsTileSize.large) key,
+        ],
+        [DenialQuickTiles.media],
+      );
+      final placed = resolveQsTiles(
+        saved: const ['p.tile', DenialQuickTiles.media],
+        compact: const [DenialQuickTiles.media],
+        hidden: const [DenialQuickTiles.wifi],
+        available: const ['p.tile', DenialQuickTiles.media],
+      );
+      expect(placed.order, ['p.tile', DenialQuickTiles.media]);
+      expect(placed.sizes[DenialQuickTiles.media], QsTileSize.large);
     });
   });
 

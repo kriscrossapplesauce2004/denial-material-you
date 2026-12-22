@@ -10,13 +10,10 @@ import '../widgets/media_art.dart';
 import '../widgets/wavy_progress.dart';
 import 'qs_math.dart';
 
-/// The media player as a quick settings tile. Two columns wide it has the
-/// cover, the song and its controls; two rows high the cover fills it.
-/// The grid leaves it out while no player is open.
+/// The media player as a quick settings tile, two by two, with the cover as
+/// its background. The grid leaves it out while no player is open.
 class QsMediaTile extends ConsumerStatefulWidget {
-  const QsMediaTile({required this.size, super.key});
-
-  final QsTileSize size;
+  const QsMediaTile({super.key});
 
   @override
   ConsumerState<QsMediaTile> createState() => _QsMediaTileState();
@@ -48,14 +45,13 @@ class _QsMediaTileState extends ConsumerState<QsMediaTile> {
     final playback = ref.watch(mediaPlaybackProvider).value;
     final song = playback != null && playback.available ? playback : null;
     _follow(song?.playing ?? false);
-    final large = widget.size == QsTileSize.large;
     final sys = MaterialYouScope.of(context).sys;
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final service = ref.read(mediaPlayerServiceProvider);
     final hasArt = song != null && song.artUrl.isNotEmpty;
     // White on a cover, which is darkened for it; else the panel's own ink.
-    final ink = large && hasArt ? Colors.white : sys.onPanel;
+    final ink = hasArt ? Colors.white : sys.onPanel;
     final playing = song?.playing ?? false;
     final title = song == null
         ? 'Nothing playing'
@@ -76,7 +72,7 @@ class _QsMediaTileState extends ConsumerState<QsMediaTile> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: large ? 16 : 14.5,
+            fontSize: 16,
             height: 1.2,
             color: ink,
             fontVariations: [
@@ -111,131 +107,80 @@ class _QsMediaTileState extends ConsumerState<QsMediaTile> {
     final next = _Control(
       icon: Icons.skip_next_rounded,
       label: l10n.mediaNext,
-      size: large ? 40 : 34,
+      size: 40,
       ink: ink,
       onTap: song != null && song.canGoNext
           ? () => unawaited(service.next())
           : null,
     );
 
-    final Widget content;
-    if (large) {
-      final progress = song == null
-          ? 0.0
-          : normalizeMediaProgress(
-              song.positionAt(DateTime.now()),
-              song.length,
-            );
-      content = Stack(
-        fit: StackFit.expand,
-        children: [
-          if (hasArt) ...[
-            cover(),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x99000000),
-                    Color(0x40000000),
-                    Color(0xB3000000),
-                  ],
-                  stops: [0, 0.45, 1],
-                ),
+    final progress = song == null
+        ? 0.0
+        : normalizeMediaProgress(song.positionAt(DateTime.now()), song.length);
+    final content = Stack(
+      fit: StackFit.expand,
+      children: [
+        if (hasArt) ...[
+          cover(),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x99000000),
+                  Color(0x40000000),
+                  Color(0xB3000000),
+                ],
+                stops: [0, 0.45, 1],
               ),
-            ),
-          ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                names,
-                const Spacer(),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _Control(
-                      icon: Icons.skip_previous_rounded,
-                      label: l10n.mediaPrevious,
-                      size: 40,
-                      ink: ink,
-                      onTap: song != null && song.canGoPrevious
-                          ? () => unawaited(service.previous())
-                          : null,
-                    ),
-                    play,
-                    next,
-                  ],
-                ),
-                const SizedBox(height: 5),
-                WavyProgress(
-                  value: progress,
-                  activeColor: hasArt ? Colors.white : scheme.primary,
-                  moving: playing,
-                  height: 8,
-                  amplitude: 1.6,
-                  wavelength: 15,
-                  stroke: 2.4,
-                ),
-              ],
             ),
           ),
         ],
-      );
-    } else {
-      content = Row(
-        children: [
-          const SizedBox(width: 8),
-          // The icon of a tile switches it: here the cover plays and pauses.
-          ClipRRect(
-            borderRadius: BorderRadius.circular(
-              QsLayoutMetrics.iconChipOnRadius,
-            ),
-            child: SizedBox.square(
-              dimension: QsLayoutMetrics.iconChipSize,
-              child: Stack(
-                fit: StackFit.expand,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              names,
+              const Spacer(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  if (hasArt) ...[
-                    cover(),
-                    const ColoredBox(color: Color(0x66000000)),
-                  ],
                   _Control(
-                    icon: playing
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                    label: playing ? l10n.mediaPause : l10n.mediaPlay,
-                    size: QsLayoutMetrics.iconChipSize,
-                    fill: hasArt ? null : scheme.primary,
-                    ink: hasArt ? Colors.white : scheme.onPrimary,
-                    radius: 0,
-                    onTap: canPlay
-                        ? () => unawaited(service.playPause())
+                    icon: Icons.skip_previous_rounded,
+                    label: l10n.mediaPrevious,
+                    size: 40,
+                    ink: ink,
+                    onTap: song != null && song.canGoPrevious
+                        ? () => unawaited(service.previous())
                         : null,
                   ),
+                  play,
+                  next,
                 ],
               ),
-            ),
+              const SizedBox(height: 5),
+              WavyProgress(
+                value: progress,
+                activeColor: hasArt ? Colors.white : scheme.primary,
+                moving: playing,
+                height: 8,
+                amplitude: 1.6,
+                wavelength: 15,
+                stroke: 2.4,
+              ),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(child: names),
-          next,
-          const SizedBox(width: 5),
-        ],
-      );
-    }
+        ),
+      ],
+    );
     return Semantics(
       container: true,
       label: song == null ? title : '$title, $artist',
       child: Material(
         color: sys.control,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            large ? 26 : QsLayoutMetrics.gridTileRadius,
-          ),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
         clipBehavior: Clip.antiAlias,
         child: content,
       ),

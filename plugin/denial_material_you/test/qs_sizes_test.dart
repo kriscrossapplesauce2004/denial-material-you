@@ -304,67 +304,70 @@ void main() {
     return container;
   }
 
-  testWidgets('a large tile works without opening it', (tester) async {
+  testWidgets('a small tile is a switch, a wide one also opens its page', (
+    tester,
+  ) async {
     final opened = <String>[];
-    final container = await pump(
+    await pump(
       tester,
       QsToggleGridSection(onOpen: opened.add),
       preferences: const MaterialYouPreferences(
-        largeTiles: [DenialQuickTiles.wifi, DenialQuickTiles.powerProfile],
         quickTiles: [DenialQuickTiles.wifi, DenialQuickTiles.powerProfile],
+        compactTiles: [DenialQuickTiles.powerProfile],
       ),
     );
-    final wifi = tester.getSize(
-      find.byKey(const ValueKey(DenialQuickTiles.wifi)),
-    );
-    expect(wifi, const Size((372 - 9) / 2, 129));
-
-    await tester.tap(find.text('Cafe'));
-    expect(_Network.joined, ['Cafe']);
-    await tester.tap(find.byTooltip('Power saver'));
-    await tester.pumpAndSettle();
-    expect(
-      container.read(qsPowerProfileProvider)!.active,
-      PowerProfile.powerSave,
-    );
-    expect(opened, isEmpty);
+    final wifi = find.byKey(const ValueKey(DenialQuickTiles.wifi));
+    expect(tester.getSize(wifi), const Size((372 - 9) / 2, 60));
     await tester.tap(find.text('Home'));
+    expect(opened, [DenialQuickTiles.wifi]);
+    await tester.tap(find.byKey(const ValueKey(DenialQuickTiles.powerProfile)));
+    await tester.pumpAndSettle();
     expect(opened, [DenialQuickTiles.wifi]);
   });
 
-  testWidgets('an edge is dragged or tapped to the next size', (tester) async {
-    final container = await pump(tester, QsEditPage(onBack: () {}));
-    List<String> large() =>
-        container.read(materialYouPreferencesProvider).largeTiles;
+  testWidgets('an edge is dragged or tapped to the other size', (tester) async {
+    final container = await pump(
+      tester,
+      QsEditPage(onBack: () {}),
+      song: _song,
+    );
+    bool small() => container
+        .read(materialYouPreferencesProvider)
+        .compactTiles
+        .contains(DenialQuickTiles.wifi);
     final tile = find.byKey(const ValueKey(DenialQuickTiles.wifi));
     await tester.tapAt(tester.getTopLeft(tile) + const Offset(40, 30));
     await tester.pumpAndSettle();
     final handle = find.bySemanticsLabel('Resize tile');
     await tester.drag(handle, const Offset(0, 60));
     await tester.pumpAndSettle();
-    expect(large(), [DenialQuickTiles.wifi]);
-    expect(tester.getSize(tile).height, greaterThan(120));
+    expect(tester.getSize(tile).height, 60);
+    expect(small(), isFalse);
 
-    await tester.tap(find.bySemanticsLabel('Resize tile'));
+    await tester.drag(handle, const Offset(-80, 0));
     await tester.pumpAndSettle();
-    expect(large(), isEmpty);
-    expect(
-      container.read(materialYouPreferencesProvider).compactTiles,
-      contains(DenialQuickTiles.wifi),
-    );
+    expect(small(), isTrue);
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(small(), isFalse);
     await tester.tap(find.byTooltip('Undo'));
     await tester.pumpAndSettle();
-    expect(large(), [DenialQuickTiles.wifi]);
+    expect(small(), isTrue);
+
+    final player = find.byKey(const ValueKey(DenialQuickTiles.media));
+    await tester.tapAt(tester.getTopLeft(player) + const Offset(40, 30));
+    await tester.pumpAndSettle();
+    expect(handle, findsNothing);
   });
 
-  testWidgets('the player is a wide tile while one is open', (tester) async {
+  testWidgets('the player is two by two while one is open', (tester) async {
     _Player.asked.clear();
     await pump(tester, const QsToggleGridSection());
     expect(find.byKey(const ValueKey(DenialQuickTiles.media)), findsNothing);
 
     await pump(tester, const QsToggleGridSection(), song: _song);
     final tile = find.byKey(const ValueKey(DenialQuickTiles.media));
-    expect(tester.getSize(tile), const Size((372 - 9) / 2, 60));
+    expect(tester.getSize(tile), const Size((372 - 9) / 2, 129));
     expect(find.text('Midnight City'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Play'));
     await tester.tap(find.bySemanticsLabel('Next track'));

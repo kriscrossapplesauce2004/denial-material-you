@@ -10418,10 +10418,10 @@ index 0000000..b7bf7ef
 +}
 diff --git a/plugins/denial_desktop/lib/src/state/osk_fit.dart b/plugins/denial_desktop/lib/src/state/osk_fit.dart
 new file mode 100644
-index 0000000..070bcae
+index 0000000..dda5a94
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/state/osk_fit.dart
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,139 @@
 +import 'dart:async';
 +import 'dart:convert';
 +import 'dart:io';
@@ -10533,11 +10533,11 @@ index 0000000..070bcae
 +  OskStore(this.file);
 +
 +  final File file;
-+  Future<void> _saving = Future.value();
++  Future<void>? _saving;
 +
 +  /// Null when nothing is saved, or nothing that can be read.
 +  Future<Object?> read() async {
-+    await _saving;
++    if (_saving case final saving?) await saving;
 +    try {
 +      return jsonDecode(await file.readAsString());
 +    } on Object {
@@ -10547,7 +10547,9 @@ index 0000000..070bcae
 +
 +  /// One after the other, so an older value never lands last.
 +  void write(Object value) {
-+    _saving = _saving.then((_) async {
++    final before = _saving;
++    _saving = () async {
++      await before;
 +      try {
 +        await file.parent.create(recursive: true);
 +        final temporary = File('${file.path}.tmp');
@@ -10556,7 +10558,7 @@ index 0000000..070bcae
 +      } on Object {
 +        // A convenience; typing never waits for it.
 +      }
-+    });
++    }();
 +  }
 +}
 diff --git a/plugins/denial_desktop/lib/src/state/osk_typing.dart b/plugins/denial_desktop/lib/src/state/osk_typing.dart

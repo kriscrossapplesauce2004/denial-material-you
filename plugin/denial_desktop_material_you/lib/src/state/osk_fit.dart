@@ -109,11 +109,11 @@ class OskStore {
   OskStore(this.file);
 
   final File file;
-  Future<void> _saving = Future.value();
+  Future<void>? _saving;
 
   /// Null when nothing is saved, or nothing that can be read.
   Future<Object?> read() async {
-    await _saving;
+    if (_saving case final saving?) await saving;
     try {
       return jsonDecode(await file.readAsString());
     } on Object {
@@ -123,7 +123,9 @@ class OskStore {
 
   /// One after the other, so an older value never lands last.
   void write(Object value) {
-    _saving = _saving.then((_) async {
+    final before = _saving;
+    _saving = () async {
+      await before;
       try {
         await file.parent.create(recursive: true);
         final temporary = File('${file.path}.tmp');
@@ -132,6 +134,6 @@ class OskStore {
       } on Object {
         // A convenience; typing never waits for it.
       }
-    });
+    }();
   }
 }

@@ -1054,7 +1054,7 @@ final class SystemRoles {
       panel: Color(dark ? t.accent20 : t.accent88),
       onPanel: Color(dark ? 0xFFFFFFFF : t.accent10),
       onPanelVariant: Color(dark ? t.accent80 : t.accent40),
-      control: Color(dark ? t.accent12 : t.accent97),
+      control: Color(dark ? t.accent12 : t.accentTint),
       controlOn: Color(dark ? t.accent70 : t.accent40),
       onControlOn: Color(dark ? t.accent10 : 0xFFFFFFFF),
       menu: Color(dark ? t.accent18 : t.accent94),
@@ -1280,11 +1280,12 @@ ThemeData _withShellMenus(ThemeData theme, SystemRoles sys) {
           EdgeInsets.symmetric(horizontal: 18),
         ),
         shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(
+        // From the theme's own text, or the font is the system's.
+        textStyle: WidgetStatePropertyAll(
+          (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
             fontSize: 15,
             height: 1.2,
-            fontVariations: [FontVariation('wght', 420)],
+            fontVariations: const [FontVariation('wght', 420)],
           ),
         ),
       ),

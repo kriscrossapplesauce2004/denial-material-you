@@ -1430,7 +1430,7 @@ class _MotionPage extends StatelessWidget {
                 sys: sys,
                 current: prefs.shelfClickAction,
                 options: const [
-                  ('toggle', 'Minimise'),
+                  ('toggle', 'Minimize'),
                   ('cycle', 'Cycle'),
                   ('preview', 'Preview'),
                 ],

@@ -13,6 +13,7 @@ import '../widgets/flyout.dart';
 import '../widgets/motion.dart';
 import 'bar.dart';
 import 'bar_button.dart';
+import 'live_pills.dart';
 
 class DateTimePill extends ConsumerWidget {
   const DateTimePill({required this.monitorId, super.key});
@@ -43,42 +44,45 @@ class DateTimePill extends ConsumerWidget {
             ? sys.onControlOn.withValues(alpha: 0.88)
             : Colors.white.withValues(alpha: 0.92);
         final shadows = open ? null : barScrimShadows;
-        return BarButton(
-          label: '$time $date',
-          selected: open,
-          onScrim: true,
-          padding: EdgeInsets.symmetric(horizontal: metrics.touch ? 10 : 8),
-          onPressed: toggle,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                time,
-                style: TextStyle(
-                  fontSize: fontSize,
-                  height: 1.1,
-                  letterSpacing: -0.1,
-                  fontWeight: FontWeight.w600,
-                  fontVariations: const [FontVariation('wght', 580)],
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: primaryInk,
-                  shadows: shadows,
+        return LivePillsMenu(
+          builder: (context, menu) => BarButton(
+            label: '$time $date',
+            selected: open,
+            onScrim: true,
+            padding: EdgeInsets.symmetric(horizontal: metrics.touch ? 10 : 8),
+            onPressed: toggle,
+            onSecondaryTap: menu,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  time,
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    height: 1.1,
+                    letterSpacing: -0.1,
+                    fontWeight: FontWeight.w600,
+                    fontVariations: const [FontVariation('wght', 580)],
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: primaryInk,
+                    shadows: shadows,
+                  ),
                 ),
-              ),
-              SizedBox(width: metrics.touch ? 8 : 7),
-              Text(
-                date,
-                style: TextStyle(
-                  fontSize: fontSize,
-                  height: 1.1,
-                  letterSpacing: 0.05,
-                  fontWeight: FontWeight.w500,
-                  fontVariations: const [FontVariation('wght', 500)],
-                  color: secondaryInk,
-                  shadows: shadows,
+                SizedBox(width: metrics.touch ? 8 : 7),
+                Text(
+                  date,
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    height: 1.1,
+                    letterSpacing: 0.05,
+                    fontWeight: FontWeight.w500,
+                    fontVariations: const [FontVariation('wght', 500)],
+                    color: secondaryInk,
+                    shadows: shadows,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

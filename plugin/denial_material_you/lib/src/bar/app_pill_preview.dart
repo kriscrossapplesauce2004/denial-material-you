@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/scheme.dart' show GlassTier;
+import '../color/theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/motion.dart';
 
@@ -77,6 +78,7 @@ class AppPillPreviewCard extends ConsumerWidget {
         ),
         child: GlassBox(
           tier: GlassTier.panel,
+          solidFill: MaterialYouScope.of(context).sys.panel,
           radius: 22,
           shadow: true,
           padding: const EdgeInsets.all(10),

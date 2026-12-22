@@ -17,7 +17,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../color/scheme.dart' show GlassTier;
+import '../color/theme.dart';
 import '../widgets/glass.dart';
+import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import 'omnibox_models.dart';
 
@@ -178,11 +180,15 @@ class OmniboxResultList extends StatelessWidget {
     required this.onActivate,
     required this.onSecondaryAction,
     required this.buildAppIcon,
+    this.menuFor,
     this.scrollController,
     super.key,
   });
 
   final List<OmniboxResult> results;
+
+  /// What a right click on a result offers; empty for no menu.
+  final List<Widget> Function(OmniboxResult result)? menuFor;
   final int selectedIndex;
   final bool secondaryMenuOpen;
   final ValueChanged<int> onSelect;
@@ -192,7 +198,47 @@ class OmniboxResultList extends StatelessWidget {
   final Widget Function(BuildContext context, String appId) buildAppIcon;
   final ScrollController? scrollController;
 
-  static const double _rowHeight = 52.0;
+  static const double rowHeight = 52;
+  static const double headerHeight = 30;
+  static const double _top = 4;
+
+  static String _groupOf(OmniboxResult result) => switch (result.kind) {
+    OmniboxResultKind.topAnswer => 'Answer',
+    OmniboxResultKind.window => 'Open windows',
+    OmniboxResultKind.application => 'Apps',
+    OmniboxResultKind.shortcut => 'Shortcuts',
+    OmniboxResultKind.plugin => 'More',
+    OmniboxResultKind.command => 'Settings and actions',
+    OmniboxResultKind.file => 'Files',
+    OmniboxResultKind.clipboard => 'Clipboard',
+    OmniboxResultKind.emoji => 'Emoji',
+    OmniboxResultKind.assistant => 'Assistant',
+    OmniboxResultKind.web => 'Web',
+  };
+
+  /// The heading over result [index], or null inside a group.
+  static String? _headingAt(List<OmniboxResult> results, int index) {
+    final group = _groupOf(results[index]);
+    return index > 0 && _groupOf(results[index - 1]) == group ? null : group;
+  }
+
+  /// Where result [index] is in the list, its heading included.
+  static ({double top, double bottom}) extentOf(
+    List<OmniboxResult> results,
+    int index,
+  ) {
+    var top = _top;
+    for (var i = 0; i < index; i++) {
+      top += rowHeight + (_headingAt(results, i) == null ? 0 : headerHeight);
+    }
+    return (
+      top: top,
+      bottom:
+          top +
+          rowHeight +
+          (_headingAt(results, index) == null ? 0 : headerHeight),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -218,9 +264,8 @@ class OmniboxResultList extends StatelessWidget {
       children: <Widget>[
         ListView.builder(
           controller: scrollController,
-          padding: const EdgeInsets.only(top: 4, bottom: 12),
+          padding: const EdgeInsets.only(top: _top, bottom: 12),
           itemCount: results.length,
-          itemExtent: _rowHeight,
           itemBuilder: (context, index) {
             final item = results[index];
             final isSelected = index == clampedIdx;
@@ -243,6 +288,7 @@ class OmniboxResultList extends StatelessWidget {
                 feedback: Material(
                   color: Colors.transparent,
                   child: GlassBox(
+                    solidFill: MaterialYouScope.of(context).sys.menu,
                     radius: 14,
                     tier: GlassTier.menu,
                     padding: const EdgeInsets.symmetric(
@@ -274,7 +320,47 @@ class OmniboxResultList extends StatelessWidget {
               );
             }
 
-            return row;
+            row = SizedBox(height: rowHeight, child: row);
+            final menu = menuFor?.call(item) ?? const <Widget>[];
+            if (menu.isNotEmpty) {
+              row = MenuAnchor(
+                menuChildren: shellMenu('material_you_result_menu', menu),
+                builder: (context, controller, child) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onSecondaryTapUp: (details) {
+                    onSelect(index);
+                    controller.open(position: details.localPosition);
+                  },
+                  onLongPressStart: (details) =>
+                      controller.open(position: details.localPosition),
+                  child: child,
+                ),
+                child: row,
+              );
+            }
+            final heading = _headingAt(results, index);
+            if (heading == null) return row;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: headerHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 5),
+                    child: Align(
+                      alignment: AlignmentDirectional.bottomStart,
+                      child: Text(
+                        heading,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                row,
+              ],
+            );
           },
         ),
         if (secondaryMenuOpen && selectedResult.secondaryActions.isNotEmpty)
@@ -282,6 +368,7 @@ class OmniboxResultList extends StatelessWidget {
             right: 8,
             bottom: 10,
             child: GlassBox(
+              solidFill: MaterialYouScope.of(context).sys.menu,
               radius: 16,
               tier: GlassTier.menu,
               shadow: true,
@@ -475,6 +562,12 @@ class _OmniboxResultRow extends StatelessWidget {
   }
 
   Widget _leading(BuildContext context, ColorScheme scheme) {
+    if (item.kind == OmniboxResultKind.plugin) {
+      return SizedBox.square(
+        dimension: 32,
+        child: FittedBox(child: buildAppIcon(context, item.id)),
+      );
+    }
     if (item.app != null) {
       return SizedBox.square(
         dimension: 32,
@@ -504,7 +597,9 @@ class _OmniboxResultRow extends StatelessWidget {
     final icon = switch (item.kind) {
       OmniboxResultKind.topAnswer => Icons.calculate_rounded,
       OmniboxResultKind.window => Icons.web_asset_rounded,
-      OmniboxResultKind.application => Icons.apps_rounded,
+      OmniboxResultKind.application ||
+      OmniboxResultKind.shortcut => Icons.apps_rounded,
+      OmniboxResultKind.plugin => Icons.extension_rounded,
       OmniboxResultKind.command => Icons.terminal_rounded,
       OmniboxResultKind.file =>
         item.file?.isDirectory == true
@@ -512,6 +607,7 @@ class _OmniboxResultRow extends StatelessWidget {
             : Icons.insert_drive_file_rounded,
       OmniboxResultKind.clipboard => Icons.content_paste_rounded,
       OmniboxResultKind.emoji => Icons.emoji_emotions_rounded,
+      OmniboxResultKind.assistant => Icons.auto_awesome_rounded,
       OmniboxResultKind.web => Icons.travel_explore_rounded,
     };
     return Container(
@@ -536,6 +632,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
     required this.onTogglePin,
     required this.onDelete,
     required this.onWipe,
+    this.onAsk,
     super.key,
   });
 
@@ -546,6 +643,24 @@ class OmniboxClipboardVaultView extends StatelessWidget {
   final ValueChanged<OmniboxClipItem> onTogglePin;
   final ValueChanged<OmniboxClipItem> onDelete;
   final VoidCallback onWipe;
+
+  /// Asks the assistant for something about an entry, while it is on.
+  final void Function(OmniboxClipItem clip, String request)? onAsk;
+
+  static const _requests = [
+    ('Explain', 'Explain this.'),
+    ('Summarize', 'Summarize this.'),
+    (
+      'Rewrite',
+      'Rewrite this so it reads better, in the same language and tone. '
+          'Answer with the new text only.',
+    ),
+    (
+      'Translate',
+      'Translate this to English, or to Spanish when it is English. '
+          'Answer with the translation only.',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -565,7 +680,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Clipboard vault is empty',
+              'Nothing copied yet',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -707,15 +822,16 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
                         children: <Widget>[
                           _ClipActionChip(
-                            label: 'Paste',
-                            icon: Icons.content_paste_go_rounded,
+                            label: 'Copy',
+                            icon: Icons.content_copy_rounded,
                             primary: true,
                             onTap: () => onPaste(activeClip),
                           ),
-                          const SizedBox(width: 6),
                           _ClipActionChip(
                             label: activeClip.pinned ? 'Unpin' : 'Pin',
                             icon: activeClip.pinned
@@ -723,19 +839,25 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                                 : Icons.push_pin_outlined,
                             onTap: () => onTogglePin(activeClip),
                           ),
-                          const SizedBox(width: 6),
                           _ClipActionChip(
                             label: 'Delete',
                             icon: Icons.delete_outline_rounded,
                             onTap: () => onDelete(activeClip),
                           ),
-                          const Spacer(),
                           _ClipActionChip(
-                            label: 'Wipe',
+                            label: 'Clear all',
                             icon: Icons.cleaning_services_rounded,
                             destructive: true,
                             onTap: onWipe,
                           ),
+                          if (onAsk case final ask?
+                              when activeClip.kind != OmniboxClipKind.image)
+                            for (final (label, request) in _requests)
+                              _ClipActionChip(
+                                label: label,
+                                icon: Icons.auto_awesome_rounded,
+                                onTap: () => ask(activeClip, request),
+                              ),
                         ],
                       ),
                     ],

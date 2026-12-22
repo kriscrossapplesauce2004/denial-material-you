@@ -450,9 +450,9 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
                                       ink: ink,
                                       activeStrength: k,
                                       tooltip: _c.onMinimizeOthers != null
-                                          ? 'Minimise (right-click: hide others)'
-                                          : 'Minimise',
-                                      semanticLabel: 'Minimise',
+                                          ? 'Minimize (right-click: hide others)'
+                                          : 'Minimize',
+                                      semanticLabel: 'Minimize',
                                       extent: buttonExtent,
                                       captionHeight: _c.height,
                                       hoverOffsetY: 1.5,
@@ -492,13 +492,13 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
                                           activeStrength: k,
                                           highlighted: snapOpen,
                                           tooltip: _c.onSnapZone != null
-                                              ? '${_c.maximized ? 'Restore' : 'Maximise'} (hover/right-click: snap)'
+                                              ? '${_c.maximized ? 'Restore' : 'Maximize'} (hover/right-click: snap)'
                                               : (_c.maximized
                                                     ? 'Restore'
-                                                    : 'Maximise'),
+                                                    : 'Maximize'),
                                           semanticLabel: _c.maximized
                                               ? 'Restore'
-                                              : 'Maximise',
+                                              : 'Maximize',
                                           extent: buttonExtent,
                                           captionHeight: _c.height,
                                           hoverScale: 1.08,
@@ -660,7 +660,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
           size: 18,
         ),
         onPressed: _c.onToggleMaximize,
-        child: Text(_c.maximized ? 'Restore' : 'Maximise'),
+        child: Text(_c.maximized ? 'Restore' : 'Maximize'),
       ),
       if (_c.onToggleFullscreen != null)
         MenuItemButton(
@@ -765,7 +765,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
       MenuItemButton(
         leadingIcon: const Icon(Icons.remove_rounded, size: 18),
         onPressed: _c.onMinimize,
-        child: const Text('Minimise'),
+        child: const Text('Minimize'),
       ),
       MenuItemButton(
         leadingIcon: Icon(Icons.close_rounded, size: 18, color: scheme.error),

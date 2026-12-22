@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:denial_flutter_sdk/glass_configuration.dart';
-import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/settings.dart';
@@ -12,35 +9,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../color/theme.dart';
 import '../widgets/liquid_slider.dart';
 import '../widgets/motion.dart';
-import 'qs_catalog.dart';
 import 'qs_math.dart';
-import 'qs_tiles.dart' show QsWideTile;
 
-/// Brightness (with the theme button) and volume (with the sound output
-/// button) above the paired Wi-Fi and Bluetooth tiles. Without a brightness
-/// control (most external monitors), the theme button joins the volume row.
+/// Brightness, with the theme button, over volume, with the sound page's.
+/// Without a brightness control (most external monitors), the theme button
+/// joins the volume row.
 class QsHeroSection extends ConsumerWidget {
   const QsHeroSection({
     required this.monitorId,
-    required this.onOpenWifi,
-    required this.onOpenBluetooth,
     required this.onOpenSound,
     super.key,
   });
 
   final int monitorId;
-  final VoidCallback onOpenWifi;
-  final VoidCallback onOpenBluetooth;
   final VoidCallback onOpenSound;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final network = ref.watch(networkConnectivityProvider);
-    final bluetooth = ref.watch(bluetoothProvider);
-    final snapshot = network.snapshot;
-    final wifiOn = snapshot.wifiDeviceAvailable && snapshot.wirelessEnabled;
-    final btOn = bluetooth.available && bluetooth.powered;
-
     final outputs = ref.watch(displayLayoutProvider)?.outputs ?? const [];
     DisplayOutput? brightnessOutput;
     for (final o in outputs) {
@@ -50,13 +35,6 @@ class QsHeroSection extends ConsumerWidget {
       displayBrightnessProvider.select((s) => s.levels[monitorId]),
     );
     final hasBrightness = brightnessOutput != null && brightnessLevel != null;
-
-    final l10n = context.l10n;
-    final wifiStatus = qsWifiStatus(network, l10n);
-    final btStatus = qsBluetoothStatus(bluetooth, l10n);
-    // Only say something the title and icon don't already.
-    String worthSaying(String status) =>
-        status == l10n.commonOn || status == l10n.commonOff ? '' : status;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -84,7 +62,7 @@ class QsHeroSection extends ConsumerWidget {
           height: QsLayoutMetrics.sliderHeight,
           child: Row(
             children: [
-              Expanded(child: _VolumeBar(onDevices: onOpenSound)),
+              Expanded(child: QsVolumeBar(onDevices: onOpenSound)),
               if (!hasBrightness) ...[
                 const SizedBox(width: QsLayoutMetrics.gap),
                 const _ThemeButton(),
@@ -92,50 +70,8 @@ class QsHeroSection extends ConsumerWidget {
               const SizedBox(width: QsLayoutMetrics.gap),
               QsRoundButton(
                 icon: Icons.tune_rounded,
-                tooltip: 'Sound output',
+                tooltip: 'Volume',
                 onPressed: onOpenSound,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: QsLayoutMetrics.sectionGap),
-        SizedBox(
-          height: QsLayoutMetrics.heroTileHeight,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: QsWideTile(
-                  icon: wifiOn ? Icons.wifi_rounded : Icons.wifi_off_rounded,
-                  title: l10n.commonWifi,
-                  subtitle: worthSaying(wifiStatus),
-                  on: wifiOn,
-                  onToggle: qsWifiCanToggle(network)
-                      ? () => unawaited(
-                          ref
-                              .read(networkConnectivityProvider.notifier)
-                              .toggleWireless(),
-                        )
-                      : null,
-                  onOpen: onOpenWifi,
-                ),
-              ),
-              const SizedBox(width: QsLayoutMetrics.gap),
-              Expanded(
-                child: QsWideTile(
-                  icon: btOn
-                      ? Icons.bluetooth_rounded
-                      : Icons.bluetooth_disabled_rounded,
-                  title: l10n.commonBluetooth,
-                  subtitle: worthSaying(btStatus),
-                  on: btOn,
-                  onToggle: qsBluetoothCanToggle(bluetooth)
-                      ? () => unawaited(
-                          ref.read(bluetoothProvider.notifier).togglePower(),
-                        )
-                      : null,
-                  onOpen: onOpenBluetooth,
-                ),
               ),
             ],
           ),
@@ -232,7 +168,7 @@ class _ThemeButton extends ConsumerWidget {
 }
 
 /// Solid slider colours from the system roles.
-LiquidSliderColors _sliderColors(BuildContext context) {
+LiquidSliderColors qsSliderColors(BuildContext context) {
   final sys = MaterialYouScope.of(context).sys;
   return LiquidSliderColors(
     track: sys.control,
@@ -258,24 +194,24 @@ class _BrightnessBar extends ConsumerWidget {
       splitTrack: true,
       axis: Axis.horizontal,
       radius: QsLayoutMetrics.sliderRadius,
-      showPercentOnInteract: false,
-      colors: _sliderColors(context),
+      showPercentOnInteract: true,
+      colors: qsSliderColors(context),
       onChanged: (v) => controller.setLevel(output, v),
       onChangeEnd: (v) => controller.commitLevel(output, v),
     );
   }
 }
 
-class _VolumeBar extends ConsumerStatefulWidget {
-  const _VolumeBar({required this.onDevices});
+class QsVolumeBar extends ConsumerStatefulWidget {
+  const QsVolumeBar({this.onDevices, super.key});
 
-  final VoidCallback onDevices;
+  final VoidCallback? onDevices;
 
   @override
-  ConsumerState<_VolumeBar> createState() => _VolumeBarState();
+  ConsumerState<QsVolumeBar> createState() => _QsVolumeBarState();
 }
 
-class _VolumeBarState extends ConsumerState<_VolumeBar> {
+class _QsVolumeBarState extends ConsumerState<QsVolumeBar> {
   final _muteMemory = QsVolumeMuteMemory();
   ShellAudioServices? _audio;
   double? _pending;
@@ -323,8 +259,8 @@ class _VolumeBarState extends ConsumerState<_VolumeBar> {
             splitTrack: true,
             axis: Axis.horizontal,
             radius: QsLayoutMetrics.sliderRadius,
-            showPercentOnInteract: false,
-            colors: _sliderColors(context),
+            showPercentOnInteract: true,
+            colors: qsSliderColors(context),
             muted: muted,
             onChangeStart: () {
               _pending = volume;

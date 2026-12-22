@@ -12,26 +12,42 @@ import 'package:denial_sdk/composition.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'src/ai/ai_assistant.dart';
+import 'src/ai/ai_desktop.dart';
 import 'src/bar/bar.dart';
 import 'src/bar/media_card.dart';
 import 'src/caption/mosaic_tiler.dart';
 import 'src/caption/snap_preview_overlay.dart';
 import 'src/caption/window_frame.dart';
 import 'src/cursor/accent_cursor.dart';
+import 'src/desktop/app_widgets.dart';
+import 'src/desktop/desktop_clock.dart';
 import 'src/desktop_watch.dart';
 import 'src/launcher/launcher.dart';
 import 'src/omnibox/omnibox_controller.dart';
 import 'src/omnibox/omnibox_models.dart';
 import 'src/panels/qs_catalog.dart';
+import 'src/panels/qs_plugin_cards.dart';
 import 'src/widgets/flyout.dart';
 
 /// The top bar, on every output the bar settings choose.
 @Provides(ShellSurface)
 final class MaterialYouBarSurface implements ShellSurface {
-  const MaterialYouBarSurface({this.quickTiles = const []});
+  const MaterialYouBarSurface({
+    this.quickTiles = const [],
+    this.dashboardCards = const [],
+    this.actions = const [],
+  });
 
   /// The quick settings tiles of every plugin, injected by Denial.
   final List<ShellQuickTile> quickTiles;
+
+  /// The dashboard cards of every plugin, injected by Denial.
+  final List<ShellDashboardCard> dashboardCards;
+
+  /// The actions of every plugin, injected by Denial: the assistant can run
+  /// them.
+  final List<ShellAction> actions;
 
   @override
   String get id => 'denial_material_you.bar';
@@ -68,6 +84,8 @@ final class MaterialYouBarSurface implements ShellSurface {
     final services = surface.services;
     showHostLauncher = services.toggleLauncher;
     shellQuickTiles = quickTiles;
+    shellDashboardCards = dashboardCards;
+    shellActions = actions;
     return Consumer(
       builder: (context, ref, child) {
         // The bar is always up, so it keeps the cursor in the scheme's
@@ -77,7 +95,18 @@ final class MaterialYouBarSurface implements ShellSurface {
             ({MosaicLayout layout = MosaicLayout.smartMosaic}) async {
               await tileActiveWorkspace(ref, layout: layout);
             };
-        return child!;
+        final assisting = ref.watch(aiAssistantProvider.select((s) => s.busy));
+        return Stack(
+          fit: StackFit.passthrough,
+          children: [
+            child!,
+            if (assisting)
+              AiDesktopHost(
+                services: services,
+                monitorId: surface.environment.output.monitorId,
+              ),
+          ],
+        );
       },
       child: DesktopWatch(
         environment: surface.environment,
@@ -85,6 +114,9 @@ final class MaterialYouBarSurface implements ShellSurface {
           monitorId: surface.environment.output.monitorId,
           services: services,
           thickness: barThickness(surface.environment.settings.layout),
+          desktopShowing:
+              surface.environment.overview ||
+              surface.environment.desktopVisible,
         ),
       ),
     );
@@ -120,6 +152,19 @@ final class MaterialYouShelfSurface implements ShellSurface {
         monitorId: surface.environment.output.monitorId,
         services: surface.services,
       );
+}
+
+/// The Google Sans desktop clock.
+@Provides(ShellSurface)
+final class MaterialYouDesktopClockProvider
+    extends MaterialYouDesktopClockSurface {
+  const MaterialYouDesktopClockProvider();
+}
+
+/// Widgets of installed apps, on the desktop.
+@Provides(ShellSurface)
+final class MaterialYouAppWidgetsProvider extends MaterialYouAppWidgetsSurface {
+  const MaterialYouAppWidgetsProvider();
 }
 
 @Provides(ShellSurface)
@@ -224,6 +269,31 @@ final class OpenAppsAction implements ShellAction {
   @override
   void invoke(ShellActionContext context) {
     pendingOmniboxMode = null;
+    context.services.toggleLauncher();
+  }
+}
+
+/// Opens the launcher on the conversation with the assistant.
+@Provides(ShellAction)
+final class OpenAssistantAction implements ShellAction {
+  const OpenAssistantAction();
+
+  @override
+  String get id => 'denial_material_you.assistant';
+
+  @override
+  String get provider => 'Material You';
+
+  @override
+  String label(BuildContext context) => 'Ask the assistant';
+
+  @override
+  String description(BuildContext context) =>
+      'Ask a question or have something done on this computer';
+
+  @override
+  void invoke(ShellActionContext context) {
+    pendingOmniboxMode = OmniboxMode.assistant;
     context.services.toggleLauncher();
   }
 }
@@ -369,6 +439,28 @@ final class CustomiseTaskbarAction implements ShellAction {
   @override
   void invoke(ShellActionContext context) =>
       ShelfCustomizerRegistry.toggleAny();
+}
+
+/// 8. Add, move and remove app widgets on the desktop.
+@Provides(ShellAction)
+final class EditDesktopWidgetsAction implements ShellAction {
+  const EditDesktopWidgetsAction();
+
+  @override
+  String get id => 'denial_material_you.desktopWidgets';
+
+  @override
+  String get provider => 'Material You';
+
+  @override
+  String label(BuildContext context) => 'Desktop widgets';
+
+  @override
+  String description(BuildContext context) =>
+      'Add, move and remove app widgets on the desktop';
+
+  @override
+  void invoke(ShellActionContext context) => AppWidgetsLauncher.open();
 }
 
 /// Touch-adaptive server-side title bar (`36 px` mouse / `44 px` touch) with

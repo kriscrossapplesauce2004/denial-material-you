@@ -8,7 +8,11 @@ import '../denial_settings.dart';
 import '../widgets/flyout.dart';
 import '../widgets/motion.dart';
 import '../widgets/water_reveal.dart';
+import '../preferences_model.dart' show DenialQuickTiles;
 import 'qs_details.dart';
+import 'qs_page.dart';
+import 'qs_power_page.dart';
+import 'qs_tile_page.dart';
 import 'qs_hero.dart';
 import 'qs_math.dart';
 import 'qs_tiles.dart';
@@ -16,11 +20,11 @@ import 'qs_tiles.dart';
 export 'qs_hero.dart' show QsRoundButton;
 export 'qs_math.dart' show QsLayoutMetrics;
 
-enum _QsPage { main, wifi, bluetooth, sound, edit }
+enum _QsPage { main, wifi, bluetooth, sound, edit, tile, power }
 
 /// Quick Settings with optional playback controls, connectivity, level
 /// sliders, grouped shortcuts and session actions.
-class QuickSettingsPanel extends StatefulWidget {
+class QuickSettingsPanel extends ConsumerStatefulWidget {
   const QuickSettingsPanel({
     required this.monitorId,
     required this.handle,
@@ -31,11 +35,14 @@ class QuickSettingsPanel extends StatefulWidget {
   final FlyoutHandle handle;
 
   @override
-  State<QuickSettingsPanel> createState() => _QuickSettingsPanelState();
+  ConsumerState<QuickSettingsPanel> createState() => _QuickSettingsPanelState();
 }
 
-class _QuickSettingsPanelState extends State<QuickSettingsPanel> {
+class _QuickSettingsPanelState extends ConsumerState<QuickSettingsPanel> {
   var _page = _QsPage.main;
+
+  /// Whose settings [_QsPage.tile] shows.
+  var _tile = '';
   var _slideDirection = 1.0;
 
   void _go(_QsPage next) {
@@ -46,6 +53,12 @@ class _QuickSettingsPanelState extends State<QuickSettingsPanel> {
     });
   }
 
+  void _openSettings() {
+    final services = ShellServicesScope.of(context);
+    widget.handle.close();
+    openDenialSettings(ref, services, monitorId: widget.monitorId);
+  }
+
   @override
   Widget build(BuildContext context) {
     void back() => _go(_QsPage.main);
@@ -54,11 +67,29 @@ class _QuickSettingsPanelState extends State<QuickSettingsPanel> {
         monitorId: widget.monitorId,
         handle: widget.handle,
         open: _go,
+        openTile: (id) {
+          _tile = id;
+          _go(switch (id) {
+            DenialQuickTiles.wifi => _QsPage.wifi,
+            DenialQuickTiles.bluetooth => _QsPage.bluetooth,
+            _ => _QsPage.tile,
+          });
+        },
       ),
       _QsPage.edit => QsEditPage(onBack: back),
       _QsPage.wifi => QsWifiPage(onBack: back),
       _QsPage.bluetooth => QsBluetoothPage(onBack: back),
       _QsPage.sound => QsSoundPage(onBack: back),
+      _QsPage.power => QsPowerPage(
+        onBack: back,
+        onClose: widget.handle.close,
+        buildIcon: ShellServicesScope.of(context).buildApplicationIcon,
+      ),
+      _QsPage.tile => QsTilePage(
+        id: _tile,
+        onBack: back,
+        onClose: widget.handle.close,
+      ),
     };
 
     // BarFlyout -> BeadBody already supplies the live Impeller GlassBox,
@@ -77,7 +108,7 @@ class _QuickSettingsPanelState extends State<QuickSettingsPanel> {
           child: _QsSlidePage(
             key: ValueKey(_page),
             fromOffsetX: _page == _QsPage.main ? 0.0 : _slideDirection * 44.0,
-            child: page,
+            child: QsPageScope(openSettings: _openSettings, child: page),
           ),
         ),
       ),
@@ -119,11 +150,13 @@ class _MainPage extends ConsumerWidget {
     required this.monitorId,
     required this.handle,
     required this.open,
+    required this.openTile,
   });
 
   final int monitorId;
   final FlyoutHandle handle;
   final ValueChanged<_QsPage> open;
+  final ValueChanged<String> openTile;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -141,7 +174,7 @@ class _MainPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _QsToolbar(
-            handle: handle,
+            onPower: () => open(_QsPage.power),
             onSettings: () {
               handle.close();
               openDenialSettings(ref, services, monitorId: monitorId);
@@ -151,15 +184,13 @@ class _MainPage extends ConsumerWidget {
           const SizedBox(height: 10),
           QsHeroSection(
             monitorId: monitorId,
-            onOpenWifi: () => open(_QsPage.wifi),
-            onOpenBluetooth: () => open(_QsPage.bluetooth),
             onOpenSound: () => open(_QsPage.sound),
           ),
           const SizedBox(height: QsLayoutMetrics.sectionGap),
-          const WaterReveal(
+          WaterReveal(
             start: 0.22,
             span: 0.50,
-            child: QsToggleGridSection(),
+            child: QsToggleGridSection(onOpen: openTile),
           ),
         ],
       ),
@@ -167,16 +198,16 @@ class _MainPage extends ConsumerWidget {
   }
 }
 
-/// Edit and Settings on the left, the power menu on the right: bare icons,
+/// Edit and Settings on the left, power on the right: bare icons,
 /// with only a hover circle behind them.
 class _QsToolbar extends StatelessWidget {
   const _QsToolbar({
-    required this.handle,
+    required this.onPower,
     required this.onSettings,
     required this.onEdit,
   });
 
-  final FlyoutHandle handle;
+  final VoidCallback onPower;
   final VoidCallback onSettings;
   final VoidCallback onEdit;
 
@@ -199,7 +230,12 @@ class _QsToolbar extends StatelessWidget {
             onPressed: onSettings,
           ),
           const Spacer(),
-          QsPowerMenuButton(handle: handle),
+          _BareIconButton(
+            icon: const Icon(Icons.power_settings_new_rounded, size: 22),
+            tooltip: 'Power',
+            onPressed: onPower,
+          ),
+          const SizedBox(width: 5),
         ],
       ),
     );

@@ -1,14 +1,28 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/launcher.dart';
+import 'package:denial_flutter_sdk/models.dart'
+    show ClipboardHistoryContentKind, ClipboardHistoryEntry;
+import 'package:denial_flutter_sdk/state.dart' show clipboardHistoryProvider;
+import 'package:denial_flutter_sdk/system_services.dart'
+    show clipboardHistoryServiceProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3e_collection/m3e_collection.dart';
 
+import '../ai/ai_assistant.dart';
+import '../ai/ai_desktop.dart' show readTextFile, readableFileTypes;
+import '../ai/ai_client.dart' show AiException;
+import '../ai/ai_view.dart';
+import '../apps/app_menu.dart';
 import '../color/theme.dart' show MaterialYouScope;
+import '../desktop/desktop_items.dart';
 import '../omnibox/omnibox_controller.dart';
 import '../omnibox/omnibox_models.dart';
+import '../omnibox/omnibox_router.dart' show parseOmniboxPrefix;
 import '../omnibox/omnibox_views.dart';
 import '../preferences.dart';
 import '../widgets/app_icon_disc.dart';
@@ -48,6 +62,11 @@ class LauncherData {
     this.onSnapWindow,
     this.onExecuteCommand,
     this.onSearchWeb,
+    this.shortcuts = const {},
+    this.onShortcut,
+    this.onOpenFile,
+    this.onShowFile,
+    this.search,
   });
 
   factory LauncherData.of(
@@ -62,6 +81,10 @@ class LauncherData {
     void Function(int windowId, bool rightHalf)? onSnapWindow,
     ValueChanged<String>? onExecuteCommand,
     ValueChanged<String>? onSearchWeb,
+    Map<String, List<({String id, String name})>> shortcuts = const {},
+    void Function(String appId, String shortcutId)? onShortcut,
+    ValueChanged<String>? onOpenFile,
+    ValueChanged<String>? onShowFile,
   }) => LauncherData(
     applications: c.applications,
     recentIds: c.recentApplicationIds,
@@ -80,6 +103,11 @@ class LauncherData {
     onSnapWindow: onSnapWindow,
     onExecuteCommand: onExecuteCommand,
     onSearchWeb: onSearchWeb,
+    shortcuts: shortcuts,
+    onShortcut: onShortcut,
+    onOpenFile: onOpenFile,
+    onShowFile: onShowFile,
+    search: c.search,
   );
 
   final List<LauncherApplication> applications;
@@ -101,6 +129,16 @@ class LauncherData {
 
   /// Opens a web search in the default browser.
   final ValueChanged<String>? onSearchWeb;
+
+  /// Each app's own shortcuts, by launch ID.
+  final Map<String, List<({String id, String name})>> shortcuts;
+  final void Function(String appId, String shortcutId)? onShortcut;
+  final ValueChanged<String>? onOpenFile;
+  final ValueChanged<String>? onShowFile;
+
+  /// What other plugins find. An answer's ID goes to [onLaunch] and
+  /// [buildIcon] until the next search.
+  final Future<List<LauncherApplication>> Function(String query)? search;
 
   bool isRunning(String appId) => isAppRunning(runningAppIds, appId);
   bool isFocused(String appId) => isAppRunning(focusedAppIds, appId);
@@ -128,6 +166,16 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
 
   bool _snapToggleRight = false;
 
+  /// What other plugins found, and for what.
+  ({String query, List<LauncherApplication> results}) _found = (
+    query: '',
+    results: const [],
+  );
+  String _asked = '';
+
+  /// The results on screen, for the arrow keys.
+  List<OmniboxResult> _listed = const [];
+
   // Kept: `ref` can't be read any more in dispose.
   late final OmniboxSessionController _session = ref.read(
     omniboxSessionProvider,
@@ -137,29 +185,67 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
   void initState() {
     super.initState();
     _session.addListener(_onSessionChanged);
+    unawaited(_readFiles());
+  }
+
+  Future<void> _readFiles() async {
+    await ref.read(launcherFilesProvider).refresh(_session.router);
+    if (mounted) setState(() {});
+  }
+
+  /// Asks the other plugins. They get to answer once per change.
+  Future<void> _askPlugins() async {
+    final search = widget.data.search;
+    final query = _session.state.forcedMode == null
+        ? parseOmniboxPrefix(_session.textController.text)
+        : null;
+    final text = query?.mode == OmniboxMode.unified ? query!.query : '';
+    if (search == null || text == _asked) return;
+    _asked = text;
+    final results = await search(text);
+    if (!mounted || _asked != text) return;
+    setState(() => _found = (query: text, results: results));
   }
 
   void _onSessionChanged() {
     if (!mounted) return;
+    unawaited(_askPlugins());
     setState(() {});
-    if (_session.state.keyboardNavActive) _revealSelectedRow();
+    if (_session.state.keyboardNavActive) {
+      // After the build: the list may have changed with the selection.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _revealSelectedRow();
+      });
+    }
   }
 
-  /// Scrolls the grid just enough to show the app the arrow keys are on.
+  /// Scrolls just enough to show what the arrow keys are on.
   void _revealSelectedRow() {
-    if (_session.textController.text.trim().isNotEmpty ||
-        _session.state.forcedMode != null ||
-        !_scrollController.hasClients) {
-      return;
+    if (!_scrollController.hasClients) return;
+    final double top;
+    final double bottom;
+    final selected = _session.state.selectedIndex;
+    if (_session.textController.text.trim().isEmpty &&
+        _session.state.forcedMode == null) {
+      const height = LauncherSheetMetrics.rowHeight;
+      top = selected ~/ LauncherSheetMetrics.columns * height;
+      bottom = top + height;
+    } else {
+      final answers = _listed
+          .takeWhile((r) => r.kind == OmniboxResultKind.topAnswer)
+          .length;
+      final index = selected - answers;
+      if (index < 0 || index >= _listed.length - answers) return;
+      (:top, :bottom) = OmniboxResultList.extentOf(
+        _listed.sublist(answers),
+        index,
+      );
     }
-    const height = LauncherSheetMetrics.rowHeight;
     final position = _scrollController.position;
-    final top =
-        _session.state.selectedIndex ~/ LauncherSheetMetrics.columns * height;
     final offset = position.pixels
-        .clamp(top + height - position.viewportDimension, top)
+        .clamp(math.min(bottom - position.viewportDimension, top), top)
         .clamp(position.minScrollExtent, position.maxScrollExtent);
-    if (offset != position.pixels) _scrollController.jumpTo(offset);
+    if (offset != position.pixels) _scrollController.jumpTo(offset.toDouble());
   }
 
   @override
@@ -172,6 +258,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
   /// Clears active query/mode when the launcher re-opens fresh.
   void reset() {
     _session.reset();
+    unawaited(_readFiles());
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
 
@@ -183,8 +270,116 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
         .update(prefs.copyWith(pinnedApps: next));
   }
 
+  void _launchApp(String id) {
+    _session.router.frecency.recordUse('app:$id');
+    widget.data.onLaunch(id);
+  }
+
+  void _runShortcut(OmniboxResult result) {
+    final app = result.app;
+    final shortcut = result.shortcutId;
+    if (app == null || shortcut == null) return;
+    _session.router.frecency.recordUse('app:${app.id}');
+    widget.data.onShortcut?.call(app.id, shortcut);
+  }
+
+  void _openFile(OmniboxFileItem file) {
+    _session.router.frecency.recordUse('file:${file.path}');
+    widget.data.onOpenFile?.call(file.path);
+  }
+
+  /// Puts an old clipboard entry on the clipboard again.
+  void _useClip(OmniboxClipItem clip) {
+    final id = int.tryParse(clip.id);
+    if (id == null) return;
+    unawaited(ref.read(clipboardHistoryProvider.notifier).activate(id));
+    widget.onDismissed();
+  }
+
+  void _pinClip(OmniboxClipItem clip) {
+    final id = int.tryParse(clip.id);
+    if (id == null) return;
+    unawaited(
+      ref
+          .read(clipboardHistoryProvider.notifier)
+          .setPinned(id, pinned: !clip.pinned),
+    );
+  }
+
+  void _deleteClip(OmniboxClipItem clip) {
+    final id = int.tryParse(clip.id);
+    if (id == null) return;
+    unawaited(ref.read(clipboardHistoryProvider.notifier).delete(id));
+  }
+
+  void _clearClips() =>
+      unawaited(ref.read(clipboardHistoryProvider.notifier).clear());
+
+  void _copyFile(OmniboxFileItem file) => unawaited(
+    ref.read(desktopItemsProvider.notifier).copy([
+      DesktopFile(file.path, directory: file.isDirectory),
+    ]),
+  );
+
   void _copyToClipboard(String text) {
     unawaited(Clipboard.setData(ClipboardData(text: text)));
+  }
+
+  /// Asks the assistant and shows the conversation. Questions typed while it
+  /// answers stay in the field.
+  void _ask(String question, {String? content, String? about}) {
+    if (ref.read(aiAssistantProvider).busy) {
+      if (_session.state.forcedMode != OmniboxMode.assistant) {
+        _session.openMode(OmniboxMode.assistant);
+      }
+      return;
+    }
+    _session.openMode(OmniboxMode.assistant);
+    if (question.trim().isEmpty) return;
+    unawaited(
+      ref
+          .read(aiAssistantProvider.notifier)
+          .ask(question, content: content, about: about),
+    );
+    widget.searchFocusNode.requestFocus();
+  }
+
+  Future<void> _askAboutClip(OmniboxClipItem clip, String request) async {
+    var text = clip.content;
+    // The list has only the start of a long one.
+    final entry = ref
+        .read(clipboardHistoryProvider)
+        .entries
+        .where((e) => '${e.id}' == clip.id)
+        .firstOrNull;
+    final type = entry?.mimeTypes
+        .where((t) => t.startsWith('text/plain') || t == 'UTF8_STRING')
+        .firstOrNull;
+    if (entry != null && type != null) {
+      try {
+        final data = await ref
+            .read(clipboardHistoryServiceProvider)
+            .readData(entry.id, type)
+            .timeout(const Duration(seconds: 3));
+        text = utf8.decode(data.bytes, allowMalformed: true);
+      } on Object {
+        // The start has to do.
+      }
+    }
+    if (mounted) _ask(request, content: text, about: 'Copied text');
+  }
+
+  Future<void> _summarizeFile(OmniboxFileItem file) async {
+    try {
+      final text = await readTextFile(file.path);
+      if (mounted) {
+        _ask('Summarize this file.', content: text, about: file.name);
+      }
+    } on AiException catch (error) {
+      if (!mounted) return;
+      _ask('');
+      ref.read(aiAssistantProvider.notifier).report(error.message);
+    }
   }
 
   void _activateResult(OmniboxResult result) {
@@ -202,33 +397,37 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
       case OmniboxResultKind.application:
         final app = result.app;
         if (app != null) {
-          _session.router.frecency.recordUse('app:${app.id}');
-          widget.data.onLaunch(app.id);
+          _launchApp(app.id);
         }
+      case OmniboxResultKind.shortcut:
+        _runShortcut(result);
+      case OmniboxResultKind.plugin:
+        widget.data.onLaunch(result.id);
       case OmniboxResultKind.command:
         final cmd = result.command;
         if (cmd != null) {
-          _session.router.frecency.recordUse('cmd:${cmd.id}');
+          if (!cmd.id.startsWith('timer:')) {
+            _session.router.frecency.recordUse('cmd:${cmd.id}');
+          }
           widget.data.onExecuteCommand?.call(cmd.id);
         }
       case OmniboxResultKind.file:
         final f = result.file;
         if (f != null) {
-          _session.router.daemonBridge?.openFile(f.path);
-          widget.onDismissed();
+          _openFile(f);
         }
       case OmniboxResultKind.clipboard:
         final clip = result.clip;
         if (clip != null) {
-          _copyToClipboard(clip.content);
-          _session.router.daemonBridge?.pasteClip(clip.id);
-          widget.onDismissed();
+          _useClip(clip);
         }
       case OmniboxResultKind.emoji:
         final glyph = result.title;
         _session.recordEmojiUse(glyph);
         _copyToClipboard(glyph);
         widget.onDismissed();
+      case OmniboxResultKind.assistant:
+        _ask(result.title);
       case OmniboxResultKind.web:
         widget.data.onSearchWeb?.call(result.title);
     }
@@ -277,19 +476,19 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
       case 'paste_clip':
         if (result.clip != null) _activateResult(result);
       case 'pin_clip':
-        if (result.clip != null) _session.togglePinClip(result.clip!.id);
+        if (result.clip != null) _pinClip(result.clip!);
       case 'delete_clip':
-        if (result.clip != null) _session.deleteClip(result.clip!.id);
+        if (result.clip != null) _deleteClip(result.clip!);
       case 'wipe_clips':
-        _session.wipeClips();
+        _clearClips();
       case 'open_file':
         if (result.file != null) _activateResult(result);
       case 'reveal_file':
         if (result.file != null) {
-          _session.router.daemonBridge?.revealFile(result.file!.path);
+          widget.data.onShowFile?.call(result.file!.path);
         }
       case 'copy_file_uri':
-        if (result.file != null) _copyToClipboard(result.file!.fileUri);
+        if (result.file != null) _copyFile(result.file!);
       case 'copy_file_path':
         if (result.file != null) _copyToClipboard(result.file!.path);
     }
@@ -325,6 +524,23 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
       }
       widget.onDismissed();
       return KeyEventResult.handled;
+    }
+
+    // The conversation: Enter asks, and the rest is for the text fields.
+    final typed = parseOmniboxPrefix(
+      _session.textController.text,
+      forcedMode: _session.state.forcedMode,
+    );
+    if (typed.mode == OmniboxMode.assistant) {
+      if (widget.searchFocusNode.hasFocus &&
+          event is KeyDownEvent &&
+          ref.read(aiEnabledProvider) &&
+          (key == LogicalKeyboardKey.enter ||
+              key == LogicalKeyboardKey.numpadEnter)) {
+        _ask(typed.query);
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
     }
 
     // Tab switches into Window Switcher when idle, or cycles selection.
@@ -376,11 +592,11 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.keyR && sel.file != null) {
-        _session.router.daemonBridge?.revealFile(sel.file!.path);
+        widget.data.onShowFile?.call(sel.file!.path);
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.keyC && sel.file != null) {
-        _copyToClipboard(sel.file!.fileUri);
+        _copyFile(sel.file!);
         return KeyEventResult.handled;
       }
     }
@@ -473,7 +689,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
       }
       if (!omniboxActive && gridApps.isNotEmpty) {
         final idx = _session.state.selectedIndex.clamp(0, gridApps.length - 1);
-        widget.data.onLaunch(gridApps[idx].id);
+        _launchApp(gridApps[idx].id);
         return KeyEventResult.handled;
       }
     }
@@ -526,24 +742,49 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
           running: widget.data.isRunning(a.id),
           focused: widget.data.isFocused(a.id),
           pinned: pinnedSet.contains(a.id),
+          shortcuts: widget.data.shortcuts[a.id] ?? const [],
         ),
     ];
 
-    final response = omniboxActive
+    final clips = forcedMode == OmniboxMode.clipboard
+        ? [
+            for (final entry in ref.watch(clipboardHistoryProvider).entries)
+              _clipOf(entry),
+          ]
+        : const <OmniboxClipItem>[];
+
+    var response = omniboxActive
         ? session.router.query(
             query,
             forcedMode: forcedMode,
             apps: omniboxApps,
             windows: widget.data.omniboxWindows,
-            clips: session.state.clips,
+            clips: clips,
             recentEmojiGlyphs: session.state.recentEmojis,
             skinToneIndex: session.state.skinToneIndex,
             now: widget.data.now,
+            assistant: ref.watch(aiEnabledProvider),
           )
         : null;
 
+    if (response case final found?
+        when found.mode == OmniboxMode.unified &&
+            _found.query == found.strippedQuery &&
+            _found.results.isNotEmpty) {
+      response = _withPlugins(found);
+    }
+    _listed = response?.results ?? const [];
+
     final sortedApps = List<LauncherApplication>.of(widget.data.applications)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final suggested = suggestedApps(
+      sortedApps.map((app) => app.id).toList(),
+      scoreOf: (id) => session.router.frecency.scoreFor('app:$id'),
+      recent: widget.data.recentIds,
+      count: LauncherSheetMetrics.columns,
+    );
+    final byId = {for (final app in sortedApps) app.id: app};
+    final gridApps = [for (final id in suggested) byId[id]!, ...sortedApps];
 
     return Theme(
       data: theme,
@@ -552,7 +793,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
           event,
           omniboxActive: omniboxActive,
           omniboxResults: response?.results ?? const <OmniboxResult>[],
-          gridApps: sortedApps,
+          gridApps: gridApps,
           columns: LauncherSheetMetrics.columns,
           isGrid: true,
         ),
@@ -587,20 +828,142 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
                           )
                         : _StrictAppGrid(
                             controller: _scrollController,
-                            apps: sortedApps,
+                            apps: gridApps,
+                            suggestions: suggested.length,
                             columns: LauncherSheetMetrics.columns,
                             data: widget.data,
-                            pinnedSet: pinnedSet,
                             selectedIndex: session.state.keyboardNavActive
                                 ? session.state.selectedIndex
                                 : null,
-                            onTogglePin: _togglePin,
+                            onLaunch: _launchApp,
+                            onDismissed: widget.onDismissed,
                           )),
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// What the plugins found, after what is on this computer and before the
+  /// web.
+  OmniboxQueryResponse _withPlugins(OmniboxQueryResponse response) {
+    final results = [...response.results];
+    final web = results.indexWhere(
+      (r) =>
+          r.kind == OmniboxResultKind.web ||
+          r.kind == OmniboxResultKind.assistant,
+    );
+    results.insertAll(web < 0 ? results.length : web, [
+      for (final found in _found.results.take(8))
+        OmniboxResult(
+          id: found.id,
+          kind: OmniboxResultKind.plugin,
+          title: found.name,
+          subtitle: '',
+          score: 0,
+        ),
+    ]);
+    return OmniboxQueryResponse(
+      rawQuery: response.rawQuery,
+      strippedQuery: response.strippedQuery,
+      mode: response.mode,
+      results: results,
+      topAnswer: response.topAnswer,
+      elapsedMicros: response.elapsedMicros,
+    );
+  }
+
+  static OmniboxClipItem _clipOf(ClipboardHistoryEntry entry) {
+    final text = entry.preview.trim();
+    return OmniboxClipItem(
+      id: '${entry.id}',
+      kind: entry.kind == ClipboardHistoryContentKind.image
+          ? OmniboxClipKind.image
+          : RegExp(r'^https?://\S+$').hasMatch(text)
+          ? OmniboxClipKind.url
+          : OmniboxClipKind.text,
+      content: entry.preview,
+      createdAt: entry.capturedAt,
+      sourceApp: entry.sourceTitle.isNotEmpty
+          ? entry.sourceTitle
+          : entry.sourceAppId.isNotEmpty
+          ? entry.sourceAppId
+          : null,
+      pinned: entry.pinned,
+      imageWidth: entry.width > 0 ? entry.width : null,
+      imageHeight: entry.height > 0 ? entry.height : null,
+    );
+  }
+
+  /// The right-click menu of a result.
+  List<Widget> _menuFor(OmniboxResult result) {
+    if (result.kind == OmniboxResultKind.application) {
+      final app = result.app!;
+      return [
+        AppMenuItems(
+          id: app.id,
+          name: app.name,
+          onOpen: () => _launchApp(app.id),
+          onRun: widget.onDismissed,
+        ),
+      ];
+    }
+    if (result.file case final file?) {
+      return [
+        MenuEntry('Open', Icons.open_in_new_rounded, () => _openFile(file)),
+        if (!file.isDirectory)
+          OpenWithItem(path: file.path, onRun: widget.onDismissed),
+        MenuEntry(
+          'Show in folder',
+          Icons.folder_open_rounded,
+          () => widget.data.onShowFile?.call(file.path),
+          hint: 'Ctrl+R',
+        ),
+        if (ref.read(aiEnabledProvider) &&
+            readableFileTypes.contains(file.extension))
+          MenuEntry(
+            'Summarize',
+            Icons.auto_awesome_rounded,
+            () => unawaited(_summarizeFile(file)),
+          ),
+        const Divider(),
+        MenuEntry(
+          'Copy',
+          Icons.content_copy_rounded,
+          () => _copyFile(file),
+          hint: 'Ctrl+C',
+        ),
+        MenuEntry(
+          'Copy path',
+          Icons.alternate_email_rounded,
+          () => _copyToClipboard(file.path),
+        ),
+      ];
+    }
+    return [
+      if (result.secondaryActions.isNotEmpty &&
+          result.kind != OmniboxResultKind.topAnswer)
+        MenuEntry(
+          result.kind == OmniboxResultKind.window ? 'Switch to' : 'Open',
+          Icons.open_in_new_rounded,
+          () => _activateResult(result),
+        ),
+      for (final action in result.secondaryActions)
+        MenuEntry(
+          action.label,
+          switch (action.id) {
+            'move_here' => Icons.move_down_rounded,
+            'snap_left' => Icons.align_horizontal_left_rounded,
+            'snap_right' => Icons.align_horizontal_right_rounded,
+            'close_window' => Icons.close_rounded,
+            _ => Icons.content_copy_rounded,
+          },
+          () => _executeSecondaryAction(result, action),
+          hint: action.shortcutHint,
+          destructive: action.destructive,
+        ),
+    ];
   }
 
   Widget _buildOmniboxView(
@@ -610,19 +973,20 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
     final session = _session;
     final mode = response.mode;
 
+    if (mode == OmniboxMode.assistant) return AiChatView(onAsk: _ask);
+
     if (mode == OmniboxMode.clipboard) {
       return OmniboxClipboardVaultView(
         results: response.results,
         selectedIndex: session.state.selectedIndex,
         onSelect: (i) => session.setSelectedIndex(i, keyboardNav: false),
-        onPaste: (clip) {
-          _copyToClipboard(clip.content);
-          session.router.daemonBridge?.pasteClip(clip.id);
-          widget.onDismissed();
-        },
-        onTogglePin: (clip) => session.togglePinClip(clip.id),
-        onDelete: (clip) => session.deleteClip(clip.id),
-        onWipe: session.wipeClips,
+        onPaste: _useClip,
+        onTogglePin: _pinClip,
+        onDelete: _deleteClip,
+        onWipe: _clearClips,
+        onAsk: ref.watch(aiEnabledProvider)
+            ? (clip, request) => unawaited(_askAboutClip(clip, request))
+            : null,
       );
     }
 
@@ -680,6 +1044,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
             ),
             onActivate: _activateResult,
             onSecondaryAction: _executeSecondaryAction,
+            menuFor: _menuFor,
             buildAppIcon: widget.data.buildIcon,
             scrollController: _scrollController,
           ),
@@ -701,6 +1066,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
       OmniboxMode.files => 'Search files',
       OmniboxMode.emoji => 'Search emoji',
       OmniboxMode.commands => 'Search commands',
+      OmniboxMode.assistant => 'Ask anything',
       _ => 'Search web and more',
     };
     const textStyle = TextStyle(
@@ -781,8 +1147,11 @@ class _ModeMenuButton extends StatelessWidget {
   static const _modes = <(OmniboxMode?, String, IconData)>[
     (null, 'Everything', Icons.apps_rounded),
     (OmniboxMode.windows, 'Open windows', Icons.web_asset_rounded),
+    (OmniboxMode.files, 'Files', Icons.folder_outlined),
+    (OmniboxMode.clipboard, 'Clipboard', Icons.content_paste_rounded),
     (OmniboxMode.emoji, 'Emoji', Icons.mood_rounded),
     (OmniboxMode.commands, 'Commands', Icons.terminal_rounded),
+    (OmniboxMode.assistant, 'Assistant', Icons.auto_awesome_rounded),
   ];
 
   @override
@@ -826,26 +1195,30 @@ class _ModeMenuButton extends StatelessWidget {
   }
 }
 
-/// Six columns, alphabetical: icon over a one-line label, with a scroll thumb
-/// on the sheet's edge.
+/// Six columns, alphabetical under a row of the apps used most: icon over a
+/// one-line label, with a scroll thumb on the sheet's edge.
 class _StrictAppGrid extends StatelessWidget {
   const _StrictAppGrid({
     required this.controller,
     required this.apps,
     required this.columns,
     required this.data,
-    required this.pinnedSet,
+    required this.suggestions,
     required this.selectedIndex,
-    required this.onTogglePin,
+    required this.onLaunch,
+    required this.onDismissed,
   });
 
   final ScrollController controller;
   final List<LauncherApplication> apps;
   final int columns;
   final LauncherData data;
-  final Set<String> pinnedSet;
+
+  /// How many of [apps] at the start are suggestions: a whole row or none.
+  final int suggestions;
   final int? selectedIndex;
-  final ValueChanged<String> onTogglePin;
+  final ValueChanged<String> onLaunch;
+  final VoidCallback onDismissed;
 
   @override
   Widget build(BuildContext context) {
@@ -858,26 +1231,34 @@ class _StrictAppGrid extends StatelessWidget {
         ),
         itemExtent: LauncherSheetMetrics.rowHeight,
         itemCount: (apps.length / columns).ceil(),
-        itemBuilder: (context, row) => Row(
-          children: <Widget>[
-            for (var i = row * columns; i < (row + 1) * columns; i++)
-              Expanded(
-                child: i < apps.length
-                    ? Align(
-                        alignment: Alignment.topCenter,
-                        child: _StrictAppTile(
-                          key: ValueKey(apps[i].id),
-                          app: apps[i],
-                          data: data,
-                          pinned: pinnedSet.contains(apps[i].id),
-                          selected: selectedIndex == i,
-                          onLaunch: () => data.onLaunch(apps[i].id),
-                          onTogglePin: () => onTogglePin(apps[i].id),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-          ],
+        itemBuilder: (context, row) => DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: _SuggestionLine(
+            row == 0 && suggestions > 0
+                ? MaterialYouScope.of(context).sys.onLauncher
+                      .withValues(alpha: 0.16)
+                : null,
+          ),
+          child: Row(
+            children: <Widget>[
+              for (var i = row * columns; i < (row + 1) * columns; i++)
+                Expanded(
+                  child: i < apps.length
+                      ? Align(
+                          alignment: Alignment.topCenter,
+                          child: _StrictAppTile(
+                            key: ValueKey(apps[i].id),
+                            app: apps[i],
+                            data: data,
+                            selected: selectedIndex == i,
+                            onLaunch: () => onLaunch(apps[i].id),
+                            onDismissed: onDismissed,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -893,23 +1274,57 @@ class _StrictAppGrid extends StatelessWidget {
   }
 }
 
+/// A hairline under the suggestions, clear of the sheet's sides.
+class _SuggestionLine extends Decoration {
+  const _SuggestionLine(this.color);
+
+  final Color? color;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
+      _SuggestionLinePainter(color);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _SuggestionLine && other.color == color;
+
+  @override
+  int get hashCode => color.hashCode;
+}
+
+class _SuggestionLinePainter extends BoxPainter {
+  _SuggestionLinePainter(this.color);
+
+  final Color? color;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size;
+    if (color == null || size == null) return;
+    final y = offset.dy + size.height - 8;
+    canvas.drawLine(
+      Offset(offset.dx + 12, y),
+      Offset(offset.dx + size.width - 12, y),
+      Paint()..color = color!,
+    );
+  }
+}
+
 class _StrictAppTile extends StatefulWidget {
   const _StrictAppTile({
     required this.app,
     required this.data,
-    required this.pinned,
     required this.selected,
     required this.onLaunch,
-    required this.onTogglePin,
+    required this.onDismissed,
     super.key,
   });
 
   final LauncherApplication app;
   final LauncherData data;
-  final bool pinned;
   final bool selected;
   final VoidCallback onLaunch;
-  final VoidCallback onTogglePin;
+  final VoidCallback onDismissed;
 
   @override
   State<_StrictAppTile> createState() => _StrictAppTileState();
@@ -925,12 +1340,14 @@ class _StrictAppTileState extends State<_StrictAppTile> {
 
     return MenuAnchor(
       controller: _menuController,
-      menuChildren: _tileMenuChildren(
-        app: widget.app,
-        pinned: widget.pinned,
-        onLaunch: widget.onLaunch,
-        onTogglePin: widget.onTogglePin,
-      ),
+      menuChildren: shellMenu('material_you_app_menu', [
+        AppMenuItems(
+          id: widget.app.id,
+          name: widget.app.name,
+          onOpen: widget.onLaunch,
+          onRun: widget.onDismissed,
+        ),
+      ]),
       child: Squash(
         scaleX: 0.04,
         scaleY: 0.06,
@@ -1006,29 +1423,6 @@ class _EmptyState extends StatelessWidget {
       ),
     );
   }
-}
-
-List<Widget> _tileMenuChildren({
-  required LauncherApplication app,
-  required bool pinned,
-  required VoidCallback onLaunch,
-  required VoidCallback onTogglePin,
-}) {
-  return shellMenu('material_you_app_menu', <Widget>[
-    MenuItemButton(
-      leadingIcon: const Icon(Icons.open_in_new_rounded, size: 18),
-      onPressed: onLaunch,
-      child: Text('Open ${app.name}'),
-    ),
-    MenuItemButton(
-      leadingIcon: Icon(
-        pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-        size: 18,
-      ),
-      onPressed: onTogglePin,
-      child: Text(pinned ? 'Unpin from shelf' : 'Pin to shelf'),
-    ),
-  ]);
 }
 
 ThemeData _ensureM3ETheme(ThemeData theme) {

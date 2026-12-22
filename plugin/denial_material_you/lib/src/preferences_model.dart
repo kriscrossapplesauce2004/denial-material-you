@@ -52,6 +52,8 @@ const Set<String> validTileLayouts = {'mosaic', 'master-stack', 'columns'};
 /// Denial's own quick settings tiles, under the IDs its stock shell saves.
 /// `qs_test.dart` compares this list with the installed stock shell.
 abstract final class DenialQuickTiles {
+  static const wifi = 'builtin:wifi';
+  static const bluetooth = 'builtin:bluetooth';
   static const mobileData = 'builtin:mobile_data';
   static const powerProfile = 'builtin:power_profile';
   static const dnd = 'builtin:dnd';
@@ -59,9 +61,12 @@ abstract final class DenialQuickTiles {
   static const screenRecording = 'builtin:screen_recording';
   static const airplaneMode = 'builtin:airplane_mode';
   static const flashlight = 'builtin:flashlight';
+  static const media = 'builtin:media';
 
   /// The tiles of the grid, in stock order.
   static const grid = [
+    wifi,
+    bluetooth,
     mobileData,
     powerProfile,
     dnd,
@@ -69,23 +74,18 @@ abstract final class DenialQuickTiles {
     screenRecording,
     airplaneMode,
     flashlight,
+    media,
   ];
 
   /// Always in the panel, above the grid.
-  static const fixed = {
-    'builtin:wifi',
-    'builtin:bluetooth',
-    'builtin:brightness',
-    'builtin:volume',
-  };
+  static const fixed = {'builtin:brightness', 'builtin:volume'};
 
   /// Not offered. Desktop view, trigger points and saturation use state only
-  /// the stock shell can reach; media has its own place in the bar.
+  /// the stock shell can reach.
   static const notOffered = {
     'builtin:desktop_mode',
     'builtin:trigger_points',
     'builtin:saturation',
-    'builtin:media',
   };
 }
 
@@ -152,6 +152,7 @@ final class MaterialYouPreferences {
     this.quickTiles = const [],
     this.compactTiles = const [],
     this.hiddenTiles = const [],
+    this.hiddenPills = const [],
     this.statusSubtitles = false,
     this.tintedMediaCard = false,
     this.phoneTwoStepPull = true,
@@ -168,6 +169,10 @@ final class MaterialYouPreferences {
     this.enableEmoji = true,
     this.clipboardMaxItems = 500,
     this.clipboardRetentionDays = 30,
+    // [assistant]
+    this.assistant = 'off',
+    this.assistantModel = '',
+    this.assistantUrl = '',
     // [desktop]
     this.widgetsEnabled = false,
     this.activeWidgets = defaultActiveDesktopWidgets,
@@ -194,6 +199,7 @@ final class MaterialYouPreferences {
     final bar = _mapOrEmpty(json['bar']);
     final qs = _mapOrEmpty(json['quick_settings']);
     final omnibox = _mapOrEmpty(json['omnibox']);
+    final assistant = _mapOrEmpty(json['assistant']);
     final desktop = _mapOrEmpty(json['desktop']);
     final windowing = _mapOrEmpty(json['windowing']);
     final sync = _mapOrEmpty(json['sync']);
@@ -384,6 +390,7 @@ final class MaterialYouPreferences {
       quickTiles: _readTiles(qs['tiles']),
       compactTiles: _readTiles(qs['compact_tiles']),
       hiddenTiles: _readTiles(qs['hidden_tiles']),
+      hiddenPills: _stringListOrNull(bar['hidden_pills']) ?? const [],
       statusSubtitles:
           _boolOrNull(qs['status_subtitles']) ??
           _boolOrNull(json['statusSubtitles']) ??
@@ -450,6 +457,13 @@ final class MaterialYouPreferences {
         min: 1,
         max: 365,
       ),
+      // [assistant]
+      assistant: _oneOf(
+        _stringOrNull(assistant['provider']),
+        assistantProviders,
+      ),
+      assistantModel: _stringOrNull(assistant['model']) ?? '',
+      assistantUrl: _stringOrNull(assistant['url']) ?? '',
       // [desktop]
       widgetsEnabled:
           _boolOrNull(desktop['widgets_enabled']) ??
@@ -586,7 +600,11 @@ final class MaterialYouPreferences {
   /// [hiddenTiles] follow it, so new Denial and plugin tiles show up.
   final List<String> quickTiles;
   final List<String> compactTiles;
+
   final List<String> hiddenTiles;
+
+  /// Kinds of live pills the top bar leaves out, by `LiveKind` name.
+  final List<String> hiddenPills;
   final bool statusSubtitles;
   final bool tintedMediaCard;
   final bool phoneTwoStepPull;
@@ -604,6 +622,16 @@ final class MaterialYouPreferences {
   final bool enableEmoji;
   final int clipboardMaxItems;
   final int clipboardRetentionDays;
+
+  // [assistant]
+  /// Who answers: one of [assistantProviders].
+  final String assistant;
+
+  /// The model to ask for, or empty for the usual one.
+  final String assistantModel;
+
+  /// Where the local model server is, or empty for Ollama's place.
+  final String assistantUrl;
 
   // [desktop]
   final bool widgetsEnabled;
@@ -670,6 +698,7 @@ final class MaterialYouPreferences {
     List<String>? quickTiles,
     List<String>? compactTiles,
     List<String>? hiddenTiles,
+    List<String>? hiddenPills,
     bool? statusSubtitles,
     bool? tintedMediaCard,
     bool? phoneTwoStepPull,
@@ -685,6 +714,9 @@ final class MaterialYouPreferences {
     bool? enableEmoji,
     int? clipboardMaxItems,
     int? clipboardRetentionDays,
+    String? assistant,
+    String? assistantModel,
+    String? assistantUrl,
     bool? widgetsEnabled,
     List<String>? activeWidgets,
     bool? wallpaperContextMenu,
@@ -736,6 +768,7 @@ final class MaterialYouPreferences {
     quickTiles: quickTiles ?? this.quickTiles,
     compactTiles: compactTiles ?? this.compactTiles,
     hiddenTiles: hiddenTiles ?? this.hiddenTiles,
+    hiddenPills: hiddenPills ?? this.hiddenPills,
     statusSubtitles: statusSubtitles ?? this.statusSubtitles,
     tintedMediaCard: tintedMediaCard ?? this.tintedMediaCard,
     phoneTwoStepPull: phoneTwoStepPull ?? this.phoneTwoStepPull,
@@ -752,6 +785,9 @@ final class MaterialYouPreferences {
     clipboardMaxItems: clipboardMaxItems ?? this.clipboardMaxItems,
     clipboardRetentionDays:
         clipboardRetentionDays ?? this.clipboardRetentionDays,
+    assistant: assistant ?? this.assistant,
+    assistantModel: assistantModel ?? this.assistantModel,
+    assistantUrl: assistantUrl ?? this.assistantUrl,
     widgetsEnabled: widgetsEnabled ?? this.widgetsEnabled,
     activeWidgets: activeWidgets ?? this.activeWidgets,
     wallpaperContextMenu: wallpaperContextMenu ?? this.wallpaperContextMenu,
@@ -815,6 +851,7 @@ final class MaterialYouPreferences {
         'shelf_show_labels': shelfShowLabels,
         'shelf_show_badges': shelfShowBadges,
         'shelf_show_clock': shelfShowClock,
+        'hidden_pills': hiddenPills,
         'shelf_show_desktop': shelfShowDesktop,
         'shelf_auto_hide': shelfAutoHide,
         'shelf_hover_effect': shelfHoverEffect,
@@ -847,6 +884,11 @@ final class MaterialYouPreferences {
         'enable_emoji': enableEmoji,
         'clipboard_max_items': clipboardMaxItems,
         'clipboard_retention_days': clipboardRetentionDays,
+      },
+      'assistant': {
+        'provider': assistant,
+        'model': assistantModel,
+        'url': assistantUrl,
       },
       'desktop': {
         'widgets_enabled': widgetsEnabled,
@@ -902,6 +944,7 @@ final class MaterialYouPreferences {
       ..writeln('shelf_show_labels = $shelfShowLabels')
       ..writeln('shelf_show_badges = $shelfShowBadges')
       ..writeln('shelf_show_clock = $shelfShowClock')
+      ..writeln('hidden_pills = ${_tomlStringList(hiddenPills)}')
       ..writeln('shelf_show_desktop = $shelfShowDesktop')
       ..writeln('shelf_auto_hide = "$shelfAutoHide"')
       ..writeln('shelf_hover_effect = "$shelfHoverEffect"')
@@ -936,6 +979,11 @@ final class MaterialYouPreferences {
       ..writeln('enable_emoji = $enableEmoji')
       ..writeln('clipboard_max_items = $clipboardMaxItems')
       ..writeln('clipboard_retention_days = $clipboardRetentionDays')
+      ..writeln()
+      ..writeln('[assistant]')
+      ..writeln('provider = ${_tomlString(assistant)}')
+      ..writeln('model = ${_tomlString(assistantModel)}')
+      ..writeln('url = ${_tomlString(assistantUrl)}')
       ..writeln()
       ..writeln('[desktop]')
       ..writeln('widgets_enabled = $widgetsEnabled')
@@ -1004,6 +1052,7 @@ final class MaterialYouPreferences {
       _sameList(other.quickTiles, quickTiles) &&
       _sameList(other.compactTiles, compactTiles) &&
       _sameList(other.hiddenTiles, hiddenTiles) &&
+      _sameList(other.hiddenPills, hiddenPills) &&
       other.statusSubtitles == statusSubtitles &&
       other.tintedMediaCard == tintedMediaCard &&
       other.phoneTwoStepPull == phoneTwoStepPull &&
@@ -1019,6 +1068,9 @@ final class MaterialYouPreferences {
       other.enableEmoji == enableEmoji &&
       other.clipboardMaxItems == clipboardMaxItems &&
       other.clipboardRetentionDays == clipboardRetentionDays &&
+      other.assistant == assistant &&
+      other.assistantModel == assistantModel &&
+      other.assistantUrl == assistantUrl &&
       other.widgetsEnabled == widgetsEnabled &&
       _sameList(other.activeWidgets, activeWidgets) &&
       other.wallpaperContextMenu == wallpaperContextMenu &&
@@ -1072,6 +1124,7 @@ final class MaterialYouPreferences {
     Object.hashAll(quickTiles),
     Object.hashAll(compactTiles),
     Object.hashAll(hiddenTiles),
+    Object.hashAll(hiddenPills),
     statusSubtitles,
     tintedMediaCard,
     phoneTwoStepPull,
@@ -1087,6 +1140,9 @@ final class MaterialYouPreferences {
     enableEmoji,
     clipboardMaxItems,
     clipboardRetentionDays,
+    assistant,
+    assistantModel,
+    assistantUrl,
     widgetsEnabled,
     Object.hashAll(activeWidgets),
     wallpaperContextMenu,
@@ -1298,13 +1354,25 @@ bool? _boolOrNull(Object? value) => value is bool ? value : null;
 const shelfAlignments = <String>['center', 'start', 'end'];
 
 /// Allowed `[bar] shelf_icon_size` values; the first is the default.
-const shelfIconSizes = <String>['default', 'compact', 'small', 'large', 'xlarge'];
+const shelfIconSizes = <String>[
+  'default',
+  'compact',
+  'small',
+  'large',
+  'xlarge',
+];
 
 /// Allowed `[bar] shelf_icon_spacing` values; the first is the default.
 const shelfIconSpacings = <String>['normal', 'tight', 'relaxed', 'airy'];
 
 /// Allowed `[bar] shelf_icon_shape` values; the first is the default.
-const shelfIconShapes = <String>['circle', 'squircle', 'rounded', 'bare', 'tinted'];
+const shelfIconShapes = <String>[
+  'circle',
+  'squircle',
+  'rounded',
+  'bare',
+  'tinted',
+];
 
 /// Allowed `[bar] shelf_indicator_style` values; the first is the default.
 const shelfIndicatorStyles = <String>['dash', 'dot', 'pill', 'halo', 'none'];
@@ -1316,7 +1384,14 @@ const shelfLauncherStyles = <String>['pill', 'circle', 'icon'];
 const shelfAutoHideModes = <String>['never', 'auto', 'intellihide'];
 
 /// Allowed `[bar] shelf_hover_effect` values; the first is the default.
-const shelfHoverEffects = <String>['scale', 'magnify', 'lift', 'glow', 'tilt', 'none'];
+const shelfHoverEffects = <String>[
+  'scale',
+  'magnify',
+  'lift',
+  'glow',
+  'tilt',
+  'none',
+];
 
 /// Allowed `[bar] shelf_launch_animation` values; the first is the default.
 const shelfLaunchAnimations = <String>['bounce', 'pulse', 'wiggle', 'none'];
@@ -1329,6 +1404,7 @@ const shelfClickActions = <String>['toggle', 'cycle', 'preview'];
 
 /// Allowed `[bar] shelf_scroll_action` values; the first is the default.
 const shelfScrollActions = <String>['cycle', 'workspace', 'none'];
+const assistantProviders = <String>['off', 'claude', 'local'];
 
 String _oneOf(String? value, List<String> allowed) =>
     allowed.contains(value) ? value! : allowed.first;

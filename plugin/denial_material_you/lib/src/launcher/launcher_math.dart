@@ -57,6 +57,29 @@ List<String> togglePinnedAppIds(List<String> current, String appId) {
   return List<String>.unmodifiable(next);
 }
 
+/// The apps to offer first: those with the best [scoreOf], then the [recent]
+/// ones. A whole row of [count] or nothing, and nothing when all apps fit in
+/// two rows anyway.
+List<String> suggestedApps(
+  List<String> apps, {
+  required double Function(String id) scoreOf,
+  required List<String> recent,
+  required int count,
+}) {
+  if (apps.length <= count * 2) return const [];
+  final known = apps.toSet();
+  final used = [
+    for (final id in apps)
+      if (scoreOf(id) case final score when score > 0.05) (id, score),
+  ]..sort((a, b) => b.$2.compareTo(a.$2));
+  final picked = {
+    for (final (id, _) in used) id,
+    for (final id in recent)
+      if (known.contains(id)) id,
+  }.take(count).toList();
+  return picked.length < count ? const [] : picked;
+}
+
 /// Matches running window `appId` values case-insensitively.
 bool isAppRunning(Set<String> runningIds, String appId) =>
     runningIds.contains(appId) || runningIds.contains(appId.toLowerCase());

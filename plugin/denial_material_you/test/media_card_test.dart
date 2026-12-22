@@ -40,6 +40,12 @@ class _FakeMediaCommands implements MediaCommands {
   Future<void> next() async {
     nextCalls++;
   }
+
+  @override
+  Future<void> seek(Duration position) async {}
+
+  @override
+  Future<void> choosePlayer(String? serviceName) async {}
 }
 
 class _FakeShellStrings implements ShellStrings {

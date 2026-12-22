@@ -1,4 +1,5 @@
 import 'package:denial_flutter_sdk/services.dart';
+import 'package:denial_flutter_sdk/shell.dart' show userAppWindowsProvider;
 import 'package:denial_flutter_sdk/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +9,9 @@ import 'bar_button.dart';
 import 'bar_math.dart';
 import 'clock_pill.dart';
 import 'global_menu_bar.dart';
+import 'live_pills.dart';
 import 'recording_pill.dart';
+import 'shelf_motion_math.dart';
 import 'status_pill.dart';
 import 'tray_host.dart';
 import 'workspaces.dart';
@@ -49,7 +52,8 @@ class _MetricsScope extends InheritedWidget {
 
 enum _BarZone { left, center, right }
 
-/// Feather-light, transparent edge-to-edge top status bar.
+/// Transparent edge-to-edge top status bar, solid black over a maximized or
+/// snapped window.
 ///
 /// At rest the center is completely empty: only the crisp clock/date sits on
 /// the left and the minimal bell + status cluster + battery capsule sit on the
@@ -60,8 +64,13 @@ class MaterialYouBar extends StatelessWidget {
     required this.monitorId,
     required this.services,
     required this.thickness,
+    this.desktopShowing = false,
     super.key,
   });
+
+  /// The overview or the bare desktop is up, so the bar stays see-through
+  /// even with a maximized window behind it.
+  final bool desktopShowing;
 
   final int monitorId;
   final ShellServices services;
@@ -81,6 +90,7 @@ class MaterialYouBar extends StatelessWidget {
             monitorId: monitorId,
             fade: fade,
             thickness: thickness,
+            desktopShowing: desktopShowing,
           ),
         ),
       ),
@@ -93,7 +103,10 @@ class _BarContent extends ConsumerStatefulWidget {
     required this.monitorId,
     required this.fade,
     required this.thickness,
+    required this.desktopShowing,
   });
+
+  final bool desktopShowing;
 
   final int monitorId;
   final Animation<double> fade;
@@ -115,6 +128,35 @@ class _BarContentState extends ConsumerState<_BarContent> {
     final metrics = BarMetrics.of(context);
     final workspaces = ref.watch(services.workspacesEnabled);
     final tray = ref.watch(services.trayVisible);
+    final bounds = ref.watch(services.monitorBounds(monitorId));
+    final activeWorkspace = ref.watch(
+      services.workspace(monitorId).select((w) => w.active),
+    );
+    final solid =
+        !widget.desktopShowing &&
+        bounds != null &&
+        ref.watch(
+          userAppWindowsProvider.select(
+            (windows) => statusBarIsSolid(
+              windows: [
+                for (final w in windows)
+                  ShelfWindowFootprint(
+                    monitorId: w.monitorId,
+                    workspaceId: w.pinned ? activeWorkspace : w.workspaceId,
+                    minimized: w.minimized,
+                    maximized: w.maximized,
+                    fullscreen: w.fullscreen,
+                    top: w.geometryY.toDouble(),
+                    height: w.geometryHeight.toDouble(),
+                  ),
+              ],
+              monitorId: monitorId,
+              activeWorkspaceId: activeWorkspace,
+              barBottom: bounds.top + widget.thickness,
+              shelfTop: bounds.bottom - ShelfMetrics.height,
+            ),
+          ),
+        );
 
     final barStrip = Stack(
       fit: StackFit.expand,
@@ -175,6 +217,7 @@ class _BarContentState extends ConsumerState<_BarContent> {
                       ),
                       const SizedBox(width: 4),
                     ],
+                    LivePills(monitorId: monitorId),
                     const RecordingPill(),
                     ClockPill(monitorId: monitorId),
                     const SizedBox(width: 2),
@@ -201,7 +244,9 @@ class _BarContentState extends ConsumerState<_BarContent> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 stops: const [0.0, 0.55, 1.0],
-                colors: _showTools
+                colors: solid
+                    ? const [Colors.black, Colors.black, Colors.black]
+                    : _showTools
                     ? const [
                         Color(0x72000000),
                         Color(0x3E000000),

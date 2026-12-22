@@ -6,9 +6,14 @@
 /// full-screen NEVER unmounts the controller or loses query/selection state.
 library;
 
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../launcher/launcher_files.dart';
+import '../launcher/launcher_memory.dart';
 import 'omnibox_models.dart';
 import 'omnibox_router.dart';
 
@@ -190,6 +195,7 @@ class OmniboxSessionController extends ChangeNotifier {
 
   void recordEmojiUse(String glyph) {
     state.recordEmojiUse(glyph);
+    router.frecency.recordUse('emoji:$glyph');
     notifyListeners();
   }
 
@@ -234,9 +240,37 @@ class OmniboxSessionController extends ChangeNotifier {
   }
 }
 
+final launcherMemoryProvider = Provider<LauncherMemory?>((ref) {
+  final file = LauncherMemory.defaultFile();
+  return file == null ? null : LauncherMemory(file);
+});
+
+/// The home folder's file names, for search.
+final launcherFilesProvider = Provider<LauncherFiles>(
+  (ref) => LauncherFiles(root: Platform.environment['HOME']),
+);
+
 /// Shared Omnibox session provider surviving popup <-> full-screen morphs.
 final omniboxSessionProvider = Provider<OmniboxSessionController>((ref) {
   final controller = OmniboxSessionController();
+  final memory = ref.watch(launcherMemoryProvider);
+  if (memory != null) {
+    void save() => memory.save(
+      controller.router.frecency.snapshot(),
+      controller.state.recentEmojis,
+    );
+    unawaited(
+      memory.read().then((known) {
+        if (!ref.mounted) return;
+        controller.router.frecency.restore(known.used);
+        if (controller.state.recentEmojis.isEmpty) {
+          controller.state.recentEmojis.addAll(known.emoji);
+        }
+        controller.router.frecency.onChanged = save;
+      }),
+    );
+    ref.onDispose(memory.dispose);
+  }
   ref.onDispose(controller.dispose);
   return controller;
 });

@@ -252,7 +252,7 @@ class _LiquidSliderState extends State<LiquidSlider>
                       splitTrack: widget.splitTrack && !vertical,
                       showPercent:
                           widget.showPercentOnInteract &&
-                          (_hovered || _dragging),
+                          (_dragging || (_hovered && flat == null)),
                       hovered: _hovered,
                       flat: flat != null,
                       trackColor: flat?.track ?? tokens.glassTileFill,

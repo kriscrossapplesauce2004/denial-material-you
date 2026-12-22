@@ -15,6 +15,9 @@ enum OmniboxMode {
   files,
   emoji,
   commands,
+
+  /// A conversation with the assistant.
+  assistant,
 }
 
 /// Result category used for grouping, icons, and keyboard actions.
@@ -22,10 +25,19 @@ enum OmniboxResultKind {
   topAnswer,
   window,
   application,
+
+  /// One of an app's own shortcuts, such as New private window.
+  shortcut,
+
+  /// Something another plugin found.
+  plugin,
   command,
   file,
   clipboard,
   emoji,
+
+  /// Hands the query to the assistant.
+  assistant,
   web,
 }
 
@@ -100,6 +112,7 @@ final class OmniboxAppItem {
     this.running = false,
     this.focused = false,
     this.pinned = false,
+    this.shortcuts = const [],
   });
 
   final String id;
@@ -109,6 +122,9 @@ final class OmniboxAppItem {
   final bool running;
   final bool focused;
   final bool pinned;
+
+  /// The app's own shortcuts.
+  final List<({String id, String name})> shortcuts;
 }
 
 /// Type of clipboard entry stored in the Clipboard & Snippet Vault.
@@ -259,6 +275,7 @@ final class OmniboxResult {
     this.file,
     this.emoji,
     this.command,
+    this.shortcutId,
     this.secondaryActions = const <OmniboxSecondaryAction>[],
   });
 
@@ -275,6 +292,9 @@ final class OmniboxResult {
   final OmniboxFileItem? file;
   final OmniboxEmojiItem? emoji;
   final OmniboxCommandItem? command;
+
+  /// The shortcut of [app] this runs.
+  final String? shortcutId;
   final List<OmniboxSecondaryAction> secondaryActions;
 }
 

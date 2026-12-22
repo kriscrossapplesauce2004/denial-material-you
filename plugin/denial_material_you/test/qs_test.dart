@@ -62,6 +62,8 @@ void main() {
         panel.indexOf('class _QuickSettingsTilesSection'),
       );
       const names = {
+        'wifi': DenialQuickTiles.wifi,
+        'bluetooth': DenialQuickTiles.bluetooth,
         'mobileData': DenialQuickTiles.mobileData,
         'powerProfile': DenialQuickTiles.powerProfile,
         'dnd': DenialQuickTiles.dnd,
@@ -90,7 +92,11 @@ void main() {
         available: available,
       );
       expect(r.order, available);
-      expect(r.compact, {'builtin:dnd', 'p.tile'});
+      expect(r.sizes, {
+        'builtin:mobile_data': QsTileSize.wide,
+        'builtin:dnd': QsTileSize.small,
+        'p.tile': QsTileSize.small,
+      });
     });
     test('hidden tiles stay out, new ones join, absent ones keep a place', () {
       final r = resolveQsTiles(
@@ -100,7 +106,50 @@ void main() {
         available: available,
       );
       expect(r.order, ['builtin:flashlight', 'p.tile', 'builtin:mobile_data']);
-      expect(r.compact, isEmpty);
+      expect(r.sizes.values.toSet(), {QsTileSize.wide});
+    });
+    test('Wi-Fi and Bluetooth join a saved layout at the front', () {
+      final r = resolveQsTiles(
+        saved: const ['p.tile'],
+        compact: const ['p.tile'],
+        hidden: const [],
+        available: const ['builtin:wifi', 'builtin:bluetooth', 'p.tile'],
+      );
+      expect(r.order, ['builtin:wifi', 'builtin:bluetooth', 'p.tile']);
+      expect(r.sizes.values, [
+        QsTileSize.wide,
+        QsTileSize.wide,
+        QsTileSize.small,
+      ]);
+    });
+    test('only the player is two by two, and it follows the connections', () {
+      final fresh = resolveQsTiles(
+        saved: const [],
+        compact: const [],
+        hidden: const [],
+        available: [...DenialQuickTiles.grid, DenialQuickTiles.media, 'p.tile'],
+      );
+      expect(fresh.order.take(3), [
+        DenialQuickTiles.wifi,
+        DenialQuickTiles.bluetooth,
+        DenialQuickTiles.media,
+      ]);
+      expect(fresh.order.toSet().length, fresh.order.length);
+      expect(
+        [
+          for (final MapEntry(:key, :value) in fresh.sizes.entries)
+            if (value == QsTileSize.large) key,
+        ],
+        [DenialQuickTiles.media],
+      );
+      final placed = resolveQsTiles(
+        saved: const ['p.tile', DenialQuickTiles.media],
+        compact: const [DenialQuickTiles.media],
+        hidden: const [DenialQuickTiles.wifi],
+        available: const ['p.tile', DenialQuickTiles.media],
+      );
+      expect(placed.order, ['p.tile', DenialQuickTiles.media]);
+      expect(placed.sizes[DenialQuickTiles.media], QsTileSize.large);
     });
   });
 
@@ -116,40 +165,40 @@ void main() {
       );
       expect(QsLayoutMetrics.gridColumns, 4);
       expect(QsLayoutMetrics.gridTileHeight, 60);
-      expect(QsLayoutMetrics.heroTileHeight, 60);
     });
-    test('rows fill left to right with no rebalancing', () {
-      final six = packQsTileRows(
-        const ['a', 'b', 'c', 'd', 'e', 'f'],
-        const {'a', 'b', 'c', 'd', 'e', 'f'},
-      );
-      expect(six.map((r) => r.tiles.length).toList(), [4, 2]);
-
-      final five = packQsTileRows(
-        const ['a', 'b', 'c', 'd', 'e'],
-        const {'a', 'b', 'c', 'd', 'e'},
-      );
-      expect(five.map((r) => r.tiles.length).toList(), [4, 1]);
-    });
-    test('a wide tile takes two columns and stays wide in a mixed row', () {
-      final rows = packQsTileRows(
-        const ['w', 'a', 'b', 'c'],
-        const {'a', 'b', 'c'},
-      );
-      expect(rows.first.tiles.map((t) => t.span).toList(), [2, 1, 1]);
-      expect(rows.first.renderCompact, isFalse);
-      expect(rows.last.tiles.single.key, 'c');
-    });
-    test('accordion height follows the packed rows', () {
-      expect(computeTwoStepAccordionLayout(1, tiles: []).togglesHeight, 0);
+    test('tiles fill the first gap they fit', () {
+      const sizes = {
+        'a': QsTileSize.small,
+        'big': QsTileSize.large,
+        'wide': QsTileSize.wide,
+      };
+      List<(String, int, int)> place(List<String> keys) => [
+        for (final p in placeQsTiles(
+          keys,
+          (key) => sizes[key] ?? QsTileSize.small,
+        ))
+          (p.key, p.column, p.row),
+      ];
+      expect(place(['a', 'wide', 'big', 'c', 'd']), [
+        ('a', 0, 0),
+        ('wide', 1, 0),
+        ('big', 0, 1),
+        ('c', 3, 0),
+        ('d', 2, 1),
+      ]);
+      expect(qsGridHeight(const []), 0);
       expect(
-        computeTwoStepAccordionLayout(
-          1,
-          tiles: DenialQuickTiles.grid,
-          compact: DenialQuickTiles.grid,
-        ).togglesHeight,
+        qsGridHeight(placeQsTiles(['big'], (key) => sizes[key]!)),
         2 * QsLayoutMetrics.gridTileHeight + QsLayoutMetrics.gridGap,
       );
+    });
+    test('uptime reads like a person said it', () {
+      expect(qsUptimeLabel(const Duration(minutes: 5)), '5 min');
+      expect(
+        qsUptimeLabel(const Duration(hours: 4, minutes: 20)),
+        '4 h 20 min',
+      );
+      expect(qsUptimeLabel(const Duration(days: 3, hours: 2)), '3 days');
     });
   });
 

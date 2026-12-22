@@ -11,6 +11,9 @@
 /// - `>`: System, Audio, Bluetooth, Tiling & `dmyctl` Actions
 library;
 
+import 'dart:io' show Platform;
+
+import '../live/shell_timer.dart';
 import 'omnibox_calc.dart';
 import 'omnibox_emoji.dart';
 import 'omnibox_fzy.dart';
@@ -18,6 +21,48 @@ import 'omnibox_models.dart';
 
 /// Built-in system, theme, audio, Bluetooth, windowing, and `dmyctl` commands.
 const List<OmniboxCommandItem> kDefaultOmniboxCommands = <OmniboxCommandItem>[
+  OmniboxCommandItem(
+    id: 'settings.wifi',
+    title: 'Wi-Fi settings',
+    subtitle: 'Networks and passwords',
+    category: 'Settings',
+    keywords: ['wifi', 'internet', 'network', 'wireless'],
+  ),
+  OmniboxCommandItem(
+    id: 'settings.bluetooth',
+    title: 'Bluetooth settings',
+    subtitle: 'Pair and manage devices',
+    category: 'Settings',
+    keywords: ['bluetooth', 'headphones', 'pair', 'devices'],
+  ),
+  OmniboxCommandItem(
+    id: 'settings.display',
+    title: 'Display settings',
+    subtitle: 'Resolution, scale and arrangement',
+    category: 'Settings',
+    keywords: ['display', 'monitor', 'resolution', 'scale', 'screen'],
+  ),
+  OmniboxCommandItem(
+    id: 'settings.power',
+    title: 'Power settings',
+    subtitle: 'Battery, sleep and screen timeout',
+    category: 'Settings',
+    keywords: ['power', 'battery', 'sleep', 'timeout'],
+  ),
+  OmniboxCommandItem(
+    id: 'capture.screenshot',
+    title: 'Take a screenshot',
+    subtitle: 'Capture the screen',
+    category: 'Capture',
+    keywords: ['screenshot', 'capture', 'print', 'snip'],
+  ),
+  OmniboxCommandItem(
+    id: 'desktop.wallpaper',
+    title: 'Change wallpaper',
+    subtitle: 'Pick a new background',
+    category: 'Appearance',
+    keywords: ['wallpaper', 'background', 'picture'],
+  ),
   OmniboxCommandItem(
     id: 'system.lock',
     title: 'Lock Screen',
@@ -55,56 +100,56 @@ const List<OmniboxCommandItem> kDefaultOmniboxCommands = <OmniboxCommandItem>[
   ),
   OmniboxCommandItem(
     id: 'theme.style.tonalSpot',
-    title: 'Colour style: Tonal Spot',
-    subtitle: 'Calm colours from your wallpaper',
+    title: 'Color style: Tonal Spot',
+    subtitle: 'Calm colors from your wallpaper',
     category: 'Appearance',
     keywords: ['style', 'theme', 'tonal', 'soft'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.vibrant',
-    title: 'Colour style: Vibrant',
-    subtitle: 'Bolder, more saturated colours',
+    title: 'Color style: Vibrant',
+    subtitle: 'Bolder, more saturated colors',
     category: 'Appearance',
     keywords: ['style', 'theme', 'vibrant'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.expressive',
-    title: 'Colour style: Expressive',
-    subtitle: 'Playful colours that shift the hue',
+    title: 'Color style: Expressive',
+    subtitle: 'Playful colors that shift the hue',
     category: 'Appearance',
     keywords: ['style', 'theme', 'expressive'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.fidelity',
-    title: 'Colour style: Fidelity',
-    subtitle: 'Stays closest to your wallpaper colours',
+    title: 'Color style: Fidelity',
+    subtitle: 'Stays closest to your wallpaper colors',
     category: 'Appearance',
     keywords: ['style', 'theme', 'fidelity', 'true'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.neutral',
-    title: 'Colour style: Neutral',
-    subtitle: 'Near-grey with a hint of colour',
+    title: 'Color style: Neutral',
+    subtitle: 'Near-grey with a hint of color',
     category: 'Appearance',
     keywords: ['style', 'theme', 'neutral'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.monochrome',
-    title: 'Colour style: Monochrome',
+    title: 'Color style: Monochrome',
     subtitle: 'Black, white and greys',
     category: 'Appearance',
     keywords: ['style', 'theme', 'monochrome', 'gray'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.rainbow',
-    title: 'Colour style: Rainbow',
-    subtitle: 'Colourful accents on calm surfaces',
+    title: 'Color style: Rainbow',
+    subtitle: 'Colorful accents on calm surfaces',
     category: 'Appearance',
     keywords: ['style', 'theme', 'rainbow'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.fruitSalad',
-    title: 'Colour style: Fruit Salad',
+    title: 'Color style: Fruit Salad',
     subtitle: 'Mixed, contrasting accents',
     category: 'Appearance',
     keywords: ['style', 'theme', 'fruit', 'salad'],
@@ -341,6 +386,12 @@ class OmniboxFileIndex {
   if (trimmedLeft.startsWith('>')) {
     return (mode: OmniboxMode.commands, query: trimmedLeft.substring(1).trim());
   }
+  if (trimmedLeft.startsWith('?')) {
+    return (
+      mode: OmniboxMode.assistant,
+      query: trimmedLeft.substring(1).trim(),
+    );
+  }
   return (mode: OmniboxMode.unified, query: trimmedLeft.trim());
 }
 
@@ -358,7 +409,9 @@ class OmniboxRouter {
        commands = commands ?? kDefaultOmniboxCommands;
 
   final OmniboxFrecencyStore frecency;
-  final OmniboxFileIndex fileIndex;
+
+  /// Replaced whole when the files are read again.
+  OmniboxFileIndex fileIndex;
   final List<OmniboxCommandItem> commands;
   final OmniboxDaemonBridge? daemonBridge;
   final Map<String, int>? m3TokenPalette;
@@ -386,6 +439,7 @@ class OmniboxRouter {
     int skinToneIndex = 0,
     int limit = 24,
     DateTime? now,
+    bool assistant = false,
   }) {
     final sw = Stopwatch()..start();
     final parsed = parseOmniboxPrefix(rawQuery, forcedMode: forcedMode);
@@ -429,44 +483,99 @@ class OmniboxRouter {
         if (q.isEmpty) {
           break;
         }
+        final timer = parseTimerQuery(q);
+        if (timer != null) {
+          final long = spellDuration(timer.duration);
+          results.add(
+            OmniboxResult(
+              id: 'timer',
+              kind: OmniboxResultKind.command,
+              title: 'Start a timer for $long',
+              subtitle: timer.label.isEmpty
+                  ? 'Counts down in the top bar'
+                  : timer.label,
+              score: 1000,
+              badge: 'Timer',
+              command: OmniboxCommandItem(
+                id: 'timer:${timer.duration.inSeconds}:${timer.label}',
+                title: 'Start a timer for $long',
+                subtitle: timer.label,
+              ),
+            ),
+          );
+        }
         // 1. Top Answer Card (auto-detected math/unit/colour/timezone/unix)
         topAnswer = _evaluateCalc(q, explicit: false, now: now);
         if (topAnswer != null) {
           results.add(_calcToResult(topAnswer));
         }
 
-        // 2. Open Windows
-        final winHits = _searchWindows(windows, lowerQ, now: now, limit: 5);
-        // 3. Applications
-        final appHits = _searchApps(apps, lowerQ, now: now, limit: 8);
-        // 4. Quick Commands
-        final cmdHits = _searchCommands(lowerQ, now: now, limit: 4);
-        // 5. Recent / Indexed Files (only when query >= 2 chars)
-        final fileHits = lowerQ.length >= 2
-            ? _searchFiles(q, limit: 5)
-            : const <OmniboxResult>[];
-
-        // Blended ordering preserving priority tiers while letting high-frecency
-        // exact matches win cleanly.
-        results
-          ..addAll(winHits)
-          ..addAll(appHits)
-          ..addAll(cmdHits)
-          ..addAll(fileHits);
+        // The group with the best match comes first, so Enter opens what was
+        // meant and each kind stays together.
+        final length = lowerQ.length;
+        List<OmniboxResult> close(List<OmniboxResult> hits, int most) => [
+          for (final hit in hits)
+            if (hit.score >= (length - 1) * 0.72) hit,
+        ].take(most).toList();
+        final groups = <List<OmniboxResult>>[
+          _searchApps(apps, lowerQ, now: now, limit: 8),
+          close(
+            _searchWindows(windows, lowerQ, now: now, limit: 12, lift: 0),
+            5,
+          ),
+          if (length >= 3) close(_searchShortcuts(apps, lowerQ), 4),
+          if (length >= 2)
+            close(_searchCommands(lowerQ, now: now, limit: 12), 4),
+          if (length >= 2) close(_searchFiles(q, limit: 24, now: now), 6),
+        ]..removeWhere((group) => group.isEmpty);
+        // Kinds are told apart by how sure they are of what was meant.
+        double weight(OmniboxResult r) =>
+            r.score -
+            switch (r.kind) {
+              OmniboxResultKind.shortcut => 4,
+              OmniboxResultKind.command => 6,
+              OmniboxResultKind.file => 10,
+              _ => 0,
+            };
+        final order = [for (var i = 0; i < groups.length; i++) i]
+          ..sort((a, b) {
+            final by = weight(groups[b].first)
+                .compareTo(weight(groups[a].first));
+            return by != 0 ? by : a.compareTo(b);
+          });
+        for (final i in order) {
+          results.addAll(groups[i]);
+        }
 
         if (results.length > limit) {
           results.removeRange(limit, results.length);
         }
-        // Always last, so Enter still opens the best local match.
-        results.add(
-          OmniboxResult(
-            id: 'web:$q',
-            kind: OmniboxResultKind.web,
-            title: q,
-            subtitle: 'Search the web',
-            score: 0,
-          ),
+        // Always last, so Enter still opens the best local match. A sentence
+        // is more likely for the assistant than for a search.
+        final web = OmniboxResult(
+          id: 'web:$q',
+          kind: OmniboxResultKind.web,
+          title: q,
+          subtitle: 'Search the web',
+          score: 0,
         );
+        final ask = OmniboxResult(
+          id: 'ask:$q',
+          kind: OmniboxResultKind.assistant,
+          title: q,
+          subtitle: 'Ask the assistant',
+          score: 0,
+        );
+        final sentence = q.endsWith('?') || q.split(RegExp(r'\s+')).length > 2;
+        results.addAll([
+          if (assistant && sentence) ask,
+          web,
+          if (assistant && !sentence) ask,
+        ]);
+
+      case OmniboxMode.assistant:
+        // The conversation has its own view.
+        break;
     }
 
     sw.stop();
@@ -520,6 +629,7 @@ class OmniboxRouter {
     String lowerQ, {
     DateTime? now,
     required int limit,
+    double lift = 12,
   }) {
     // Support `ws:N` workspace filtering (e.g. `ws:2 firefox` or `ws:2`).
     int? wsFilter;
@@ -543,7 +653,7 @@ class OmniboxRouter {
         final sApp = fzyScore(textQ, w.appId);
         final best = sTitle > sApp ? sTitle : sApp;
         if (!best.isFinite) continue;
-        score = best + 12.0 + frecency.boostFor('win:${w.appId}', now: now);
+        score = best + lift + frecency.boostFor('win:${w.appId}', now: now);
       }
       hits.add(
         OmniboxResult(
@@ -581,6 +691,7 @@ class OmniboxRouter {
     String lowerQ, {
     DateTime? now,
     required int limit,
+    bool slips = false,
   }) {
     final hits = <OmniboxResult>[];
     for (final app in apps) {
@@ -588,8 +699,19 @@ class OmniboxRouter {
       final sMeta = app.searchableText.isEmpty
           ? double.negativeInfinity
           : fzyScore(lowerQ, app.searchableText) - 4.0;
-      final best = sName > sMeta ? sName : sMeta;
-      if (!best.isFinite) continue;
+      var best = sName;
+      if (fzyIsClose(sMeta + 4, lowerQ.length) && sMeta > best) best = sMeta;
+      if (!best.isFinite) {
+        // A slip of the fingers still finds the app.
+        if (!slips) continue;
+        final wrong = lowerQ.length < 4
+            ? 3
+            : [app.name, ...app.name.split(' ').skip(1)]
+                  .map((word) => typingSlips(lowerQ, word.toLowerCase()))
+                  .reduce((a, b) => a < b ? a : b);
+        if (wrong > (lowerQ.length < 7 ? 1 : 2)) continue;
+        best = 6.0 - wrong;
+      }
       final boost =
           frecency.boostFor('app:${app.id}', now: now) +
           (app.running ? 2.5 : 0.0) +
@@ -606,7 +728,7 @@ class OmniboxRouter {
           secondaryActions: <OmniboxSecondaryAction>[
             OmniboxSecondaryAction(
               id: 'toggle_pin',
-              label: app.pinned ? 'Unpin from Launcher' : 'Pin to Launcher',
+              label: app.pinned ? 'Unpin from taskbar' : 'Pin to taskbar',
             ),
             const OmniboxSecondaryAction(
               id: 'copy_app_id',
@@ -622,8 +744,40 @@ class OmniboxRouter {
         ),
       );
     }
+    if (hits.isEmpty && !slips) {
+      return _searchApps(apps, lowerQ, now: now, limit: limit, slips: true);
+    }
     hits.sort((a, b) => b.score.compareTo(a.score));
     return hits.length > limit ? hits.sublist(0, limit) : hits;
+  }
+
+  List<OmniboxResult> _searchShortcuts(List<OmniboxAppItem> apps, String q) {
+    final hits = <OmniboxResult>[];
+    for (final app in apps) {
+      for (final shortcut in app.shortcuts) {
+        final alone = fzyScore(q, shortcut.name);
+        // "firefox private" finds it too.
+        final both = fzyScore(q, '${app.name} ${shortcut.name}');
+        final score =
+            (alone > both ? alone : both) +
+            (app.running ? 1.0 : 0.0) +
+            frecency.boostFor('app:${app.id}');
+        // The app's name alone finds the app, not all it can do.
+        if (!score.isFinite || (alone.isInfinite && !q.contains(' '))) continue;
+        hits.add(
+          OmniboxResult(
+            id: 'shortcut:${app.id}:${shortcut.id}',
+            kind: OmniboxResultKind.shortcut,
+            title: shortcut.name,
+            subtitle: app.name,
+            score: score,
+            app: app,
+            shortcutId: shortcut.id,
+          ),
+        );
+      }
+    }
+    return hits..sort((a, b) => b.score.compareTo(a.score));
   }
 
   List<OmniboxResult> _searchClips(
@@ -669,21 +823,21 @@ class OmniboxRouter {
           secondaryActions: <OmniboxSecondaryAction>[
             const OmniboxSecondaryAction(
               id: 'paste_clip',
-              label: 'Paste directly',
+              label: 'Copy',
               shortcutHint: 'Enter',
             ),
             OmniboxSecondaryAction(
               id: 'pin_clip',
-              label: clip.pinned ? 'Unpin snippet' : 'Pin snippet',
+              label: clip.pinned ? 'Unpin' : 'Pin',
             ),
             const OmniboxSecondaryAction(
               id: 'delete_clip',
-              label: 'Delete clip',
+              label: 'Delete',
               destructive: true,
             ),
             const OmniboxSecondaryAction(
               id: 'wipe_clips',
-              label: 'Wipe clipboard history',
+              label: 'Clear clipboard history',
               destructive: true,
             ),
           ],
@@ -694,15 +848,22 @@ class OmniboxRouter {
     return hits.length > limit ? hits.sublist(0, limit) : hits;
   }
 
-  List<OmniboxResult> _searchFiles(String q, {required int limit}) {
-    final matches = fileIndex.search(q, limit: limit);
+  List<OmniboxResult> _searchFiles(
+    String q, {
+    required int limit,
+    DateTime? now,
+  }) {
+    final matches = [
+      for (final (file, score) in fileIndex.search(q, limit: limit))
+        (file, score + frecency.boostFor('file:${file.path}', now: now)),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
     return <OmniboxResult>[
       for (final (file, score) in matches)
         OmniboxResult(
           id: 'file:${file.path}',
           kind: OmniboxResultKind.file,
           title: file.name,
-          subtitle: file.parentPath,
+          subtitle: _shortPath(file.parentPath),
           score: score,
           badge: file.isDirectory
               ? 'Folder'
@@ -718,12 +879,12 @@ class OmniboxRouter {
             ),
             OmniboxSecondaryAction(
               id: 'reveal_file',
-              label: 'Reveal in file manager',
+              label: 'Show in folder',
               shortcutHint: 'Ctrl+R',
             ),
             OmniboxSecondaryAction(
               id: 'copy_file_uri',
-              label: 'Copy file URI',
+              label: 'Copy',
               shortcutHint: 'Ctrl+C',
             ),
             OmniboxSecondaryAction(id: 'copy_file_path', label: 'Copy path'),
@@ -801,3 +962,9 @@ class OmniboxRouter {
     return trimmed.length > 80 ? '${trimmed.substring(0, 80)}…' : trimmed;
   }
 }
+
+final _home = Platform.environment['HOME'] ?? '';
+
+String _shortPath(String path) => _home.length > 1 && path.startsWith(_home)
+    ? '~${path.substring(_home.length)}'
+    : path;

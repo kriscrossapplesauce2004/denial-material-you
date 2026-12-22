@@ -793,10 +793,10 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
           title,
           style: ShellText.base.copyWith(
             color: colors.textPrimary,
-            fontSize: welcome ? 38 : 30,
-            fontWeight: FontWeight.w700,
-            height: 1.12,
-            letterSpacing: welcome ? -0.8 : -0.4,
+            fontSize: welcome ? 45 : 36,
+            fontWeight: FontWeight.w400,
+            height: 1.16,
+            letterSpacing: 0,
           ),
         ),
         if (body != null) ...[
@@ -1306,7 +1306,7 @@ class _Header extends StatelessWidget {
     required this.onBack,
   });
 
-  static const double _size = 44;
+  static const double _size = 48;
 
   final int current;
   final int count;
@@ -1424,8 +1424,8 @@ class _Caption extends StatelessWidget {
         text,
         style: ShellText.base.copyWith(
           color: context.shellColors.textSecondary,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );
@@ -1443,7 +1443,7 @@ class _Island extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
-    final radius = theme.borderRadius(18);
+    final radius = theme.borderRadius(24);
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -1452,8 +1452,8 @@ class _Island extends StatelessWidget {
         color: theme.cardColor(colors.chip),
         borderRadius: radius,
         border: Border.all(
-          color: focused ? theme.accent : colors.hairlineSoft,
-          width: 1.5,
+          color: focused ? theme.accent : theme.cardColor(colors.chip),
+          width: 2,
         ),
       ),
       child: ClipRRect(borderRadius: radius, child: child),
@@ -1748,8 +1748,8 @@ class _SetupFieldState extends State<_SetupField> {
                               color: focused
                                   ? theme.accent
                                   : colors.textSecondary,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -1793,7 +1793,7 @@ class _SetupFieldState extends State<_SetupField> {
               hint,
               style: ShellText.base.copyWith(
                 color: colors.textTertiary,
-                fontSize: 12.5,
+                fontSize: 12,
               ),
             ),
           ),
@@ -1858,8 +1858,8 @@ class _ChoiceRow extends StatelessWidget {
                           color: colors.textPrimary,
                           fontSize: 16,
                           fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                              ? FontWeight.w500
+                              : FontWeight.w400,
                         ),
                       ),
                     ),
@@ -1972,7 +1972,6 @@ class _RoundButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: theme.cardColor(colors.chip),
             shape: BoxShape.circle,
-            border: Border.all(color: colors.hairlineSoft),
           ),
           child: Icon(icon, size: 22, color: colors.textPrimary),
         ),
@@ -2038,7 +2037,6 @@ class _SetupButton extends StatelessWidget {
               decoration: BoxDecoration(
                 color: primary ? palette.primary : theme.cardColor(colors.chip),
                 borderRadius: BorderRadius.circular(height / 2),
-                border: primary ? null : Border.all(color: colors.hairlineSoft),
               ),
               child: SizedBox(
                 height: height,
@@ -2058,7 +2056,7 @@ class _SetupButton extends StatelessWidget {
                           style: ShellText.cardTitle.copyWith(
                             color: foreground,
                             fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                 ),

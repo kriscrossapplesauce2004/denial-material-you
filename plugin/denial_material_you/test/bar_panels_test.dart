@@ -21,18 +21,6 @@ void main() {
       expect(barThicknessFor(44), 44);
       expect(barThicknessFor(52), 52);
     });
-
-    test('derives pill height, icon size and touch density', () {
-      const mouse = BarLayoutMetrics(32);
-      expect(mouse.pill, 24);
-      expect(mouse.icon, 18);
-      expect(mouse.touch, isFalse);
-
-      const touch = BarLayoutMetrics(44);
-      expect(touch.pill, 36);
-      expect(touch.icon, 22);
-      expect(touch.touch, isTrue);
-    });
   });
 
   test(

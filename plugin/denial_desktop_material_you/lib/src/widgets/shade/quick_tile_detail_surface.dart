@@ -13,11 +13,13 @@ import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../desktop/settings_application.dart';
+import '../../state/desk_session.dart';
 import '../../state/quick_settings.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_presentation.dart';
 import '../../state/reference_shell_profile.dart';
 import '../connectivity/mobile_connection_dialog.dart';
+import '../desk/monitor_page.dart';
 import '../google/google_slider.dart';
 import 'plugin_card_tile.dart';
 import 'quick_settings_tiles.dart';
@@ -66,6 +68,10 @@ class _QuickTileDetailSurfaceState
     extends ConsumerState<QuickTileDetailSurface> {
   bool _switchingData = false;
   bool _dataFailed = false;
+
+  /// The monitor this page is about.
+  DeskMonitor? _desk;
+  bool _deskGone = false;
 
   Future<void> _setMobileData(bool enabled) async {
     setState(() {
@@ -496,6 +502,33 @@ class _QuickTileDetailSurfaceState
       widget.onClose();
       ref.read(referenceShellProvider.notifier).closeQuickSettings();
       ref.read(referenceShellPresentationProvider.notifier).toggle();
+    }
+
+    final present = ref.watch(
+      deskSessionProvider.select((session) => session.monitor ?? session.off),
+    );
+    // Its page goes with the monitor, as it was: it must not turn into
+    // another page on the way out.
+    if (present == null && _desk != null && !_deskGone) {
+      _deskGone = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onClose();
+      });
+    }
+    final desk = _desk = _deskGone ? _desk : present;
+    if (desk != null) {
+      return _page(
+        title: desk.name ?? 'Monitor',
+        settings: 'display',
+        children: [
+          MonitorPageBody(
+            onClose: () {
+              widget.onClose();
+              ref.read(referenceShellProvider.notifier).closeQuickSettings();
+            },
+          ),
+        ],
+      );
     }
 
     return _page(

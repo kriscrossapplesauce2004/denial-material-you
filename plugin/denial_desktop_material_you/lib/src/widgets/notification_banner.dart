@@ -2,6 +2,7 @@ import 'package:denial_desktop_material_you/src/state/reference_shell_controller
 import 'package:denial_desktop_material_you/src/state/reference_shell_metrics.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart'
     show
@@ -11,6 +12,7 @@ import 'package:flutter/gestures.dart'
         PointerUpEvent,
         TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,7 +44,12 @@ import 'package:denial_flutter_sdk/rendering.dart'
     show FadeSnapshot, WindowBackdropCache, WindowBackdropSlice;
 
 import 'shade/shade_backdrop_scene.dart';
+import '../state/heads_up.dart';
+import '../state/notification_memory.dart';
+import '../state/reference_shell_presentation.dart';
+import '../state/reference_shell_profile.dart';
 import '../state/phone_desk.dart';
+import '../state/shown_banners.dart';
 
 part 'notification_card.dart';
 part 'notification_reveal.dart';
@@ -59,7 +66,10 @@ class NotificationBannerLayer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!showsTransientOverlay(context, ref)) return const SizedBox.shrink();
+    if (mobile) return const _PhoneHeadsUp();
+    final part = ShellPart.of(context);
+    final parts = ref.watch(bannerPartsProvider);
+    final shown = ref.read(shownBannersProvider);
     final notificationState = ref.watch(desktopNotificationsProvider);
     final locked = ref.watch(
       referenceShellProvider.select((state) => state.lockLayerVisible),
@@ -67,33 +77,30 @@ class NotificationBannerLayer extends ConsumerWidget {
     final previewMode = locked
         ? notificationState.lockPreview
         : NotificationPreviewMode.full;
+    final snoozed = ref.watch(snoozedNotificationsProvider);
+    // One put off until now. Where there is a phone, it shows there.
+    final due =
+        ref.watch(referenceShellPresentationProvider) ==
+            ReferenceShellProfile.mobile
+        ? null
+        : notificationState.active[ref.watch(dueNotificationProvider)];
     final notifications =
         locked && previewMode == NotificationPreviewMode.hidden
         ? const <DesktopNotification>[]
-        : notificationState.bannerNotifications;
+        : [
+            ?due,
+            for (final notification in notificationState.bannerNotifications)
+              if ((part == ShellPart.whole || parts[notification.id] == part) &&
+                  notification.id != due?.id &&
+                  !snoozed.containsKey(notification.id))
+                notification,
+          ];
     final controller = ref.read(desktopNotificationsProvider.notifier);
-    if (mobile) {
-      final shadeVisible = ref.watch(
-        referenceShellProvider.select((state) => state.quickSettingsEngaged),
-      );
-      return MobileNotificationBannerView(
-        notification: shadeVisible || notifications.isEmpty
-            ? null
-            : notifications.first,
-        previewMode: previewMode,
-        interactive: !locked,
-        onHide: controller.hideBanner,
-        onDismiss: controller.dismiss,
-        onDefaultAction: (id) => openNotification(ref, id),
-        onAction: controller.invokeAction,
-      );
-    }
     final placement = ref.watch(
       shellSettingsProvider.select(
         (settings) => settings.overlays.notifications,
       ),
     );
-    final part = ShellPart.of(context);
     final mainOutput = ref.watch(
       sceneDisplayLayoutProvider(part).select((layout) => layout?.mainOutput),
     );
@@ -140,10 +147,16 @@ class NotificationBannerLayer extends ConsumerWidget {
                               notifications: notifications,
                               previewMode: previewMode,
                               interactive: !locked,
+                              shown: shown,
                               entryOffset: _notificationEntryOffset(
                                 placement.anchor,
                               ),
-                              onHide: controller.hideBanner,
+                              onHide: (id) {
+                                ref
+                                    .read(dueNotificationProvider.notifier)
+                                    .done(id);
+                                controller.hideBanner(id);
+                              },
                               onDismiss: controller.dismiss,
                               onDefaultAction: (id) =>
                                   openNotification(ref, id),
@@ -171,6 +184,7 @@ class NotificationBannerView extends StatefulWidget {
     this.previewMode = NotificationPreviewMode.full,
     this.interactive = true,
     this.entryOffset = const Offset(0, -1),
+    this.shown,
     this.onHide,
     this.onDismiss,
     this.onDefaultAction,
@@ -181,6 +195,9 @@ class NotificationBannerView extends StatefulWidget {
   final NotificationPreviewMode previewMode;
   final bool interactive;
   final Offset entryOffset;
+
+  /// Remembers entrances and time across rebuilds of this view.
+  final ShownBanners? shown;
 
   /// Ends a banner whose time is up; the notification stays in history.
   final ValueChanged<int>? onHide;
@@ -206,10 +223,15 @@ class _NotificationBannerViewState extends State<NotificationBannerView> {
     super.initState();
     _displayed = widget.notifications
         .take(DesktopNotificationsState.maxVisibleBanners)
-        .map(_PresentedNotification.visible)
+        .map(
+          (notification) => _PresentedNotification.visible(
+            notification,
+            arrived: widget.shown?.arrived(notification.id) ?? false,
+          ),
+        )
         .toList(growable: true);
     for (final entry in _displayed) {
-      _armHide(entry.notification);
+      _armHide(entry.notification, again: !entry.arrived);
     }
   }
 
@@ -234,6 +256,7 @@ class _NotificationBannerViewState extends State<NotificationBannerView> {
             duration: duration,
             notification: entry.notification,
             visible: entry.visible,
+            arrived: entry.arrived,
             entryOffset: widget.entryOffset,
             previewMode: widget.previewMode,
             interactive: widget.interactive,
@@ -271,8 +294,11 @@ class _NotificationBannerViewState extends State<NotificationBannerView> {
         (entry) => entry.notification.id == notification.id,
       );
       if (index < 0) {
-        _displayed.add(_PresentedNotification.visible(notification));
-        _armHide(notification);
+        final arrived = widget.shown?.arrived(notification.id) ?? false;
+        _displayed.add(
+          _PresentedNotification.visible(notification, arrived: arrived),
+        );
+        _armHide(notification, again: !arrived);
         continue;
       }
       final entry = _displayed[index];
@@ -317,12 +343,13 @@ class _NotificationBannerViewState extends State<NotificationBannerView> {
     }
   }
 
-  void _armHide(DesktopNotification notification) {
+  void _armHide(DesktopNotification notification, {bool again = true}) {
     final id = notification.id;
     _hideTimers.remove(id)?.cancel();
+    if (again) widget.shown?.show(id);
     final duration = notification.bannerDuration;
     if (duration == null) return;
-    _hideTimers[id] = Timer(duration, () {
+    _hideTimers[id] = Timer(widget.shown?.left(id, duration) ?? duration, () {
       _hideTimers.remove(id);
       if (mounted) widget.onHide?.call(id);
     });

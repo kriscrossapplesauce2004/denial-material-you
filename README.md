@@ -109,6 +109,25 @@ What you get:
   login code
 - Googlebook-style volume and brightness popups, power menu, app drawer and
   lock PIN
+- notifications you can snooze, and a list of the last ones you cleared
+- a drawer with recently used apps on top, whose search also finds settings and
+  app shortcuts, forgives a typo and does sums and conversions
+- one icon shape for all apps, dots for unread notifications, and Close all in
+  recents
+- a keyboard with Android's symbol pages, held keys for accents, emoji with
+  search, clipboard, text editing keys, a number pad, one-handed mode and a
+  choice of height. Slide on the space bar to move the cursor and from Backspace
+  to delete words
+- a preview of the screenshot you just took
+
+### With a monitor
+
+Plug one in and the phone offers to act as its trackpad and keyboard: tap, two
+fingers to scroll and right-click, three to switch workspaces. Apps move between
+phone and monitor from recents, the trackpad and the taskbar's phone button, and
+the last one comes back when you unplug. The Desktop tile's page has the
+monitor's size and a switch to turn it off. Notifications stay on the screen
+they arrived on.
 
 ## Live pills
 

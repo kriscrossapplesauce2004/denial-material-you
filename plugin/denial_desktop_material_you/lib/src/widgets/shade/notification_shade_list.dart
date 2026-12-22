@@ -20,6 +20,8 @@ class NotificationShadeList extends SliverList {
     required this.entrance,
     this.opaqueRows = false,
     this.onRowsMoved,
+    this.reflow = kAlwaysCompleteAnimation,
+    this.onReflow,
     super.key,
   });
 
@@ -34,6 +36,11 @@ class NotificationShadeList extends SliverList {
   /// after a layout, and for a descendant transform such as a dismissal.
   /// Retained glass slices in the rows follow through it.
   final VoidCallback? onRowsMoved;
+
+  /// Moves rows from where they were to where a change of the list put them.
+  /// [onReflow] starts it over; without that, rows jump there.
+  final Animation<double> reflow;
+  final VoidCallback? onReflow;
 
   /// Descendant paint transforms (for example a sideways dismissal) also move
   /// the silhouette, even when a retained row does not repaint this sliver.
@@ -52,7 +59,9 @@ class NotificationShadeList extends SliverList {
           childManager: context as SliverMultiBoxAdaptorElement,
         )
         ..opaqueRows = opaqueRows
-        ..onRowsMoved = onRowsMoved;
+        ..onRowsMoved = onRowsMoved
+        ..reflow = reflow
+        ..onReflow = onReflow;
 
   @override
   void updateRenderObject(
@@ -63,7 +72,9 @@ class NotificationShadeList extends SliverList {
       ..progress = progress
       ..entrance = entrance
       ..opaqueRows = opaqueRows
-      ..onRowsMoved = onRowsMoved;
+      ..onRowsMoved = onRowsMoved
+      ..reflow = reflow
+      ..onReflow = onReflow;
   }
 }
 
@@ -84,6 +95,76 @@ class _RenderNotificationShadeList extends RenderSliverList {
     markNeedsPaint();
   }
 
+  Animation<double> _reflow = kAlwaysCompleteAnimation;
+  set reflow(Animation<double> value) {
+    if (identical(value, _reflow)) return;
+    if (attached) _reflow.removeListener(_motionChanged);
+    _reflow = value;
+    if (attached) _reflow.addListener(_motionChanged);
+  }
+
+  VoidCallback? onReflow;
+
+  /// Where each row was laid out last, how far from there it starts, and
+  /// which rows were not there before.
+  Map<RenderBox, double> _tops = {};
+  Map<RenderBox, double> _shifts = {};
+  Set<RenderBox> _fresh = {};
+  double _laidOutScroll = 0;
+
+  double _shiftOf(RenderBox child) =>
+      (_shifts[child] ?? 0) * (1 - _reflow.value);
+
+  /// Compares the rows' places with the last layout's. Scrolling builds and
+  /// drops rows too, and moves none.
+  void _follow() {
+    final tops = <RenderBox, double>{
+      for (var child = firstChild; child != null; child = childAfter(child))
+        child: childScrollOffset(child) ?? 0,
+    };
+    final scrolled = constraints.scrollOffset != _laidOutScroll;
+    _laidOutScroll = constraints.scrollOffset;
+    final before = _tops;
+    _tops = tops;
+    if (onReflow == null || before.isEmpty || scrolled) {
+      _shifts.removeWhere((child, _) => !tops.containsKey(child));
+      _fresh.removeWhere((child) => !tops.containsKey(child));
+      return;
+    }
+    final known = tops.keys.where(before.containsKey);
+    if (tops.length == before.length &&
+        known.length == tops.length &&
+        known.every((child) => tops[child] == before[child])) {
+      return;
+    }
+    final last = known.lastOrNull;
+    var passedLast = last == null;
+    final shifts = <RenderBox, double>{};
+    final fresh = <RenderBox>{};
+    double? runTop;
+    var previous = 0.0;
+    for (final MapEntry(key: child, value: top) in tops.entries) {
+      if (before[child] case final old?) {
+        previous = _shiftOf(child) + old - top;
+        shifts[child] = previous;
+        runTop = null;
+      } else if (passedLast && previous > 0) {
+        // It comes up from below the screen with those above it.
+        shifts[child] = previous;
+      } else {
+        // New rows unfold from under the first of them.
+        runTop ??= top;
+        shifts[child] = runTop - top;
+        fresh.add(child);
+      }
+      if (child == last) passedLast = true;
+    }
+    _shifts = shifts;
+    _fresh = fresh;
+    onReflow!();
+  }
+
+  final _fades = <RenderBox, LayerHandle<OpacityLayer>>{};
   final _surfaces = <_RenderNotificationShadeSurface>{};
   final _clips = <RenderBox, LayerHandle<ClipPathLayer>>{};
   List<_NotificationPaintRow>? _cachedRows;
@@ -109,6 +190,12 @@ class _RenderNotificationShadeList extends RenderSliverList {
         in _clips.keys.where((child) => !live.contains(child)).toList()) {
       _clips.remove(child)!.layer = null;
     }
+    if (geometry?.scrollOffsetCorrection == null) _follow();
+    _fades.removeWhere((child, fade) {
+      if (live.contains(child)) return false;
+      fade.layer = null;
+      return true;
+    });
     _cachedRows = null;
     onRowsMoved?.call();
   }
@@ -116,7 +203,7 @@ class _RenderNotificationShadeList extends RenderSliverList {
   @override
   bool paintsChild(RenderBox child) {
     if (!super.paintsChild(child) || !child.hasSize) return false;
-    final y = super.childMainAxisPosition(child);
+    final y = super.childMainAxisPosition(child) + _shiftOf(child);
     return y < constraints.remainingPaintExtent && y + child.size.height > 0;
   }
 
@@ -126,6 +213,10 @@ class _RenderNotificationShadeList extends RenderSliverList {
       clip.layer = null;
     }
     _clips.clear();
+    for (final fade in _fades.values) {
+      fade.layer = null;
+    }
+    _fades.clear();
     super.dispose();
   }
 
@@ -158,10 +249,12 @@ class _RenderNotificationShadeList extends RenderSliverList {
     _restingOpen = _open;
     _progress.addListener(_motionChanged);
     _entrance.addListener(_motionChanged);
+    _reflow.addListener(_motionChanged);
   }
 
   @override
   void detach() {
+    _reflow.removeListener(_motionChanged);
     _progress.removeListener(_motionChanged);
     _entrance.removeListener(_motionChanged);
     _scene = null;
@@ -187,7 +280,10 @@ class _RenderNotificationShadeList extends RenderSliverList {
   @override
   double childMainAxisPosition(RenderBox child) {
     final open = _open;
-    return _mainAxisPosition(super.childMainAxisPosition(child), open);
+    return _mainAxisPosition(
+      super.childMainAxisPosition(child) + _shiftOf(child),
+      open,
+    );
   }
 
   @override
@@ -203,7 +299,7 @@ class _RenderNotificationShadeList extends RenderSliverList {
     final rows = <_NotificationPaintRow>[];
     final byChild = <RenderObject, _NotificationPaintRow>{};
     for (var child = firstChild; child != null; child = childAfter(child)) {
-      final baseY = super.childMainAxisPosition(child);
+      final baseY = super.childMainAxisPosition(child) + _shiftOf(child);
       if (baseY >= constraints.remainingPaintExtent ||
           baseY + child.size.height <= 0) {
         continue;
@@ -217,7 +313,8 @@ class _RenderNotificationShadeList extends RenderSliverList {
     }
     // Opaque rows need no silhouettes once fully revealed: each one covers
     // whatever it overlaps, and only scene occluders still cut them.
-    final rowsOcclude = !_opaqueRows || _entrance.value < 1;
+    final rowsOcclude =
+        !_opaqueRows || _entrance.value < 1 || _reflow.value < 1;
     for (final surface
         in rowsOcclude
             ? _surfaces
@@ -266,7 +363,7 @@ class _RenderNotificationShadeList extends RenderSliverList {
     for (final row in _lastOnTop ? rows : rows.reversed) {
       final visible = row.visible;
       if (visible == null) {
-        context.paintChild(row.child, offset + row.offset);
+        _paintRow(context, row, offset);
       } else if (!visible.getBounds().isEmpty) {
         final clip = _clips.putIfAbsent(
           row.child,
@@ -277,12 +374,34 @@ class _RenderNotificationShadeList extends RenderSliverList {
           offset,
           row.bounds,
           visible,
-          (context, offset) =>
-              context.paintChild(row.child, offset + row.offset),
+          (context, offset) => _paintRow(context, row, offset),
           oldLayer: clip.layer,
         );
       }
     }
+  }
+
+  void _paintRow(
+    PaintingContext context,
+    _NotificationPaintRow row,
+    Offset offset,
+  ) {
+    final shown = _fresh.contains(row.child)
+        ? (_reflow.value * 1.6).clamp(0.0, 1.0)
+        : 1.0;
+    if (shown >= 1) {
+      _fades.remove(row.child)?.layer = null;
+      context.paintChild(row.child, offset + row.offset);
+      return;
+    }
+    if (shown <= 0) return;
+    final fade = _fades[row.child] ??= LayerHandle<OpacityLayer>();
+    fade.layer = context.pushOpacity(
+      offset,
+      (shown * 255).round(),
+      (context, offset) => context.paintChild(row.child, offset + row.offset),
+      oldLayer: fade.layer,
+    );
   }
 
   @override

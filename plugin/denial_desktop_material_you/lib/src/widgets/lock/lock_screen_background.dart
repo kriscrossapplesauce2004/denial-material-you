@@ -1133,7 +1133,10 @@ class _LockNotifications extends ConsumerWidget {
     // A stacked group is one card with its app and count.
     final groups = hidden
         ? const <DesktopNotificationGroup>[]
-        : state.groups.take(_shown).toList(growable: false);
+        : withoutSnoozed(
+            state.groups,
+            ref.watch(snoozedNotificationsProvider),
+          ).take(_shown).toList(growable: false);
     if (groups.isEmpty && !media) {
       return const SizedBox.shrink();
     }

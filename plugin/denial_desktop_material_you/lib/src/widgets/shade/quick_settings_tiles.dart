@@ -1007,10 +1007,9 @@ class _QuickTileState extends State<QuickTile> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                QuickTileLabel(
                   widget.title,
                   maxLines: widget.subtitle == null || editing ? 2 : 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: foreground,
                     fontSize: 15,
@@ -1027,10 +1026,9 @@ class _QuickTileState extends State<QuickTile> {
                 ),
                 if (widget.subtitle != null && !editing) ...[
                   const SizedBox(height: 2),
-                  Text(
+                  QuickTileLabel(
                     widget.subtitle!,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: secondary,
                       fontSize: 13,
@@ -1394,3 +1392,59 @@ String quickSettingsProfileLabel(String profile, AppLocalizations l10n) =>
       PowerProfile.performance => l10n.quickSettingsHighPerformance,
       _ => l10n.quickSettingsBalanced,
     };
+
+/// A tile's text. What does not fit is set smaller before it is cut: tiles
+/// keep their size when the user's text grows.
+class QuickTileLabel extends StatelessWidget {
+  const QuickTileLabel(
+    this.text, {
+    required this.style,
+    this.maxLines = 1,
+    super.key,
+  });
+
+  final String text;
+  final TextStyle style;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final full = MediaQuery.textScalerOf(context).scale(1);
+      final floor = math.min(
+        full,
+        math.max(
+          full * 0.7,
+          ShadeReferenceGeometry.inverseScaleOf(context) * 0.85,
+        ),
+      );
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        maxLines: maxLines,
+      );
+      bool fits(double scale) {
+        painter
+          ..textScaler = TextScaler.linear(scale)
+          ..layout(maxWidth: constraints.maxWidth);
+        return !painter.didExceedMaxLines;
+      }
+
+      var scale = full;
+      while (scale > floor && !fits(scale)) {
+        scale = math.max(floor, scale - full * 0.05);
+      }
+      painter.dispose();
+      return Text(
+        text,
+        textScaler: TextScaler.linear(scale),
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    },
+  );
+}

@@ -146,10 +146,6 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
         setState(() {});
       });
     }
-    if (_usePassword) {
-      ref.read(hapticsServiceProvider).heavyClick();
-      return;
-    }
     _rejectPin(
       context: context,
       haptics: ref.read(hapticsServiceProvider),
@@ -175,6 +171,9 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
       }
     });
   }
+
+  /// Darker than over the lock wallpaper: a white page may be behind.
+  static const double _scrimAlpha = 0.82;
 
   bool get _waiting => _retryAt != null && DateTime.now().isBefore(_retryAt!);
 
@@ -348,7 +347,7 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
                         painter: _PinStageScrimPainter(
                           reveal: _shown,
                           color: ShellMediaColors.darkness.withValues(
-                            alpha: _folded ? 0.24 : 0.42,
+                            alpha: _folded ? 0.24 : _scrimAlpha,
                           ),
                         ),
                       ),
@@ -364,18 +363,24 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
                 onPressed: _choose,
               )
             else if (_usePassword)
-              _UserVerificationPasswordPanel(
+              _PasswordStageFrame(
                 reveal: _shown,
                 rise: _rise,
+                shake: _shakeOffset,
+                interactive: _open,
                 title: title,
                 message: message,
-                error: _wrong || waiting,
-                controller: _password,
-                focusNode: _field,
-                enabled: _acceptsInput,
-                onSubmit: _submitPassword,
+                messageColor: messageColor,
                 onCancel: _cancel,
                 onUsePin: request.pinAllowed ? () => _switch(false) : null,
+                child: _PasswordField(
+                  controller: _password,
+                  focusNode: _field,
+                  autofocus: true,
+                  enabled: _acceptsInput,
+                  submitLabel: l10n.userVerificationConfirm,
+                  onSubmit: _submitPassword,
+                ),
               )
             else
               _PinStageFrame(
@@ -392,6 +397,7 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
                 error: _wrong,
                 message: message,
                 messageColor: messageColor,
+                scrimAlpha: _scrimAlpha,
                 enabled: _acceptsInput,
                 onDigit: _press,
                 trailing: (keySize) => _busy
@@ -413,6 +419,7 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
                     ? _PinLink(
                         label: l10n.lockUsePassword,
                         onPressed: () => _switch(true),
+                        color: ShellMediaColors.lightForegroundSecondary,
                       )
                     : null,
               ),
@@ -489,200 +496,6 @@ class _UserVerificationFingerprintLink extends ConsumerWidget {
               ],
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-/// The account password, in the lock screen's field style, on a card.
-class _UserVerificationPasswordPanel extends StatelessWidget {
-  const _UserVerificationPasswordPanel({
-    required this.reveal,
-    required this.rise,
-    required this.title,
-    required this.message,
-    required this.error,
-    required this.controller,
-    required this.focusNode,
-    required this.enabled,
-    required this.onSubmit,
-    required this.onCancel,
-    required this.onUsePin,
-  });
-
-  final Animation<double> reveal;
-  final Animation<Offset> rise;
-  final String title;
-  final String message;
-  final bool error;
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final bool enabled;
-  final VoidCallback onSubmit;
-  final VoidCallback onCancel;
-  final VoidCallback? onUsePin;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final accent = ShellTheme.of(context).accentPalette;
-    return Positioned.fill(
-      // The card sits at the bottom, where the keyboard slides in: it rides
-      // above the keys while they are up.
-      child: KeyboardRide(
-        clearance: math.max(MediaQuery.paddingOf(context).bottom, 22),
-        child: SafeArea(
-          minimum: const EdgeInsets.fromLTRB(18, 12, 18, 22),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: CompositedTranslation(
-              translation: rise,
-              devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-              child: FadeSnapshot(
-                opacity: reveal,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: context.shellColors.surfaceContainerLow,
-                      borderRadius: context.shellTheme.borderRadius(24),
-                      border: Border.all(color: context.shellColors.hairline),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: ShellText.base.copyWith(
-                                    fontSize: 21,
-                                    height: 1.15,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                              ),
-                              _MobileLockCancelButton(
-                                label: l10n.commonCancel,
-                                onPressed: onCancel,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              message,
-                              style: ShellText.base.copyWith(
-                                color: error
-                                    ? context.shellColors.performanceBad
-                                    : context.shellColors.textSecondary,
-                                fontSize: 13,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Semantics(
-                            label: l10n.lockPasswordObscured,
-                            textField: true,
-                            obscured: true,
-                            child: TextFieldTapRegion(
-                              child: AnimatedBuilder(
-                                animation: focusNode,
-                                builder: (context, child) => DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: context.shellColors.background
-                                        .withValues(alpha: 0.72),
-                                    borderRadius: context.shellTheme
-                                        .borderRadius(14),
-                                    border: Border.all(
-                                      color: focusNode.hasFocus
-                                          ? accent.primary
-                                          : context.shellColors.hairline,
-                                    ),
-                                  ),
-                                  child: child,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    15,
-                                    5,
-                                    6,
-                                    5,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: KeyboardOnTap(
-                                          focusNode: focusNode,
-                                          child: EditableText(
-                                            controller: controller,
-                                            focusNode: focusNode,
-                                            autofocus: true,
-                                            readOnly: !enabled,
-                                            style: context.shellTheme.text.base
-                                                .copyWith(
-                                                  fontSize: 17,
-                                                  letterSpacing: 2.2,
-                                                ),
-                                            cursorColor: accent.primary,
-                                            backgroundCursorColor: context
-                                                .shellColors
-                                                .textTertiary,
-                                            selectionColor: accent.selection,
-                                            obscureText: true,
-                                            obscuringCharacter: '•',
-                                            autocorrect: false,
-                                            enableSuggestions: false,
-                                            enableInteractiveSelection: false,
-                                            keyboardType:
-                                                TextInputType.visiblePassword,
-                                            textInputAction:
-                                                TextInputAction.done,
-                                            inputFormatters: [
-                                              LengthLimitingTextInputFormatter(
-                                                1024,
-                                              ),
-                                            ],
-                                            onSubmitted: (_) => onSubmit(),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _MobileLockSubmitButton(
-                                        label: l10n.userVerificationConfirm,
-                                        onPressed: onSubmit,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (onUsePin case final onUsePin?) ...[
-                            const SizedBox(height: 8),
-                            Center(
-                              child: _PinLink(
-                                label: l10n.lockUsePin,
-                                onPressed: onUsePin,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );

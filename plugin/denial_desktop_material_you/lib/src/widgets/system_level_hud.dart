@@ -21,6 +21,11 @@ import 'google/google_look.dart';
 import 'google/google_slider.dart';
 import 'shade/volume_detail_surface.dart';
 
+final _hudPartProvider = Provider<ShellPart>((ref) {
+  ref.watch(systemLevelHudProvider.select((hud) => hud != null));
+  return ref.read(activeShellPartProvider);
+});
+
 class SystemLevelHudLayer extends ConsumerWidget {
   const SystemLevelHudLayer({super.key});
 
@@ -40,7 +45,7 @@ class SystemLevelHudLayer extends ConsumerWidget {
     if (placement == const ShellOverlaySettings().systemHud) {
       return _popups(context, ref, layout);
     }
-    if (hud == null || output == null || !showsTransientOverlay(context, ref)) {
+    if (hud == null || output == null || !_mine(context, ref)) {
       return const SizedBox.shrink();
     }
 
@@ -96,6 +101,12 @@ class SystemLevelHudLayer extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Beside a desk, the popup stays with the screen in use when it came up.
+  bool _mine(BuildContext context, WidgetRef ref) {
+    final part = ShellPart.of(context);
+    return part == ShellPart.whole || ref.watch(_hudPartProvider) == part;
   }
 
   Widget _popups(BuildContext context, WidgetRef ref, DisplayLayout? layout) {

@@ -82,7 +82,8 @@ class _HomeWidgetPickerState extends ConsumerState<HomeWidgetPicker> {
       child: ColoredBox(
         color: ShellMediaColors.darkness.withValues(alpha: 0.45),
         child: SafeArea(
-          child: Center(
+          child: Align(
+            alignment: Alignment.bottomCenter,
             child: GestureDetector(
               onTap: () {},
               child: ConstrainedBox(
@@ -92,8 +93,8 @@ class _HomeWidgetPickerState extends ConsumerState<HomeWidgetPicker> {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 24,
+                    horizontal: 16,
+                    vertical: 28,
                   ),
                   child: ShellBackdropBlur(
                     separateChild: true,
@@ -117,7 +118,7 @@ class _HomeWidgetPickerState extends ConsumerState<HomeWidgetPicker> {
                                     l10n.homeWidgetPickerTitle,
                                     style: ShellText.cardTitle.copyWith(
                                       color: colors.panelText,
-                                      fontSize: 18,
+                                      fontSize: 20,
                                     ),
                                   ),
                                 ),
@@ -224,10 +225,10 @@ class _HeaderIconButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          width: 38,
-          height: 38,
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(color: colors.chip, shape: BoxShape.circle),
-          child: Icon(icon, size: 20, color: colors.panelText),
+          child: Icon(icon, size: 22, color: colors.panelText),
         ),
       ),
     );

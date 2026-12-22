@@ -12,6 +12,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../state/phone_triggers.dart';
+import 'google/google_look.dart';
 
 /// Places where the shoulder triggers touch in the app in front. The app
 /// stays visible under a light veil; the L and R marks are dragged to the
@@ -184,7 +185,7 @@ class _PhoneTriggerPointsLayerState
           child: DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: accent.container.withValues(alpha: 0.7),
+              color: accent.container,
               border: Border.all(color: accent.primary, width: 2),
             ),
             child: Center(
@@ -218,10 +219,8 @@ class _TriggerEditorButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
-    final foreground = primary
-        ? accent.onContainer
-        : context.shellColors.textPrimary;
+    final tones = GoogleLook.of(context);
+    final foreground = primary ? tones.onPrimary : tones.onSurface;
     return Semantics(
       excludeSemantics: true,
       button: true,
@@ -230,17 +229,12 @@ class _TriggerEditorButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onPressed,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: primary
-                ? accent.container
-                : context.shellColors.surfaceContainerHigh,
-            borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-            border: Border.all(
-              color: primary ? accent.primary : context.shellColors.hairline,
-            ),
+          decoration: ShapeDecoration(
+            color: primary ? tones.primary : tones.surfaceContainerHighest,
+            shape: const StadiumBorder(),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -250,7 +244,7 @@ class _TriggerEditorButton extends StatelessWidget {
                   label,
                   style: ShellText.base.copyWith(
                     color: foreground,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],

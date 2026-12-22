@@ -7,12 +7,19 @@ import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/osk_fit.dart';
 import '../../state/osk_split.dart';
 import '../../state/phone_desk.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_profile.dart';
 import '../input_deck/input_deck_touchpad.dart';
+import 'osk_clipboard.dart';
+import 'osk_edit.dart';
+import 'osk_emoji.dart';
 import 'osk_layouts.dart';
+import 'osk_offers.dart';
+import 'osk_options.dart';
+import 'osk_tools.dart';
 import 'shell_osk_panel.dart';
 
 /// Connects [ShellOskPanel] to the compositor bridge, haptics, active layout,
@@ -77,6 +84,13 @@ class ShellOskHost extends ConsumerWidget {
         : null;
     final settingsController = ref.read(shellSettingsProvider.notifier);
 
+    // Nothing copied, and no code from a message, shows on a locked phone.
+    final tools =
+        presentation == ShellOskPresentation.sheet &&
+            !ref.watch(referenceShellProvider.select((state) => state.locked))
+        ? _tools
+        : null;
+
     final String? layoutName;
     final VoidCallback? onNextLayout;
     if (osk.canCyclePredictionLanguage) {
@@ -96,7 +110,15 @@ class ShellOskHost extends ConsumerWidget {
       layoutName: layoutName,
       onNextLayout: onNextLayout,
       onKeyDown: vibrate ? haptics.tick : null,
+      onControlDown: vibrate ? haptics.pulse : null,
+      onHold: vibrate ? haptics.pulse : null,
       onSwipeKey: vibrate && swipeVibrate ? haptics.textureTick : null,
+      onSlide: vibrate ? haptics.textureTick : null,
+      fit: ref.watch(oskFitProvider),
+      onHand: (hand) {
+        final fit = ref.read(oskFitProvider);
+        ref.read(oskFitProvider.notifier).change(fit.copyWith(hand: hand));
+      },
       autocorrect: osk.autocorrect,
       showKeyPopup: osk.keyPopup,
       split: ref.watch(oskSplitProvider),
@@ -109,6 +131,7 @@ class ShellOskHost extends ConsumerWidget {
           activeBridge.releaseKeyboardKey('Super');
         }
       },
+      tools: tools,
       shortcuts: shortcuts,
       onShortcutsChanged: onShortcutsChanged,
       onStripDragStart: onStripDragStart,
@@ -143,6 +166,18 @@ class ShellOskHost extends ConsumerWidget {
     );
   }
 }
+
+final _tools = OskTools(
+  tray: (context, tray, typing) => switch (tray) {
+    OskTray.emoji => OskEmojiTray(typing: typing),
+    OskTray.clipboard => OskClipboardTray(typing: typing),
+    OskTray.edit => OskEditTray(typing: typing),
+    OskTray.options => OskOptionsTray(typing: typing),
+  },
+  offer: (context, typing) => OskOffer(typing: typing),
+  search: (context, query, typing) =>
+      OskEmojiSearch(query: query, typing: typing),
+);
 
 void sendShellOskIntent(DenialBridge bridge, ShellOskKeyIntent intent) {
   // Alt is held around the key; Ctrl travels with it. Super is already

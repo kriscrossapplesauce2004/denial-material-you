@@ -18,6 +18,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 
 import '../launcher/home_grid_geometry.dart';
 import '../launcher/home_icon_locator.dart';
+import '../launcher/home_preferences.dart';
 import '../launcher/widgets/home_item_icon.dart';
 import '../launcher/widgets/launcher_icon.dart';
 import '../launcher/widgets/rect_follower.dart';
@@ -461,7 +462,7 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
             1.0,
           );
     final radius = lerpDouble(
-      rect.shortestSide * HomeTileMetrics.iconRadiusFraction,
+      rect.shortestSide * ref.read(homeIconShapeProvider).radiusFraction,
       _windowRadius * carded,
       _ease(grown / 0.3),
     )!;

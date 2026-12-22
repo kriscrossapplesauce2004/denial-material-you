@@ -5,12 +5,20 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 
+import '../google/google_look.dart';
+
 class OverviewScrim extends StatelessWidget {
   const OverviewScrim({super.key, required this.opacity, required this.onTap});
 
   /// The scrim over the scene behind recents. Translucent cards draw it over
   /// their cached glass too, so it must match what they cover.
   static Color colorOf(BuildContext context) {
+    final look = GoogleLook.of(context);
+    // Light mode writes the names and figures over it in dark ink, so it has
+    // to be light on its own, over any wallpaper.
+    if (look.brightness == Brightness.light) {
+      return look.surfaceContainer.withValues(alpha: 0.72);
+    }
     final scrim = context.shellColors.overviewScrim;
     return scrim.withValues(alpha: scrim.a * 0.5);
   }

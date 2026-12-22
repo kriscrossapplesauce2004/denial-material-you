@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/media_tile_artwork.dart';
 import '../notification_media.dart' show MediaCoverBuilder;
+import 'quick_settings_tiles.dart' show QuickTileLabel;
 import 'shade_live_scope.dart';
 import 'shade_reference_geometry.dart';
 
@@ -234,11 +235,9 @@ class _QuickSettingsMediaTileState
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                Text(
+                                                QuickTileLabel(
                                                   title,
                                                   maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
                                                   style: TextStyle(
                                                     color: const Color(
                                                       0xFFFFFFFF,

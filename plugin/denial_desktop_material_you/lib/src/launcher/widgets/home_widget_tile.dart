@@ -13,6 +13,7 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../widgets/google/google_look.dart';
 import '../../widgets/sampled_ink.dart';
 
 /// Renders one external grid widget tile on the Stagecraft fast path.
@@ -427,7 +428,6 @@ class _WidgetPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.shellColors;
-    final theme = ShellTheme.of(context);
     final label = entry?.label ?? entry?.appName ?? live?.kind ?? '';
     final String subtitle;
     if (starting) {
@@ -471,9 +471,8 @@ class _WidgetPlaceholder extends StatelessWidget {
 
     final card = DecoratedBox(
       decoration: BoxDecoration(
-        color: theme.panelColor(colors.panelBackground).withValues(alpha: 0.72),
+        color: GoogleLook.of(context).surfaceContainer,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: colors.hairline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -491,7 +490,7 @@ class _WidgetPlaceholder extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: ShellText.cardTitle.copyWith(
                     color: colors.panelText,
-                    fontSize: 13,
+                    fontSize: 14,
                   ),
                 ),
               ],
@@ -503,7 +502,7 @@ class _WidgetPlaceholder extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: ShellText.base.copyWith(
                   color: colors.textSecondary,
-                  fontSize: 11,
+                  fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),
               ),

@@ -24,6 +24,9 @@ abstract interface class HomeInteractions {
   /// Runs [action], one of [app]'s own shortcuts, from its held icon.
   void launchAction(HomeGridItem app, DesktopAppAction action);
 
+  /// Opens the held app's notification [id].
+  void openNotificationOf(HomeGridItem app, int id);
+
   /// Closes the held app's menu and puts the app back. [pointer] pressed
   /// outside the menu, and does nothing else.
   void dismissAppMenu(int pointer);

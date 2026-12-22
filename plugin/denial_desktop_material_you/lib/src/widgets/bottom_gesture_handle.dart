@@ -2,7 +2,9 @@ import 'package:denial_desktop_material_you/src/state/reference_shell_controller
 import 'package:denial_desktop_material_you/src/state/reference_shell_state.dart';
 import 'package:denial_desktop_material_you/src/state/reference_shell_metrics.dart';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import '../launcher/home_back.dart';
+
+import 'package:flutter/foundation.dart' show ValueListenable, VoidCallback;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +68,10 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
   /// How the pill looks: liquid that follows the finger. It never decides
   /// anything about the gesture.
   late final PillLiquid _liquid = PillLiquid(this);
+
+  /// A slow pull this long closes what home has open.
+  static const double _homeBackTravel = 72;
+
   bool _overviewVisible = false;
   bool _hasSwitchTarget = false;
   double _recentsArmTravel = double.infinity;
@@ -87,6 +93,10 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
   /// app; its swipe only brings the pill back ([_revealPan]).
   bool _tuckedTouch = false;
   bool _revealPan = false;
+
+  /// Closes what home had open when the pan began: that is what this swipe
+  /// up does, before a next one opens recents.
+  VoidCallback? _homeBack;
 
   /// The pill's subtree, kept with its backdrop sample while the shade's
   /// fade wraps it in an [Opacity] and back out.
@@ -301,11 +311,19 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
                   controller.dismissEdgePanel();
                   _beginPanTracking();
                   controller.resetGestureDrag();
+                  final state = ref.read(referenceShellProvider);
+                  _homeBack =
+                      state.foregroundWindow == null && !state.overviewVisible
+                      ? ref.read(homeBackProvider)
+                      : null;
                 },
                 onPanUpdate: (details) {
                   if (_revealPan) return;
                   _trackPan(details.delta);
-                  controller.updateGestureDrag(details.delta);
+                  // The gesture would put home out of reach at once.
+                  if (_homeBack == null) {
+                    controller.updateGestureDrag(details.delta);
+                  }
                   _liquid.drag(
                     _panTravel,
                     _panVelocity.getVelocity().pixelsPerSecond.dx,
@@ -382,6 +400,14 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
     Offset drag,
     Offset velocity,
   ) {
+    final homeBack = _homeBack;
+    _homeBack = null;
+    if (homeBack != null) {
+      final up =
+          velocity.dy < -_homeFlickVelocity || drag.dy < -_homeBackTravel;
+      if (up) homeBack();
+      return up;
+    }
     final currentState = ref.read(referenceShellProvider);
 
     if (currentState.overviewVisible) {

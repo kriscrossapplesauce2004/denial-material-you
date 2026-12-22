@@ -1,15 +1,18 @@
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/effects.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/motion.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../home_grid_geometry.dart';
+import '../home_preferences.dart';
 import 'home_grid_page.dart';
 
 /// Home's pages as cards, opened by a long press on home's background: a
@@ -57,9 +60,6 @@ class HomePageEditor extends StatelessWidget {
     final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.viewPaddingOf(context);
     final l10n = context.l10n;
-    // Cards keep the grid's shape at about half the screen's height.
-    final cardHeight = math.min(size.height * 0.46, 620.0);
-    final cardWidth = cardHeight * geometry.width / geometry.pageHeight;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onDone,
@@ -70,57 +70,72 @@ class HomePageEditor extends StatelessWidget {
           child: Column(
             children: [
               Expanded(
-                child: Center(
-                  child: SizedBox(
-                    height: cardHeight + _HomePageCard.removeOverhang,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(horizontal: 32),
-                      children: [
-                        for (var index = 0; index < pageCount; index++) ...[
-                          _HomePageCard(
-                            key: ValueKey('home-page-$index'),
-                            size: Size(cardWidth, cardHeight),
-                            current: index == page,
-                            onTap: () => onOpenPage(index),
-                            onRemove: pageCount > 1
-                                ? () => onRemovePage(index)
-                                : null,
-                            child: _PageThumbnail(
-                              slots: slots,
-                              geometry: geometry,
-                              page: index,
-                            ),
-                          ),
-                          const SizedBox(width: 24),
-                        ],
-                        _HomePageCard(
-                          size: Size(cardWidth, cardHeight),
-                          onTap: onAddPage,
-                          child: Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.add_rounded,
-                                  size: 48,
-                                  color: ShellMediaColors.lightForeground,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Cards keep the grid's shape at about half the screen's
+                    // height, or what the settings leave them.
+                    final cardHeight = math.max(
+                      0.0,
+                      math.min(
+                        math.min(size.height * 0.46, 620.0),
+                        constraints.maxHeight - _HomePageCard.removeOverhang,
+                      ),
+                    );
+                    final cardWidth =
+                        cardHeight * geometry.width / geometry.pageHeight;
+                    return Center(
+                      child: SizedBox(
+                        height: cardHeight + _HomePageCard.removeOverhang,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          children: [
+                            for (var index = 0; index < pageCount; index++) ...[
+                              _HomePageCard(
+                                key: ValueKey('home-page-$index'),
+                                size: Size(cardWidth, cardHeight),
+                                current: index == page,
+                                onTap: () => onOpenPage(index),
+                                onRemove: pageCount > 1
+                                    ? () => onRemovePage(index)
+                                    : null,
+                                child: _PageThumbnail(
+                                  slots: slots,
+                                  geometry: geometry,
+                                  page: index,
                                 ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  l10n.homeEditorAddPage,
-                                  style: ShellText.cardTitle.copyWith(
-                                    color: ShellMediaColors.lightForeground,
-                                  ),
+                              ),
+                              const SizedBox(width: 24),
+                            ],
+                            _HomePageCard(
+                              size: Size(cardWidth, cardHeight),
+                              onTap: onAddPage,
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.add_rounded,
+                                      size: 48,
+                                      color: ShellMediaColors.lightForeground,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      l10n.homeEditorAddPage,
+                                      style: ShellText.cardTitle.copyWith(
+                                        color: ShellMediaColors.lightForeground,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 24),
@@ -265,7 +280,7 @@ class _HomePageCard extends StatelessWidget {
 }
 
 /// The drawer and bottom row switches, and Done, on one glass island.
-class _HomeEditorSettings extends StatelessWidget {
+class _HomeEditorSettings extends ConsumerWidget {
   const _HomeEditorSettings({
     required this.drawer,
     required this.newAppsOnHome,
@@ -287,7 +302,9 @@ class _HomeEditorSettings extends StatelessWidget {
   final VoidCallback onDone;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    void setOption(String key, Object value) =>
+        ref.read(shellSettingsProvider.notifier).setPluginOption(key, value);
     final theme = ShellTheme.of(context);
     final accent = theme.accentPalette;
     final l10n = context.l10n;
@@ -336,6 +353,19 @@ class _HomeEditorSettings extends StatelessWidget {
                       detail: l10n.homeEditorSharedRowDetail,
                       value: sharedBottomRow,
                       onChanged: onSharedBottomRow,
+                    ),
+                    _HomeEditorSwitch(
+                      icon: Icons.mark_unread_chat_alt_rounded,
+                      label: 'Notification dots',
+                      detail: 'Mark apps with unread notifications',
+                      value: ref.watch(homeNotificationDotsEnabledProvider),
+                      onChanged: (value) =>
+                          setOption(HomePreferences.notificationDots, value),
+                    ),
+                    _HomeEditorShape(
+                      value: ref.watch(homeIconShapeProvider),
+                      onChanged: (shape) =>
+                          setOption(HomePreferences.iconShape, shape.name),
                     ),
                     _HomeEditorAction(
                       icon: Icons.widgets_rounded,
@@ -475,6 +505,116 @@ class _HomeEditorSwitch extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The outline the icons take, chosen by example.
+class _HomeEditorShape extends StatelessWidget {
+  const _HomeEditorShape({required this.value, required this.onChanged});
+
+  final HomeIconShape value;
+  final ValueChanged<HomeIconShape> onChanged;
+
+  static String _nameOf(HomeIconShape shape) => switch (shape) {
+    HomeIconShape.circle => 'Circle',
+    HomeIconShape.rounded => 'Rounded square',
+    HomeIconShape.original => 'As the app draws it',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = ShellTheme.of(context).accentPalette;
+    final colors = context.shellColors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.chip,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox.square(
+              dimension: 40,
+              child: Icon(
+                Icons.interests_rounded,
+                size: 21,
+                color: colors.panelText,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Icon shape',
+                  style: ShellText.cardTitle.copyWith(color: colors.panelText),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _nameOf(value),
+                  style: ShellText.base.copyWith(
+                    color: colors.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final shape in HomeIconShape.values)
+            Semantics(
+              button: true,
+              selected: shape == value,
+              label: _nameOf(shape),
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(shape),
+                child: SizedBox.square(
+                  dimension: 48,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : Motion.tile,
+                      width: 32,
+                      height: 32,
+                      decoration: shape == HomeIconShape.original
+                          ? const BoxDecoration()
+                          : BoxDecoration(
+                              color: shape == value
+                                  ? accent.primary
+                                  : colors.chip,
+                              borderRadius: BorderRadius.circular(
+                                32 * shape.radiusFraction,
+                              ),
+                              border: Border.all(
+                                color: shape == value
+                                    ? accent.primary
+                                    : colors.textSecondary,
+                              ),
+                            ),
+                      // No outline of its own: a drawing of any shape.
+                      child: shape == HomeIconShape.original
+                          ? Icon(
+                              Icons.extension_rounded,
+                              size: 32,
+                              color: shape == value
+                                  ? accent.primary
+                                  : colors.textSecondary,
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

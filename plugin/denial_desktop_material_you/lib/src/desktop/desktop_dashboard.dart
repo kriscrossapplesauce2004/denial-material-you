@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../profile/desktop_profile.dart';
 import '../profile/profile_avatar.dart';
 import '../state/clipboard_tray.dart';
+import '../state/notification_memory.dart';
 import '../state/quick_settings.dart';
 import '../state/reference_shell_presentation.dart';
 import '../state/reference_shell_profile.dart';
@@ -411,9 +412,7 @@ class _DashboardHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unreadCount = ref.watch(
-      desktopNotificationsProvider.select((state) => state.unreadCount),
-    );
+    final unreadCount = ref.watch(unreadNotificationsProvider);
     final l10n = context.l10n;
     final presentation = ref.watch(referenceShellPresentationProvider);
     final singleOutput =

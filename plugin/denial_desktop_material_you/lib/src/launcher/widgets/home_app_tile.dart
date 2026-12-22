@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
@@ -6,7 +7,9 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../../widgets/google/google_look.dart';
 import '../home_grid_geometry.dart';
+import '../home_notifications.dart';
 import 'home_item_icon.dart';
+import 'home_notification_dot.dart';
 
 import 'package:denial_flutter_sdk/motion.dart';
 
@@ -22,7 +25,7 @@ class HomePanelScope extends InheritedWidget {
 }
 
 /// An app or folder as home shows it: its icon over its name.
-class HomeAppTile extends StatelessWidget {
+class HomeAppTile extends ConsumerWidget {
   const HomeAppTile({
     super.key,
     required this.item,
@@ -75,13 +78,17 @@ class HomeAppTile extends StatelessWidget {
       : labelStyle;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final name = nameOf(context, item);
+    final unread = ref.watch(
+      homeNotificationsProvider.select((all) => all.any(item)),
+    );
+    final spoken = item.isFolder
+        ? context.l10n.homeFolderApps(name, item.folderApps.length)
+        : name;
     return Semantics(
       button: true,
-      label: item.isFolder
-          ? context.l10n.homeFolderApps(name, item.folderApps.length)
-          : name,
+      label: unread ? '$spoken, ${context.l10n.notificationsTitle}' : spoken,
       excludeSemantics: true,
       child: Column(
         children: [
@@ -106,6 +113,11 @@ class HomeAppTile extends StatelessWidget {
                           )
                         : HomeItemIcon(item: item),
                   ),
+                if (!iconHidden)
+                  SizedBox.square(
+                    dimension: HomeTileMetrics.icon,
+                    child: HomeNotificationDot(item: item),
+                  ),
               ],
             ),
           ),
@@ -116,12 +128,13 @@ class HomeAppTile extends StatelessWidget {
             child: OverflowBox(
               alignment: Alignment.topCenter,
               maxHeight: double.infinity,
-              child: Text(
-                name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: labelStyleOf(context).copyWith(fontSize: labelSize),
+              child: Padding(
+                // Long names keep clear of their neighbors and the edge.
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: _TileName(
+                  name,
+                  style: labelStyleOf(context).copyWith(fontSize: labelSize),
+                ),
               ),
             ),
           ),
@@ -149,6 +162,40 @@ class _MergePlate extends StatelessWidget {
         child: const SizedBox.square(
           dimension: HomeTileMetrics.icon * 1.18,
           child: HomeFolderPlate(),
+        ),
+      ),
+    );
+  }
+}
+
+/// An app's name on up to two lines. One word never breaks in the middle: it
+/// shrinks a little to fit, and is cut only past that.
+class _TileName extends StatelessWidget {
+  const _TileName(this.name, {required this.style});
+
+  static const double _least = 0.8;
+
+  final String name;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final oneWord = !name.trim().contains(RegExp(r'[\s-]'));
+    final text = Text(
+      name,
+      maxLines: oneWord ? 1 : 2,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: style,
+    );
+    if (!oneWord) return text;
+    return LayoutBuilder(
+      builder: (context, constraints) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth / _least),
+          child: text,
         ),
       ),
     );

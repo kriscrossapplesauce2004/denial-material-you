@@ -6,20 +6,23 @@ import 'dart:math' as math;
 import 'package:denial_flutter_sdk/popups.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/glass_configuration.dart'
-    show ShellGlassAppearance;
+    show ShellGlassAppearance, ShellGlassConfiguration;
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
 import '../../features/default_shell/panel_composition.dart';
+import '../../state/desk_session.dart';
 import '../../state/mobile_quick_tile_edit.dart';
 import '../../state/mobile_quick_tile_layout.dart';
+import '../../state/notification_memory.dart';
 import '../../state/phone_triggers.dart';
 import '../../state/quick_settings.dart';
 import '../../state/reference_shell_presentation.dart';
@@ -78,10 +81,22 @@ WindowBackdropCache? _frostedShadeBackdrop(BuildContext context) =>
     : null;
 
 /// How much of the glass shade is its own colour rather than what is behind.
-const double _glassTint = 0.6;
+/// With less, a warm wallpaper turns the whole shade olive.
+const double _glassTint = 0.86;
 
 /// A light shade needs more of it for dark text over a dark wallpaper.
-const double _lightGlassTint = 0.74;
+const double _lightGlassTint = 0.84;
+
+/// The shade's glass takes its colour from the palette. What is behind gives
+/// it light and depth, and only a trace of its own colours.
+ShellThemeData _calmGlass(ShellThemeData theme) => theme.copyWith(
+  glass: theme.glass.copyWith(
+    saturation: math.max(
+      ShellGlassConfiguration.minimumSaturation,
+      theme.glass.saturation * 0.5,
+    ),
+  ),
+);
 
 final _blurFraction = Animatable<double>.fromCallback(
   ColorOsShadeMotion.blurFraction,
@@ -165,7 +180,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
     final shade = IgnorePointer(
       ignoring: !active,
       child: ShellTheme(
-        data: GoogleLook.glassOf(context),
+        data: _calmGlass(GoogleLook.glassOf(context)),
         child: ShadeBackdropScene(
           progress: contents,
           dimProgress: progress,
@@ -192,20 +207,17 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
                       // above keeps its sliding glyphs out of the tiles'
                       // BackdropGroup frost hash during shade motion.
                       headerAboveChild: page == ShadePage.quickSettings,
-                      // These siblings swap paint order when a swipe settles.
-                      // Keep the pager, its entrance animations and covers.
                       header: ShellTheme(
                         data: solid,
                         child: ShadeHeaderStatusLayer(
-                          key: const ValueKey('shade-header'),
-                          progress: contents,
+                          // It grows out of the bar as the sheet comes down.
+                          progress: progress,
                         ),
                       ),
                       child: ShellTheme(
                         data: solid,
                         child: GoogleOnGlass(
                           child: Focus(
-                            key: const ValueKey('shade-pages'),
                             autofocus: active,
                             canRequestFocus: active,
                             onKeyEvent: (_, event) {
@@ -292,8 +304,9 @@ class _FullScreenShade extends StatefulWidget {
   final Widget child;
   final bool headerAboveChild;
 
-  /// Moves the material and [child] down as one sheet, from above the
-  /// screen at 0 to covering it at 1. The [header] stays in place.
+  /// Moves the material down as a sheet, from above the screen at 0 to
+  /// covering it at 1. It uncovers the [header], which stays in place, and
+  /// the [child].
   final Animation<double>? slide;
 
   @override
@@ -302,7 +315,20 @@ class _FullScreenShade extends StatefulWidget {
 
 class _FullScreenShadeState extends State<_FullScreenShade> {
   final _offset = ValueNotifier(Offset.zero);
+  final _contentOffset = ValueNotifier(Offset.zero);
+  final _pinnedOffset = ValueNotifier(Offset.zero);
+  final _rounded = ValueNotifier(1.0);
   double _height = 0;
+
+  /// How far above their place a sheet's contents come from. Any further,
+  /// and they would run through the growing clock.
+  static const _contentTravel = 68.0;
+
+  // The header and the pages change places in the stack when the page does,
+  // and move to another one when the frosted wallpaper arrives. Built anew,
+  // the pages would run their entrance a second time.
+  final _headerKey = GlobalKey(debugLabel: 'shade-header');
+  final _pagesKey = GlobalKey(debugLabel: 'shade-pages');
 
   @override
   void initState() {
@@ -324,14 +350,21 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
   void dispose() {
     widget.slide?.removeListener(_slid);
     _offset.dispose();
+    _contentOffset.dispose();
+    _pinnedOffset.dispose();
+    _rounded.dispose();
     super.dispose();
   }
 
   void _slid() {
     final slide = widget.slide;
-    _offset.value = slide == null
-        ? Offset.zero
-        : Offset(0, -(1 - unit(slide.value)) * _height);
+    final left = slide == null ? 0.0 : 1 - unit(slide.value);
+    _offset.value = Offset(0, -left * _height);
+    // On the sheet, which is on its way itself.
+    _pinnedOffset.value = Offset(0, left * _height);
+    _contentOffset.value = Offset(0, left * (_height - _contentTravel));
+    // A sheet that covers the screen has no corners of its own.
+    _rounded.value = unit(left / 0.06);
   }
 
   @override
@@ -364,8 +397,8 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
 
   Widget _shade(BuildContext context, ValueListenable<Offset>? offset) {
     final progress = widget.progress;
-    final header = widget.header;
-    final child = widget.child;
+    final header = KeyedSubtree(key: _headerKey, child: widget.header);
+    final child = KeyedSubtree(key: _pagesKey, child: widget.child);
     final theme = ShellTheme.of(context);
     // Denial's own glass or blur, washed in the wallpaper's colour. Without
     // transparency the shade is one solid surface.
@@ -374,7 +407,9 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
       alpha: switch (theme.transparencyMode) {
         ShellTransparencyMode.glass =>
           theme.brightness == Brightness.dark ? _glassTint : _lightGlassTint,
-        ShellTransparencyMode.blur => theme.effectivePanelOpacity,
+        // As see-through as the user set it, down to where the wallpaper's
+        // colours would take over.
+        ShellTransparencyMode.blur => 0.7 + 0.3 * theme.effectivePanelOpacity,
         ShellTransparencyMode.off => 1,
       },
     );
@@ -460,33 +495,52 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
       },
     );
     if (offset != null) {
-      // One sheet: its glass, rounded at the bottom like a panel, the
-      // header and the contents move together over the status row.
-      final radius = BorderRadius.vertical(
-        bottom: Radius.circular(theme.panelRadius),
-      );
+      // One sheet: its glass, rounded at the bottom like a panel, runs down
+      // the screen and uncovers its contents, which only move a little. The
+      // status row stays right where the bar has it.
+      final pinned = _slide(context, _pinnedOffset, header);
       return RepaintBoundary(
         child: _slide(
           context,
           offset,
-          // Its contents come down whole and are seen as the sheet brings
-          // them into view; their liquid moves as they are.
-          LiquidSheet(
-            travel: widget.slide!,
-            extent: _height,
+          AnimatedBuilder(
+            animation: _rounded,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ShadeBackdropRegion(
-                  occludesNotifications: false,
-                  borderRadius: radius,
-                  child: glass(background, radius),
+                if (!widget.headerAboveChild) pinned,
+                _slide(
+                  context,
+                  _contentOffset,
+                  LiquidSheet(
+                    travel: widget.slide!,
+                    extent: _contentTravel,
+                    height: _height,
+                    child: child,
+                  ),
                 ),
-                if (!widget.headerAboveChild) header,
-                child,
-                if (widget.headerAboveChild) header,
+                if (widget.headerAboveChild) pinned,
               ],
             ),
+            builder: (context, contents) {
+              final radius = BorderRadius.vertical(
+                bottom: Radius.circular(theme.panelRadius * _rounded.value),
+              );
+              return ClipRRect(
+                borderRadius: radius,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ShadeBackdropRegion(
+                      occludesNotifications: false,
+                      borderRadius: radius,
+                      child: glass(background, radius),
+                    ),
+                    contents!,
+                  ],
+                ),
+              );
+            },
           ),
         ),
       );
@@ -531,10 +585,10 @@ class _ShadeChrome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final padding = MediaQuery.paddingOf(context);
-    final headerTop = math.max(40.0, padding.top);
-    const statusHeight = 18.0;
-    final contentTop = headerTop + statusHeight + ShadeHeaderClock.statusGap;
+    final scale = ShadeReferenceGeometry.scaleOf(context);
+    final contentTop =
+        ShadeHeaderClock.topFor(MediaQuery.paddingOf(context).top * scale) /
+        scale;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -578,7 +632,6 @@ class _ShadePager extends StatefulWidget {
 class _ShadePagerState extends State<_ShadePager>
     with SingleTickerProviderStateMixin {
   late final AnimationController _settle;
-  Animation<double>? _settleValue;
   double _dragFraction = 0;
   bool _dragging = false;
 
@@ -612,10 +665,13 @@ class _ShadePagerState extends State<_ShadePager>
   @override
   void initState() {
     super.initState();
-    _settle = MotionController(vsync: this, duration: Motion.cardSettle)
+    _settle = AnimationController.unbounded(vsync: this)
       ..addListener(() {
-        final animation = _settleValue;
-        if (animation != null) _setDragFraction(animation.value);
+        if (!_settle.isAnimating) return;
+        final first = _currentIndex == 0;
+        _setDragFraction(
+          _settle.value.clamp(first ? -1.0 : 0.0, first ? 0.0 : 1.0),
+        );
       });
   }
 
@@ -624,7 +680,6 @@ class _ShadePagerState extends State<_ShadePager>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.active && !widget.active) {
       _settle.stop();
-      _settleValue = null;
       _dragFraction = 0;
       _dragging = false;
       return;
@@ -658,7 +713,6 @@ class _ShadePagerState extends State<_ShadePager>
     // A finger that lands while the pages settle catches them where they
     // are; the page they were heading for changes only when one settles.
     _settle.stop();
-    _settleValue = null;
     _dragging = true;
   }
 
@@ -698,24 +752,39 @@ class _ShadePagerState extends State<_ShadePager>
         : index;
     final changing = targetIndex != index;
     final target = changing ? (targetIndex > index ? -1.0 : 1.0) : 0.0;
-    _settleValue = Tween<double>(
-      begin: _dragFraction,
-      end: target,
-    ).animate(CurvedAnimation(parent: _settle, curve: Motion.standard));
-    _settle.duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : Motion.cardSettle;
+    void settled() {
+      if (!mounted) return;
+      if (changing) {
+        widget.onPageChanged?.call(_pageAt(targetIndex, direction));
+      }
+      _setDragFraction(0);
+    }
+
+    if (MediaQuery.disableAnimationsOf(context)) {
+      settled();
+      return;
+    }
+    // The page keeps the finger's speed and does not swing past its place,
+    // where there is nothing to show.
+    _settle.value = _dragFraction;
     _settle
-      ..value = 0
-      ..forward().whenComplete(() {
-        if (!mounted) return;
-        if (changing) {
-          widget.onPageChanged?.call(_pageAt(targetIndex, direction));
-        }
-        _settleValue = null;
-        _setDragFraction(0);
-      });
+        .animateWith(
+          SpringSimulation(
+            _pageSpring,
+            _dragFraction,
+            target,
+            width <= 0 ? 0 : (velocity / width).clamp(-6.0, 6.0),
+            tolerance: const Tolerance(distance: 0.001, velocity: 0.02),
+            snapToEnd: true,
+          ),
+        )
+        .whenComplete(settled);
   }
+
+  static final _pageSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 420,
+  );
 
   /// A landscape shade shows both pages at once, notifications at the start
   /// and the controls at the end, each one and a half phones wide.
@@ -890,9 +959,9 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
             // The status bar draws the grown clock and date in this block.
             SizedBox(
               height:
-                  ShadeHeaderClock.blockHeight *
-                      ShadeReferenceGeometry.inverseScaleOf(context) +
-                  16,
+                  ShadeHeaderClock.blockHeight /
+                      ShadeReferenceGeometry.scaleOf(context) +
+                  8,
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -937,10 +1006,16 @@ class _NotificationCenterPage extends LiveGatedConsumerWidget {
   @override
   Widget buildLive(BuildContext context, WidgetRef ref) {
     final padding = MediaQuery.paddingOf(context);
+    final snoozed = ref.watch(snoozedNotificationsProvider);
     final empty =
         ref.watch(
-          desktopNotificationsProvider.select((state) => state.history.isEmpty),
+          desktopNotificationsProvider.select(
+            (state) => state.history.every(
+              (record) => snoozed.containsKey(record.notification.id),
+            ),
+          ),
         ) &&
+        !ref.watch(recentNotificationsOpenProvider) &&
         !ref.watch(
           mediaPlaybackProvider.select(
             (playback) => playback.value?.available ?? false,
@@ -954,22 +1029,24 @@ class _NotificationCenterPage extends LiveGatedConsumerWidget {
           children: [
             SizedBox(
               height:
-                  ShadeHeaderClock.blockHeight *
-                      ShadeReferenceGeometry.inverseScaleOf(context) +
+                  ShadeHeaderClock.blockHeight /
+                      ShadeReferenceGeometry.scaleOf(context) +
                   16,
             ),
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  MobileNotificationHistory(
-                    progress: progress,
-                    closed: closed,
-                    active: active,
-                    live: live,
-                  ),
-                  if (empty) const _EmptyNotifications(),
-                ],
+              child: ShadeNativeText(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    MobileNotificationHistory(
+                      progress: progress,
+                      closed: closed,
+                      active: active,
+                      live: live,
+                    ),
+                    if (empty) const _EmptyNotifications(),
+                  ],
+                ),
               ),
             ),
             SizedBox(height: math.max(4, padding.bottom)),
@@ -1603,6 +1680,29 @@ class _DesktopModeQuickTile extends LiveGatedConsumerWidget {
       ),
     );
     final l10n = context.l10n;
+    final monitor = ref.watch(
+      deskSessionProvider.select((session) => session.monitor),
+    );
+    if (monitor != null) {
+      // The monitor already is the desktop; what the phone can turn into now
+      // is its trackpad.
+      final open = ref.watch(trackpadOpenProvider);
+      return QuickTile(
+        icon: Icons.touch_app_rounded,
+        title: 'Trackpad',
+        subtitle: monitor.name ?? (open ? l10n.commonOn : l10n.commonOff),
+        active: open,
+        wide: true,
+        onDetails: () => QuickTileDetail.desktopMode.show(ref),
+        onLongPress: () => QuickTileDetail.desktopMode.show(ref),
+        onTap: () {
+          final session = ref.read(deskSessionProvider.notifier);
+          if (open) return session.closeTrackpad();
+          ref.read(referenceShellProvider.notifier).closeQuickSettings();
+          session.openTrackpad();
+        },
+      );
+    }
     return QuickTile(
       icon: Icons.desktop_windows_rounded,
       title: l10n.shellPresentationDesktop,

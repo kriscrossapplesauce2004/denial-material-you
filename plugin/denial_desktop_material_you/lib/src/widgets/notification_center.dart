@@ -13,6 +13,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../state/notification_groups.dart';
+import '../state/notification_memory.dart';
 import 'notification_banner.dart';
 import 'notification_rows.dart';
 
@@ -42,8 +43,10 @@ class _NotificationCenterState extends ConsumerState<NotificationCenter> {
     final policyLoaded =
         ref.watch(shellSettingsSyncStatusProvider).phase ==
         ShellSettingsSyncPhase.ready;
+    final snoozed = ref.watch(snoozedNotificationsProvider);
+    final snoozing = ref.read(snoozedNotificationsProvider.notifier);
     final rows = notificationHistoryRows(
-      state.groups,
+      withoutSnoozed(state.groups, snoozed),
       ref.watch(expandedNotificationGroupsProvider),
     );
     final groups = ref.read(expandedNotificationGroupsProvider.notifier);
@@ -63,14 +66,16 @@ class _NotificationCenterState extends ConsumerState<NotificationCenter> {
         children: [
           _NotificationCenterHeader(
             showTitle: widget.showTitle,
-            unreadCount: state.unreadCount,
+            unreadCount: ref.watch(unreadNotificationsProvider),
             doNotDisturb: state.doNotDisturb,
             policyLoaded: policyLoaded,
             canClear: state.active.values.any(
-              (notification) => notification.clearable,
+              (notification) =>
+                  notification.clearable &&
+                  !snoozed.containsKey(notification.id),
             ),
             onToggleDoNotDisturb: controller.toggleDoNotDisturb,
-            onClearAll: controller.clearAll,
+            onClearAll: snoozing.clearOthers,
           ),
           const SizedBox(height: 10),
           _PrivacyModeSelector(
@@ -107,8 +112,8 @@ class _NotificationCenterState extends ConsumerState<NotificationCenter> {
                             NotificationGroupRow(:final group) =>
                               DesktopNotificationSwipeDismiss(
                                 enabled: group.clearable,
-                                onDismiss: () => controller
-                                    .dismissGroupFromHistory(group.key),
+                                onDismiss: () =>
+                                    snoozing.dismissGroup(group.key),
                                 child: NotificationCard(
                                   notification: group.newest.notification,
                                   compact: true,

@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 
 import 'package:denial_flutter_sdk/localization.dart';
 
+import '../../state/phone_desk.dart';
 import '../google/google_look.dart';
 import '../google/google_motion.dart';
 import 'quick_settings_tiles.dart';
@@ -15,15 +17,20 @@ import 'shade_reference_geometry.dart';
 /// A page lies straight on the shade, so the screen behind it must not dim.
 const Color shadePageBarrier = Color(0x00000000);
 
-/// Marks the quick settings panel, whose place its pages take. While one is
-/// open the panel stays laid out but does not show.
+/// Marks the quick settings panel, whose place its pages take. As one comes
+/// in the panel makes way for it, and comes back as it leaves. While covered
+/// the panel stays laid out but does not show.
 class ShadePanelAnchor extends StatefulWidget {
   const ShadePanelAnchor({required this.child, super.key});
 
   final Widget child;
 
   static final List<_ShadePanelAnchorState> _anchors = [];
-  static final ValueNotifier<int> _pages = ValueNotifier(0);
+
+  /// How far each open page has come in.
+  static final ValueNotifier<List<Animation<double>>> _pages = ValueNotifier(
+    const [],
+  );
 
   /// Where the panel is on the screen, in logical pixels. Null while the
   /// shade is closed, which keeps the panel built.
@@ -73,8 +80,28 @@ class _ShadePanelAnchorState extends State<ShadePanelAnchor> {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: ShadePanelAnchor._pages,
     child: widget.child,
-    builder: (context, pages, child) =>
-        Visibility.maintain(visible: pages == 0, child: child!),
+    builder: (context, pages, child) => AnimatedBuilder(
+      animation: Listenable.merge(pages),
+      child: child,
+      builder: (context, child) {
+        final covered = pages.fold(
+          0.0,
+          (most, page) => math.max(most, page.value),
+        );
+        final ltr = Directionality.of(context) == TextDirection.ltr;
+        // The panel is gone by the time the page can be read.
+        return Visibility.maintain(
+          visible: covered < 0.4,
+          child: Opacity(
+            opacity: (1 - covered * 2.5).clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset((ltr ? -40 : 40) * covered, 0),
+              child: child,
+            ),
+          ),
+        );
+      },
+    ),
   );
 }
 
@@ -92,38 +119,64 @@ class ShadePagePlace extends StatefulWidget {
 
 class _ShadePagePlaceState extends State<ShadePagePlace> {
   /// Taken once: a page must not jump when the panel under it relays out.
-  late final Rect? _panel = ShadePanelAnchor.rect;
+  /// Beside a desk the phone may be anywhere in the scene; the page counts
+  /// from the phone's own corner.
+  late final Rect? _panel = ShadePanelAnchor.rect?.shift(
+    -(ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(phoneDeskProvider)?.phoneRect.topLeft ??
+        Offset.zero),
+  );
+
+  /// The popup host fades a page in and out; the panel goes by the same.
+  late final Animation<double> _shown =
+      context.findAncestorWidgetOfExactType<FadeTransition>()?.opacity ??
+      kAlwaysCompleteAnimation;
 
   @override
   void initState() {
     super.initState();
-    _count(1);
+    final shown = _shown;
+    _change((pages) => [...pages, shown]);
   }
 
   @override
   void dispose() {
-    _count(-1);
+    final shown = _shown;
+    _change((pages) => [...pages]..remove(shown));
     super.dispose();
   }
 
   /// Outside the build this runs in, which the panel may be part of.
-  static void _count(int change) => WidgetsBinding.instance
-      .addPostFrameCallback((_) => ShadePanelAnchor._pages.value += change);
+  static void _change(
+    List<Animation<double>> Function(List<Animation<double>> pages) change,
+  ) => WidgetsBinding.instance.addPostFrameCallback(
+    (_) =>
+        ShadePanelAnchor._pages.value = change(ShadePanelAnchor._pages.value),
+  );
 
   @override
   Widget build(BuildContext context) {
     final scale = ShadeReferenceGeometry.scaleOf(context);
     final panel = _panel;
-    return widget.builder(
-      context,
-      panel == null
-          ? null
-          : Rect.fromLTRB(
-              panel.left / scale,
-              panel.top / scale,
-              panel.right / scale,
-              panel.bottom / scale,
-            ),
+    if (panel == null) return widget.builder(context, null);
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    return AnimatedBuilder(
+      animation: _shown,
+      child: widget.builder(
+        context,
+        Rect.fromLTRB(
+          panel.left / scale,
+          panel.top / scale,
+          panel.right / scale,
+          panel.bottom / scale,
+        ),
+      ),
+      builder: (context, child) => Transform.translate(
+        offset: Offset((ltr ? 40 : -40) * (1 - _shown.value), 0),
+        child: child,
+      ),
     );
   }
 }
@@ -530,44 +583,48 @@ class ShadePagePick<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = GoogleLook.of(context);
-    return SizedBox(
-      height: 44,
-      child: Row(
-        children: [
-          for (final (choice, label) in choices)
-            Expanded(
-              child: _Pressable(
-                label: label,
-                selected: choice == value,
-                onTap: onChanged == null ? null : () => onChanged!(choice),
-                child: GoogleSurface(
-                  height: 44,
-                  color: scheme.primary.withValues(
-                    alpha: choice == value ? 1 : 0,
-                  ),
-                  radius: choice == value ? 15 : 22,
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        style: _text(
-                          choice == value
-                              ? scheme.onPrimary
-                              : scheme.onSurface.withValues(
-                                  alpha: onChanged == null ? 0.4 : 1,
-                                ),
-                          15,
-                          weight: FontWeight.w500,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          spacing: 3,
+          children: [
+            for (final (choice, label) in choices)
+              Expanded(
+                child: _Pressable(
+                  label: label,
+                  selected: choice == value,
+                  onTap: onChanged == null ? null : () => onChanged!(choice),
+                  child: GoogleSurface(
+                    height: 48,
+                    color: choice == value
+                        ? scheme.primary
+                        : scheme.surfaceContainerHighest,
+                    radius: choice == value ? 24 : 14,
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: _text(
+                            choice == value
+                                ? scheme.onPrimary
+                                : scheme.onSurface.withValues(
+                                    alpha: onChanged == null ? 0.4 : 1,
+                                  ),
+                            15,
+                            weight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

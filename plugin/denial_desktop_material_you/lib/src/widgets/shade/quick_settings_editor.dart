@@ -312,7 +312,8 @@ class _Category extends StatelessWidget {
   }
 }
 
-/// One tile there is: a plus adds it, and one already in use is dimmed. A
+/// One tile there is: a plus adds it, and one already in use is dimmed
+/// and ticked. A
 /// slider has no place in the box above, so a minus here takes it away.
 class _Choice extends StatelessWidget {
   const _Choice({
@@ -333,7 +334,7 @@ class _Choice extends StatelessWidget {
     final scale = ShadeReferenceGeometry.inverseScaleOf(context);
     final slider = item.span == QuickTileSpan.full;
     final dimmed = inUse && !slider;
-    final alpha = dimmed ? 0.4 : 1.0;
+    final alpha = dimmed ? 0.62 : 1.0;
     final onTap = !inUse
         ? onAdd
         : slider
@@ -377,22 +378,32 @@ class _Choice extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (onTap != null)
+                      if (onTap != null || dimmed)
                         PositionedDirectional(
                           top: 0,
                           end: 0,
                           child: AnimatedContainer(
-                            duration: Motion.pill,
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : Motion.pill,
                             width: 24,
                             height: 24,
                             decoration: BoxDecoration(
-                              color: scheme.primary,
+                              color: dimmed
+                                  ? scheme.secondaryContainer
+                                  : scheme.primary,
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
-                              inUse ? Icons.remove_rounded : Icons.add_rounded,
-                              size: 18 * scale,
-                              color: scheme.onPrimary,
+                              dimmed
+                                  ? Icons.check_rounded
+                                  : inUse
+                                  ? Icons.remove_rounded
+                                  : Icons.add_rounded,
+                              size: (dimmed ? 15 : 18) * scale,
+                              color: dimmed
+                                  ? scheme.onSecondaryContainer
+                                  : scheme.onPrimary,
                             ),
                           ),
                         ),

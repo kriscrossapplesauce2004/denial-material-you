@@ -237,14 +237,18 @@ class ActiveShellPart extends Notifier<ShellPart> {
   @override
   ShellPart build() => ShellPart.phone;
 
-  void note(ShellPart part) {
+  /// A touch on the phone's trackpad: it lands on the phone and works on the
+  /// desk.
+  int? _steering;
+
+  void steer(int pointer) {
+    _steering = pointer;
+    note(ShellPart.desk);
+  }
+
+  void note(ShellPart part, {int? pointer}) {
+    if (pointer != null && pointer == _steering) return;
     if (part != ShellPart.whole && state != part) state = part;
   }
 }
 
-/// Whether a part's own copy of a transient overlay shows: always without a
-/// desk, else only in the part the user last used.
-bool showsTransientOverlay(BuildContext context, WidgetRef ref) {
-  final part = ShellPart.of(context);
-  return part == ShellPart.whole || ref.watch(activeShellPartProvider) == part;
-}

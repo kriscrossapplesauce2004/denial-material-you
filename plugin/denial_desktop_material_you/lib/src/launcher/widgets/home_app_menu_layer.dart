@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/models.dart' show DesktopNotification;
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -15,7 +16,11 @@ import 'package:denial_flutter_sdk/tokens.dart';
 import '../home_drag_controller.dart';
 import '../home_grid_geometry.dart';
 import '../home_interactions.dart';
+import '../home_preferences.dart';
+import '../../widgets/google/google_look.dart';
+import '../home_notifications.dart';
 import 'home_frost.dart';
+import 'launcher_icon.dart';
 
 /// What a hold on an app's icon shows: the app's own shortcuts, then App
 /// info and a way off home or out of its folder, in a glass island that
@@ -67,6 +72,10 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
     with TickerProviderStateMixin {
   static const double _width = 264;
   static const double _rowHeight = 52;
+  static const double _noteHeight = 64;
+
+  /// The newest notifications the menu lists; the shade has them all.
+  static const int _maxNotes = 2;
   static const double _dividerHeight = 13;
   static const double _padding = 6;
   static const double _iconGap = 12;
@@ -235,6 +244,15 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
     _chosen = false;
   }
 
+  void _openNote(DesktopNotification note) {
+    final shown = _shown;
+    if (shown == null || _leaving) return;
+    ref.read(hapticsServiceProvider).pulse();
+    _chosen = true;
+    _interactions.openNotificationOf(shown.item, note.id);
+    _chosen = false;
+  }
+
   void _choose(_Row row) {
     final shown = _shown;
     if (shown == null || _leaving) return;
@@ -294,10 +312,16 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
       drawer: _interactions.drawerEnabled,
     );
     if (actions.isEmpty && rows.isEmpty) return const SizedBox.shrink();
+    final notes = ref
+        .watch(homeNotificationsProvider)
+        .of(shown.item)
+        .take(_maxNotes)
+        .toList();
     final divided = actions.isNotEmpty && rows.isNotEmpty;
     final content =
+        notes.length * _noteHeight +
         (actions.length + rows.length) * _rowHeight +
-        (divided ? _dividerHeight : 0);
+        ((divided ? 1 : 0) + (notes.isEmpty ? 0 : 1)) * _dividerHeight;
     final l10n = context.l10n;
     final box = context.findRenderObject();
     final origin = box is RenderBox && box.attached && box.hasSize
@@ -339,7 +363,8 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                 beginIsGlobal: true,
                 end: menu,
                 beginRadius:
-                    iconGlobal.width * HomeTileMetrics.iconRadiusFraction,
+                    iconGlobal.width *
+                    ref.watch(homeIconShapeProvider).radiusFraction,
                 endRadius: radius,
                 transformChild: false,
                 shadows: const [
@@ -366,10 +391,23 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                               shape: shape,
                               scrolls: scrolls,
                               children: [
+                                for (final note in notes)
+                                  _MenuRow(
+                                    label: note.summary,
+                                    detail: note.body,
+                                    icon: Icon(
+                                      Icons.notifications_rounded,
+                                      size: 22,
+                                      color: GoogleLook.of(context).primary,
+                                    ),
+                                    height: _noteHeight,
+                                    onTap: () => _openNote(note),
+                                  ),
+                                if (notes.isNotEmpty) const _MenuDivider(),
                                 for (final action in actions)
                                   _MenuRow(
                                     label: action.name,
-                                    icon: AppIconImage(
+                                    icon: LauncherIcon(
                                       iconPath:
                                           action.iconPath ??
                                           shown.item.app?.iconPath,
@@ -377,17 +415,7 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                     height: _rowHeight,
                                     onTap: () => _run(action),
                                   ),
-                                if (divided)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: (_dividerHeight - 1) / 2,
-                                    ),
-                                    child: SizedBox(
-                                      height: 1,
-                                      child: ColoredBox(color: colors.hairline),
-                                    ),
-                                  ),
+                                if (divided) const _MenuDivider(),
                                 for (final row in rows)
                                   _MenuRow(
                                     label: switch (row) {
@@ -475,6 +503,22 @@ class _Island extends StatelessWidget {
   }
 }
 
+class _MenuDivider extends StatelessWidget {
+  const _MenuDivider();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: 14,
+      vertical: (_HomeAppMenuLayerState._dividerHeight - 1) / 2,
+    ),
+    child: SizedBox(
+      height: 1,
+      child: ColoredBox(color: context.shellColors.hairline),
+    ),
+  );
+}
+
 /// A row of the menu: a shortcut, with its icon or the app's, or one of
 /// the rows under them.
 class _MenuRow extends StatefulWidget {
@@ -483,9 +527,13 @@ class _MenuRow extends StatefulWidget {
     required this.icon,
     required this.height,
     required this.onTap,
+    this.detail = '',
   });
 
   final String label;
+
+  /// A second line, under the label.
+  final String detail;
   final Widget icon;
   final double height;
   final VoidCallback onTap;
@@ -508,7 +556,9 @@ class _MenuRowState extends State<_MenuRow> {
     final colors = context.shellColors;
     return Semantics(
       button: true,
-      label: widget.label,
+      label: widget.detail.isEmpty
+          ? widget.label
+          : '${widget.label}, ${widget.detail}',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -536,16 +586,33 @@ class _MenuRowState extends State<_MenuRow> {
               SizedBox.square(dimension: _icon, child: widget.icon),
               const SizedBox(width: 14),
               Expanded(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ShellText.base.copyWith(
-                    color: colors.panelText,
-                    fontSize: 16,
-                    height: 1.2,
-                    fontWeight: FontWeight.w500,
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ShellText.base.copyWith(
+                        color: colors.panelText,
+                        fontSize: 16,
+                        height: 1.2,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (widget.detail.isNotEmpty)
+                      Text(
+                        widget.detail.replaceAll('\n', ' '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ShellText.base.copyWith(
+                          color: colors.textSecondary,
+                          fontSize: 13,
+                          height: 1.35,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],

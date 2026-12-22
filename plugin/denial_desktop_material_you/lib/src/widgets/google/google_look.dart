@@ -26,72 +26,18 @@ abstract final class GoogleLook {
     return _schemes[key] = _googlebook(accent, brightness);
   }
 
-  /// Googlebook OS steps its surfaces through the wallpaper's own colour
-  /// instead of near-greys: a panel at tone 20, controls that are off at 12
-  /// and on at 70. In light mode the panel is 88, off 97 and on 40.
+  /// Material You's own roles, as Android takes them from the wallpaper:
+  /// surfaces are near-greys with a hint of the colour, and the colour itself
+  /// is kept for what is on, chosen or can be pressed.
   static ColorScheme _googlebook(Color accent, Brightness brightness) {
-    // A grey wallpaper has no colour to step through.
+    // A grey wallpaper has no colour to take.
     final grey = HSLColor.fromColor(accent).saturation < 0.08;
-    ColorScheme seeded(Brightness brightness) => ColorScheme.fromSeed(
+    return ColorScheme.fromSeed(
       seedColor: accent,
       brightness: brightness,
       dynamicSchemeVariant: grey
           ? DynamicSchemeVariant.neutral
           : DynamicSchemeVariant.tonalSpot,
-    );
-    // Material You's own palette, the one its desktop is drawn with.
-    final base = seeded(brightness);
-    // The fixed roles are the accent's tones 10, 30, 80 and 90 in both modes,
-    // and a light primary is its tone 40.
-    final t10 = base.onPrimaryFixed;
-    final t30 = base.onPrimaryFixedVariant;
-    final t40 = brightness == Brightness.light
-        ? base.primary
-        : seeded(Brightness.light).primary;
-    final t80 = base.primaryFixedDim;
-    final t90 = base.primaryFixed;
-    const black = Color(0xFF000000);
-    const white = Color(0xFFFFFFFF);
-    Color mix(Color from, Color to, double t) => Color.lerp(from, to, t)!;
-    if (brightness == Brightness.dark) {
-      return base.copyWith(
-        primary: mix(t80, t40, 0.25),
-        onPrimary: t10,
-        primaryContainer: t30,
-        onPrimaryContainer: t90,
-        secondaryContainer: mix(t10, t30, 0.1),
-        onSecondaryContainer: mix(t90, white, 0.5),
-        surface: mix(t10, black, 0.35),
-        surfaceDim: mix(t10, black, 0.35),
-        surfaceContainerLowest: mix(t10, black, 0.6),
-        surfaceContainerLow: mix(t10, t30, 0.25),
-        surfaceContainer: mix(t10, t30, 0.46),
-        surfaceContainerHigh: mix(t10, t30, 0.25),
-        surfaceContainerHighest: mix(t10, t30, 0.1),
-        surfaceBright: t30,
-        // Ink carries a breath of the wallpaper too.
-        onSurface: mix(t90, white, 0.5),
-        onSurfaceVariant: mix(t80, t90, 0.4),
-      );
-    }
-    return base.copyWith(
-      primary: t40,
-      onPrimary: white,
-      primaryContainer: t80,
-      onPrimaryContainer: t10,
-      secondaryContainer: mix(t90, white, 0.4),
-      onSecondaryContainer: t10,
-      surface: mix(t90, white, 0.7),
-      surfaceDim: mix(t80, t90, 0.5),
-      surfaceContainerLowest: white,
-      surfaceContainerLow: mix(t90, white, 0.4),
-      surfaceContainer: mix(t80, t90, 0.8),
-      surfaceContainerHigh: mix(t90, white, 0.5),
-      // Light enough to stand out, with a hint of the wallpaper in any hue.
-      surfaceContainerHighest: mix(t90, white, 0.4),
-      surfaceBright: t90,
-      onSurface: t10,
-      onSurfaceVariant: t40,
     );
   }
 
@@ -102,6 +48,13 @@ abstract final class GoogleLook {
     if (scope != null) return scope.scheme;
     final theme = ShellTheme.of(context);
     return schemeFor(theme.accentSeed, theme.brightness);
+  }
+
+  /// The tonal fill for a button on a card. On light glass [of] turns that
+  /// role into the plain fill of a tile, which a white card would swallow.
+  static Color tonalOf(BuildContext context) {
+    final theme = ShellTheme.of(context);
+    return schemeFor(theme.accentSeed, theme.brightness).secondaryContainer;
   }
 
   /// The surrounding theme with the see-through material the user chose for
@@ -132,7 +85,6 @@ abstract final class GoogleLook {
       transparencyMode: ShellTransparencyMode.off,
       panelOpacity: 1,
       cardOpacity: 1,
-      liquidAnimations: false,
       colors: ShellColorScheme(
         brightness: scheme.brightness,
         background: scheme.surface,
@@ -221,8 +173,9 @@ class _GooglePhoneThemeState extends State<GooglePhoneTheme> {
   }
 }
 
-/// What lies on the see-through shade. Its resting surfaces let the glass
-/// through and stand out from it wherever it is dark or bright.
+/// What lies on the see-through shade. Only the shade itself lets the glass
+/// through: every tile, track, button and card on it is solid, a step
+/// brighter than the shade's own tint.
 class GoogleOnGlass extends StatelessWidget {
   const GoogleOnGlass({required this.child, super.key});
 
@@ -234,14 +187,13 @@ class GoogleOnGlass extends StatelessWidget {
     if (glass.effectivePanelOpacity >= 1) return child;
     final base = GoogleLook.of(context);
     final dark = base.brightness == Brightness.dark;
-    final wash = dark
-        ? Color.lerp(base.primary, base.onSurfaceVariant, 0.5)!
-        : base.surfaceContainerHighest;
-    final rest = wash.withValues(alpha: dark ? 0.18 : 0.7);
+    final rest = dark ? base.surfaceContainerHighest : base.surfaceBright;
     final scheme = base.copyWith(
-      surfaceContainerHigh: wash.withValues(alpha: dark ? 0.13 : 0.6),
+      surfaceContainerHigh: dark
+          ? base.surfaceContainerHigh
+          : base.surfaceContainerLowest,
       surfaceContainerHighest: rest,
-      secondaryContainer: rest,
+      secondaryContainer: dark ? base.secondaryContainer : rest,
     );
     return _GoogleSchemeScope(scheme: scheme, glass: glass, child: child);
   }

@@ -346,11 +346,18 @@ class _GoogleSliderState extends State<GoogleSlider>
 
   double _extent(Size size) => _horizontal ? size.width : size.height;
 
+  void _hold(bool held) => springControllerTo(
+    _press,
+    held ? 1 : 0,
+    GoogleSprings.fast,
+    still: _still,
+  );
+
   void _dragStarted(DragStartDetails _) {
     _dragging = true;
     _dragStart = _target;
     _dragTravel = 0;
-    springControllerTo(_press, 1, GoogleSprings.fast, still: _still);
+    _hold(true);
     widget.onChangeStart?.call();
   }
 
@@ -370,9 +377,7 @@ class _GoogleSliderState extends State<GoogleSlider>
   void _dragEnded() {
     if (!_dragging) return;
     _dragging = false;
-    if (mounted) {
-      springControllerTo(_press, 0, GoogleSprings.fast, still: _still);
-    }
+    if (mounted) _hold(false);
     widget.onChangeEnd(_target);
   }
 
@@ -428,7 +433,15 @@ class _GoogleSliderState extends State<GoogleSlider>
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               dragStartBehavior: DragStartBehavior.down,
-              onTapUp: (details) => _tapped(details, size),
+              // The handle answers the finger before it moves.
+              onTapDown: (_) => _hold(true),
+              onTapCancel: () {
+                if (!_dragging) _hold(false);
+              },
+              onTapUp: (details) {
+                _hold(false);
+                _tapped(details, size);
+              },
               onLongPress: widget.onLongPress,
               onHorizontalDragStart: _horizontal ? _dragStarted : null,
               onHorizontalDragUpdate: _horizontal ? update : null,

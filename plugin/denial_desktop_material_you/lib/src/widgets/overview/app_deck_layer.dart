@@ -15,8 +15,10 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import '../google/google_look.dart';
 import 'overview_card_label.dart';
 import 'overview_chrome.dart';
+import 'overview_geometry.dart' show overviewPageSpacing;
 import 'recents_stats_panel.dart';
 
 /// Draws the open apps wherever the [deck] has them, while it presents:
@@ -108,6 +110,17 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
     _open,
     transformer: const Interval(0.7, 1).transform,
   );
+
+  /// Where the button that closes every app goes: past the oldest card.
+  final _closeAllPlace = ValueNotifier(Offset.zero);
+
+  /// Counts the times every card was thrown away at once.
+  final _thrownAll = ValueNotifier(0);
+  List<DenialWindow> _closing = const [];
+
+  /// Recents opened with no app in it, and says so. One that empties leaves
+  /// for home, with nothing to say on the way.
+  bool _openedEmpty = false;
   var _windows = <int, DenialWindow>{};
   final _poses = <int, ValueNotifier<WindowPose>>{};
 
@@ -169,6 +182,8 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
       pose.dispose();
     }
     _open.dispose();
+    _closeAllPlace.dispose();
+    _thrownAll.dispose();
     super.dispose();
   }
 
@@ -213,6 +228,7 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
         (_poses[id] ??= ValueNotifier(pose)).value = pose;
         if (pose.rect.overlaps(screen)) ids.add(id);
       }
+      _placeCloseAll();
     }
     if (presenting != _presenting) {
       widget.onPresentationChanged(presenting);
@@ -221,11 +237,45 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
         fullyOpen != _recentsFullyOpen ||
         !listEquals(ids, _drawn)) {
       setState(() {
+        if (presenting && !_presenting) _openedEmpty = deck.length == 0;
         _presenting = presenting;
         _recentsFullyOpen = fullyOpen;
         _drawn = ids;
       });
     }
+  }
+
+  void _placeCloseAll() {
+    final deck = widget.deck;
+    if (deck.order.isEmpty) return;
+    final card = deck.poseOf(deck.order.first).rect;
+    // Older cards lie to the left, or to the right where text runs that way.
+    final x = deck.geometry.ltr
+        ? card.left - overviewPageSpacing - _CloseAllButton.width
+        : card.right + overviewPageSpacing;
+    _closeAllPlace.value = Offset(
+      x,
+      card.center.dy - _CloseAllButton.height / 2,
+    );
+  }
+
+  /// Throws the cards on screen away; the apps beside it close with them.
+  void _closeAll() {
+    if (!widget.recents || _drawn.isEmpty) return;
+    _closing = [
+      for (final id in widget.deck.order)
+        if (!_drawn.contains(id)) ?_windows[id],
+    ]..forEach(widget.onLeaveWindow);
+    _thrownAll.value++;
+  }
+
+  /// Recents closes with its last app, so those that never showed wait for
+  /// the thrown cards to be out of sight.
+  void _dismissed(DenialWindow window) {
+    final closing = _closing;
+    _closing = const [];
+    closing.forEach(widget.onDismissWindow);
+    widget.onDismissWindow(window);
   }
 
   // The recents row under the finger --------------------------------------
@@ -351,13 +401,37 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
                     opacity: _openAnimation,
                     onTap: widget.onCloseRecents,
                   ),
-                  if (deck.length == 0)
+                  if (_openedEmpty && deck.length == 0)
                     EmptyOverviewState(progress: _openAnimation),
                   if (widget.showSystemStats && !geometry.isEmpty)
                     _RecentsStatsDockSlot(
                       geometry: geometry,
                       fullyOpen: _recentsFullyOpen,
                       occluded: widget.statsOccluded,
+                    ),
+                  // One card alone is as quickly swiped away.
+                  if (deck.length > 1)
+                    Positioned.fill(
+                      child: CompositedTranslation(
+                        translation: _closeAllPlace,
+                        devicePixelRatio: MediaQuery.devicePixelRatioOf(
+                          context,
+                        ),
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              left: 0,
+                              top: 0,
+                              width: _CloseAllButton.width,
+                              height: _CloseAllButton.height,
+                              child: FadeTransition(
+                                opacity: _labelOpacity,
+                                child: _CloseAllButton(onTap: _closeAll),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   for (final id in _drawn)
                     if ((_windows[id], _poses[id]) case (
@@ -369,11 +443,12 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
                         window: window,
                         over: widget.windowsOver[id] ?? const <DenialWindow>[],
                         pose: pose,
+                        thrownAll: _thrownAll,
                         labelWidth: geometry.card.width,
                         labelOpacity: _labelOpacity,
                         onOpen: widget.onOpenWindow,
                         onLeaving: widget.onLeaveWindow,
-                        onDismissed: widget.onDismissWindow,
+                        onDismissed: _dismissed,
                         onMoveToDesk: widget.onMoveWindowToDesk,
                       ),
                 ],
@@ -394,6 +469,7 @@ class _DeckCard extends StatefulWidget {
     required this.window,
     required this.over,
     required this.pose,
+    required this.thrownAll,
     required this.labelWidth,
     required this.labelOpacity,
     required this.onOpen,
@@ -407,6 +483,9 @@ class _DeckCard extends StatefulWidget {
   /// Windows opened over the app, such as its dialog, drawn over it.
   final List<DenialWindow> over;
   final ValueListenable<WindowPose> pose;
+
+  /// Tells every card to leave.
+  final Listenable thrownAll;
   final double labelWidth;
 
   /// The app's icon and name above the card; none without it.
@@ -453,16 +532,22 @@ class _DeckCardState extends State<_DeckCard>
       initialValue: 0,
     )..addListener(_checkGone);
     _pose = _CardPose(widget.pose, _throw);
+    widget.thrownAll.addListener(_throwAway);
   }
 
   @override
   void didUpdateWidget(covariant _DeckCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.pose != oldWidget.pose) _pose.base = widget.pose;
+    if (widget.thrownAll != oldWidget.thrownAll) {
+      oldWidget.thrownAll.removeListener(_throwAway);
+      widget.thrownAll.addListener(_throwAway);
+    }
   }
 
   @override
   void dispose() {
+    widget.thrownAll.removeListener(_throwAway);
     if (_leaving && !_dismissed) {
       // Taken off screen before it got out: the row has closed over it, so
       // its app still closes.
@@ -474,13 +559,31 @@ class _DeckCardState extends State<_DeckCard>
     super.dispose();
   }
 
+  void _measure() => _pose.length = math.max(
+    1.0,
+    _pose.base.value.rect.bottom + _offscreenMargin,
+  );
+
+  /// Leaves as a card flicked up does.
+  void _throwAway() {
+    if (_leaving) return;
+    _measure();
+    _leave(-_dismissFlingVelocity * 2);
+  }
+
+  void _leave(double velocity) {
+    _leaving = true;
+    _exit = -_pose.length;
+    _throw
+      ..motion = ShellSprings.cardDismiss
+      ..animateTo(_exit, withVelocity: velocity);
+    widget.onLeaving(widget.window);
+  }
+
   void _startDrag(DragStartDetails details) {
     if (_leaving) return;
     _throw.stop(canceled: true);
-    _pose.length = math.max(
-      1.0,
-      _pose.base.value.rect.bottom + _offscreenMargin,
-    );
+    _measure();
     final value = _throw.value;
     final length = _pose.length;
     // Continue from where the card is, also inside its downward stretch.
@@ -516,12 +619,7 @@ class _DeckCardState extends State<_DeckCard>
     // The release's direction comes before distance: thrown back down, a
     // card returns even past the threshold.
     if (flingUp || (passed && !flingDown)) {
-      _leaving = true;
-      _exit = -_pose.length;
-      _throw
-        ..motion = ShellSprings.cardDismiss
-        ..animateTo(_exit, withVelocity: velocity);
-      widget.onLeaving(widget.window);
+      _leave(velocity);
     } else {
       _settleBack(velocity);
     }
@@ -795,35 +893,98 @@ class _RecentsStatsDockSlot extends StatelessWidget {
   }
 }
 
-/// Sends a card's app to the monitor beside the phone.
-class _MoveToDeskButton extends StatelessWidget {
-  const _MoveToDeskButton({required this.onTap});
+/// Closes every app, from past the oldest card, where no stray tap lands.
+class _CloseAllButton extends StatelessWidget {
+  const _CloseAllButton({required this.onTap});
 
-  static const double size = 40;
+  static const double width = 72;
+  static const double height = 84;
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final dark = ShellTheme.of(context).brightness == Brightness.dark;
-    final ink = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
+    final look = GoogleLook.of(context);
+    final label = context.l10n.clipboardClearAll;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: look.secondaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox.square(
+                dimension: 52,
+                child: Icon(
+                  Icons.clear_all_rounded,
+                  size: 24,
+                  color: look.onSecondaryContainer,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: context.shellColors.textPrimary,
+                fontFamily: GoogleLook.fontOf(context),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Sends a card's app to the monitor beside the phone.
+class _MoveToDeskButton extends StatelessWidget {
+  const _MoveToDeskButton({required this.onTap});
+
+  /// What a finger can hit, around a smaller circle.
+  static const double size = 48;
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = GoogleLook.of(context);
     return Semantics(
       button: true,
       label: context.l10n.moveToMonitor,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: dark ? const Color(0x73000000) : const Color(0x8CFFFFFF),
-            border: Border.all(
-              color: dark ? const Color(0x24FFFFFF) : const Color(0x1F000000),
+        child: SizedBox.square(
+          dimension: size,
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: look.secondaryContainer,
+              ),
+              child: Icon(
+                Icons.desktop_windows_rounded,
+                size: 20,
+                color: look.onSecondaryContainer,
+              ),
             ),
           ),
-          child: Icon(Icons.desktop_windows_rounded, size: 20, color: ink),
         ),
       ),
     );

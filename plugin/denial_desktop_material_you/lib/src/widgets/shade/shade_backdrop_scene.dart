@@ -33,7 +33,7 @@ class ShadeBackdropScene extends SingleChildRenderObjectWidget {
   /// light shade brightens it with its own colour instead.
   static Color dimOf(ShellThemeData theme) =>
       theme.brightness == Brightness.dark
-      ? const Color.fromRGBO(0, 0, 0, 0.2)
+      ? const Color.fromRGBO(0, 0, 0, 0.35)
       : const Color(0x00000000);
 
   static bool sharesBlur(BuildContext context) =>

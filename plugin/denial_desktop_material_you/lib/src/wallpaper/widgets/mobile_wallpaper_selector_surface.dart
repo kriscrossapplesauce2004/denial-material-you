@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -21,6 +22,7 @@ import 'wallpaper_darkness_control.dart';
 import 'wallpaper_search_controls.dart';
 import 'wallpaper_span_controls.dart';
 import 'wallpaper_target_selector.dart';
+import '../../widgets/google/google_look.dart';
 import '../../state/phone_desk.dart';
 
 enum _MobileWallpaperMode { browse, position, preview }
@@ -223,7 +225,17 @@ class _MobileWallpaperSelectorSurfaceState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _modeSurface(state, outputs, displayLayout),
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : Motion.scaled(const Duration(milliseconds: 180)),
+            layoutBuilder: (child, leaving) =>
+                Stack(fit: StackFit.expand, children: [...leaving, ?child]),
+            child: KeyedSubtree(
+              key: ValueKey(_mode),
+              child: _modeSurface(state, outputs, displayLayout),
+            ),
+          ),
           // The picker covers the shell's own Back strips.
           MobileBackGestureLayer(onBack: _navigateBack),
         ],
@@ -333,6 +345,7 @@ class _BrowseSurface extends ConsumerWidget {
                 ),
                 const SizedBox(height: 10),
                 WallpaperSearchField(
+                  color: GoogleLook.of(context).surfaceContainerHighest,
                   controller: searchController,
                   focusNode: searchFocusNode,
                   onClear: () {
@@ -671,10 +684,13 @@ class _MobileWallpaperPanel extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: theme.panelColor(context.shellColors.panelBackgroundBottom),
-            borderRadius: BorderRadius.circular(theme.panelRadius),
+            borderRadius: BorderRadius.circular(32),
             border: Border.all(color: context.shellColors.hairline),
           ),
-          child: Padding(padding: const EdgeInsets.all(16), child: child),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+            child: child,
+          ),
         ),
       ),
     );
@@ -778,7 +794,10 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: ShellText.cardTitle.copyWith(fontSize: 12),
+                            style: ShellText.cardTitle.copyWith(
+                              color: ShellMediaColors.lightForeground,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ),
@@ -825,7 +844,7 @@ class _MobileWallpaperActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
+    final look = GoogleLook.of(context);
     return Semantics(
       excludeSemantics: true,
       button: true,
@@ -835,25 +854,18 @@ class _MobileWallpaperActionButton extends StatelessWidget {
         onTap: onPressed,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: primary
-                ? accent.container
-                : context.shellColors.surfaceContainerHigh,
-            borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-            border: Border.all(
-              color: primary ? accent.primary : context.shellColors.hairline,
-            ),
+            color: primary ? look.primary : look.secondaryContainer,
+            borderRadius: BorderRadius.circular(24),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
                   icon,
                   size: 20,
-                  color: primary
-                      ? accent.onContainer
-                      : context.shellColors.textPrimary,
+                  color: primary ? look.onPrimary : look.onSecondaryContainer,
                 ),
                 const SizedBox(width: 8),
                 Flexible(
@@ -863,8 +875,8 @@ class _MobileWallpaperActionButton extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: ShellText.cardTitle.copyWith(
                       color: primary
-                          ? accent.onContainer
-                          : context.shellColors.textPrimary,
+                          ? look.onPrimary
+                          : look.onSecondaryContainer,
                     ),
                   ),
                 ),

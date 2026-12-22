@@ -154,8 +154,8 @@ class MobileQuickTileLayout {
   /// absent from [availableIds] (removed plugins or unsupported hardware) are
   /// omitted.
   ///
-  /// With [defaultSpans], a layout nobody has edited widens some of its
-  /// square tiles so that the last row is not left part empty.
+  /// With [defaultSpans], some square tiles are wide so that the last row is
+  /// not left part empty. A size the user chose stays.
   static MobileQuickTileLayout resolve({
     required MobileQuickTileLayout? saved,
     required List<String> availableIds,
@@ -214,14 +214,26 @@ class MobileQuickTileLayout {
     return MobileQuickTileLayout(
       visible: List<String>.unmodifiable(visible),
       hidden: List<String>.unmodifiable(hidden),
-      sizes: saved.sizes,
+      sizes: Map<String, QuickTileSpan>.unmodifiable({
+        ...saved.sizes,
+        ..._filledSizes([
+          for (final id in visible)
+            if (defaultSpans[id] case final span?)
+              QuickTileGridEntry(
+                id: id,
+                span: span.rows > 1 ? span : saved.sizes[id] ?? span,
+              ),
+        ], chosen: saved.sizes.keys.toSet()),
+      }),
     );
   }
 
-  /// The tiles to widen for [entries] to fill every row, the last ones first.
+  /// The tiles to widen for [all] to fill every row, the last ones first and
+  /// none of the [chosen].
   static Map<String, QuickTileSpan> _filledSizes(
-    List<QuickTileGridEntry> all,
-  ) {
+    List<QuickTileGridEntry> all, {
+    Set<String> chosen = const <String>{},
+  }) {
     // What is two rows high at the end starts rows, or a page, of its own.
     final end = all.lastIndexWhere((entry) => entry.span.rows == 1) + 1;
     final entries = all.sublist(0, end);
@@ -232,7 +244,8 @@ class MobileQuickTileLayout {
     if (free == 0) return const {};
     final squares = [
       for (final entry in entries)
-        if (entry.span == QuickTileSpan.square) entry.id,
+        if (entry.span == QuickTileSpan.square && !chosen.contains(entry.id))
+          entry.id,
     ];
     const cell = QuickTileGridGeometry(column: 1, gutter: 0, capsule: 1);
     for (var start = squares.length - free; start >= 0; start--) {

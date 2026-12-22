@@ -301,6 +301,7 @@ class _GoogleLevelPopupsState extends ConsumerState<GoogleLevelPopups>
                               : Icons.volume_up_rounded,
                           active: muted,
                           toggled: muted,
+                          gapBelow: true,
                           onPressed: () {
                             ref
                                 .read(quickSettingsProvider.notifier)
@@ -308,7 +309,6 @@ class _GoogleLevelPopupsState extends ConsumerState<GoogleLevelPopups>
                             _armHide();
                           },
                         ),
-                        const SizedBox(height: _Metrics.gap),
                       ],
                       SizedBox(
                         width: _Metrics.volumeSliderWidth,
@@ -335,7 +335,6 @@ class _GoogleLevelPopupsState extends ConsumerState<GoogleLevelPopups>
                         ),
                       ),
                       if (onSettings != null) ...[
-                        const SizedBox(height: _Metrics.gap),
                         _PopupButton(
                           label: l10n.quickSettingsMoreSettings,
                           icon: Icons.more_horiz_rounded,
@@ -462,12 +461,17 @@ class _PopupButton extends StatelessWidget {
     required this.active,
     required this.onPressed,
     this.toggled,
+    this.gapBelow = false,
   });
 
   final String label;
   final IconData icon;
   final bool active;
   final bool? toggled;
+
+  /// Which side the slider is on: the gap to it takes taps too, so that a
+  /// thumb has the panel's whole width by 48.
+  final bool gapBelow;
   final VoidCallback onPressed;
 
   @override
@@ -482,15 +486,24 @@ class _PopupButton extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onPressed,
-          child: GoogleSurface(
-            width: _Metrics.volumeButton,
-            height: _Metrics.volumeButton,
-            color: active ? scheme.primary : scheme.surfaceContainerHighest,
-            radius: active ? 14 : _Metrics.volumeButton / 2,
-            child: Icon(
-              icon,
-              size: 20,
-              color: active ? scheme.onPrimary : scheme.onSurface,
+          child: SizedBox(
+            width: _Metrics.volumeWidth,
+            height: _Metrics.volumeButton + _Metrics.gap,
+            child: Align(
+              alignment: gapBelow
+                  ? Alignment.topCenter
+                  : Alignment.bottomCenter,
+              child: GoogleSurface(
+                width: _Metrics.volumeButton,
+                height: _Metrics.volumeButton,
+                color: active ? scheme.primary : scheme.surfaceContainerHighest,
+                radius: active ? 14 : _Metrics.volumeButton / 2,
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: active ? scheme.onPrimary : scheme.onSurface,
+                ),
+              ),
             ),
           ),
         ),

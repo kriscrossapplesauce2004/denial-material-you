@@ -1,11 +1,15 @@
 part of 'notification_banner.dart';
 
 class _PresentedNotification {
-  _PresentedNotification.visible(this.notification) : visible = true;
+  _PresentedNotification.visible(this.notification, {this.arrived = false})
+    : visible = true;
 
   DesktopNotification notification;
   bool visible;
   int? exitSequence;
+
+  /// It came up before this view was built, so it has no entrance to make.
+  final bool arrived;
 }
 
 class _NotificationTransition extends StatefulWidget {
@@ -13,6 +17,7 @@ class _NotificationTransition extends StatefulWidget {
     required this.duration,
     required this.notification,
     required this.visible,
+    required this.arrived,
     required this.entryOffset,
     required this.previewMode,
     required this.interactive,
@@ -25,6 +30,7 @@ class _NotificationTransition extends StatefulWidget {
   final Duration duration;
   final DesktopNotification notification;
   final bool visible;
+  final bool arrived;
   final Offset entryOffset;
   final NotificationPreviewMode previewMode;
   final bool interactive;
@@ -55,7 +61,9 @@ class _NotificationTransitionState extends State<_NotificationTransition>
       curve: Motion.md3EmphasizedDecelerate,
       reverseCurve: Motion.md3EmphasizedAccelerate,
     );
-    if (widget.visible) {
+    if (widget.arrived) {
+      _controller.value = 1;
+    } else if (widget.visible) {
       _controller.forward();
     }
   }

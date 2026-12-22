@@ -27,6 +27,8 @@ import '../../wallpaper/widgets/mobile_wallpaper_selector_layer.dart';
 import '../../widgets/connectivity/bluetooth_detail_surface.dart';
 import '../../widgets/lock/lock_screen_layer.dart' show LockScreenEditorLayer;
 import '../../widgets/notification_banner.dart';
+import '../../widgets/desk/desk_notice_card.dart';
+import '../../widgets/desk/phone_trackpad.dart';
 import '../../widgets/phone_trigger_points_layer.dart';
 import '../../widgets/system_level_hud.dart';
 import '../mobile/mobile_application_scene.dart';
@@ -93,6 +95,8 @@ class DenialShellApp extends StatelessWidget {
           content: MobileApplicationScene(),
           chrome: MobileShellChrome(),
           overlays: <Widget>[
+            PhoneTrackpadLayer(),
+            DeskNoticeLayer(),
             NotificationBannerLayer(mobile: true),
             MobileWallpaperSelectorLayer(),
             LockScreenEditorLayer(),

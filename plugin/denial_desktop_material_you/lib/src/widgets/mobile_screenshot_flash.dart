@@ -69,7 +69,7 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
   Widget build(BuildContext context) {
     if (!_controller.isAnimating) return const SizedBox.shrink();
     // Reduced motion keeps a softer flash: still feedback, less glare.
-    final peak = MediaQuery.disableAnimationsOf(context) ? 0.35 : 0.8;
+    final peak = MediaQuery.disableAnimationsOf(context) ? 0.3 : 0.6;
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _alpha,

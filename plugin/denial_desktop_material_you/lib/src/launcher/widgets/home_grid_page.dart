@@ -9,6 +9,7 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import '../home_drag_controller.dart';
 import '../home_grid_geometry.dart';
 import '../home_interactions.dart';
+import 'home_press.dart';
 import 'home_tiles.dart';
 
 /// One page of the home grid.
@@ -110,6 +111,7 @@ class _HomeSlidingTileState extends State<HomeSlidingTile>
   Offset _from = Offset.zero;
   Offset _to = Offset.zero;
   bool _gliding = false;
+  final _pressed = ValueNotifier(false);
   HomeInteractions? _interactions;
   SelectedListenable<_TileLook>? _look;
 
@@ -143,6 +145,7 @@ class _HomeSlidingTileState extends State<HomeSlidingTile>
     _look?.removeListener(_previewChanged);
     _look?.dispose();
     _slide.dispose();
+    _pressed.dispose();
     _offset.dispose();
     super.dispose();
   }
@@ -214,6 +217,7 @@ class _HomeSlidingTileState extends State<HomeSlidingTile>
   }
 
   void _tap() {
+    _pressed.value = false;
     final rect = _globalRect();
     if (rect == null) return;
     final item = widget.item;
@@ -261,7 +265,10 @@ class _HomeSlidingTileState extends State<HomeSlidingTile>
             TapGestureRecognizer:
                 GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
                   TapGestureRecognizer.new,
-                  (recognizer) => recognizer.onTap = _tap,
+                  (recognizer) => recognizer
+                    ..onTapDown = ((_) => _pressed.value = true)
+                    ..onTapCancel = (() => _pressed.value = false)
+                    ..onTap = _tap,
                 )
           else if (item.isWidget && !widget.isThumbnail)
             // Secondary click (BTN_RIGHT) opens the resize/configure frame on
@@ -284,12 +291,19 @@ class _HomeSlidingTileState extends State<HomeSlidingTile>
           valueListenable: _look!,
           builder: (context, look, _) {
             if (look.hidden) return const SizedBox.expand();
-            final card = HomeGridItemCard(
+            Widget card = HomeGridItemCard(
               item: item,
               merging: look.merging,
               iconHidden: look.iconHidden,
               isThumbnail: widget.isThumbnail,
             );
+            if (!item.resizable) {
+              card = HomePress(
+                pressed: _pressed,
+                tileHeight: widget.rect.height,
+                child: card,
+              );
+            }
             // Stationary tiles share their page's single RepaintBoundary so
             // horizontal page swipes place each page as one cached slice.
             if (!look.dragging && !_gliding) return card;

@@ -120,6 +120,7 @@ class QsPillTile extends StatelessWidget {
     }
     if (size != QsTileSize.small) {
       return QsWideTile(
+        available: tile.enabled,
         icon: icon,
         title: label,
         subtitle: busy ? 'Working…' : subtitle,
@@ -197,9 +198,12 @@ class QsWideTile extends StatelessWidget {
     required this.on,
     required this.onToggle,
     this.onOpen,
+    this.available = true,
     super.key,
   });
 
+  /// Whether it can be switched at all: Android fades the whole tile if not.
+  final bool available;
   final IconData icon;
   final String title;
 
@@ -234,12 +238,17 @@ class QsWideTile extends StatelessWidget {
                     (QsLayoutMetrics.iconChipOnRadius - size / 2) * k;
                 final ink = Color.lerp(sys.onPanel, sys.onControlOn, k)!;
                 return Material(
-                  // Off, it greys out, as on Android: still a switch.
+                  // Android's tints: off, the circle greys out. It marks a
+                  // switch, so a tile that opens nothing has none.
                   color: Color.lerp(
-                    Color.alphaBlend(
-                      sys.onPanel.withValues(alpha: 0.12),
-                      sys.control,
-                    ),
+                    onOpen == null
+                        ? sys.control
+                        : Color.alphaBlend(
+                            sys.onPanelVariant.withValues(
+                              alpha: sys.dark ? 0.10 : 0.15,
+                            ),
+                            sys.control,
+                          ),
                     sys.controlOn,
                     k,
                   ),
@@ -249,6 +258,8 @@ class QsWideTile extends StatelessWidget {
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: onToggle,
+                    onLongPress: onOpen,
+                    onSecondaryTap: onOpen,
                     hoverColor: ink.withValues(alpha: 0.10),
                     child: SizedBox.square(
                       dimension: size,
@@ -290,7 +301,7 @@ class QsWideTile extends StatelessWidget {
                     style: text.bodySmall?.copyWith(
                       fontSize: 12.5,
                       height: 1.25,
-                      color: sys.onPanel.withValues(alpha: 0.82),
+                      color: sys.onPanel,
                     ),
                   ),
               ],
@@ -302,11 +313,14 @@ class QsWideTile extends StatelessWidget {
     return SpringValue(
       value: on ? 1.0 : 0.0,
       spring: LiquidSprings.layout,
-      builder: (context, t, content) => Material(
-        color: sys.control,
-        shape: _tileShape(QsLayoutMetrics.gridTileHeight, t.clamp(0.0, 1.0)),
-        clipBehavior: Clip.antiAlias,
-        child: content,
+      builder: (context, t, content) => Opacity(
+        opacity: available ? 1 : 0.38,
+        child: Material(
+          color: sys.control,
+          shape: _tileShape(QsLayoutMetrics.gridTileHeight, t.clamp(0.0, 1.0)),
+          clipBehavior: Clip.antiAlias,
+          child: content,
+        ),
       ),
       // Over the whole tile, so its highlight fills the pill. The icon
       // sits on top and takes its own presses.

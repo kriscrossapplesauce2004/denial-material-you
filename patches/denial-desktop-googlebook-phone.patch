@@ -10110,7 +10110,7 @@ index e4dfeb3..34be9e1 100644
          ),
        ),
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
-index ccdcf48..366d054 100644
+index ccdcf48..1b027ee 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 @@ -1,9 +1,13 @@
@@ -10855,7 +10855,7 @@ index ccdcf48..366d054 100644
        enabled: widget.enabled || widget.onLongPress != null,
        toggled: widget.isAction ? null : widget.active,
        label:
-@@ -677,529 +810,292 @@ class _QuickTileState extends State<QuickTile>
+@@ -677,529 +810,296 @@ class _QuickTileState extends State<QuickTile>
          },
          child: GestureDetector(
            behavior: HitTestBehavior.opaque,
@@ -10982,8 +10982,23 @@ index ccdcf48..366d054 100644
 +      : widget.enabled || QuickTileEditScope.of(context)
 +      ? scheme.surfaceContainerHighest
 +      : scheme.surfaceContainerHighest.withValues(
-+          alpha: scheme.surfaceContainerHighest.a * 0.5,
++          alpha: scheme.surfaceContainerHighest.a * _unavailable,
 +        );
++
++  /// What Android leaves of a tile that can't be used.
++  static const _unavailable = 0.38;
++
++  /// The circle behind the icon of a wide tile that is off, in Android's
++  /// tints. It marks a switch, so a tile without a page of its own has none.
++  Color _offChip(ColorScheme scheme) {
++    if (widget.onDetails == null) return scheme.primary.withValues(alpha: 0);
++    final fade = widget.enabled || QuickTileEditScope.of(context)
++        ? 1.0
++        : _unavailable;
++    return scheme.brightness == Brightness.dark
++        ? scheme.onSurface.withValues(alpha: 0.10 * fade)
++        : scheme.primary.withValues(alpha: 0.15 * fade);
++  }
 +
 +  /// A tile that is on squares off, as AOSP's 24 on 72 does.
 +  static double _activeRadius(double height) => height / 3;
@@ -11001,20 +11016,17 @@ index ccdcf48..366d054 100644
 +  Widget _buildWide(double height) =>
 +      _wideSurface(height, child: _wideContent(height));
 +
-+  /// A tile with one job fills whole when on. One that also opens a page
-+  /// keeps its body and lights the icon, the part that switches. A row of a
-+  /// page keeps to the page and shows it in its text and a check.
++  /// A wide tile keeps its body and lights the icon, as on Android. A row of
++  /// a page shows it in its text and a check.
 +  Widget _wideSurface(double height, {required Widget child}) {
 +    final scheme = GoogleLook.of(context);
 +    final active = widget.active && !QuickTileEditScope.of(context);
 +    return _surface(
-+      color: active && _fills ? scheme.primary : _resting(context, scheme),
++      color: _resting(context, scheme),
 +      radius: active ? _activeRadius(height) : height / 2,
 +      child: child,
 +    );
 +  }
-+
-+  bool get _fills => widget.onDetails == null && !_onPage;
 +
 +  bool get _onPage => QuickTileDialogGrid.maybeOf(context) != null;
 +
@@ -11023,18 +11035,12 @@ index ccdcf48..366d054 100644
 +    final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
 +    final editing = QuickTileEditScope.of(context);
 +    final active = widget.active && !editing;
-+    final filled = active && _fills;
 +    final lit = active && !_onPage;
-+    final alpha = widget.enabled || editing ? 1.0 : 0.5;
-+    final foreground =
-+        (filled
-+                ? scheme.onPrimary
-+                : active && _onPage
-+                ? scheme.primary
-+                : scheme.onSurface)
-+            .withValues(alpha: alpha);
-+    final secondary = (filled ? scheme.onPrimary : scheme.onSurfaceVariant)
-+        .withValues(alpha: filled ? 0.8 : alpha);
++    final alpha = widget.enabled || editing ? 1.0 : _unavailable;
++    final foreground = (active && _onPage ? scheme.primary : scheme.onSurface)
++        .withValues(alpha: alpha);
++    final secondary = (_onPage ? scheme.onSurfaceVariant : scheme.onSurface)
++        .withValues(alpha: alpha);
 +    const inset = 7.0;
 +    final chip = height - inset * 2;
 +    return Padding(
@@ -11050,11 +11056,9 @@ index ccdcf48..366d054 100644
 +            GoogleSurface(
 +              width: chip,
 +              height: chip,
-+              // Off, it greys out, as on Android: still a switch of its own.
-+              color: lit
-+                  ? scheme.primary
-+                  : scheme.onSurface.withValues(alpha: 0.12),
-+              radius: lit ? chip * 0.3 : chip / 2,
++              color: lit ? scheme.primary : _offChip(scheme),
++              // AOSP's 16 on 56.
++              radius: lit ? chip * 2 / 7 : chip / 2,
                child: Center(
 -                child: widget.busy
 -                    ? SizedBox.square(
@@ -11193,7 +11197,7 @@ index ccdcf48..366d054 100644
 +          active
 +              ? scheme.onPrimary
 +              : scheme.onSurface.withValues(
-+                  alpha: widget.enabled || editing ? 1 : 0.4,
++                  alpha: widget.enabled || editing ? 1 : _unavailable,
                  ),
 -              )
 -            : Icon(widget.icon, color: ink.foreground, size: 30 * visualScale),
@@ -11630,7 +11634,7 @@ index ccdcf48..366d054 100644
  class _TileDetailsButton extends StatefulWidget {
    const _TileDetailsButton({
      required this.expanded,
-@@ -1274,248 +1170,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
+@@ -1274,248 +1174,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
    }
  }
  
@@ -11940,7 +11944,7 @@ index ccdcf48..366d054 100644
          onShowFocusHighlight: (focused) => setState(() => _focused = focused),
          shortcuts: const <ShortcutActivator, Intent>{
            SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-@@ -1524,23 +1272,65 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1524,23 +1276,65 @@ class _RoundButtonState extends State<_RoundButton> {
          actions: <Type, Action<Intent>>{
            ActivateIntent: CallbackAction<ActivateIntent>(
              onInvoke: (_) {
@@ -12016,7 +12020,7 @@ index ccdcf48..366d054 100644
            ),
          ),
        ),
-@@ -1548,6 +1338,46 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1548,6 +1342,46 @@ class _RoundButtonState extends State<_RoundButton> {
    }
  }
  

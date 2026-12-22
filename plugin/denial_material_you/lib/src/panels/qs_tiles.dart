@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +10,7 @@ import '../preferences.dart';
 import '../widgets/motion.dart';
 import 'qs_catalog.dart';
 import 'qs_math.dart';
+import 'qs_mini.dart';
 
 /// The 4-column grid under the Wi-Fi and Bluetooth tiles: Denial's own quick
 /// settings and the ones plugins add, in the user's order.
@@ -43,47 +44,43 @@ class _QsToggleGridSectionState extends ConsumerState<QsToggleGridSection> {
     final layout = resolveQsTiles(
       saved: prefs.quickTiles,
       compact: prefs.compactTiles,
+      large: prefs.largeTiles,
       hidden: prefs.hiddenTiles,
       available: tiles.keys.toList(),
     );
-    final rows = packQsTileRows([
+    final places = placeQsTiles([
       for (final id in layout.order)
         if (tiles.containsKey(id)) id,
-    ], layout.compact);
+    ], (id) => layout.sizes[id]!);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         const columns = QsLayoutMetrics.gridColumns;
         const gap = QsLayoutMetrics.gridGap;
         final cell = (constraints.maxWidth - gap * (columns - 1)) / columns;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (i, row) in rows.indexed) ...[
-              if (i > 0) const SizedBox(height: gap),
-              Row(
-                children: [
-                  for (final (j, placed) in row.tiles.indexed) ...[
-                    if (j > 0) const SizedBox(width: gap),
-                    SizedBox(
-                      key: ValueKey(placed.key),
-                      width: cell * placed.span + gap * (placed.span - 1),
-                      height: QsLayoutMetrics.gridTileHeight,
-                      child: QsPillTile(
-                        tile: tiles[placed.key]!,
-                        wide: placed.span > 1,
-                        onOpen:
-                            tiles[placed.key]!.hasPage && widget.onOpen != null
-                            ? () => widget.onOpen!(placed.key)
-                            : null,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+        return SizedBox(
+          height: qsGridHeight(places),
+          child: Stack(
+            children: [
+              for (final place in places)
+                Positioned(
+                  key: ValueKey(place.key),
+                  left: place.column * (cell + gap),
+                  top: place.row * (QsLayoutMetrics.gridTileHeight + gap),
+                  width:
+                      cell * place.size.columns +
+                      gap * (place.size.columns - 1),
+                  height: qsTileExtent(place.size.rows),
+                  child: QsPillTile(
+                    tile: tiles[place.key]!,
+                    size: place.size,
+                    onOpen: widget.onOpen == null
+                        ? null
+                        : () => widget.onOpen!(place.key),
+                  ),
+                ),
             ],
-          ],
+          ),
         );
       },
     );
@@ -92,27 +89,28 @@ class _QsToggleGridSectionState extends ConsumerState<QsToggleGridSection> {
 
 /// A Quick Settings tile: a solid stadium, darker than the panel, that turns
 /// into a rounded square and fills with the accent when it is on.
-/// Compact tiles show only the icon (the label is the tooltip); wide tiles
-/// show the icon in its chip with the label beside it. As on a Googlebook,
-/// the icon switches and the name opens the settings; a compact tile has no
-/// name, so a right click or a long press does.
+/// Small tiles show only the icon (the label is the tooltip); larger ones
+/// show the icon in its chip with the label beside it, and the largest a
+/// mini widget under them. As on a Googlebook, the icon switches and the rest
+/// opens the settings; a small tile is all icon, so a right click or a long
+/// press does.
 class QsPillTile extends StatelessWidget {
   const QsPillTile({
     required this.tile,
-    this.wide = false,
+    this.size = QsTileSize.small,
     this.onOpen,
     super.key,
   });
 
   final QsTileView tile;
-  final bool wide;
+  final QsTileSize size;
   final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final QsTileView(:icon, :label, :subtitle, :on, :busy, :onTap) = tile;
     final enabled = tile.enabled && !busy;
-    if (wide) {
+    if (size != QsTileSize.small) {
       return QsWideTile(
         icon: icon,
         title: label,
@@ -120,6 +118,9 @@ class QsPillTile extends StatelessWidget {
         on: on,
         onToggle: enabled ? onTap : null,
         onOpen: onOpen,
+        below: size == QsTileSize.large
+            ? QsMiniWidget(tile: tile, onOpen: onOpen)
+            : null,
       );
     }
     final sys = MaterialYouScope.of(context).sys;
@@ -143,7 +144,7 @@ class QsPillTile extends StatelessWidget {
             )!.withValues(alpha: tile.enabled ? 1 : 0.38);
             return Material(
               color: fill,
-              shape: _tileShape(QsLayoutMetrics.compactTileHeight, k),
+              shape: _tileShape(QsLayoutMetrics.gridTileHeight, k),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: enabled ? onTap : null,
@@ -182,7 +183,8 @@ ShapeBorder _tileShape(double height, double on) => RoundedRectangleBorder(
 /// A two-column tile (Wi-Fi, Bluetooth, or any tile made wide). The body
 /// stays dark; only the icon chip lights up when the tile is on. Both turn
 /// from round into rounded squares. The icon toggles; the label opens
-/// the details when there are any, otherwise it toggles too.
+/// the details when there are any, otherwise it toggles too. With something
+/// [below], the tile is two rows high.
 class QsWideTile extends StatelessWidget {
   const QsWideTile({
     required this.icon,
@@ -191,6 +193,7 @@ class QsWideTile extends StatelessWidget {
     required this.on,
     required this.onToggle,
     this.onOpen,
+    this.below,
     super.key,
   });
 
@@ -202,18 +205,99 @@ class QsWideTile extends StatelessWidget {
   final bool on;
   final VoidCallback? onToggle;
   final VoidCallback? onOpen;
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
     final sys = MaterialYouScope.of(context).sys;
     final text = Theme.of(context).textTheme;
     final labelTap = onOpen ?? onToggle;
+    final head = Row(
+      children: [
+        const SizedBox(width: 8),
+        Semantics(
+          button: true,
+          toggled: on,
+          label: title,
+          child: Tooltip(
+            message: on ? 'Turn off $title' : 'Turn on $title',
+            child: SpringValue(
+              value: on ? 1.0 : 0.0,
+              spring: LiquidSprings.layout,
+              builder: (context, t, _) {
+                final k = t.clamp(0.0, 1.0);
+                const size = QsLayoutMetrics.iconChipSize;
+                final radius =
+                    size / 2 +
+                    (QsLayoutMetrics.iconChipOnRadius - size / 2) * k;
+                final ink = Color.lerp(sys.onPanel, sys.onControlOn, k)!;
+                return Material(
+                  // Off, the whole tile is one colour.
+                  color: Color.lerp(sys.control, sys.controlOn, k),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(radius),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onToggle,
+                    hoverColor: ink.withValues(alpha: 0.10),
+                    child: SizedBox.square(
+                      dimension: size,
+                      child: Icon(icon, size: 22, color: ink),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(left: 12, right: 16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleSmall?.copyWith(
+                    fontSize: 15,
+                    height: 1.2,
+                    color: sys.onPanel,
+                    fontVariations: [
+                      const FontVariation('wght', 500),
+                      // A longer name narrows before it is cut.
+                      if (title.length > 11) const FontVariation('wdth', 80),
+                    ],
+                  ),
+                ),
+                if (subtitle.isNotEmpty)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(
+                      fontSize: 12.5,
+                      height: 1.25,
+                      color: sys.onPanel.withValues(alpha: 0.82),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
     return SpringValue(
       value: on ? 1.0 : 0.0,
       spring: LiquidSprings.layout,
       builder: (context, t, content) => Material(
         color: sys.control,
-        shape: _tileShape(QsLayoutMetrics.heroTileHeight, t.clamp(0.0, 1.0)),
+        shape: below != null
+            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))
+            : _tileShape(QsLayoutMetrics.gridTileHeight, t.clamp(0.0, 1.0)),
         clipBehavior: Clip.antiAlias,
         child: content,
       ),
@@ -225,80 +309,19 @@ class QsWideTile extends StatelessWidget {
         focusColor: sys.onPanel.withValues(alpha: 0.08),
         highlightColor: sys.onPanel.withValues(alpha: 0.08),
         splashFactory: NoSplash.splashFactory,
-        child: Row(
-          children: [
-            const SizedBox(width: 8),
-            Semantics(
-              button: true,
-              toggled: on,
-              label: title,
-              child: Tooltip(
-                message: on ? 'Turn off $title' : 'Turn on $title',
-                child: SpringValue(
-                  value: on ? 1.0 : 0.0,
-                  spring: LiquidSprings.layout,
-                  builder: (context, t, _) {
-                    final k = t.clamp(0.0, 1.0);
-                    const size = QsLayoutMetrics.iconChipSize;
-                    final radius =
-                        size / 2 +
-                        (QsLayoutMetrics.iconChipOnRadius - size / 2) * k;
-                    final ink = Color.lerp(sys.onPanel, sys.onControlOn, k)!;
-                    return Material(
-                      // Off, the whole tile is one colour.
-                      color: Color.lerp(sys.control, sys.controlOn, k),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(radius),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: onToggle,
-                        hoverColor: ink.withValues(alpha: 0.10),
-                        child: SizedBox.square(
-                          dimension: size,
-                          child: Icon(icon, size: 22, color: ink),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(left: 12, right: 16),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleSmall?.copyWith(
-                        fontSize: 15,
-                        height: 1.2,
-                        color: sys.onPanel,
-                        fontVariations: const [FontVariation('wght', 500)],
-                      ),
+        child: below == null
+            ? head
+            : Column(
+                children: [
+                  SizedBox(height: QsLayoutMetrics.gridTileHeight, child: head),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(9, 0, 9, 9),
+                      child: Center(child: below),
                     ),
-                    if (subtitle.isNotEmpty)
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(
-                          fontSize: 12.5,
-                          height: 1.25,
-                          color: sys.onPanel.withValues(alpha: 0.82),
-                        ),
-                      ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -315,7 +338,7 @@ const _sectionIcons = <String, IconData>{
 /// Edit tiles: the current tiles in an outlined box, laid out exactly as on
 /// the main page, then every tile grouped by section. Tap a tile in the box
 /// to select it (Remove takes it out), drag or tap the handle on its trailing
-/// edge to make it wide or compact, drag tiles to reorder them or out of the
+/// edge to make it small, wide or large, drag tiles to reorder them or out of the
 /// box to remove them, and tap + to add one.
 class QsEditPage extends ConsumerStatefulWidget {
   const QsEditPage({required this.onBack, super.key});
@@ -326,26 +349,39 @@ class QsEditPage extends ConsumerStatefulWidget {
 
 class _QsEditPageState extends ConsumerState<QsEditPage> {
   final _undo =
-      <({List<String> order, List<String> compact, List<String> hidden})>[];
+      <
+        ({
+          List<String> order,
+          List<String> compact,
+          List<String> large,
+          List<String> hidden,
+        })
+      >[];
   String? _selected;
   String? _hovered;
 
-  /// The tile whose edge is being dragged, and the width under the pointer.
+  /// The tile whose edge is being dragged, and its size under the pointer.
   /// It is saved once, on release.
-  ({String key, double width})? _resize;
+  ({String key, double width, double height})? _resize;
   var _available = const <String>[];
 
-  ({List<String> order, Set<String> compact}) get _layout {
+  ({List<String> order, Map<String, QsTileSize> sizes}) get _layout {
     final prefs = ref.read(materialYouPreferencesProvider);
     return resolveQsTiles(
       saved: prefs.quickTiles,
       compact: prefs.compactTiles,
+      large: prefs.largeTiles,
       hidden: prefs.hiddenTiles,
       available: _available,
     );
   }
 
-  void _write(List<String> order, List<String> compact, List<String> hidden) {
+  void _write(
+    List<String> order,
+    List<String> compact,
+    List<String> large,
+    List<String> hidden,
+  ) {
     final prefs = ref.read(materialYouPreferencesProvider);
     ref
         .read(materialYouPreferencesProvider.notifier)
@@ -353,6 +389,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
           prefs.copyWith(
             quickTiles: List.unmodifiable(order),
             compactTiles: List.unmodifiable(compact),
+            largeTiles: List.unmodifiable(large),
             hiddenTiles: List.unmodifiable(hidden),
           ),
         );
@@ -360,7 +397,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
 
   void _save({
     List<String>? order,
-    Iterable<String>? compact,
+    (String, QsTileSize)? size,
     List<String>? hidden,
   }) {
     final prefs = ref.read(materialYouPreferencesProvider);
@@ -368,11 +405,21 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
     _undo.add((
       order: prefs.quickTiles,
       compact: prefs.compactTiles,
+      large: prefs.largeTiles,
       hidden: prefs.hiddenTiles,
     ));
+    final sizes = {...layout.sizes, if (size != null) size.$1: size.$2};
+    // A removed tile keeps its size for when it comes back.
+    List<String> sized(QsTileSize wanted, List<String> before) => [
+      for (final id in before)
+        if (!sizes.containsKey(id)) id,
+      for (final MapEntry(:key, :value) in sizes.entries)
+        if (value == wanted) key,
+    ];
     _write(
       order ?? layout.order,
-      (compact ?? layout.compact).toList(),
+      sized(QsTileSize.small, prefs.compactTiles),
+      sized(QsTileSize.large, prefs.largeTiles),
       hidden ?? prefs.hiddenTiles,
     );
   }
@@ -396,10 +443,8 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
     );
   }
 
-  void _toggleWide(String key) {
-    final compact = {..._layout.compact};
-    if (!compact.remove(key)) compact.add(key);
-    _save(compact: compact);
+  void _setSize(String key, QsTileSize size) {
+    if (_layout.sizes[key] != size) _save(size: (key, size));
   }
 
   void _moveOnto(String key, String target) =>
@@ -418,12 +463,12 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
     required SystemRoles sys,
     required double width,
     required List<String> order,
-    required Set<String> compact,
+    required Map<String, QsTileSize> sizes,
     required String? selected,
     required Widget Function(
       String key, {
-      required bool wide,
-      required double width,
+      required QsTileSize size,
+      required Size box,
     })
     slot,
   }) {
@@ -432,34 +477,35 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
     const height = QsLayoutMetrics.gridTileHeight;
     final cell = (width - gap * (columns - 1)) / columns;
     final wideWidth = cell * 2 + gap;
+    final tall = qsTileExtent(2);
     final resize = _resize;
-    bool wideAt(double w) => w > (cell + wideWidth) / 2;
+    // Only the largest size is two rows high.
+    QsTileSize sizeAt(double w, double h) => h > (height + tall) / 2
+        ? QsTileSize.large
+        : w > (cell + wideWidth) / 2
+        ? QsTileSize.wide
+        : QsTileSize.small;
+    QsTileSize sizeOf(String key) =>
+        resize?.key == key ? sizeAt(resize!.width, resize.height) : sizes[key]!;
 
-    final rows = packQsTileRows(order, {
-      for (final key in order)
-        if (resize?.key == key ? !wideAt(resize!.width) : compact.contains(key))
-          key,
-    });
-    final places = <({String key, double left, double top, double width})>[];
-    for (final (i, row) in rows.indexed) {
-      var left = 0.0;
-      for (final tile in row.tiles) {
-        final w = cell * tile.span + gap * (tile.span - 1);
-        places.add((
-          key: tile.key,
-          left: left,
-          top: i * (height + gap),
-          width: w,
-        ));
-        left += w + gap;
-      }
-    }
+    final packed = placeQsTiles(order, sizeOf);
+    final places = [
+      for (final place in packed)
+        (
+          key: place.key,
+          size: place.size,
+          left: place.column * (cell + gap),
+          top: place.row * (height + gap),
+          width: cell * place.size.columns + gap * (place.size.columns - 1),
+          height: qsTileExtent(place.size.rows),
+        ),
+    ];
     // The tile being resized lies over its neighbours.
     final dragged = places.indexWhere((p) => p.key == resize?.key);
     if (dragged >= 0) places.add(places.removeAt(dragged));
 
     return SizedBox(
-      height: rows.length * (height + gap) - gap,
+      height: qsGridHeight(packed),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -471,7 +517,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                   : place.left,
               top: place.top,
               width: resize?.key == place.key ? resize!.width : place.width,
-              height: height,
+              height: resize?.key == place.key ? resize!.height : place.height,
               following: resize?.key == place.key,
               onHover: (inside) => setState(() {
                 if (inside) {
@@ -487,33 +533,38 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                   ? _ResizeHandle(
                       sys: sys,
                       active: resize?.key == place.key,
-                      onTap: () => _toggleWide(place.key),
+                      onTap: () => _setSize(place.key, place.size.next),
                       onStart: () => setState(
-                        () => _resize = (key: place.key, width: place.width),
+                        () => _resize = (
+                          key: place.key,
+                          width: place.width,
+                          height: place.height,
+                        ),
                       ),
                       onDrag: (travel, from) => setState(
                         () => _resize = (
                           key: place.key,
-                          width: (from + travel).clamp(cell, wideWidth),
+                          width: (from.width + travel.dx).clamp(
+                            cell,
+                            wideWidth,
+                          ),
+                          height: (from.height + travel.dy).clamp(height, tall),
                         ),
                       ),
                       onEnd: () {
                         final end = _resize;
                         setState(() => _resize = null);
-                        if (end != null &&
-                            wideAt(end.width) == compact.contains(place.key)) {
-                          _toggleWide(place.key);
+                        if (end != null) {
+                          _setSize(end.key, sizeAt(end.width, end.height));
                         }
                       },
-                      width: place.width,
+                      size: Size(place.width, place.height),
                     )
                   : null,
               child: slot(
                 place.key,
-                wide: resize?.key == place.key
-                    ? wideAt(resize!.width)
-                    : !compact.contains(place.key),
-                width: place.width,
+                size: place.size,
+                box: Size(place.width, place.height),
               ),
             ),
         ],
@@ -547,13 +598,13 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
     );
     final cardFill = Color.lerp(sys.panel, sys.control, 0.55)!;
 
-    Widget slot(String key, {required bool wide, required double width}) {
+    Widget slot(String key, {required QsTileSize size, required Size box}) {
       final tile = _EditPreviewTile(
         sys: sys,
         icon: tiles[key]!.icon,
         label: tiles[key]!.label,
         labelStyle: labelStyle,
-        wide: wide,
+        size: size,
         selected: key == selected || key == _resize?.key,
         onTap: () => setState(() => _selected = key == selected ? null : key),
       );
@@ -564,8 +615,8 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
           data: key,
           onDragStarted: () => setState(() => _selected = null),
           feedback: SizedBox(
-            width: width,
-            height: QsLayoutMetrics.gridTileHeight,
+            width: box.width,
+            height: box.height,
             child: Material(
               type: MaterialType.transparency,
               child: _EditPreviewTile(
@@ -573,7 +624,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                 icon: tiles[key]!.icon,
                 label: tiles[key]!.label,
                 labelStyle: labelStyle,
-                wide: wide,
+                size: size,
                 selected: true,
               ),
             ),
@@ -584,8 +635,9 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
               : DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: ShapeDecoration(
-                    shape: StadiumBorder(
-                      side: BorderSide(
+                    shape: _editShape(
+                      size,
+                      BorderSide(
                         color: sys.onPanel.withValues(alpha: 0.6),
                         width: 1.5,
                       ),
@@ -638,7 +690,12 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                         onPressed: () {
                           final last = _undo.removeLast();
                           setState(() => _selected = null);
-                          _write(last.order, last.compact, last.hidden);
+                          _write(
+                            last.order,
+                            last.compact,
+                            last.large,
+                            last.hidden,
+                          );
                         },
                       ),
                     const SizedBox(width: 4),
@@ -678,7 +735,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                         sys: sys,
                         width: constraints.maxWidth,
                         order: order,
-                        compact: layout.compact,
+                        sizes: layout.sizes,
                         selected: selected,
                         slot: slot,
                       ),
@@ -783,6 +840,14 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
   }
 }
 
+ShapeBorder _editShape(QsTileSize size, BorderSide side) =>
+    size == QsTileSize.large
+    ? RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: side,
+      )
+    : StadiumBorder(side: side);
+
 /// A tile in the Edit tiles box: the same stadium as on the main page, but a
 /// tap selects it instead of switching it. The selected tile gets an accent
 /// ring.
@@ -794,7 +859,7 @@ class _EditPreviewTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.labelStyle,
-    required this.wide,
+    required this.size,
     required this.selected,
     this.onTap,
   });
@@ -803,7 +868,7 @@ class _EditPreviewTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final TextStyle labelStyle;
-  final bool wide;
+  final QsTileSize size;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -811,16 +876,15 @@ class _EditPreviewTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = Material(
       color: sys.control,
-      shape: StadiumBorder(
-        side: selected
-            ? BorderSide(color: sys.controlOn, width: 2)
-            : BorderSide.none,
+      shape: _editShape(
+        size,
+        selected ? BorderSide(color: sys.controlOn, width: 2) : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         hoverColor: sys.onPanel.withValues(alpha: 0.08),
-        child: wide
+        child: size != QsTileSize.small
             ? Row(
                 children: [
                   const SizedBox(width: 8),
@@ -830,17 +894,19 @@ class _EditPreviewTile extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: labelStyle.copyWith(
-                        fontSize: 15,
-                        fontVariations: const [FontVariation('wght', 500)],
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 16),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: labelStyle.copyWith(
+                          fontSize: 15,
+                          fontVariations: const [FontVariation('wght', 500)],
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 16),
                 ],
               )
             : Center(child: Icon(icon, size: 22, color: sys.onPanel)),
@@ -912,12 +978,16 @@ class _PlacedTile extends StatelessWidget {
         builder: (context, top, _) => SpringValue(
           value: width,
           spring: spring,
-          builder: (context, width, _) => Positioned(
-            left: left,
-            top: top,
-            width: width + _ResizeHandle.overhang,
-            height: height,
-            child: content,
+          builder: (context, width, _) => SpringValue(
+            value: height,
+            spring: spring,
+            builder: (context, height, _) => Positioned(
+              left: left,
+              top: top,
+              width: width + _ResizeHandle.overhang,
+              height: height,
+              child: content,
+            ),
           ),
         ),
       ),
@@ -925,13 +995,13 @@ class _PlacedTile extends StatelessWidget {
   }
 }
 
-/// The bar on a tile's trailing edge. Drag it, or tap it to switch between
-/// wide and compact. The whole end of the tile grabs it, not just the bar.
+/// The bar on a tile's trailing edge. Drag it sideways or down, or tap it for
+/// the next size. The whole end of the tile grabs it, not just the bar.
 class _ResizeHandle extends StatefulWidget {
   const _ResizeHandle({
     required this.sys,
     required this.active,
-    required this.width,
+    required this.size,
     required this.onTap,
     required this.onStart,
     required this.onDrag,
@@ -945,11 +1015,11 @@ class _ResizeHandle extends StatefulWidget {
   final SystemRoles sys;
   final bool active;
 
-  /// The tile's settled width, from which a drag starts.
-  final double width;
+  /// The tile's settled size, from which a drag starts.
+  final Size size;
   final VoidCallback onTap;
   final VoidCallback onStart;
-  final void Function(double travel, double from) onDrag;
+  final void Function(Offset travel, Size from) onDrag;
   final VoidCallback onEnd;
 
   @override
@@ -959,8 +1029,8 @@ class _ResizeHandle extends StatefulWidget {
 class _ResizeHandleState extends State<_ResizeHandle> {
   static const _barWidth = 6.0;
 
-  var _startX = 0.0;
-  var _from = 0.0;
+  var _start = Offset.zero;
+  var _from = Size.zero;
   var _hovered = false;
 
   @override
@@ -970,23 +1040,35 @@ class _ResizeHandleState extends State<_ResizeHandle> {
       button: true,
       label: 'Resize tile',
       child: MouseRegion(
-        cursor: SystemMouseCursors.resizeLeftRight,
+        cursor: SystemMouseCursors.resizeUpLeftDownRight,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
+        child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
-          dragStartBehavior: DragStartBehavior.down,
-          onTap: widget.onTap,
-          onHorizontalDragStart: (d) {
-            _startX = d.globalPosition.dx;
-            _from = widget.width;
-            widget.onStart();
-          },
-          onHorizontalDragUpdate: (d) =>
-              widget.onDrag(d.globalPosition.dx - _startX, _from),
-          onHorizontalDragEnd: (_) => widget.onEnd(),
-          onHorizontalDragCancel: () {
-            if (widget.active) widget.onEnd();
+          gestures: {
+            TapGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                  TapGestureRecognizer.new,
+                  (tap) => tap.onTap = widget.onTap,
+                ),
+            _ResizeRecognizer:
+                GestureRecognizerFactoryWithHandlers<_ResizeRecognizer>(
+                  _ResizeRecognizer.new,
+                  (drag) => drag
+                    ..dragStartBehavior = DragStartBehavior.down
+                    ..onStart = (d) {
+                      _start = d.globalPosition;
+                      _from = widget.size;
+                      widget.onStart();
+                    }
+                    ..onUpdate = (d) {
+                      widget.onDrag(d.globalPosition - _start, _from);
+                    }
+                    ..onEnd = ((_) => widget.onEnd())
+                    ..onCancel = () {
+                      if (widget.active) widget.onEnd();
+                    },
+                ),
           },
           child: Align(
             alignment: Alignment.centerRight,
@@ -1012,6 +1094,15 @@ class _ResizeHandleState extends State<_ResizeHandle> {
       ),
     );
   }
+}
+
+/// Takes a drag before the page under it can scroll.
+class _ResizeRecognizer extends PanGestureRecognizer {
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) => globalDistanceMoved.abs() > 4;
 }
 
 /// A tile in the section lists: a stadium with its name under it and a +

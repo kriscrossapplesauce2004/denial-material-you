@@ -8,6 +8,7 @@ import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 import 'package:denial_material_you/src/color/theme.dart';
 import 'package:denial_material_you/src/panels/qs_catalog.dart';
+import 'package:denial_material_you/src/panels/qs_math.dart';
 import 'package:denial_material_you/src/panels/qs_tile_page.dart';
 import 'package:denial_material_you/src/panels/qs_tiles.dart';
 import 'package:denial_material_you/src/preferences.dart';
@@ -138,7 +139,7 @@ void main() {
     height: 60,
     width: wide ? 200 : 90,
     child: QsPillTile(
-      wide: wide,
+      size: wide ? QsTileSize.wide : QsTileSize.small,
       tile: QsTileView(
         id: DenialQuickTiles.flashlight,
         icon: Icons.flashlight_on_rounded,
@@ -227,12 +228,5 @@ void main() {
     await tester.pump(const Duration(hours: 1));
     expect(quiet(), isTrue);
     expect(find.text('On until you turn it off'), findsOneWidget);
-  });
-
-  test('only tiles with something to set have a page', () {
-    QsTileView view(String id) =>
-        QsTileView(id: id, icon: Icons.abc, label: id, onTap: () {});
-    expect(view(DenialQuickTiles.dnd).hasPage, isTrue);
-    expect(view('some.plugin.tile').hasPage, isFalse);
   });
 }

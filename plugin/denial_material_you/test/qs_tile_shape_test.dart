@@ -15,7 +15,7 @@ Widget _host(Widget child) => ProviderScope(
         child: Center(
           child: SizedBox(
             width: 180,
-            height: QsLayoutMetrics.heroTileHeight,
+            height: QsLayoutMetrics.gridTileHeight,
             child: child,
           ),
         ),
@@ -50,7 +50,7 @@ void main() {
     );
     await tester.pumpWidget(tile(false));
     await tester.pumpAndSettle();
-    expect(_corner(tester), QsLayoutMetrics.heroTileHeight / 2);
+    expect(_corner(tester), QsLayoutMetrics.gridTileHeight / 2);
 
     await tester.pumpWidget(tile(true));
     await tester.pumpAndSettle();

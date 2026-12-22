@@ -41,11 +41,41 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
     DenialQuickTiles.screenRecording => _recording(),
     DenialQuickTiles.airplaneMode => _airplane(),
     DenialQuickTiles.flashlight => _flashlight(),
-    _ => _page(title: '', children: const []),
+    _ => _fromPlugin(),
   };
 
   Widget _page({required String title, required List<Widget> children}) =>
       QsPage(title: title, onBack: widget.onBack, children: children);
+
+  /// A plugin's tile has no settings to show, so its page is a big switch
+  /// with all it says about itself.
+  Widget _fromPlugin() {
+    final tile = watchQsTiles(
+      context,
+      ref,
+    ).where((tile) => tile.id == widget.id).firstOrNull;
+    if (tile == null) {
+      return _page(
+        title: '',
+        children: const [QsPageNote('This is not available any more')],
+      );
+    }
+    return _page(
+      title: tile.label,
+      children: [
+        QsPageSwitch(
+          title: 'Use ${tile.label}',
+          note: tile.busy
+              ? 'Working…'
+              : tile.subtitle.isEmpty
+              ? null
+              : tile.subtitle,
+          value: tile.on,
+          onChanged: tile.enabled && !tile.busy ? (_) => tile.onTap() : null,
+        ),
+      ],
+    );
+  }
 
   Widget _mobileData() {
     final l10n = context.l10n;
@@ -134,7 +164,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
       title: 'Power',
       children: [
         if (battery != null && charge != null) ...[
-          QsPageHero(value: '${charge.round()}%', note: _batteryNote(battery)),
+          QsPageHero(value: '${charge.round()}%', note: qsBatteryNote(battery)),
           QsPageLevel(level: charge / 100),
           if (facts.isNotEmpty) QsPageFacts(facts),
         ],
@@ -178,27 +208,6 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
         ..._screenOff(),
       ],
     );
-  }
-
-  static String _batteryNote(UPowerBattery battery) {
-    String time(Duration left) => [
-      if (left.inHours > 0) '${left.inHours} h',
-      if (left.inMinutes % 60 > 0) '${left.inMinutes % 60} min',
-    ].join(' ');
-    final empty = battery.timeToEmpty;
-    final full = battery.timeToFull;
-    return switch (battery.state) {
-      UPowerBatteryState.fullyCharged => 'Fully charged',
-      UPowerBatteryState.pendingCharge => 'Plugged in, not charging',
-      UPowerBatteryState.charging =>
-        full != null && full.inMinutes > 0
-            ? 'Full in ${time(full)}'
-            : 'Charging',
-      _ =>
-        empty != null && empty.inMinutes > 0
-            ? 'About ${time(empty)} left'
-            : 'On battery',
-    };
   }
 
   /// How long the screen stays on by itself. Left out when a battery-only

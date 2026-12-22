@@ -52,6 +52,8 @@ const Set<String> validTileLayouts = {'mosaic', 'master-stack', 'columns'};
 /// Denial's own quick settings tiles, under the IDs its stock shell saves.
 /// `qs_test.dart` compares this list with the installed stock shell.
 abstract final class DenialQuickTiles {
+  static const wifi = 'builtin:wifi';
+  static const bluetooth = 'builtin:bluetooth';
   static const mobileData = 'builtin:mobile_data';
   static const powerProfile = 'builtin:power_profile';
   static const dnd = 'builtin:dnd';
@@ -62,6 +64,8 @@ abstract final class DenialQuickTiles {
 
   /// The tiles of the grid, in stock order.
   static const grid = [
+    wifi,
+    bluetooth,
     mobileData,
     powerProfile,
     dnd,
@@ -72,12 +76,7 @@ abstract final class DenialQuickTiles {
   ];
 
   /// Always in the panel, above the grid.
-  static const fixed = {
-    'builtin:wifi',
-    'builtin:bluetooth',
-    'builtin:brightness',
-    'builtin:volume',
-  };
+  static const fixed = {'builtin:brightness', 'builtin:volume'};
 
   /// Not offered. Desktop view, trigger points and saturation use state only
   /// the stock shell can reach; media has its own place in the bar.
@@ -151,6 +150,7 @@ final class MaterialYouPreferences {
     // [quick_settings]
     this.quickTiles = const [],
     this.compactTiles = const [],
+    this.largeTiles = const [],
     this.hiddenTiles = const [],
     this.statusSubtitles = false,
     this.tintedMediaCard = false,
@@ -383,6 +383,7 @@ final class MaterialYouPreferences {
       // [quick_settings]
       quickTiles: _readTiles(qs['tiles']),
       compactTiles: _readTiles(qs['compact_tiles']),
+      largeTiles: _readTiles(qs['large_tiles']),
       hiddenTiles: _readTiles(qs['hidden_tiles']),
       statusSubtitles:
           _boolOrNull(qs['status_subtitles']) ??
@@ -586,6 +587,9 @@ final class MaterialYouPreferences {
   /// [hiddenTiles] follow it, so new Denial and plugin tiles show up.
   final List<String> quickTiles;
   final List<String> compactTiles;
+
+  /// Tiles of two by two, with a mini widget in them.
+  final List<String> largeTiles;
   final List<String> hiddenTiles;
   final bool statusSubtitles;
   final bool tintedMediaCard;
@@ -669,6 +673,7 @@ final class MaterialYouPreferences {
     ShelfZones? shelfZones,
     List<String>? quickTiles,
     List<String>? compactTiles,
+    List<String>? largeTiles,
     List<String>? hiddenTiles,
     bool? statusSubtitles,
     bool? tintedMediaCard,
@@ -735,6 +740,7 @@ final class MaterialYouPreferences {
     shelfRight: shelfZones?.right ?? shelfRight ?? this.shelfRight,
     quickTiles: quickTiles ?? this.quickTiles,
     compactTiles: compactTiles ?? this.compactTiles,
+    largeTiles: largeTiles ?? this.largeTiles,
     hiddenTiles: hiddenTiles ?? this.hiddenTiles,
     statusSubtitles: statusSubtitles ?? this.statusSubtitles,
     tintedMediaCard: tintedMediaCard ?? this.tintedMediaCard,
@@ -829,6 +835,7 @@ final class MaterialYouPreferences {
       'quick_settings': {
         'tiles': quickTiles,
         'compact_tiles': compactTiles,
+        'large_tiles': largeTiles,
         'hidden_tiles': hiddenTiles,
         'status_subtitles': statusSubtitles,
         'tinted_media_card': tintedMediaCard,
@@ -916,6 +923,7 @@ final class MaterialYouPreferences {
       ..writeln('[quick_settings]')
       ..writeln('tiles = ${_tomlStringList(quickTiles)}')
       ..writeln('compact_tiles = ${_tomlStringList(compactTiles)}')
+      ..writeln('large_tiles = ${_tomlStringList(largeTiles)}')
       ..writeln('hidden_tiles = ${_tomlStringList(hiddenTiles)}')
       ..writeln('status_subtitles = $statusSubtitles')
       ..writeln('tinted_media_card = $tintedMediaCard')
@@ -1003,6 +1011,7 @@ final class MaterialYouPreferences {
       _sameList(other.shelfRight, shelfRight) &&
       _sameList(other.quickTiles, quickTiles) &&
       _sameList(other.compactTiles, compactTiles) &&
+      _sameList(other.largeTiles, largeTiles) &&
       _sameList(other.hiddenTiles, hiddenTiles) &&
       other.statusSubtitles == statusSubtitles &&
       other.tintedMediaCard == tintedMediaCard &&
@@ -1071,6 +1080,7 @@ final class MaterialYouPreferences {
     Object.hashAll(shelfRight),
     Object.hashAll(quickTiles),
     Object.hashAll(compactTiles),
+    Object.hashAll(largeTiles),
     Object.hashAll(hiddenTiles),
     statusSubtitles,
     tintedMediaCard,

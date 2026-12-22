@@ -13,180 +13,14 @@ import 'package:m3e_collection/m3e_collection.dart'
         IconButtonM3ESize,
         IconButtonM3EVariant;
 
-import '../color/theme.dart';
-import '../widgets/flyout.dart';
 import '../widgets/menu.dart';
 import 'qs_hero.dart' show QsRoundButton, QsVolumeBar;
+import 'qs_catalog.dart';
 import 'qs_math.dart';
 import 'qs_page.dart';
 
 // ---------------------------------------------------------------------------
-// Inline SpringHeight Power Bar (expanded from the header Power button).
-
-/// The power button in the Quick Settings header and its menu: Lock, Sleep,
-/// Sign out, Restart, Shut down. Actions that end the session take a second
-/// click on the same row, which turns red and says so; the menu stays open
-/// for it.
-class QsPowerMenuButton extends ConsumerStatefulWidget {
-  const QsPowerMenuButton({required this.handle, super.key});
-
-  final FlyoutHandle handle;
-
-  @override
-  ConsumerState<QsPowerMenuButton> createState() => _QsPowerMenuButtonState();
-}
-
-class _QsPowerMenuButtonState extends ConsumerState<QsPowerMenuButton> {
-  final _menu = MenuController();
-  QsPowerChoice? _armed;
-
-  static SessionPowerAction _sdkAction(QsPowerChoice choice) =>
-      switch (choice) {
-        QsPowerChoice.lock => SessionPowerAction.lock,
-        QsPowerChoice.logout => SessionPowerAction.logout,
-        QsPowerChoice.suspend => SessionPowerAction.suspend,
-        QsPowerChoice.reboot => SessionPowerAction.reboot,
-        QsPowerChoice.powerOff => SessionPowerAction.powerOff,
-      };
-
-  static IconData _iconFor(QsPowerChoice choice) => switch (choice) {
-    QsPowerChoice.lock => Icons.lock_outline_rounded,
-    QsPowerChoice.logout => Icons.logout_rounded,
-    QsPowerChoice.suspend => Icons.bedtime_outlined,
-    QsPowerChoice.reboot => Icons.restart_alt_rounded,
-    QsPowerChoice.powerOff => Icons.power_settings_new_rounded,
-  };
-
-  bool _needsConfirm(QsPowerChoice choice) =>
-      choice.alwaysConfirm || _sdkAction(choice).requiresConfirmation;
-
-  void _run(QsPowerChoice choice, SessionPowerState state) {
-    final action = _sdkAction(choice);
-    if (!state.availabilityFor(action).enabled) return;
-    final controller = ref.read(sessionPowerProvider.notifier);
-    if (_needsConfirm(choice) && _armed != choice) {
-      setState(() => _armed = choice);
-      return;
-    }
-    _menu.close();
-    widget.handle.close();
-    unawaited(() async {
-      await controller.request(action);
-      if (ref.read(sessionPowerProvider).confirmationAction == action) {
-        await controller.confirm();
-      }
-    }());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = ref.watch(sessionPowerProvider);
-    final sys = MaterialYouScope.of(context).sys;
-    final scheme = Theme.of(context).colorScheme;
-
-    return ShellMenuAnchor(
-      controller: _menu,
-      debugLabel: 'Power menu',
-      alignmentOffset: const Offset(0, 6),
-      onClose: () {
-        if (_armed != null) setState(() => _armed = null);
-      },
-      menuChildren: [
-        for (final choice in QsPowerChoice.values) ...[
-          if (choice == QsPowerChoice.logout) const Divider(),
-          Builder(
-            builder: (context) {
-              final armed = _armed == choice;
-              final enabled =
-                  !state.busy &&
-                  state.availabilityFor(_sdkAction(choice)).enabled;
-              return MenuItemButton(
-                closeOnActivate: false,
-                leadingIcon: Icon(_iconFor(choice)),
-                style: armed
-                    ? MenuItemButton.styleFrom(
-                        backgroundColor: scheme.errorContainer,
-                        foregroundColor: scheme.onErrorContainer,
-                        iconColor: scheme.onErrorContainer,
-                      )
-                    : null,
-                onPressed: enabled ? () => _run(choice, state) : null,
-                child: Text(
-                  armed ? '${choice.label}: click again' : choice.label,
-                ),
-              );
-            },
-          ),
-        ],
-        if (state.error case final error?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 240),
-              child: Text(
-                error,
-                style: TextStyle(color: scheme.error, fontSize: 13),
-              ),
-            ),
-          ),
-      ],
-      builder: (context, menu, _) {
-        final open = menu.isOpen;
-        return Semantics(
-          button: true,
-          expanded: open,
-          label: 'Power menu',
-          child: Tooltip(
-            message: 'Power',
-            child: Material(
-              color: open ? sys.controlOn : Colors.transparent,
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => open ? menu.close() : menu.open(),
-                hoverColor: sys.onPanel.withValues(alpha: 0.08),
-                child: SizedBox(
-                  height: QsLayoutMetrics.headerHeight,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.power_settings_new_rounded,
-                          size: 22,
-                          color: open ? sys.onControlOn : sys.onPanel,
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          open
-                              ? Icons.expand_less_rounded
-                              : Icons.expand_more_rounded,
-                          size: 18,
-                          color: open ? sys.onControlOn : sys.onPanel,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Pushed Detail Pages (Wi-Fi, Bluetooth, Sound output).
-
-IconData _wifiSignalIcon(int strength) => switch (strength) {
-  >= 75 => Icons.signal_wifi_4_bar_rounded,
-  >= 50 => Icons.network_wifi_3_bar_rounded,
-  >= 25 => Icons.network_wifi_2_bar_rounded,
-  _ => Icons.network_wifi_1_bar_rounded,
-};
 
 /// Pushed Wi-Fi detail page with radio switch, refresh, signal list, and
 /// inline password entry.
@@ -218,11 +52,7 @@ class _QsWifiPageState extends ConsumerState<QsWifiPage> {
   void _tap(WifiNetwork n) {
     final c = ref.read(networkConnectivityProvider.notifier);
     if (n.connected) return;
-    final needsPassword =
-        !n.saved &&
-        n.security != WifiSecurity.open &&
-        n.security != WifiSecurity.owe;
-    if (needsPassword) {
+    if (qsWifiNeedsPassword(n)) {
       setState(() {
         _asking = _asking == n.identity ? null : n.identity;
         _password.clear();
@@ -246,22 +76,7 @@ class _QsWifiPageState extends ConsumerState<QsWifiPage> {
     final state = ref.watch(networkConnectivityProvider);
     final c = ref.read(networkConnectivityProvider.notifier);
     final snap = state.snapshot;
-    final best = <String, WifiNetwork>{};
-    for (final n in snap.networks) {
-      if (n.ssid.trim().isEmpty || !n.supported) continue;
-      final old = best[n.ssid];
-      if (old == null ||
-          n.connected ||
-          (!old.connected && n.strength > old.strength)) {
-        best[n.ssid] = n;
-      }
-    }
-    final networks = best.values.toList()
-      ..sort((a, b) {
-        if (a.connected != b.connected) return a.connected ? -1 : 1;
-        if (a.saved != b.saved) return a.saved ? -1 : 1;
-        return b.strength.compareTo(a.strength);
-      });
+    final networks = qsWifiNetworks(snap);
 
     return QsPage(
       title: 'Wi-Fi',
@@ -306,7 +121,7 @@ class _QsWifiPageState extends ConsumerState<QsWifiPage> {
               for (final n in networks) ...[
                 ListTile(
                   selected: n.connected,
-                  leading: Icon(_wifiSignalIcon(n.strength)),
+                  leading: Icon(qsWifiSignalIcon(n.strength)),
                   title: Text(
                     n.ssid,
                     maxLines: 1,
@@ -403,17 +218,6 @@ class _QsBluetoothPageState extends ConsumerState<QsBluetoothPage> {
     unawaited(ref.read(bluetoothProvider.notifier).refresh());
   }
 
-  IconData _deviceIcon(String kind) => switch (kind) {
-    final k when k.contains('audio') || k.contains('headset') =>
-      Icons.headphones_rounded,
-    final k when k.contains('phone') => Icons.smartphone_rounded,
-    final k when k.contains('keyboard') => Icons.keyboard_rounded,
-    final k when k.contains('mouse') => Icons.mouse_rounded,
-    final k when k.contains('computer') => Icons.computer_rounded,
-    final k when k.contains('game') => Icons.sports_esports_rounded,
-    _ => Icons.bluetooth_rounded,
-  };
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(bluetoothProvider);
@@ -434,7 +238,7 @@ class _QsBluetoothPageState extends ConsumerState<QsBluetoothPage> {
       final busy = state.busyDevices.contains(d.objectPath);
       return ListTile(
         selected: d.connected,
-        leading: Icon(_deviceIcon(d.icon)),
+        leading: Icon(qsBluetoothDeviceIcon(d.icon)),
         title: Text(
           d.name.isEmpty ? d.address : d.name,
           maxLines: 1,

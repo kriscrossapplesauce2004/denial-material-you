@@ -36,18 +36,6 @@ final class QsTileView {
   final bool enabled;
   final bool busy;
   final VoidCallback onTap;
-
-  /// Its name opens a page of settings. Tiles that only do one thing, and
-  /// the ones plugins add, have none.
-  bool get hasPage => const {
-    DenialQuickTiles.mobileData,
-    DenialQuickTiles.powerProfile,
-    DenialQuickTiles.dnd,
-    DenialQuickTiles.autoRotate,
-    DenialQuickTiles.screenRecording,
-    DenialQuickTiles.airplaneMode,
-    DenialQuickTiles.flashlight,
-  }.contains(id);
 }
 
 /// Denial's own quick settings that work on this computer, then the tiles
@@ -76,8 +64,39 @@ List<QsTileView> watchQsTiles(BuildContext context, WidgetRef ref) {
   final recording = ref.watch(screenRecordingProvider);
   final airplane = ref.watch(airplaneModeProvider);
   final flashlight = ref.watch(flashlightProvider);
+  final wifi = ref.watch(networkConnectivityProvider);
+  final bluetooth = ref.watch(bluetoothProvider);
+  final wifiOn =
+      wifi.snapshot.wifiDeviceAvailable && wifi.snapshot.wirelessEnabled;
+  final bluetoothOn = bluetooth.available && bluetooth.powered;
+  // Only say something the name and the icon don't already.
+  String worthSaying(String status) =>
+      status == l10n.commonOn || status == l10n.commonOff ? '' : status;
 
   return [
+    QsTileView(
+      id: DenialQuickTiles.wifi,
+      icon: wifiOn ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+      label: l10n.commonWifi,
+      subtitle: worthSaying(qsWifiStatus(wifi, l10n)),
+      on: wifiOn,
+      enabled: qsWifiCanToggle(wifi),
+      onTap: () => unawaited(
+        ref.read(networkConnectivityProvider.notifier).toggleWireless(),
+      ),
+    ),
+    QsTileView(
+      id: DenialQuickTiles.bluetooth,
+      icon: bluetoothOn
+          ? Icons.bluetooth_rounded
+          : Icons.bluetooth_disabled_rounded,
+      label: l10n.commonBluetooth,
+      subtitle: worthSaying(qsBluetoothStatus(bluetooth, l10n)),
+      on: bluetoothOn,
+      enabled: qsBluetoothCanToggle(bluetooth),
+      onTap: () =>
+          unawaited(ref.read(bluetoothProvider.notifier).togglePower()),
+    ),
     if (mobile.modemPath != null)
       QsTileView(
         id: DenialQuickTiles.mobileData,
@@ -344,3 +363,66 @@ class _MobileDataSwitch extends Notifier<({bool busy, bool failed})> {
     if (ref.mounted) state = (busy: false, failed: failed);
   }
 }
+
+/// What the battery is doing and for how long still.
+String qsBatteryNote(UPowerBattery battery) {
+  String time(Duration left) => [
+    if (left.inHours > 0) '${left.inHours} h',
+    if (left.inMinutes % 60 > 0) '${left.inMinutes % 60} min',
+  ].join(' ');
+  final empty = battery.timeToEmpty;
+  final full = battery.timeToFull;
+  return switch (battery.state) {
+    UPowerBatteryState.fullyCharged => 'Fully charged',
+    UPowerBatteryState.pendingCharge => 'Plugged in, not charging',
+    UPowerBatteryState.charging =>
+      full != null && full.inMinutes > 0 ? 'Full in ${time(full)}' : 'Charging',
+    _ =>
+      empty != null && empty.inMinutes > 0
+          ? 'About ${time(empty)} left'
+          : 'On battery',
+  };
+}
+
+IconData qsWifiSignalIcon(int strength) => switch (strength) {
+  >= 75 => Icons.signal_wifi_4_bar_rounded,
+  >= 50 => Icons.network_wifi_3_bar_rounded,
+  >= 25 => Icons.network_wifi_2_bar_rounded,
+  _ => Icons.network_wifi_1_bar_rounded,
+};
+
+/// The networks around, one per name: the connected one, then the saved
+/// ones, then the strongest.
+List<WifiNetwork> qsWifiNetworks(NetworkSnapshot wifi) {
+  final best = <String, WifiNetwork>{};
+  for (final n in wifi.networks) {
+    if (n.ssid.trim().isEmpty || !n.supported) continue;
+    final old = best[n.ssid];
+    if (old == null ||
+        n.connected ||
+        (!old.connected && n.strength > old.strength)) {
+      best[n.ssid] = n;
+    }
+  }
+  return best.values.toList()..sort((a, b) {
+    if (a.connected != b.connected) return a.connected ? -1 : 1;
+    if (a.saved != b.saved) return a.saved ? -1 : 1;
+    return b.strength.compareTo(a.strength);
+  });
+}
+
+bool qsWifiNeedsPassword(WifiNetwork network) =>
+    !network.saved &&
+    network.security != WifiSecurity.open &&
+    network.security != WifiSecurity.owe;
+
+IconData qsBluetoothDeviceIcon(String kind) => switch (kind) {
+  final k when k.contains('audio') || k.contains('headset') =>
+    Icons.headphones_rounded,
+  final k when k.contains('phone') => Icons.smartphone_rounded,
+  final k when k.contains('keyboard') => Icons.keyboard_rounded,
+  final k when k.contains('mouse') => Icons.mouse_rounded,
+  final k when k.contains('computer') => Icons.computer_rounded,
+  final k when k.contains('game') => Icons.sports_esports_rounded,
+  _ => Icons.bluetooth_rounded,
+};

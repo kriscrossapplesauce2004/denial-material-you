@@ -1,0 +1,294 @@
+import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/shell.dart' show userAppWindowsProvider;
+import 'package:denial_flutter_sdk/state.dart';
+import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:denial_flutter_sdk/theme.dart';
+import 'package:denial_flutter_sdk/wallpaper.dart';
+import 'package:denial_material_you/src/color/theme.dart';
+import 'package:denial_material_you/src/panels/qs_catalog.dart';
+import 'package:denial_material_you/src/panels/qs_power_page.dart';
+import 'package:denial_material_you/src/panels/qs_tiles.dart';
+import 'package:denial_material_you/src/preferences.dart';
+import 'package:denial_material_you/src/preferences_model.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _Preferences extends MaterialYouPreferencesController {
+  _Preferences(this.start);
+  final MaterialYouPreferences start;
+  @override
+  MaterialYouPreferences build() => start;
+  @override
+  void update(MaterialYouPreferences next) => state = next;
+}
+
+class _Settings extends ShellSettingsController {
+  @override
+  ShellSettings build() => const ShellSettings();
+}
+
+class _Synced extends ShellSettingsSyncStatusController {
+  @override
+  ShellSettingsSyncStatus build() => const ShellSettingsSyncStatus.ready();
+}
+
+class _Notifications extends DesktopNotificationsController {
+  @override
+  DesktopNotificationsState build() => DesktopNotificationsState();
+}
+
+class _Battery extends UPowerController {
+  @override
+  UPowerState build() => UPowerState.initial();
+}
+
+class _Mode extends QsPowerProfileController {
+  @override
+  QsPowerState? build() => (
+    active: PowerProfile.balanced,
+    available: const [PowerProfile.powerSave, PowerProfile.balanced],
+  );
+  @override
+  Future<void> refresh() async {}
+  @override
+  Future<void> select(String next) async =>
+      state = (active: next, available: state!.available);
+}
+
+class _Session extends SessionPowerController {
+  static final asked = <SessionPowerAction>[];
+  @override
+  SessionPowerState build() => SessionPowerState.initial();
+  @override
+  Future<void> request(SessionPowerAction action) async => asked.add(action);
+}
+
+class _Bluetooth extends BluetoothController {
+  @override
+  BluetoothState build() => BluetoothState(
+    serviceAvailable: true,
+    available: true,
+    adapterName: '',
+    powered: false,
+    discovering: false,
+    pairable: true,
+    devices: const [],
+    initializing: false,
+    refreshing: false,
+    scanning: false,
+    powerChanging: false,
+    busyDevices: const {},
+    pairingRequest: null,
+  );
+}
+
+final _wifi = NetworkSnapshot(
+  serviceAvailable: true,
+  wifiDeviceAvailable: true,
+  wirelessHardwareEnabled: true,
+  wirelessEnabled: true,
+  status: NetworkConnectivityStatus.online,
+  networks: [
+    WifiNetwork(
+      ssid: 'Home',
+      ssidBytes: 'Home'.codeUnits,
+      security: WifiSecurity.open,
+      strength: 90,
+      frequency: 5200,
+      devicePath: '/d',
+      networkPath: '/n1',
+      savedNetworkPath: '/s1',
+      connected: true,
+      available: true,
+    ),
+    WifiNetwork(
+      ssid: 'Cafe',
+      ssidBytes: 'Cafe'.codeUnits,
+      security: WifiSecurity.open,
+      strength: 60,
+      frequency: 2400,
+      devicePath: '/d',
+      networkPath: '/n2',
+      savedNetworkPath: null,
+      connected: false,
+      available: true,
+    ),
+  ],
+  activeNetworkPath: '/n1',
+  devicePath: '/d',
+  lastScan: 0,
+  radioPermission: NetworkPermission.allowed,
+  controlPermission: NetworkPermission.allowed,
+  modifyPermission: NetworkPermission.allowed,
+);
+
+class _Network extends NetworkConnectivityController {
+  static final joined = <String>[];
+  @override
+  NetworkConnectivityState build() => NetworkConnectivityState(
+    snapshot: _wifi,
+    initializing: false,
+    scanning: false,
+    radioChanging: false,
+    busyNetworks: const {},
+  );
+  @override
+  Future<void> scan() async {}
+  @override
+  Future<bool> connect(WifiNetwork network, {String? password}) async {
+    joined.add(network.ssid);
+    return true;
+  }
+}
+
+void main() {
+  Future<ProviderContainer> pump(
+    WidgetTester tester,
+    Widget child, {
+    MaterialYouPreferences preferences = const MaterialYouPreferences(),
+  }) async {
+    tester.view
+      ..physicalSize = const Size(500, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        denialBridgeProvider.overrideWithValue(DenialBridge()),
+        materialYouPreferencesProvider.overrideWith(
+          () => _Preferences(preferences),
+        ),
+        shellSettingsProvider.overrideWith(_Settings.new),
+        shellSettingsSyncStatusProvider.overrideWith(_Synced.new),
+        desktopNotificationsProvider.overrideWith(_Notifications.new),
+        upowerProvider.overrideWith(_Battery.new),
+        qsPowerProfileProvider.overrideWith(_Mode.new),
+        sessionPowerProvider.overrideWith(_Session.new),
+        networkConnectivityProvider.overrideWith(_Network.new),
+        mobileNetworkProvider.overrideWithValue(
+          const AsyncData(MobileNetworkSnapshot()),
+        ),
+        bluetoothProvider.overrideWith(_Bluetooth.new),
+        userAppWindowsProvider.overrideWithValue(const []),
+        shellAccentProvider.overrideWithValue(
+          const WallpaperAccent(Color(0xFF4C8DF6)),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: DenialLocalizationScope(
+            locale: const Locale('en'),
+            child: ShellTheme(
+              data: const ShellThemeData(colors: ShellColorScheme.dark),
+              child: MaterialYouScope(
+                child: Material(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(width: 372, child: child),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    // The settings client waits two seconds for a compositor.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  testWidgets('a large tile works without opening it', (tester) async {
+    final opened = <String>[];
+    final container = await pump(
+      tester,
+      QsToggleGridSection(onOpen: opened.add),
+      preferences: const MaterialYouPreferences(
+        largeTiles: [DenialQuickTiles.wifi, DenialQuickTiles.powerProfile],
+        quickTiles: [DenialQuickTiles.wifi, DenialQuickTiles.powerProfile],
+      ),
+    );
+    final wifi = tester.getSize(
+      find.byKey(const ValueKey(DenialQuickTiles.wifi)),
+    );
+    expect(wifi, const Size((372 - 9) / 2, 129));
+
+    await tester.tap(find.text('Cafe'));
+    expect(_Network.joined, ['Cafe']);
+    await tester.tap(find.byTooltip('Power saver'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(qsPowerProfileProvider)!.active,
+      PowerProfile.powerSave,
+    );
+    expect(opened, isEmpty);
+    await tester.tap(find.text('Home'));
+    expect(opened, [DenialQuickTiles.wifi]);
+  });
+
+  testWidgets('an edge is dragged or tapped to the next size', (tester) async {
+    final container = await pump(tester, QsEditPage(onBack: () {}));
+    List<String> large() =>
+        container.read(materialYouPreferencesProvider).largeTiles;
+    final tile = find.byKey(const ValueKey(DenialQuickTiles.wifi));
+    await tester.tapAt(tester.getTopLeft(tile) + const Offset(40, 30));
+    await tester.pumpAndSettle();
+    final handle = find.bySemanticsLabel('Resize tile');
+    await tester.drag(handle, const Offset(0, 60));
+    await tester.pumpAndSettle();
+    expect(large(), [DenialQuickTiles.wifi]);
+    expect(tester.getSize(tile).height, greaterThan(120));
+
+    await tester.tap(find.bySemanticsLabel('Resize tile'));
+    await tester.pumpAndSettle();
+    expect(large(), isEmpty);
+    expect(
+      container.read(materialYouPreferencesProvider).compactTiles,
+      contains(DenialQuickTiles.wifi),
+    );
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pumpAndSettle();
+    expect(large(), [DenialQuickTiles.wifi]);
+  });
+
+  testWidgets('the power page asks before it ends the session', (tester) async {
+    var closed = 0;
+    _Session.asked.clear();
+    await pump(
+      tester,
+      QsPowerPage(
+        onBack: () {},
+        onClose: () => closed++,
+        buildIcon: (_, _) => const SizedBox(),
+      ),
+    );
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out now?'), findsOneWidget);
+    expect(_Session.asked, isEmpty);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out now?'), findsNothing);
+
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out').last);
+    await tester.pumpAndSettle();
+    expect(_Session.asked, [SessionPowerAction.logout]);
+    expect(closed, 1);
+
+    // The computer can't do this one, so it does nothing.
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shut down'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shut down now?'), findsNothing);
+  });
+}

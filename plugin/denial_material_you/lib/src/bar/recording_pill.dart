@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'bar_button.dart';
 
 /// Compact live recording pill in the top bar whenever screen recording is
@@ -107,7 +108,7 @@ class _RecordingPillState extends ConsumerState<RecordingPill> {
                 color: scheme.error,
               ),
               const SizedBox(width: 6),
-              Icon(Icons.stop_rounded, size: 15, color: scheme.error),
+              Icon(Symbols.stopFilled, size: 15, color: scheme.error),
             ],
           ),
         ),

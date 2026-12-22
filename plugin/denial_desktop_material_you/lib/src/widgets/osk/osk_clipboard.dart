@@ -7,20 +7,20 @@ import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../../state/clipboard_tray.dart';
 import '../google/google_look.dart';
+import '../symbols.dart';
 import 'osk_tools.dart';
 
 bool oskClipIsImage(ClipboardHistoryEntry entry) =>
     clipboardImageMimeType(entry) != null;
 
 IconData oskClipIcon(ClipboardHistoryEntry entry) => oskClipIsImage(entry)
-    ? Icons.image_outlined
+    ? Symbols.image
     : clipboardFileMimeType(entry) != null
-    ? Icons.insert_drive_file_outlined
-    : Icons.content_paste_rounded;
+    ? Symbols.draft
+    : Symbols.contentPaste;
 
 /// [entry]'s text, or the names of the files it stands for.
 String oskClipText(BuildContext context, ClipboardHistoryEntry entry) {
@@ -108,13 +108,13 @@ class _OskClipboardTrayState extends ConsumerState<OskClipboardTray> {
     final Widget body;
     if (history.snapshot?.locked ?? false) {
       body = _Message(
-        icon: Icons.lock_outline_rounded,
+        icon: Symbols.lock,
         title: l10n.clipboardHistoryLockedTitle,
         text: l10n.clipboardHistoryLockedDescription,
       );
     } else if (entries.isEmpty && history.error != null) {
       body = _Message(
-        icon: Icons.sync_problem_rounded,
+        icon: Symbols.syncProblem,
         title: l10n.clipboardUnavailableTitle,
         text: l10n.clipboardUnavailableDescription,
         action: l10n.commonRetry,
@@ -124,7 +124,7 @@ class _OskClipboardTrayState extends ConsumerState<OskClipboardTray> {
       body = history.loading
           ? const SizedBox.expand()
           : _Message(
-              icon: Icons.content_paste_rounded,
+              icon: Symbols.contentPaste,
               title: l10n.clipboardEmptyTitle,
               text: l10n.clipboardEmptyDescription,
             );
@@ -239,16 +239,14 @@ class _ClipCard extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             OskToolButton(
-              icon: entry.pinned
-                  ? Icons.push_pin_rounded
-                  : Icons.push_pin_outlined,
+              icon: entry.pinned ? Symbols.pushPinFilled : Symbols.pushPin,
               label: entry.pinned
                   ? l10n.clipboardUnpinItem
                   : l10n.clipboardPinItem,
               onTap: onPin,
             ),
             OskToolButton(
-              icon: Icons.delete_outline_rounded,
+              icon: Symbols.delete,
               label: l10n.clipboardDeleteItem,
               onTap: onDelete,
             ),
@@ -263,11 +261,7 @@ class _ClipCard extends ConsumerWidget {
       content = SizedBox(
         height: 96,
         child: bytes == null
-            ? Icon(
-                Icons.image_outlined,
-                size: 28,
-                color: scheme.onSurfaceVariant,
-              )
+            ? Icon(Symbols.image, size: 28, color: scheme.onSurfaceVariant)
             : Image.memory(
                 bytes,
                 fit: BoxFit.cover,
@@ -276,7 +270,7 @@ class _ClipCard extends ConsumerWidget {
                     .ceil(),
                 gaplessPlayback: true,
                 errorBuilder: (_, _, _) => Icon(
-                  Icons.broken_image_outlined,
+                  Symbols.brokenImage,
                   size: 28,
                   color: scheme.onSurfaceVariant,
                 ),
@@ -289,11 +283,7 @@ class _ClipCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (file) ...[
-              Icon(
-                Icons.insert_drive_file_outlined,
-                size: 20,
-                color: scheme.onSurfaceVariant,
-              ),
+              Icon(Symbols.draft, size: 20, color: scheme.onSurfaceVariant),
               const SizedBox(width: 8),
             ],
             Expanded(
@@ -350,7 +340,7 @@ class _ClipCard extends ConsumerWidget {
                 top: 8,
                 end: 8,
                 child: Icon(
-                  Icons.push_pin_rounded,
+                  Symbols.pushPinFilled,
                   size: 16,
                   color: scheme.primary,
                 ),

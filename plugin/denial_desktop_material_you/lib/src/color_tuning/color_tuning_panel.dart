@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +10,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../widgets/liquid/liquid.dart';
+import '../widgets/symbols.dart';
 import 'color_grade.dart';
 import 'color_presets.dart';
 import 'color_tuning_controller.dart';
@@ -355,7 +355,7 @@ class _ColorTuningContentsState extends ConsumerState<_ColorTuningContents> {
     final targetChips = <Widget>[
       _Chip(
         label: l10n.colorTuningDesktop,
-        icon: Icons.desktop_windows_outlined,
+        icon: Symbols.desktopWindows,
         selected: tuning.target.isDesktop,
         onTap: () => controller.selectTarget(const ColorTuningTarget.desktop()),
       ),
@@ -363,7 +363,7 @@ class _ColorTuningContentsState extends ConsumerState<_ColorTuningContents> {
         label: focused == null
             ? l10n.colorTuningNoApp
             : colorTuningAppName(focused),
-        icon: Icons.web_asset_outlined,
+        icon: Symbols.webAsset,
         selected: !tuning.target.isDesktop,
         onTap: focused == null
             ? null
@@ -373,14 +373,16 @@ class _ColorTuningContentsState extends ConsumerState<_ColorTuningContents> {
     final commands = <Widget>[
       _Chip(
         label: l10n.colorTuningPresets,
-        icon: _shelf == _Shelf.presets ? Icons.expand_less : Icons.expand_more,
+        icon: _shelf == _Shelf.presets
+            ? Symbols.expandLess
+            : Symbols.expandMore,
         selected: _shelf == _Shelf.presets,
         onTap: () => _toggle(_Shelf.presets),
       ),
       _Chip(
         label:
             '${l10n.colorTuningBase}: ${tuning.baseTitle ?? l10n.colorTuningNoBase}',
-        icon: _shelf == _Shelf.looks ? Icons.expand_less : Icons.expand_more,
+        icon: _shelf == _Shelf.looks ? Symbols.expandLess : Symbols.expandMore,
         selected: _shelf == _Shelf.looks,
         onTap: () => _toggle(_Shelf.looks),
       ),
@@ -391,7 +393,7 @@ class _ColorTuningContentsState extends ConsumerState<_ColorTuningContents> {
       ),
       _Chip(
         label: l10n.colorTuningReset,
-        icon: Icons.restart_alt,
+        icon: Symbols.restartAlt,
         onTap: tuning.grade.isNeutral ? null : controller.reset,
       ),
     ];
@@ -400,7 +402,7 @@ class _ColorTuningContentsState extends ConsumerState<_ColorTuningContents> {
       onPanUpdate: (details) => widget.onMove(details.delta),
       child: Row(
         children: [
-          Icon(Icons.tune, size: 18, color: theme.accent),
+          Icon(Symbols.tune, size: 18, color: theme.accent),
           const SizedBox(width: 10),
           Flexible(
             child: Text(
@@ -416,7 +418,7 @@ class _ColorTuningContentsState extends ConsumerState<_ColorTuningContents> {
       ),
     );
     final close = _IconChip(
-      icon: Icons.close,
+      icon: Symbols.close,
       label: l10n.colorTuningClose,
       onTap: controller.close,
     );
@@ -922,7 +924,7 @@ class _HoldChip extends StatelessWidget {
       onPointerCancel: (_) => onHold(false),
       child: _Chip(
         label: label,
-        icon: Icons.compare,
+        icon: Symbols.compare,
         selected: active,
         enabled: true,
         onTap: null,

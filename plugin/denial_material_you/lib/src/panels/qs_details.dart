@@ -14,6 +14,7 @@ import 'package:m3e_collection/m3e_collection.dart'
         IconButtonM3EVariant;
 
 import '../widgets/menu.dart';
+import '../widgets/symbols.dart';
 import 'qs_hero.dart' show QsRoundButton, QsVolumeBar;
 import 'qs_catalog.dart';
 import 'qs_math.dart';
@@ -104,7 +105,7 @@ class _QsWifiPageState extends ConsumerState<QsWifiPage> {
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.refresh_rounded),
+                  : const Icon(Symbols.refresh),
             ),
           ),
         if (!snap.wifiDeviceAvailable)
@@ -147,7 +148,7 @@ class _QsWifiPageState extends ConsumerState<QsWifiPage> {
                         )
                       : n.security == WifiSecurity.open
                       ? null
-                      : const Icon(Icons.lock_outline_rounded, size: 18),
+                      : const Icon(Symbols.lock, size: 18),
                   onTap: n.connectable || n.connected ? () => _tap(n) : null,
                 ),
                 if (_asking == n.identity)
@@ -176,8 +177,8 @@ class _QsWifiPageState extends ConsumerState<QsWifiPage> {
                                     setState(() => _hidden = !_hidden),
                                 icon: Icon(
                                   _hidden
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
+                                      ? Symbols.visibility
+                                      : Symbols.visibilityOff,
                                 ),
                               ),
                             ),
@@ -269,7 +270,7 @@ class _QsBluetoothPageState extends ConsumerState<QsBluetoothPage> {
               dimension: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.refresh_rounded),
+          : const Icon(Symbols.refresh),
     );
 
     return QsPage(
@@ -411,7 +412,7 @@ class _QsSoundPageState extends ConsumerState<QsSoundPage> {
           const QsPageSection('Input'),
           QsPageSlider(
             label: 'Microphone',
-            icon: input.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+            icon: input.muted ? Symbols.micOff : Symbols.mic,
             value: input.muted ? 0 : input.level,
             onChanged: (level) {
               if (input.muted) microphones.setMuted(false);
@@ -419,7 +420,7 @@ class _QsSoundPageState extends ConsumerState<QsSoundPage> {
             },
             onChangeEnd: microphones.setLevel,
             trailing: QsRoundButton(
-              icon: input.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+              icon: input.muted ? Symbols.micOff : Symbols.mic,
               tooltip: input.muted
                   ? 'Turn on the microphone'
                   : 'Mute the microphone',
@@ -428,7 +429,7 @@ class _QsSoundPageState extends ConsumerState<QsSoundPage> {
           ),
           for (final d in input.devices)
             QsPageRow(
-              icon: Icons.mic_none_rounded,
+              icon: Symbols.mic,
               title: d.description.isEmpty ? d.name : d.description,
               selected: d.active,
               onTap: d.active || !d.available
@@ -449,16 +450,14 @@ class _QsSoundPageState extends ConsumerState<QsSoundPage> {
           ),
           QsPageSlider(
             label: stream.name,
-            icon: stream.muted
-                ? Icons.music_off_rounded
-                : Icons.music_note_rounded,
+            icon: stream.muted ? Symbols.musicOff : Symbols.musicNote,
             value: stream.muted ? 0 : stream.level,
             onChanged: (level) => apps.setVolume(stream.id, level),
             onChangeEnd: (level) => apps.commitVolume(stream.id, level),
             trailing: QsRoundButton(
               icon: stream.muted
-                  ? Icons.volume_off_rounded
-                  : Icons.volume_up_rounded,
+                  ? Symbols.volumeOffFilled
+                  : Symbols.volumeUpFilled,
               tooltip: stream.muted
                   ? 'Unmute ${stream.name}'
                   : 'Mute ${stream.name}',
@@ -473,7 +472,7 @@ class _QsSoundPageState extends ConsumerState<QsSoundPage> {
 
 IconData _outputIcon(String name) {
   final id = name.toLowerCase();
-  if (id.contains('bluez')) return Icons.headphones_rounded;
-  if (id.contains('hdmi')) return Icons.tv_rounded;
-  return Icons.speaker_rounded;
+  if (id.contains('bluez')) return Symbols.headphones;
+  if (id.contains('hdmi')) return Symbols.tv;
+  return Symbols.speaker;
 }

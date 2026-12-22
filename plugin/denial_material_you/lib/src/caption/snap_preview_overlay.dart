@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../bar/bar.dart' show barThickness, shelfHeight;
 import '../color/theme.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'snap_layout_math.dart';
 import 'snap_preview_math.dart';
 
@@ -554,11 +555,7 @@ class _GhostRect extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.grid_view_rounded,
-                        size: 15,
-                        color: sys.controlOn,
-                      ),
+                      Icon(Symbols.gridView, size: 15, color: sys.controlOn),
                       const SizedBox(width: 7),
                       Text(
                         label,

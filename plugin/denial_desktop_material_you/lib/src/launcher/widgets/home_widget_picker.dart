@@ -13,6 +13,7 @@ import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../widgets/symbols.dart';
 import '../home_grid_geometry.dart';
 
 /// Modal picker sheet showing installed widgets from all widget providers,
@@ -123,7 +124,7 @@ class _HomeWidgetPickerState extends ConsumerState<HomeWidgetPicker> {
                                   ),
                                 ),
                                 _HeaderIconButton(
-                                  icon: Icons.refresh_rounded,
+                                  icon: Symbols.refresh,
                                   label: l10n.homeWidgetPickerRefresh,
                                   onTap: () => ref
                                       .read(homeWidgetsControllerProvider)
@@ -131,7 +132,7 @@ class _HomeWidgetPickerState extends ConsumerState<HomeWidgetPicker> {
                                 ),
                                 const SizedBox(width: 6),
                                 _HeaderIconButton(
-                                  icon: Icons.close_rounded,
+                                  icon: Symbols.close,
                                   label: l10n.homeEditorDone,
                                   onTap: widget.onClose,
                                 ),
@@ -273,7 +274,7 @@ class _AppWidgetGroup extends StatelessWidget {
                   height: 24,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => Icon(
-                    Icons.widgets_rounded,
+                    Symbols.widgets,
                     size: 20,
                     color: colors.textSecondary,
                   ),
@@ -508,15 +509,12 @@ class _PreviewFallbackIcon extends StatelessWidget {
           width: 40,
           height: 40,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Icon(
-            Icons.widgets_rounded,
-            size: 32,
-            color: colors.textSecondary,
-          ),
+          errorBuilder: (_, _, _) =>
+              Icon(Symbols.widgets, size: 32, color: colors.textSecondary),
         ),
       );
     }
-    return Icon(Icons.widgets_rounded, size: 32, color: colors.textSecondary);
+    return Icon(Symbols.widgets, size: 32, color: colors.textSecondary);
   }
 }
 
@@ -563,7 +561,7 @@ class _StoppedProviderCardState extends ConsumerState<_StoppedProviderCard> {
           ),
           child: Row(
             children: [
-              Icon(Icons.widgets_rounded, size: 24, color: colors.panelText),
+              Icon(Symbols.widgets, size: 24, color: colors.panelText),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -589,7 +587,7 @@ class _StoppedProviderCardState extends ConsumerState<_StoppedProviderCard> {
                 ),
               ),
               Icon(
-                Icons.play_arrow_rounded,
+                Symbols.playArrowFilled,
                 size: 22,
                 color: colors.textSecondary,
               ),

@@ -18,6 +18,7 @@ import '../widgets/glass.dart';
 import 'shelf.dart' show ShelfSizesScope;
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'app_pill_geometry.dart';
 import 'app_pill_preview.dart';
 import 'app_signals.dart';
@@ -496,7 +497,7 @@ class _AppPillsState extends ConsumerState<AppPills> {
             children: [
               _ShelfPageButton(
                 tooltip: 'Previous apps',
-                icon: Icons.chevron_left_rounded,
+                icon: Symbols.chevronLeft,
                 enabled: _canPageBack,
                 onPressed: () => _page(false),
               ),
@@ -505,7 +506,7 @@ class _AppPillsState extends ConsumerState<AppPills> {
               const SizedBox(width: 2),
               _ShelfPageButton(
                 tooltip: 'More apps',
-                icon: Icons.chevron_right_rounded,
+                icon: Symbols.chevronRight,
                 enabled: _canPageForward,
                 onPressed: () => _page(true),
               ),
@@ -1510,8 +1511,8 @@ class _AppPillState extends ConsumerState<_AppPill>
                   MenuItemButton(
                     leadingIcon: Icon(
                       widget.pinId != null
-                          ? Icons.push_pin_outlined
-                          : Icons.push_pin_rounded,
+                          ? Symbols.pushPin
+                          : Symbols.pushPinFilled,
                       size: 18,
                     ),
                     onPressed: widget.onTogglePin,
@@ -1527,8 +1528,8 @@ class _AppPillState extends ConsumerState<_AppPill>
                   MenuItemButton(
                     leadingIcon: Icon(
                       w.active
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_unchecked_rounded,
+                          ? Symbols.radioButtonChecked
+                          : Symbols.radioButtonUnchecked,
                       size: 18,
                     ),
                     onPressed: () {
@@ -1548,7 +1549,7 @@ class _AppPillState extends ConsumerState<_AppPill>
                   const Divider(),
                 if (widget.windows.any((w) => !w.minimized))
                   MenuItemButton(
-                    leadingIcon: const Icon(Icons.remove_rounded, size: 18),
+                    leadingIcon: const Icon(Symbols.remove, size: 18),
                     onPressed: () {
                       _hidePreviewNow();
                       for (final w in widget.windows) {
@@ -1568,7 +1569,7 @@ class _AppPillState extends ConsumerState<_AppPill>
                 if (nativeWindows.isNotEmpty)
                   MenuItemButton(
                     leadingIcon: Icon(
-                      Icons.close_rounded,
+                      Symbols.close,
                       size: 18,
                       color: scheme.error,
                     ),

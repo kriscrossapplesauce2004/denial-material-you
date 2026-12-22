@@ -24,6 +24,7 @@ import 'wallpaper_span_controls.dart';
 import 'wallpaper_target_selector.dart';
 import '../../widgets/google/google_look.dart';
 import '../../state/phone_desk.dart';
+import '../../widgets/symbols.dart';
 
 enum _MobileWallpaperMode { browse, position, preview }
 
@@ -326,7 +327,7 @@ class _BrowseSurface extends ConsumerWidget {
       children: [
         _MobileWallpaperTopBar(
           title: l10n.wallpaperMobileTitle,
-          leadingIcon: Icons.close_rounded,
+          leadingIcon: Symbols.close,
           leadingLabel: l10n.wallpaperCloseSelector,
           onLeading: onDismiss,
           onPreview: onPreview,
@@ -403,7 +404,7 @@ class _BrowseSurface extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: _MobileWallpaperActionButton(
-                        icon: Icons.open_with_rounded,
+                        icon: Symbols.openWith,
                         label: l10n.wallpaperMobilePosition,
                         onPressed: onPosition,
                       ),
@@ -530,7 +531,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
         ),
         _MobileWallpaperTopBar(
           title: l10n.wallpaperMobilePosition,
-          leadingIcon: Icons.arrow_back_rounded,
+          leadingIcon: Symbols.arrowBack,
           leadingLabel: l10n.wallpaperMobileBackToSelection,
           onLeading: widget.onBack,
           onPreview: widget.onPreview,
@@ -551,7 +552,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
                 const SizedBox(height: 14),
                 WallpaperAlignmentSlider(
                   label: l10n.wallpaperMobileHorizontalPosition,
-                  icon: Icons.align_horizontal_center_rounded,
+                  icon: Symbols.alignHorizontalCenter,
                   value: alignment.x,
                   onChanged: (value) => _preview(x: value),
                   onChangeEnd: (value) => _commit(x: value),
@@ -559,7 +560,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
                 const SizedBox(height: 10),
                 WallpaperAlignmentSlider(
                   label: l10n.wallpaperMobileVerticalPosition,
-                  icon: Icons.align_vertical_center_rounded,
+                  icon: Symbols.alignVerticalCenter,
                   value: alignment.y,
                   onChanged: (value) => _preview(y: value),
                   onChangeEnd: (value) => _commit(y: value),
@@ -569,7 +570,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
                   children: [
                     Expanded(
                       child: _MobileWallpaperActionButton(
-                        icon: Icons.center_focus_strong_rounded,
+                        icon: Symbols.centerFocusStrong,
                         label: l10n.wallpaperMobileCenterPosition,
                         onPressed: () {
                           const centered = WallpaperSpanAlignment();
@@ -580,7 +581,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _MobileWallpaperActionButton(
-                        icon: Icons.check_rounded,
+                        icon: Symbols.check,
                         label: l10n.wallpaperMobileDone,
                         primary: true,
                         onPressed: widget.onBack,
@@ -658,7 +659,7 @@ class _MobileWallpaperTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           _MobileWallpaperRoundButton(
-            icon: Icons.visibility_off_rounded,
+            icon: Symbols.visibilityOff,
             semanticsLabel: context.l10n.wallpaperMobileHideControls,
             onPressed: onPreview,
           ),
@@ -764,7 +765,7 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                         errorBuilder: (_, _, _) => ColoredBox(
                           color: context.shellColors.surfaceContainerHigh,
                           child: Icon(
-                            Icons.broken_image_rounded,
+                            Symbols.brokenImage,
                             color: context.shellColors.textTertiary,
                           ),
                         ),
@@ -773,7 +774,7 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                       ColoredBox(
                         color: context.shellColors.surfaceContainerHigh,
                         child: Icon(
-                          Icons.image_rounded,
+                          Symbols.image,
                           color: context.shellColors.textTertiary,
                         ),
                       ),

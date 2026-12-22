@@ -1,10 +1,10 @@
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../../state/osk_fit.dart';
 import '../google/google_look.dart';
+import '../symbols.dart';
 import 'osk_tools.dart';
 
 /// How the keyboard fits the hand. Everything changes under the finger, so
@@ -39,7 +39,7 @@ class OskOptionsTray extends ConsumerWidget {
                 if (view.width <= view.height) ...[
                   _Choice(
                     height: height,
-                    icon: Icons.height_rounded,
+                    icon: Symbols.height,
                     label: 'Height',
                     options: const ['Short', 'Regular', 'Tall', 'Tallest'],
                     selected: fit.size.index,
@@ -48,7 +48,7 @@ class OskOptionsTray extends ConsumerWidget {
                   ),
                   _Choice(
                     height: height,
-                    icon: Icons.back_hand_outlined,
+                    icon: Symbols.backHand,
                     label: 'Hand',
                     options: const ['Both', 'Left', 'Right'],
                     selected: fit.hand.index,
@@ -57,7 +57,7 @@ class OskOptionsTray extends ConsumerWidget {
                   ),
                   _Choice(
                     height: height,
-                    icon: Icons.pin_outlined,
+                    icon: Symbols.pin,
                     label: 'Number row',
                     options: const ['Off', 'On'],
                     selected: fit.numberRow ? 1 : 0,
@@ -67,7 +67,7 @@ class OskOptionsTray extends ConsumerWidget {
                 ],
                 _Choice(
                   height: height,
-                  icon: Icons.vibration_rounded,
+                  icon: Symbols.mobileVibrate,
                   label: 'Vibration',
                   options: const ['Off', 'Keys', 'Keys and swipes'],
                   selected: !vibrate

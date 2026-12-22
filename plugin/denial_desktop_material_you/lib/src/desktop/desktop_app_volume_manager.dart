@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/clipboard_tray.dart';
+import '../widgets/symbols.dart';
 
 import 'package:denial_flutter_sdk/controls.dart';
 
@@ -81,7 +82,7 @@ class _DashboardMixerState extends ConsumerState<DashboardMixer> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.tune_rounded,
+                      Symbols.tune,
                       size: 18,
                       color: ShellTheme.of(context).accentPalette.primary,
                     ),
@@ -101,7 +102,7 @@ class _DashboardMixerState extends ConsumerState<DashboardMixer> {
                       turns: _expanded ? .5 : 0,
                       duration: duration,
                       child: Icon(
-                        Icons.expand_more_rounded,
+                        Symbols.expandMore,
                         size: 19,
                         color: ShellTheme.of(context).accentPalette.primary,
                       ),
@@ -287,8 +288,8 @@ class _AppVolumeRowState extends State<_AppVolumeRow> {
                     DashboardIconButton(
                       semanticLabel: l10n.settingsShortcutActionVolumeMute,
                       icon: widget.stream.muted
-                          ? Icons.volume_off_rounded
-                          : Icons.volume_up_rounded,
+                          ? Symbols.volumeOffFilled
+                          : Symbols.volumeUpFilled,
                       active: widget.stream.muted,
                       onTap: () => widget.onMuted(!widget.stream.muted),
                     ),

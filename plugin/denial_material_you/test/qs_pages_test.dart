@@ -13,6 +13,7 @@ import 'package:denial_material_you/src/panels/qs_tile_page.dart';
 import 'package:denial_material_you/src/panels/qs_tiles.dart';
 import 'package:denial_material_you/src/preferences.dart';
 import 'package:denial_material_you/src/preferences_model.dart';
+import 'package:denial_material_you/src/widgets/symbols.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -142,7 +143,7 @@ void main() {
       size: wide ? QsTileSize.wide : QsTileSize.small,
       tile: QsTileView(
         id: DenialQuickTiles.flashlight,
-        icon: Icons.flashlight_on_rounded,
+        icon: Symbols.flashlightOn,
         label: 'Flashlight',
         onTap: () => events.add('switch'),
       ),
@@ -155,7 +156,7 @@ void main() {
   ) async {
     final events = <String>[];
     await pump(tester, tile(events, wide: true));
-    await tester.tap(find.byIcon(Icons.flashlight_on_rounded));
+    await tester.tap(find.byIcon(Symbols.flashlightOn));
     await tester.tap(find.text('Flashlight'));
     await tester.tapAt(
       tester.getRect(find.byType(QsPillTile)).centerRight - const Offset(8, 0),

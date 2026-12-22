@@ -16,7 +16,7 @@ import 'dart:ui' as ui;
 import 'dart:ui' show ImageFilter, TileMode;
 
 import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, ColorScheme, Colors, Icons;
+    show CircularProgressIndicator, ColorScheme, Colors;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart'
     show GestureDisposition, PointerEvent, PointerUpEvent, TapGestureRecognizer;
@@ -79,6 +79,7 @@ import 'sim_pin_lock.dart';
 import '../../features/mobile/mobile_wallpaper_client.dart';
 import '../../state/phone_desk.dart';
 import '../../state/reference_shell_controller.dart';
+import '../symbols.dart';
 
 part 'lock_ambient_picture.dart';
 part 'lock_authentication_panels.dart';

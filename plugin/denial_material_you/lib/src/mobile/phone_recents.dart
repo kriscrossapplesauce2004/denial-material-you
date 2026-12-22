@@ -5,6 +5,7 @@ import '../color/theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/liquid_slider.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'mobile_contracts.dart';
 
 const _kRobotoFlex = 'RobotoFlex';
@@ -70,11 +71,7 @@ final class MaterialYouRecentsCardChrome implements RecentsCardChromeDelegate {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.monitor_rounded,
-                      size: 14,
-                      color: scheme.primary,
-                    ),
+                    Icon(Symbols.monitor, size: 14, color: scheme.primary),
                     const SizedBox(width: 5),
                     Text(
                       'Monitor',
@@ -450,9 +447,7 @@ class EdgeBackHalfPill extends StatelessWidget {
         borderRadius: radius,
         child: Center(
           child: Icon(
-            fromRightEdge
-                ? Icons.chevron_left_rounded
-                : Icons.chevron_right_rounded,
+            fromRightEdge ? Symbols.chevronLeft : Symbols.chevronRight,
             size: 22,
             color: p >= 0.75 ? scheme.primary : scheme.onSurface,
           ),

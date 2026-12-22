@@ -11,6 +11,7 @@ import '../panels/clock_math.dart';
 import '../panels/clock_panel.dart';
 import '../widgets/flyout.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'bar.dart';
 import 'bar_button.dart';
 import 'live_pills.dart';
@@ -281,7 +282,7 @@ class _ClockPillState extends ConsumerState<ClockPill>
                       );
                     },
                     child: Icon(
-                      Icons.notifications_rounded,
+                      Symbols.notifications,
                       size: bellSize,
                       color: bellColor,
                       shadows: open ? null : barScrimShadows,

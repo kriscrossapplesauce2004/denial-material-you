@@ -15,6 +15,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 import '../../state/reference_shell_metrics.dart';
 import '../../widgets/google/google_look.dart';
 import '../../widgets/google/google_motion.dart';
+import '../../widgets/symbols.dart';
 import '../drawer_search.dart';
 import '../home_grid_geometry.dart';
 import '../quick_answer.dart';
@@ -928,7 +929,7 @@ class _AnswerCardState extends State<_AnswerCard> {
                 AnimatedSwitcher(
                   duration: Motion.scaled(const Duration(milliseconds: 150)),
                   child: Icon(
-                    _copied ? Icons.check_rounded : Icons.content_copy_rounded,
+                    _copied ? Symbols.check : Symbols.contentCopy,
                     key: ValueKey(_copied),
                     size: 24,
                     color: look.onPrimaryContainer,
@@ -955,11 +956,7 @@ class _NoResults extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(48, 96, 48, 0),
       child: Column(
         children: [
-          Icon(
-            Icons.search_off_rounded,
-            size: 48,
-            color: look.onSurfaceVariant,
-          ),
+          Icon(Symbols.searchOff, size: 48, color: look.onSurfaceVariant),
           const SizedBox(height: 16),
           Text(
             'Nothing matches “$query”',
@@ -1023,9 +1020,7 @@ class _DrawerSearch extends StatelessWidget {
             child: Row(
               children: [
                 _FieldButton(
-                  icon: active
-                      ? Icons.arrow_back_rounded
-                      : Icons.search_rounded,
+                  icon: active ? Symbols.arrowBack : Symbols.search,
                   color: look.onSurfaceVariant,
                   label: active
                       ? MaterialLocalizations.of(context).backButtonTooltip
@@ -1073,7 +1068,7 @@ class _DrawerSearch extends StatelessWidget {
                 ),
                 if (hasQuery)
                   _FieldButton(
-                    icon: Icons.close_rounded,
+                    icon: Symbols.close,
                     color: look.onSurfaceVariant,
                     label: l10n.desktopClearApplicationSearch,
                     onTap: controller.clear,

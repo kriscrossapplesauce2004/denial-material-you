@@ -9,6 +9,7 @@ import '../apps/app_catalog.dart';
 import '../apps/app_menu.dart';
 import '../color/theme.dart';
 import '../widgets/menu.dart';
+import '../widgets/symbols.dart';
 import 'bar_math.dart';
 import 'phone_link.dart';
 import 'shelf.dart' show ShelfUtilityButton;
@@ -40,7 +41,7 @@ class ShelfPhoneButton extends ConsumerWidget {
         else if (link?.phoneView ?? false)
           MenuEntry(
             'Switch to phone view',
-            Icons.smartphone_rounded,
+            Symbols.mobile,
             () => read(phoneLinkProvider.notifier).showPhone(),
           )
         else
@@ -52,7 +53,7 @@ class ShelfPhoneButton extends ConsumerWidget {
         width: ShelfMetrics.phoneWidth,
         radius: ShelfMetrics.phoneRadius,
         onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-        child: Icon(Icons.phone_android_rounded, size: 22, color: sys.onShelf),
+        child: Icon(Symbols.mobile, size: 22, color: sys.onShelf),
       ),
     );
   }
@@ -79,12 +80,12 @@ class ShelfPhoneButton extends ConsumerWidget {
       if (desk != null)
         MenuEntry(
           'Send ${windowAppName(ref, desk)} to phone',
-          Icons.install_mobile_rounded,
+          Symbols.installMobile,
           () => moveWindowTo(read, desk, phone),
         ),
       MenuEntry(
         link.trackpad ? 'Close the trackpad' : 'Use phone as trackpad',
-        Icons.touch_app_rounded,
+        Symbols.touchApp,
         () => read(phoneLinkProvider.notifier).toggleTrackpad(),
       ),
     ];
@@ -118,7 +119,7 @@ class SendToPhoneItem extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final read = ProviderScope.containerOf(context).read;
-    return MenuEntry('Send to phone', Icons.install_mobile_rounded, () {
+    return MenuEntry('Send to phone', Symbols.installMobile, () {
       moveWindowTo(read, window, phone);
       onRun?.call();
     });

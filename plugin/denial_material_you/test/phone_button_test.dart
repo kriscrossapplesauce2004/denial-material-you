@@ -9,6 +9,7 @@ import 'package:denial_material_you/src/bar/phone_button.dart';
 import 'package:denial_material_you/src/bar/phone_link.dart';
 import 'package:denial_material_you/src/color/theme.dart';
 import 'package:denial_material_you/src/preferences.dart';
+import 'package:denial_material_you/src/widgets/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +32,7 @@ class _Services implements ShellServices {
 
   @override
   Widget buildApplicationIcon(BuildContext context, String appId) =>
-      const Icon(Icons.apps_rounded, size: 18);
+      const Icon(Symbols.apps, size: 18);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -168,7 +169,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.phone_android_rounded));
+    await tester.tap(find.byIcon(Symbols.mobile));
     await tester.pumpAndSettle();
     return container;
   }
@@ -182,7 +183,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(bridge.moves, [(4, 2)]);
 
-    await tester.tap(find.byIcon(Icons.phone_android_rounded));
+    await tester.tap(find.byIcon(Symbols.mobile));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Send Editor to phone'));
     await tester.pumpAndSettle();

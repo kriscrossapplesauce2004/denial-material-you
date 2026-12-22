@@ -4,7 +4,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/popups.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -70,6 +69,7 @@ import 'shade_reference_geometry.dart';
 import 'status_bar.dart';
 import 'volume_detail_surface.dart';
 import '../../state/phone_desk.dart';
+import '../symbols.dart';
 
 enum ShadePage { notifications, quickSettings }
 
@@ -1131,7 +1131,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.wifi,
         span: QuickTileSpan.wide,
-        icon: Icons.wifi_rounded,
+        icon: Symbols.wifi,
         label: l10n.commonWifi,
         child: const _WifiQuickTile(),
       ),
@@ -1140,7 +1140,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.bluetooth,
         span: QuickTileSpan.wide,
-        icon: Icons.bluetooth_rounded,
+        icon: Symbols.bluetooth,
         label: l10n.commonBluetooth,
         child: const _BluetoothQuickTile(),
       ),
@@ -1151,7 +1151,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         id: MobileQuickTileIds.media,
         span: QuickTileSpan.large,
         resizable: false,
-        icon: Icons.play_circle_rounded,
+        icon: Symbols.playCircleFilled,
         label: 'Media',
         child: const QuickSettingsMediaTile(active: true),
       ),
@@ -1166,7 +1166,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.brightness,
         span: QuickTileSpan.full,
-        icon: Icons.brightness_medium_outlined,
+        icon: Symbols.brightness6,
         label: l10n.brightnessTitle,
         child: const _BrightnessRangeBar(active: true),
       ),
@@ -1175,7 +1175,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.volume,
         span: QuickTileSpan.full,
-        icon: Icons.music_note_rounded,
+        icon: Symbols.musicNote,
         label: l10n.volumeTitle,
         child: const _VolumeRangeBar(active: true),
       ),
@@ -1184,7 +1184,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.saturation,
         span: QuickTileSpan.full,
-        icon: Icons.palette_rounded,
+        icon: Symbols.palette,
         label: l10n.quickSettingsColor,
         child: const _SaturationRangeBar(active: true),
       ),
@@ -1193,7 +1193,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.mobileData,
         span: QuickTileSpan.square,
-        icon: Icons.signal_cellular_alt_rounded,
+        icon: Symbols.signalCellularAlt,
         label: l10n.mobileData,
         child: const MobileDataTile(active: true),
       ),
@@ -1203,7 +1203,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         QuickSettingsGridItem(
           id: MobileQuickTileIds.powerProfile,
           span: QuickTileSpan.square,
-          icon: Icons.speed_rounded,
+          icon: Symbols.speed,
           label: 'Power mode',
           child: const _PowerProfileQuickTile(),
         ),
@@ -1213,7 +1213,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.dnd,
         span: QuickTileSpan.square,
-        icon: Icons.do_not_disturb_on_rounded,
+        icon: Symbols.doNotDisturbOn,
         label: 'Do Not Disturb',
         child: const _DndQuickTile(),
       ),
@@ -1221,7 +1221,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
     final triggerItem = QuickSettingsGridItem(
       id: MobileQuickTileIds.triggerPoints,
       span: QuickTileSpan.square,
-      icon: Icons.gamepad_rounded,
+      icon: Symbols.gamepad,
       label: l10n.triggerPointsTile,
       child: const _TriggerPointsQuickTile(),
     );
@@ -1233,7 +1233,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         QuickSettingsGridItem(
           id: MobileQuickTileIds.autoRotate,
           span: QuickTileSpan.square,
-          icon: Icons.screen_rotation_rounded,
+          icon: Symbols.mobileRotate,
           label: l10n.quickSettingsAutoRotate,
           child: const _AutoRotateQuickTile(),
         ),
@@ -1244,7 +1244,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         QuickSettingsGridItem(
           id: MobileQuickTileIds.screenRecording,
           span: QuickTileSpan.square,
-          icon: Icons.radio_button_checked_rounded,
+          icon: Symbols.screenRecord,
           label: l10n.quickSettingsScreenRecording,
           child: const _ScreenRecordingQuickTile(),
         ),
@@ -1255,7 +1255,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         QuickSettingsGridItem(
           id: MobileQuickTileIds.desktopMode,
           span: QuickTileSpan.square,
-          icon: Icons.desktop_windows_rounded,
+          icon: Symbols.desktopWindows,
           label: l10n.shellPresentationDesktop,
           child: const _DesktopModeQuickTile(),
         ),
@@ -1265,7 +1265,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.airplaneMode,
         span: QuickTileSpan.square,
-        icon: Icons.airplanemode_active_rounded,
+        icon: Symbols.airplanemodeActive,
         label: 'Airplane mode',
         child: const _AirplaneModeQuickTile(),
       ),
@@ -1275,7 +1275,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         QuickSettingsGridItem(
           id: MobileQuickTileIds.flashlight,
           span: QuickTileSpan.square,
-          icon: Icons.flashlight_on_rounded,
+          icon: Symbols.flashlightOn,
           label: 'Flashlight',
           child: const _FlashlightQuickTile(),
         ),
@@ -1311,7 +1311,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
           id: pluginCardTileId(card),
           span: QuickTileSpan.large,
           resizable: false,
-          icon: Icons.widgets_rounded,
+          icon: Symbols.widgets,
           label: pluginCardLabel(card.id),
           child: PluginCardTile(
             key: ValueKey(pluginCardTileId(card)),
@@ -1452,7 +1452,7 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
     }
 
     return QuickTile(
-      icon: Icons.wifi_rounded,
+      icon: Symbols.wifi,
       title: l10n.commonWifi,
       subtitle: _wifiStatusLabel(wifi, l10n),
       active: wifi.wirelessEnabled && wifi.wifiDeviceAvailable,
@@ -1513,7 +1513,7 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
     }
 
     return QuickTile(
-      icon: Icons.bluetooth_rounded,
+      icon: Symbols.bluetooth,
       title: l10n.commonBluetooth,
       subtitle: _bluetoothStatusLabel(bluetooth, l10n),
       active: bluetooth.powered && bluetooth.available,
@@ -1569,7 +1569,7 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
     );
     final l10n = context.l10n;
     return QuickTile(
-      icon: Icons.do_not_disturb_on_rounded,
+      icon: Symbols.doNotDisturbOn,
       title: 'Do Not Disturb',
       subtitle: loaded
           ? (doNotDisturb ? l10n.commonOn : l10n.commonOff)
@@ -1599,7 +1599,7 @@ class _TriggerPointsQuickTile extends LiveGatedConsumerWidget {
     }
 
     return QuickTile(
-      icon: Icons.gamepad_rounded,
+      icon: Symbols.gamepad,
       title: context.l10n.triggerPointsTile,
       subtitle: triggerAppTitle,
       active: false,
@@ -1625,8 +1625,8 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
     final l10n = context.l10n;
     return QuickTile(
       icon: rotationLock.locked
-          ? Icons.screen_lock_rotation_rounded
-          : Icons.screen_rotation_rounded,
+          ? Symbols.mobileRotateLock
+          : Symbols.mobileRotate,
       title: l10n.quickSettingsAutoRotate,
       subtitle: rotationLock.hasError
           ? l10n.commonError
@@ -1654,8 +1654,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
     final l10n = context.l10n;
     return QuickTile(
       icon: recording.recording
-          ? Icons.stop_circle_rounded
-          : Icons.radio_button_checked_rounded,
+          ? Symbols.stopCircleFilled
+          : Symbols.screenRecord,
       title: recording.recording
           ? l10n.quickSettingsRecording
           : l10n.quickSettingsScreenRecording,
@@ -1688,7 +1688,7 @@ class _DesktopModeQuickTile extends LiveGatedConsumerWidget {
       // is its trackpad.
       final open = ref.watch(trackpadOpenProvider);
       return QuickTile(
-        icon: Icons.touch_app_rounded,
+        icon: Symbols.touchApp,
         title: 'Trackpad',
         subtitle: monitor.name ?? (open ? l10n.commonOn : l10n.commonOff),
         active: open,
@@ -1704,7 +1704,7 @@ class _DesktopModeQuickTile extends LiveGatedConsumerWidget {
       );
     }
     return QuickTile(
-      icon: Icons.desktop_windows_rounded,
+      icon: Symbols.desktopWindows,
       title: l10n.shellPresentationDesktop,
       subtitle: isDesktop ? l10n.commonOn : l10n.commonOff,
       active: isDesktop,
@@ -1731,7 +1731,7 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
     );
     final l10n = context.l10n;
     return QuickTile(
-      icon: Icons.airplanemode_active_rounded,
+      icon: Symbols.airplanemodeActive,
       title: 'Airplane mode',
       subtitle: airplaneMode.enabled ? l10n.commonOn : l10n.commonOff,
       active: airplaneMode.enabled,
@@ -1762,7 +1762,7 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
     );
     final l10n = context.l10n;
     return QuickTile(
-      icon: Icons.flashlight_on_rounded,
+      icon: Symbols.flashlightOn,
       title: 'Flashlight',
       subtitle: flashlight.on ? '${flashlight.percent}%' : l10n.commonOff,
       active: flashlight.on,
@@ -1905,7 +1905,7 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
         iconAtEnd: true,
         showsLevelWhileHeld: true,
         iconSize: 20 * ShadeReferenceGeometry.inverseScaleOf(context),
-        icon: Icons.brightness_medium_outlined,
+        icon: Symbols.brightness6,
         value: brightness,
         onChanged: (value) {
           if (output != null) controller.setLevel(output, value);
@@ -1975,7 +1975,7 @@ class _DarkThemeButton extends LiveGatedConsumerWidget {
     );
     final dark = context.shellTheme.brightness == Brightness.dark;
     return _LevelButton(
-      icon: dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+      icon: dark ? Symbols.darkMode : Symbols.lightMode,
       label: 'Dark theme',
       toggled: dark,
       onPressed: () {
@@ -2019,7 +2019,7 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
       slider: GoogleSlider(
         iconAtEnd: true,
         iconSize: 20 * ShadeReferenceGeometry.inverseScaleOf(context),
-        icon: silent ? Icons.music_off_rounded : Icons.music_note_rounded,
+        icon: silent ? Symbols.musicOff : Symbols.musicNote,
         value: volume == null
             ? null
             : muted
@@ -2031,7 +2031,7 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
         onChangeEnd: controller.commitDashboardVolume,
       ),
       button: _LevelButton(
-        icon: Icons.tune_rounded,
+        icon: Symbols.tune,
         label: context.l10n.volumeTitle,
         onPressed: () => ref
             .read(shellPopupControllerProvider.notifier)
@@ -2064,7 +2064,7 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
     return GoogleSlider(
       iconAtEnd: true,
       iconSize: 20 * ShadeReferenceGeometry.inverseScaleOf(context),
-      icon: Icons.palette_rounded,
+      icon: Symbols.palette,
       value: grade == null ? null : saturationBarValue(grade),
       valueText: (value) =>
           '${((saturationFromBar(value) + 1) * 100).round()}%',
@@ -2097,9 +2097,7 @@ class _EmptyNotifications extends ConsumerWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                quiet
-                    ? Icons.notifications_off_rounded
-                    : Icons.notifications_none_rounded,
+                quiet ? Symbols.notificationsOff : Symbols.notifications,
                 size: 30 * scale,
                 color: quiet ? scheme.primary : scheme.onSurface,
               ),

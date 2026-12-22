@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -11,6 +10,7 @@ import '../google/google_look.dart';
 import '../google/google_motion.dart';
 import '../shade/quick_settings_tiles.dart';
 import '../shade/shade_reference_geometry.dart';
+import '../symbols.dart';
 
 /// Wi-Fi passwords and Bluetooth pairing use the same focused response UI.
 /// In the phone dialog it takes the place of the list until answered.
@@ -81,7 +81,7 @@ class _ConnectionPromptState extends State<ConnectionPrompt> {
           children: [
             if (message != null || mobile) ...[
               Icon(
-                message == null ? Icons.lock_rounded : Icons.security_rounded,
+                message == null ? Symbols.lock : Symbols.security,
                 size: mobile ? 26 : 19,
                 color: theme.accent,
               ),
@@ -171,8 +171,8 @@ class _ConnectionPromptState extends State<ConnectionPrompt> {
                         dimension: mobile ? 48 : 36,
                         child: Icon(
                           _revealed
-                              ? Icons.visibility_off_rounded
-                              : Icons.visibility_rounded,
+                              ? Symbols.visibilityOff
+                              : Symbols.visibility,
                           size: mobile ? 22 : 18,
                           color: colors.textSecondary,
                         ),

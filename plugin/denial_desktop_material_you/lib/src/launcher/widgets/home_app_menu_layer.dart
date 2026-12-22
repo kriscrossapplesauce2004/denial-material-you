@@ -18,6 +18,7 @@ import '../home_grid_geometry.dart';
 import '../home_interactions.dart';
 import '../home_preferences.dart';
 import '../../widgets/google/google_look.dart';
+import '../../widgets/symbols.dart';
 import '../home_notifications.dart';
 import 'home_frost.dart';
 import 'launcher_icon.dart';
@@ -396,7 +397,7 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                     label: note.summary,
                                     detail: note.body,
                                     icon: Icon(
-                                      Icons.notifications_rounded,
+                                      Symbols.notifications,
                                       size: 22,
                                       color: GoogleLook.of(context).primary,
                                     ),
@@ -427,12 +428,11 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                     },
                                     icon: Icon(
                                       switch (row) {
-                                        _Row.appInfo =>
-                                          Icons.info_outline_rounded,
+                                        _Row.appInfo => Symbols.info,
                                         _Row.removeFromFolder =>
-                                          Icons.folder_off_rounded,
+                                          Symbols.folderOff,
                                         _Row.removeFromHome =>
-                                          Icons.remove_circle_outline_rounded,
+                                          Symbols.removeCircle,
                                       },
                                       size: 22,
                                       color: colors.panelText,

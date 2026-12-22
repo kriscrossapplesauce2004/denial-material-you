@@ -6,6 +6,7 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
 import '../../widgets/google/google_look.dart';
+import '../../widgets/symbols.dart';
 import '../home_grid_geometry.dart';
 import '../home_preferences.dart';
 import '../shaped_icon_image.dart';
@@ -53,7 +54,7 @@ class LauncherIcon extends ConsumerWidget {
     }
     if (shape == HomeIconShape.original) return AppIconImage(iconPath: path);
     final fallback = _LauncherGlyph(
-      Icons.apps_rounded,
+      Symbols.apps,
       shape: shape,
       rasterize: rasterize,
     );

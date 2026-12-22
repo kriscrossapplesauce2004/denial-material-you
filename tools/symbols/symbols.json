@@ -1,0 +1,2238 @@
+{
+"3d_rotation": [
+"e84d",
+false
+],
+"ac_unit": [
+"eb3b",
+false
+],
+"accessibility": [
+"e84e",
+false
+],
+"account_circle": [
+"e853",
+true
+],
+"add": [
+"e145",
+false
+],
+"add_box": [
+"e146",
+true
+],
+"add_circle": [
+"e147",
+true
+],
+"add_to_home_screen": [
+"e1fe",
+true
+],
+"admin_panel_settings": [
+"ef3d",
+true
+],
+"airplanemode_active": [
+"e195",
+false
+],
+"alarm": [
+"e190",
+true
+],
+"align_horizontal_center": [
+"e00f",
+false
+],
+"align_horizontal_left": [
+"e00d",
+false
+],
+"align_horizontal_right": [
+"e010",
+false
+],
+"align_vertical_center": [
+"e011",
+false
+],
+"alternate_email": [
+"e0e6",
+false
+],
+"android": [
+"e859",
+false
+],
+"animation": [
+"e71c",
+true
+],
+"apps": [
+"e5c3",
+false
+],
+"archive": [
+"e149",
+true
+],
+"arrow_back": [
+"e5c4",
+false
+],
+"arrow_circle_up": [
+"f182",
+true
+],
+"arrow_downward": [
+"e5db",
+false
+],
+"arrow_drop_down": [
+"e5c5",
+false
+],
+"arrow_drop_up": [
+"e5c7",
+false
+],
+"arrow_forward": [
+"e5c8",
+false
+],
+"arrow_outward": [
+"f8ce",
+false
+],
+"arrow_upward": [
+"e5d8",
+false
+],
+"article": [
+"ef42",
+true
+],
+"aspect_ratio": [
+"e85b",
+true
+],
+"attach_file": [
+"e226",
+false
+],
+"audio_file": [
+"eb82",
+true
+],
+"auto_awesome": [
+"e65f",
+true
+],
+"auto_awesome_mosaic": [
+"e660",
+true
+],
+"auto_mode": [
+"ec20",
+false
+],
+"back_hand": [
+"e764",
+true
+],
+"backspace": [
+"e14a",
+true
+],
+"balance": [
+"eaf6",
+false
+],
+"battery_android_0": [
+"f30d",
+true
+],
+"battery_android_1": [
+"f30c",
+false
+],
+"battery_android_2": [
+"f30b",
+false
+],
+"battery_android_3": [
+"f30a",
+false
+],
+"battery_android_4": [
+"f309",
+false
+],
+"battery_android_5": [
+"f308",
+false
+],
+"battery_android_6": [
+"f307",
+false
+],
+"battery_android_alert": [
+"f306",
+true
+],
+"battery_android_bolt": [
+"f305",
+true
+],
+"battery_android_full": [
+"f304",
+false
+],
+"battery_android_plus": [
+"f303",
+true
+],
+"battery_android_question": [
+"f302",
+true
+],
+"battery_android_shield": [
+"f300",
+true
+],
+"bedtime": [
+"e1f9",
+true
+],
+"block": [
+"e033",
+true
+],
+"bluetooth": [
+"e1a7",
+false
+],
+"bluetooth_connected": [
+"e1a8",
+false
+],
+"bluetooth_disabled": [
+"e1a9",
+false
+],
+"bluetooth_searching": [
+"e1aa",
+false
+],
+"blur_off": [
+"e3a4",
+false
+],
+"blur_on": [
+"e3a5",
+false
+],
+"bolt": [
+"ea0b",
+true
+],
+"bookmark": [
+"e866",
+true
+],
+"border_all": [
+"e228",
+true
+],
+"brightness_6": [
+"e3ab",
+true
+],
+"brightness_auto": [
+"e1ab",
+true
+],
+"broadcast_on_home": [
+"f8f8",
+true
+],
+"broken_image": [
+"e3ad",
+true
+],
+"bug_report": [
+"e868",
+true
+],
+"build": [
+"e869",
+true
+],
+"business": [
+"e0af",
+false
+],
+"cable": [
+"efe6",
+false
+],
+"cached": [
+"e86a",
+false
+],
+"calculate": [
+"ea5f",
+true
+],
+"calendar_month": [
+"ebcc",
+true
+],
+"calendar_today": [
+"e935",
+true
+],
+"call": [
+"e0b0",
+true
+],
+"call_received": [
+"e0b5",
+false
+],
+"camera": [
+"e3af",
+true
+],
+"cancel": [
+"e5c9",
+true
+],
+"cast": [
+"e307",
+true
+],
+"cast_connected": [
+"e308",
+true
+],
+"category": [
+"e574",
+true
+],
+"celebration": [
+"ea65",
+true
+],
+"cell_tower": [
+"ebba",
+false
+],
+"center_focus_strong": [
+"e3b4",
+true
+],
+"chat": [
+"e0b7",
+true
+],
+"check": [
+"e5ca",
+false
+],
+"check_box": [
+"e834",
+true
+],
+"check_box_outline_blank": [
+"e835",
+false
+],
+"check_circle": [
+"e86c",
+true
+],
+"check_indeterminate_small": [
+"f88a",
+false
+],
+"chevron_left": [
+"e408",
+false
+],
+"chevron_right": [
+"e409",
+false
+],
+"circle": [
+"ef4a",
+true
+],
+"cleaning_services": [
+"f0ff",
+true
+],
+"clear": [
+"e14c",
+false
+],
+"clear_all": [
+"e0b8",
+false
+],
+"close": [
+"e14c",
+false
+],
+"close_fullscreen": [
+"f1cf",
+false
+],
+"cloud_off": [
+"e2c1",
+true
+],
+"code": [
+"e86f",
+false
+],
+"collections_bookmark": [
+"e431",
+true
+],
+"color_lens": [
+"e3b7",
+true
+],
+"colorize": [
+"e3b8",
+true
+],
+"compare": [
+"e3b9",
+false
+],
+"computer": [
+"e30a",
+true
+],
+"contacts": [
+"e0ba",
+true
+],
+"content_copy": [
+"e14d",
+true
+],
+"content_cut": [
+"e14e",
+false
+],
+"content_paste": [
+"e14f",
+false
+],
+"content_paste_off": [
+"e4f8",
+false
+],
+"contrast": [
+"eb37",
+false
+],
+"cookie": [
+"eaac",
+true
+],
+"copy_all": [
+"e2ec",
+true
+],
+"create_new_folder": [
+"e2cc",
+true
+],
+"crop": [
+"e3be",
+false
+],
+"crop_square": [
+"e3c1",
+true
+],
+"currency_exchange": [
+"eb70",
+false
+],
+"dangerous": [
+"e99a",
+true
+],
+"dark_mode": [
+"e51c",
+true
+],
+"dashboard": [
+"e871",
+true
+],
+"dashboard_customize": [
+"e99b",
+true
+],
+"data_usage": [
+"e1af",
+false
+],
+"date_range": [
+"e916",
+true
+],
+"delete": [
+"e872",
+true
+],
+"delete_forever": [
+"e92b",
+true
+],
+"delete_sweep": [
+"e16c",
+false
+],
+"description": [
+"e873",
+true
+],
+"desktop_access_disabled": [
+"e99d",
+true
+],
+"desktop_windows": [
+"e30c",
+true
+],
+"developer_board": [
+"e30d",
+true
+],
+"devices": [
+"e1b1",
+true
+],
+"dialpad": [
+"e0bc",
+false
+],
+"directions_car": [
+"e531",
+true
+],
+"display_settings": [
+"eb97",
+true
+],
+"dns": [
+"e875",
+true
+],
+"do_not_disturb_off": [
+"e643",
+true
+],
+"do_not_disturb_on": [
+"e15c",
+true
+],
+"do_not_touch": [
+"f1b0",
+true
+],
+"dock": [
+"e30e",
+true
+],
+"done": [
+"e876",
+false
+],
+"done_all": [
+"e877",
+false
+],
+"download": [
+"e171",
+false
+],
+"downloading": [
+"f001",
+false
+],
+"draft": [
+"e06f",
+true
+],
+"drag_handle": [
+"e25d",
+false
+],
+"drag_indicator": [
+"e945",
+false
+],
+"draw": [
+"e746",
+true
+],
+"drive_file_move": [
+"e675",
+true
+],
+"drive_file_rename": [
+"e676",
+true
+],
+"east": [
+"f1df",
+false
+],
+"eco": [
+"ea35",
+true
+],
+"edit": [
+"e150",
+true
+],
+"edit_note": [
+"e745",
+true
+],
+"eject": [
+"e8fb",
+true
+],
+"electric_bolt": [
+"ec1c",
+true
+],
+"email": [
+"e0be",
+true
+],
+"emoji_emotions": [
+"e24e",
+true
+],
+"emoji_events": [
+"e71a",
+true
+],
+"emoji_food_beverage": [
+"ea1b",
+true
+],
+"emoji_nature": [
+"ea1c",
+true
+],
+"emoji_objects": [
+"ea24",
+true
+],
+"emoji_people": [
+"ea1d",
+false
+],
+"emoji_symbols": [
+"ea1e",
+false
+],
+"energy_savings_leaf": [
+"ec1a",
+true
+],
+"equalizer": [
+"e01d",
+false
+],
+"error": [
+"e000",
+true
+],
+"event": [
+"e24f",
+true
+],
+"event_available": [
+"e614",
+true
+],
+"exit_to_app": [
+"e879",
+false
+],
+"expand": [
+"e94f",
+false
+],
+"expand_less": [
+"e5ce",
+false
+],
+"expand_more": [
+"e5cf",
+false
+],
+"explore": [
+"e87a",
+true
+],
+"extension": [
+"e87b",
+true
+],
+"face": [
+"e87c",
+true
+],
+"fast_forward": [
+"e01f",
+true
+],
+"fast_rewind": [
+"e020",
+true
+],
+"favorite": [
+"e87d",
+true
+],
+"file_copy": [
+"e173",
+true
+],
+"file_open": [
+"eaf3",
+true
+],
+"filter_center_focus": [
+"e3dc",
+true
+],
+"filter_list": [
+"e152",
+false
+],
+"filter_none": [
+"e3e0",
+true
+],
+"fingerprint": [
+"e90d",
+false
+],
+"first_page": [
+"e5dc",
+false
+],
+"flag": [
+"e153",
+true
+],
+"flare": [
+"e3e4",
+false
+],
+"flashlight_off": [
+"f00a",
+true
+],
+"flashlight_on": [
+"f00b",
+true
+],
+"flight": [
+"e539",
+false
+],
+"folder": [
+"e2c7",
+true
+],
+"folder_off": [
+"eb83",
+true
+],
+"folder_open": [
+"e2c8",
+true
+],
+"folder_zip": [
+"eb2c",
+true
+],
+"format_bold": [
+"e238",
+false
+],
+"format_italic": [
+"e23f",
+false
+],
+"format_list_bulleted": [
+"e241",
+false
+],
+"format_quote": [
+"e244",
+true
+],
+"format_size": [
+"e245",
+false
+],
+"format_underlined": [
+"e249",
+false
+],
+"forward_10": [
+"e056",
+false
+],
+"front_hand": [
+"e769",
+true
+],
+"fullscreen": [
+"e5d0",
+false
+],
+"fullscreen_exit": [
+"e5d1",
+false
+],
+"gamepad": [
+"e021",
+true
+],
+"gesture": [
+"e155",
+false
+],
+"gif": [
+"e908",
+false
+],
+"gif_box": [
+"e7a3",
+true
+],
+"gps_fixed": [
+"e1b3",
+true
+],
+"grade": [
+"e838",
+true
+],
+"gradient": [
+"e3e9",
+true
+],
+"graphic_eq": [
+"e1b8",
+false
+],
+"grid_off": [
+"e3eb",
+true
+],
+"grid_on": [
+"e3ec",
+true
+],
+"grid_view": [
+"e9b0",
+true
+],
+"group": [
+"e7ef",
+true
+],
+"hd": [
+"e052",
+true
+],
+"headphones": [
+"e310",
+true
+],
+"hearing": [
+"e023",
+false
+],
+"height": [
+"ea16",
+false
+],
+"help": [
+"e887",
+true
+],
+"history": [
+"e28e",
+false
+],
+"home": [
+"e88a",
+true
+],
+"hourglass_empty": [
+"e88b",
+false
+],
+"hub": [
+"e9f4",
+true
+],
+"image": [
+"e251",
+true
+],
+"image_search": [
+"e43f",
+true
+],
+"info": [
+"e88e",
+true
+],
+"ink_pen": [
+"e6d3",
+true
+],
+"input": [
+"e890",
+false
+],
+"install_mobile": [
+"e62a",
+true
+],
+"interests": [
+"e7c8",
+true
+],
+"invert_colors": [
+"e891",
+false
+],
+"joystick": [
+"f5ee",
+true
+],
+"keep": [
+"e6aa",
+true
+],
+"key": [
+"e73c",
+true
+],
+"keyboard": [
+"e312",
+true
+],
+"keyboard_arrow_down": [
+"e313",
+false
+],
+"keyboard_arrow_left": [
+"e314",
+false
+],
+"keyboard_arrow_right": [
+"e315",
+false
+],
+"keyboard_arrow_up": [
+"e316",
+false
+],
+"keyboard_backspace": [
+"e317",
+false
+],
+"keyboard_capslock": [
+"e318",
+false
+],
+"keyboard_command_key": [
+"eae7",
+false
+],
+"keyboard_double_arrow_down": [
+"ead0",
+false
+],
+"keyboard_double_arrow_left": [
+"eac3",
+false
+],
+"keyboard_double_arrow_right": [
+"eac9",
+false
+],
+"keyboard_double_arrow_up": [
+"eacf",
+false
+],
+"keyboard_hide": [
+"e31a",
+true
+],
+"keyboard_return": [
+"e31b",
+false
+],
+"keyboard_tab": [
+"e31c",
+false
+],
+"keyboard_voice": [
+"e029",
+true
+],
+"label": [
+"e892",
+true
+],
+"language": [
+"e894",
+false
+],
+"laptop": [
+"e30a",
+true
+],
+"last_page": [
+"e5dd",
+false
+],
+"layers": [
+"e53b",
+true
+],
+"layers_clear": [
+"e53c",
+true
+],
+"library_music": [
+"e030",
+true
+],
+"light_mode": [
+"e518",
+true
+],
+"lightbulb": [
+"e0f0",
+true
+],
+"line_weight": [
+"e91a",
+false
+],
+"link": [
+"e157",
+false
+],
+"link_off": [
+"e16f",
+false
+],
+"list": [
+"e896",
+false
+],
+"local_cafe": [
+"e541",
+true
+],
+"local_fire_department": [
+"ea05",
+true
+],
+"location_off": [
+"e0c7",
+true
+],
+"location_on": [
+"e0c8",
+true
+],
+"lock": [
+"e88d",
+true
+],
+"lock_clock": [
+"ef57",
+true
+],
+"lock_open": [
+"e898",
+true
+],
+"lock_reset": [
+"eade",
+true
+],
+"login": [
+"ea77",
+false
+],
+"logout": [
+"e9ba",
+false
+],
+"loop": [
+"e028",
+false
+],
+"lyrics": [
+"ec0b",
+true
+],
+"magnification_large": [
+"f83d",
+true
+],
+"mail": [
+"e0be",
+true
+],
+"manage_accounts": [
+"f02e",
+true
+],
+"mark_chat_read": [
+"f18b",
+true
+],
+"mark_chat_unread": [
+"f189",
+true
+],
+"mark_unread_chat_alt": [
+"eb9d",
+true
+],
+"maximize": [
+"e930",
+false
+],
+"memory": [
+"e322",
+true
+],
+"menu": [
+"e5d2",
+false
+],
+"menu_open": [
+"e9bd",
+false
+],
+"mic": [
+"e029",
+true
+],
+"mic_off": [
+"e02b",
+true
+],
+"minimize": [
+"e931",
+false
+],
+"mobile": [
+"e0d4",
+true
+],
+"mobile_cancel": [
+"e0db",
+true
+],
+"mobile_cast": [
+"e62b",
+true
+],
+"mobile_off": [
+"e201",
+true
+],
+"mobile_rotate": [
+"e1c1",
+true
+],
+"mobile_rotate_lock": [
+"e1c0",
+true
+],
+"mobile_screen_share": [
+"e0e7",
+true
+],
+"mobile_vibrate": [
+"e62d",
+true
+],
+"mode_fan": [
+"f168",
+true
+],
+"mode_night": [
+"e3a7",
+true
+],
+"monitor": [
+"ef5b",
+true
+],
+"mood": [
+"e24e",
+true
+],
+"more": [
+"e619",
+true
+],
+"more_horiz": [
+"e5d3",
+false
+],
+"more_vert": [
+"e5d4",
+false
+],
+"motion_photos_on": [
+"e9c1",
+true
+],
+"mouse": [
+"e323",
+true
+],
+"move_down": [
+"eb61",
+false
+],
+"movie": [
+"e02c",
+true
+],
+"music_note": [
+"e3a1",
+false
+],
+"music_off": [
+"e440",
+false
+],
+"music_video": [
+"e063",
+true
+],
+"my_location": [
+"e1b3",
+true
+],
+"near_me": [
+"e569",
+true
+],
+"network_cell": [
+"e1b9",
+false
+],
+"network_wifi_1_bar": [
+"ebe4",
+false
+],
+"network_wifi_2_bar": [
+"ebd6",
+false
+],
+"network_wifi_3_bar": [
+"ebe1",
+false
+],
+"new_releases": [
+"e031",
+true
+],
+"nfc": [
+"e1bb",
+true
+],
+"night_sight_auto": [
+"f1d7",
+true
+],
+"nightlight": [
+"ef5e",
+true
+],
+"no_accounts": [
+"f03e",
+true
+],
+"north": [
+"f1e0",
+false
+],
+"note_add": [
+"e89c",
+true
+],
+"notes": [
+"e26c",
+false
+],
+"notification_important": [
+"e004",
+true
+],
+"notifications": [
+"e7f4",
+true
+],
+"notifications_active": [
+"e7f7",
+true
+],
+"notifications_off": [
+"e7f6",
+true
+],
+"numbers": [
+"eac7",
+false
+],
+"offline_bolt": [
+"e932",
+true
+],
+"opacity": [
+"e91c",
+false
+],
+"open_in_browser": [
+"e89d",
+false
+],
+"open_in_full": [
+"f1ce",
+false
+],
+"open_in_new": [
+"e895",
+false
+],
+"open_with": [
+"e89f",
+false
+],
+"output": [
+"ebbe",
+false
+],
+"overview_key": [
+"f7d4",
+true
+],
+"pageview": [
+"e8a0",
+true
+],
+"palette": [
+"e3b7",
+true
+],
+"pan_tool": [
+"e925",
+true
+],
+"pan_zoom": [
+"f655",
+false
+],
+"password": [
+"f042",
+false
+],
+"pause": [
+"e034",
+true
+],
+"pause_circle": [
+"e035",
+true
+],
+"pending": [
+"ef64",
+true
+],
+"person": [
+"e7fd",
+true
+],
+"pets": [
+"e91d",
+false
+],
+"phone": [
+"e0b0",
+true
+],
+"phone_disabled": [
+"e9cc",
+true
+],
+"phone_forwarded": [
+"e61c",
+true
+],
+"phone_in_talk": [
+"e61d",
+true
+],
+"phonelink": [
+"e1b1",
+true
+],
+"phonelink_lock": [
+"e0dc",
+true
+],
+"phonelink_off": [
+"e327",
+true
+],
+"phonelink_setup": [
+"e0de",
+true
+],
+"photo": [
+"e410",
+true
+],
+"photo_camera": [
+"e3b0",
+true
+],
+"photo_library": [
+"e413",
+true
+],
+"picture_as_pdf": [
+"e415",
+true
+],
+"picture_in_picture": [
+"e8aa",
+true
+],
+"pin": [
+"f045",
+true
+],
+"pinch": [
+"eb38",
+true
+],
+"pip": [
+"f64d",
+false
+],
+"play_arrow": [
+"e037",
+true
+],
+"play_circle": [
+"e038",
+true
+],
+"playlist_play": [
+"e05f",
+false
+],
+"plus_one": [
+"e3cd",
+false
+],
+"policy": [
+"ea17",
+true
+],
+"portable_wifi_off": [
+"e0ce",
+false
+],
+"power": [
+"e63c",
+true
+],
+"power_off": [
+"e646",
+true
+],
+"power_settings_new": [
+"e8ac",
+false
+],
+"preview": [
+"f1c5",
+true
+],
+"print": [
+"e555",
+true
+],
+"priority_high": [
+"e645",
+false
+],
+"public": [
+"e80b",
+false
+],
+"push_pin": [
+"f10d",
+true
+],
+"question_mark": [
+"eb8b",
+false
+],
+"queue_music": [
+"e03d",
+false
+],
+"radar": [
+"f04e",
+false
+],
+"radio_button_checked": [
+"e837",
+false
+],
+"radio_button_unchecked": [
+"e836",
+false
+],
+"recent_actors": [
+"e03f",
+true
+],
+"rectangle": [
+"eb54",
+true
+],
+"redo": [
+"e15a",
+false
+],
+"refresh": [
+"e5d5",
+false
+],
+"remove": [
+"e15b",
+false
+],
+"remove_circle": [
+"e15c",
+true
+],
+"reorder": [
+"e8fe",
+false
+],
+"repeat": [
+"e040",
+false
+],
+"repeat_one": [
+"e041",
+false
+],
+"replay": [
+"e042",
+false
+],
+"replay_10": [
+"e059",
+false
+],
+"reply": [
+"e15e",
+false
+],
+"report": [
+"e160",
+true
+],
+"restart_alt": [
+"f053",
+false
+],
+"rocket_launch": [
+"eb9b",
+true
+],
+"rotate_left": [
+"e419",
+false
+],
+"rotate_right": [
+"e41a",
+false
+],
+"rounded_corner": [
+"e920",
+false
+],
+"route": [
+"eacd",
+true
+],
+"router": [
+"e328",
+true
+],
+"save": [
+"e161",
+true
+],
+"save_as": [
+"eb60",
+true
+],
+"schedule": [
+"e192",
+true
+],
+"screen_record": [
+"f679",
+false
+],
+"screen_search_desktop": [
+"ef70",
+true
+],
+"screen_share": [
+"e0e2",
+true
+],
+"screenshot": [
+"f056",
+true
+],
+"screenshot_monitor": [
+"ec08",
+true
+],
+"sd_card": [
+"e1c2",
+true
+],
+"search": [
+"e8b6",
+false
+],
+"search_off": [
+"ea76",
+false
+],
+"security": [
+"e32a",
+false
+],
+"select_all": [
+"e162",
+false
+],
+"send": [
+"e163",
+true
+],
+"sensors": [
+"e51e",
+false
+],
+"sentiment_dissatisfied": [
+"e811",
+true
+],
+"sentiment_satisfied": [
+"e0ed",
+true
+],
+"sentiment_very_satisfied": [
+"e815",
+true
+],
+"settings": [
+"e8b8",
+true
+],
+"settings_ethernet": [
+"e8be",
+false
+],
+"settings_input_component": [
+"e8c0",
+true
+],
+"share": [
+"e80d",
+true
+],
+"shield": [
+"e75b",
+true
+],
+"shift": [
+"e5f2",
+true
+],
+"shift_lock": [
+"f7ae",
+true
+],
+"shopping_cart": [
+"e547",
+true
+],
+"short_text": [
+"e261",
+false
+],
+"shuffle": [
+"e043",
+false
+],
+"signal_cellular_alt": [
+"e202",
+false
+],
+"signal_cellular_off": [
+"e1d0",
+true
+],
+"signal_wifi_0_bar": [
+"f0b0",
+false
+],
+"signal_wifi_4_bar": [
+"e1d8",
+false
+],
+"signal_wifi_off": [
+"e1da",
+true
+],
+"sim_card": [
+"e32b",
+true
+],
+"skip_next": [
+"e044",
+true
+],
+"skip_previous": [
+"e045",
+true
+],
+"slideshow": [
+"e41b",
+true
+],
+"snooze": [
+"e046",
+true
+],
+"sort": [
+"e164",
+false
+],
+"sort_by_alpha": [
+"e053",
+false
+],
+"south": [
+"f1e3",
+false
+],
+"space_bar": [
+"e256",
+false
+],
+"speaker": [
+"e32d",
+true
+],
+"speed": [
+"e9e4",
+true
+],
+"spellcheck": [
+"e8ce",
+false
+],
+"splitscreen": [
+"f06d",
+true
+],
+"splitscreen_left": [
+"f675",
+false
+],
+"splitscreen_right": [
+"f674",
+false
+],
+"sports_esports": [
+"e6ec",
+true
+],
+"star": [
+"e838",
+true
+],
+"stop": [
+"e047",
+true
+],
+"stop_circle": [
+"ef71",
+true
+],
+"storage": [
+"e1db",
+false
+],
+"straighten": [
+"e41c",
+true
+],
+"subdirectory_arrow_left": [
+"e5d9",
+false
+],
+"subtitles": [
+"e048",
+true
+],
+"support": [
+"ef73",
+false
+],
+"swap_horiz": [
+"e8d4",
+false
+],
+"swap_vert": [
+"e0c3",
+false
+],
+"swipe": [
+"e9ec",
+true
+],
+"swipe_down": [
+"eb53",
+true
+],
+"swipe_left": [
+"eb59",
+true
+],
+"swipe_right": [
+"eb52",
+true
+],
+"swipe_up": [
+"eb2e",
+true
+],
+"swipe_vertical": [
+"eb51",
+true
+],
+"switch_left": [
+"f1d1",
+false
+],
+"switch_right": [
+"f1d2",
+false
+],
+"sync": [
+"e627",
+false
+],
+"sync_problem": [
+"e629",
+true
+],
+"system_update": [
+"e62a",
+true
+],
+"tab": [
+"e8d8",
+true
+],
+"table_chart": [
+"e265",
+true
+],
+"tablet": [
+"e32f",
+true
+],
+"tag": [
+"e9ef",
+false
+],
+"terminal": [
+"eb8e",
+false
+],
+"text_decrease": [
+"eadd",
+false
+],
+"text_fields": [
+"e262",
+false
+],
+"text_increase": [
+"eae2",
+false
+],
+"thumb_up": [
+"e817",
+true
+],
+"timelapse": [
+"e422",
+true
+],
+"timer": [
+"e425",
+true
+],
+"timer_off": [
+"e426",
+true
+],
+"title": [
+"e264",
+false
+],
+"toc": [
+"e8de",
+false
+],
+"toggle_on": [
+"e9f6",
+true
+],
+"tonality": [
+"e427",
+true
+],
+"touch_app": [
+"e913",
+true
+],
+"touchpad_mouse": [
+"f687",
+true
+],
+"transform": [
+"e428",
+false
+],
+"translate": [
+"e8e2",
+false
+],
+"travel_explore": [
+"e2db",
+false
+],
+"trending_up": [
+"e8e5",
+false
+],
+"tune": [
+"e429",
+false
+],
+"tungsten": [
+"e436",
+true
+],
+"tv": [
+"e333",
+true
+],
+"unarchive": [
+"e169",
+true
+],
+"undo": [
+"e166",
+false
+],
+"unfold_less": [
+"e5d6",
+false
+],
+"unfold_more": [
+"e5d7",
+false
+],
+"update": [
+"e923",
+false
+],
+"upload": [
+"e2c6",
+false
+],
+"usb": [
+"e1e0",
+false
+],
+"verified": [
+"e031",
+true
+],
+"verified_user": [
+"e8e8",
+true
+],
+"vertical_align_bottom": [
+"e258",
+false
+],
+"vertical_align_center": [
+"e259",
+false
+],
+"vertical_align_top": [
+"e25a",
+false
+],
+"vertical_split": [
+"e949",
+true
+],
+"video_library": [
+"e04a",
+true
+],
+"videocam": [
+"e04b",
+true
+],
+"videocam_off": [
+"e04c",
+true
+],
+"view_agenda": [
+"e8e9",
+true
+],
+"view_carousel": [
+"e8eb",
+true
+],
+"view_column": [
+"e8ec",
+true
+],
+"view_comfy": [
+"e42a",
+true
+],
+"view_day": [
+"e8ed",
+true
+],
+"view_headline": [
+"e8ee",
+false
+],
+"view_list": [
+"e8ef",
+true
+],
+"view_module": [
+"e8f0",
+true
+],
+"view_quilt": [
+"e8f1",
+true
+],
+"view_sidebar": [
+"f114",
+true
+],
+"view_stream": [
+"e8f2",
+true
+],
+"view_week": [
+"e8f3",
+true
+],
+"visibility": [
+"e417",
+true
+],
+"visibility_off": [
+"e8f5",
+true
+],
+"voice_chat": [
+"e62e",
+true
+],
+"volume_down": [
+"e04d",
+true
+],
+"volume_mute": [
+"e04e",
+true
+],
+"volume_off": [
+"e04f",
+true
+],
+"volume_up": [
+"e050",
+true
+],
+"vpn_key": [
+"e0da",
+true
+],
+"vpn_lock": [
+"e62f",
+false
+],
+"wallpaper": [
+"e1bc",
+false
+],
+"warning": [
+"e002",
+true
+],
+"watch": [
+"e334",
+true
+],
+"water_drop": [
+"e798",
+true
+],
+"waves": [
+"e176",
+false
+],
+"wb_twilight": [
+"e1c6",
+true
+],
+"web": [
+"e051",
+false
+],
+"web_asset": [
+"e069",
+false
+],
+"west": [
+"f1e6",
+false
+],
+"whatshot": [
+"e80e",
+true
+],
+"widgets": [
+"e1bd",
+true
+],
+"width": [
+"f730",
+false
+],
+"wifi": [
+"e63e",
+false
+],
+"wifi_find": [
+"eb31",
+true
+],
+"wifi_off": [
+"e648",
+false
+],
+"wifi_tethering": [
+"e1e2",
+false
+],
+"window": [
+"f088",
+true
+],
+"work": [
+"e8f9",
+true
+],
+"workspaces": [
+"e1a0",
+true
+],
+"wrap_text": [
+"e25b",
+false
+],
+"zoom_in": [
+"e8ff",
+false
+],
+"zoom_out": [
+"e900",
+false
+],
+"zoom_out_map": [
+"e56b",
+false
+]
+}

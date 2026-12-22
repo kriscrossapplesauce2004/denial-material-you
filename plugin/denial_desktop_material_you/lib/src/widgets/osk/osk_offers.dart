@@ -5,8 +5,8 @@ import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
+import '../symbols.dart';
 import 'osk_clipboard.dart';
 import 'osk_tools.dart';
 
@@ -163,7 +163,7 @@ class OskOffer extends ConsumerWidget {
     if (code != null) {
       return OskChip(
         key: ValueKey(code.code),
-        icon: Icons.password_rounded,
+        icon: Symbols.password,
         label: code.code,
         detail: code.appName,
         semantics: 'Type code ${code.code}',

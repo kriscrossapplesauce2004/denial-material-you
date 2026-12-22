@@ -260,7 +260,7 @@ class _ClipboardPinButton extends StatelessWidget {
             customBorder: const CircleBorder(),
             onTap: onPressed,
             child: Icon(
-              pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+              pinned ? Symbols.pushPinFilled : Symbols.pushPin,
               size: 13,
               color: onPressed == null
                   ? context.shellColors.textTertiary
@@ -300,7 +300,7 @@ class _ClipboardDeleteButton extends StatelessWidget {
             customBorder: const CircleBorder(),
             onTap: onPressed,
             child: Icon(
-              Icons.close_rounded,
+              Symbols.close,
               size: 12,
               color: onPressed == null
                   ? context.shellColors.textTertiary

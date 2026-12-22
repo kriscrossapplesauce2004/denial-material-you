@@ -389,7 +389,7 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
                 rise: _rise,
                 focusNode: _keys,
                 onKeyEvent: _handleKey,
-                icon: Icons.lock_rounded,
+                icon: Symbols.lockFilled,
                 title: title,
                 shakeOffset: _shakeOffset,
                 length: request.pinLength,
@@ -410,7 +410,7 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
                       )
                     : _PinIconKey(
                         size: keySize,
-                        icon: Icons.backspace_outlined,
+                        icon: Symbols.backspace,
                         label: l10n.lockPinDelete,
                         onPressed: _delete,
                         onLongPress: _clear,

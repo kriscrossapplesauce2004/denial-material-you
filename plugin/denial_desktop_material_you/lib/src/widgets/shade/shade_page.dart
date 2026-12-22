@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
@@ -10,6 +9,7 @@ import 'package:denial_flutter_sdk/localization.dart';
 import '../../state/phone_desk.dart';
 import '../google/google_look.dart';
 import '../google/google_motion.dart';
+import '../symbols.dart';
 import 'quick_settings_tiles.dart';
 import 'shade_live_scope.dart';
 import 'shade_reference_geometry.dart';
@@ -210,7 +210,7 @@ class ShadePageHeader extends StatelessWidget {
       children: [
         QuickSettingsIconButton(
           label: context.l10n.lockEditorDone,
-          icon: Icons.arrow_back_rounded,
+          icon: Symbols.arrowBack,
           onPressed: onBack,
         ),
         Expanded(
@@ -232,7 +232,7 @@ class ShadePageHeader extends StatelessWidget {
         if (onSettings case final open?)
           QuickSettingsIconButton(
             label: context.l10n.quickSettingsMoreSettings,
-            icon: Icons.settings_rounded,
+            icon: Symbols.settings,
             onPressed: open,
           )
         else
@@ -291,7 +291,7 @@ class GoogleSwitch extends StatelessWidget {
                 child: Opacity(
                   opacity: k,
                   child: Icon(
-                    Icons.check_rounded,
+                    Symbols.check,
                     size: 16 * k,
                     color: scheme.primary,
                   ),
@@ -503,7 +503,7 @@ class ShadePageRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              icon,
+              Symbols.when(icon, on: marked),
               size: 24 * scale,
               color: marked ? scheme.primary : scheme.onSurface,
             ),
@@ -541,7 +541,7 @@ class ShadePageRow extends StatelessWidget {
                 width: 40,
                 child: marked
                     ? Icon(
-                        Icons.check_rounded,
+                        Symbols.check,
                         size: 24 * scale,
                         color: scheme.primary,
                       )

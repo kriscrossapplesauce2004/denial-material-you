@@ -8,6 +8,7 @@ import 'package:m3e_collection/m3e_collection.dart'
 
 import '../widgets/media_art.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import '../widgets/wavy_progress.dart';
 import 'qs_math.dart';
 
@@ -146,7 +147,7 @@ class _QsMediaCardState extends ConsumerState<QsMediaCard> {
                   onPressed: playback.canGoPrevious
                       ? () => unawaited(commands.previous())
                       : null,
-                  icon: const Icon(Icons.skip_previous_rounded, size: 19),
+                  icon: const Icon(Symbols.skipPreviousFilled, size: 19),
                 ),
               ),
               _ExpressiveMediaPlayButton(
@@ -166,7 +167,7 @@ class _QsMediaCardState extends ConsumerState<QsMediaCard> {
                   onPressed: playback.canGoNext
                       ? () => unawaited(commands.next())
                       : null,
-                  icon: const Icon(Icons.skip_next_rounded, size: 19),
+                  icon: const Icon(Symbols.skipNextFilled, size: 19),
                 ),
               ),
             ],
@@ -235,7 +236,7 @@ class _ExpressiveMediaPlayButton extends StatelessWidget {
             ),
             child: Center(
               child: Icon(
-                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                playing ? Symbols.pauseFilled : Symbols.playArrowFilled,
                 size: 21,
                 color: fg,
               ),
@@ -272,7 +273,7 @@ class _TintedArtSquircle extends StatelessWidget {
       ),
       child: Center(
         child: Icon(
-          Icons.music_note_rounded,
+          Symbols.musicNote,
           size: 22,
           color: active
               ? scheme.onPrimaryContainer

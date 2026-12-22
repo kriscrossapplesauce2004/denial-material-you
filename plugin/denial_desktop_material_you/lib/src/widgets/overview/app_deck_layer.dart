@@ -4,7 +4,6 @@ import 'package:denial_desktop_material_you/src/state/reference_shell_metrics.da
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:motor/motor.dart' as motor;
@@ -16,6 +15,7 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
 import '../google/google_look.dart';
+import '../symbols.dart';
 import 'overview_card_label.dart';
 import 'overview_chrome.dart';
 import 'overview_geometry.dart' show overviewPageSpacing;
@@ -924,7 +924,7 @@ class _CloseAllButton extends StatelessWidget {
               child: SizedBox.square(
                 dimension: 52,
                 child: Icon(
-                  Icons.clear_all_rounded,
+                  Symbols.clearAll,
                   size: 24,
                   color: look.onSecondaryContainer,
                 ),
@@ -979,7 +979,7 @@ class _MoveToDeskButton extends StatelessWidget {
                 color: look.secondaryContainer,
               ),
               child: Icon(
-                Icons.desktop_windows_rounded,
+                Symbols.desktopWindows,
                 size: 20,
                 color: look.onSecondaryContainer,
               ),

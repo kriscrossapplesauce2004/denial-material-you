@@ -36,6 +36,8 @@ cp plugins/denial_clock/ui/lib/*.dart "$plugin/lib/src/clock_ui/"
 find "$plugin/lib" -name '*.dart' -exec sed -i -E \
   -e "s#package:denial_clock_ui/#package:$name/src/clock_ui/#g" \
   -e "s#package:denial_desktop/#package:$name/#g" {} +
+# The symbols' fonts go by the package that ships them.
+sed -i "s/^const _package = .*/const _package = '$name';/" "$plugin/lib/src/widgets/symbols.dart"
 mv "$plugin/lib/denial_desktop.dart" "$plugin/lib/$name.dart"
 
 # The setting and action names in the code stay Denial's, so a tile layout
@@ -60,8 +62,7 @@ cp "$here"/plugin/denial_material_you/assets/fonts/{GoogleSansFlex.ttf,OFL.txt} 
 find "$plugin/lib" -name '*.dart' -exec sed -i -E \
   -e "s#packages/denial_material_you/GoogleSansFlex#packages/$name/GoogleSansFlex#g" \
   -e "s#^(const String _kLockFontPackage = )'denial_material_you'#\1'$name'#" {} +
-sed -i '/^  uses-material-design: true$/a\
-  fonts:\
+sed -i '/^  fonts:$/a\
     - family: GoogleSansFlex\
       fonts:\
         - asset: assets/fonts/GoogleSansFlex.ttf' "$plugin/pubspec.yaml"

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart' show ColorScheme, IconData, Icons;
+import 'package:material_ui/material_ui.dart' show ColorScheme, IconData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +13,7 @@ import '../connectivity/mobile_connection_dialog.dart';
 import '../google/google_look.dart';
 import '../google/google_slider.dart';
 import '../notification_open.dart';
+import '../symbols.dart';
 import 'quick_settings_tiles.dart';
 import 'shade_page.dart';
 import 'shade_reference_geometry.dart';
@@ -82,7 +83,7 @@ class _VolumeDetailSurfaceState extends ConsumerState<VolumeDetailSurface> {
     return _Card(
       heading: 'Output',
       title: 'Audio will play on',
-      icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+      icon: muted ? Symbols.volumeOffFilled : Symbols.volumeUpFilled,
       muted: muted,
       device:
           devices.activeDevice?.description ??
@@ -100,7 +101,7 @@ class _VolumeDetailSurfaceState extends ConsumerState<VolumeDetailSurface> {
       },
       slider: _Level(
         label: context.l10n.volumeTitle,
-        icon: muted ? Icons.music_off_rounded : Icons.music_note_rounded,
+        icon: muted ? Symbols.musicOff : Symbols.musicNote,
         value: volume == null
             ? null
             : muted
@@ -123,7 +124,7 @@ class _VolumeDetailSurfaceState extends ConsumerState<VolumeDetailSurface> {
     return _Card(
       heading: 'Input',
       title: 'Current mic is',
-      icon: input.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+      icon: input.muted ? Symbols.micOff : Symbols.mic,
       muted: input.muted,
       device: active?.description ?? context.l10n.commonUnavailable,
       expanded: _choosingInput,
@@ -137,8 +138,8 @@ class _VolumeDetailSurfaceState extends ConsumerState<VolumeDetailSurface> {
       },
       slider: _Level(
         label: 'Microphone',
-        mutedIcon: Icons.mic_off_rounded,
-        icon: input.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+        mutedIcon: Symbols.micOff,
+        icon: input.muted ? Symbols.micOff : Symbols.mic,
         value: input.muted ? 0 : input.level,
         muted: input.muted,
         onMute: () => controller.setMuted(!input.muted),
@@ -176,9 +177,7 @@ class _VolumeDetailSurfaceState extends ConsumerState<VolumeDetailSurface> {
             ),
             _Level(
               label: stream.name,
-              icon: stream.muted
-                  ? Icons.music_off_rounded
-                  : Icons.music_note_rounded,
+              icon: stream.muted ? Symbols.musicOff : Symbols.musicNote,
               value: stream.muted ? 0 : stream.level,
               muted: stream.muted,
               onMute: () => controller.setMuted(stream.id, !stream.muted),
@@ -299,9 +298,7 @@ class _Card extends StatelessWidget {
                       ),
                       if (onExpand != null)
                         Icon(
-                          expanded
-                              ? Icons.expand_less_rounded
-                              : Icons.expand_more_rounded,
+                          expanded ? Symbols.expandLess : Symbols.expandMore,
                           size: 22 * scale,
                           color: scheme.onSurface,
                         ),
@@ -363,7 +360,7 @@ class _Level extends StatelessWidget {
     required this.muted,
     required this.onMute,
     required this.onChanged,
-    this.mutedIcon = Icons.volume_off_rounded,
+    this.mutedIcon = Symbols.volumeOffFilled,
     required this.onChangeEnd,
     this.onChangeStart,
   });

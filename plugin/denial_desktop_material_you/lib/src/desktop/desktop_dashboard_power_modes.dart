@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/clipboard_tray.dart';
+import '../widgets/symbols.dart';
 import 'desktop_dashboard_controls.dart';
 
 class DesktopPowerModesSection extends ConsumerWidget {
@@ -54,7 +55,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.tune_rounded, size: 21, color: accent),
+              Icon(Symbols.tune, size: 21, color: accent),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -64,7 +65,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
               ),
               DashboardIconButton(
                 semanticLabel: l10n.desktopRefreshPowerModes,
-                icon: Icons.refresh_rounded,
+                icon: Symbols.refresh,
                 busy: modes.refreshing,
                 enabled:
                     !modes.systemChanging &&
@@ -80,7 +81,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
             children: [
               _PowerModeOption(
                 semanticLabel: l10n.desktopSystemProfilePowerSaver,
-                icon: Icons.energy_savings_leaf_rounded,
+                icon: Symbols.energySavingsLeaf,
                 selected: modes.systemProfile == PowerProfile.powerSave,
                 busy:
                     modes.systemChanging &&
@@ -92,7 +93,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
               ),
               _PowerModeOption(
                 semanticLabel: l10n.desktopSystemProfileBalanced,
-                icon: Icons.balance_rounded,
+                icon: Symbols.balance,
                 selected: modes.systemProfile == PowerProfile.balanced,
                 busy:
                     modes.systemChanging &&
@@ -104,7 +105,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
               ),
               _PowerModeOption(
                 semanticLabel: l10n.desktopSystemProfilePerformance,
-                icon: Icons.rocket_launch_rounded,
+                icon: Symbols.rocketLaunch,
                 selected: modes.systemProfile == PowerProfile.performance,
                 busy:
                     modes.systemChanging &&
@@ -123,7 +124,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
               children: [
                 _PowerModeOption(
                   semanticLabel: l10n.desktopPboSilent,
-                  icon: Icons.bedtime_rounded,
+                  icon: Symbols.bedtime,
                   selected: modes.pboProfile == DesktopPboProfile.silent,
                   busy:
                       modes.pboChanging &&
@@ -136,7 +137,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
                 ),
                 _PowerModeOption(
                   semanticLabel: l10n.desktopPboBalanced,
-                  icon: Icons.balance_rounded,
+                  icon: Symbols.balance,
                   selected: modes.pboProfile == DesktopPboProfile.balanced,
                   busy:
                       modes.pboChanging &&
@@ -149,7 +150,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
                 ),
                 _PowerModeOption(
                   semanticLabel: l10n.desktopPboPerformance,
-                  icon: Icons.speed_rounded,
+                  icon: Symbols.speed,
                   selected: modes.pboProfile == DesktopPboProfile.performance,
                   busy:
                       modes.pboChanging &&
@@ -170,7 +171,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
               children: [
                 _PowerModeOption(
                   semanticLabel: l10n.desktopGpuPresetLow,
-                  icon: Icons.keyboard_double_arrow_down_rounded,
+                  icon: Symbols.keyboardDoubleArrowDown,
                   selected:
                       modes.gpuPerformancePreset == LactPerformancePreset.low,
                   busy:
@@ -186,7 +187,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
                 ),
                 _PowerModeOption(
                   semanticLabel: l10n.desktopGpuPresetAutomatic,
-                  icon: Icons.auto_mode_rounded,
+                  icon: Symbols.autoMode,
                   selected:
                       modes.gpuPerformancePreset ==
                       LactPerformancePreset.automatic,
@@ -204,7 +205,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
                 ),
                 _PowerModeOption(
                   semanticLabel: l10n.desktopGpuPresetHigh,
-                  icon: Icons.keyboard_double_arrow_up_rounded,
+                  icon: Symbols.keyboardDoubleArrowUp,
                   selected:
                       modes.gpuPerformancePreset == LactPerformancePreset.high,
                   busy:

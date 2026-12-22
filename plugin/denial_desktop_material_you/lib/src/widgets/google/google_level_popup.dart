@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show IconData, Icons;
 
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
@@ -15,6 +14,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../state/quick_settings.dart';
 import '../../state/system_level_hud.dart';
+import '../symbols.dart';
 import 'google_look.dart';
 import 'google_motion.dart';
 import 'google_slider.dart';
@@ -256,10 +256,10 @@ class _GoogleLevelPopupsState extends ConsumerState<GoogleLevelPopups>
         area.height - widget.padding.vertical - _Metrics.edge * 2 - chrome;
     final slider = math.min(_Metrics.volumeSlider, math.max(80.0, room));
     final IconData icon = call
-        ? Icons.call_rounded
+        ? Symbols.callFilled
         : level <= 0.01
-        ? Icons.music_off_rounded
-        : Icons.music_note_rounded;
+        ? Symbols.musicOff
+        : Symbols.musicNote;
     return Positioned(
       right: widget.padding.right + _Metrics.edge,
       top: widget.padding.top,
@@ -297,8 +297,8 @@ class _GoogleLevelPopupsState extends ConsumerState<GoogleLevelPopups>
                         _PopupButton(
                           label: l10n.settingsShortcutActionVolumeMute,
                           icon: muted
-                              ? Icons.volume_off_rounded
-                              : Icons.volume_up_rounded,
+                              ? Symbols.volumeOffFilled
+                              : Symbols.volumeUpFilled,
                           active: muted,
                           toggled: muted,
                           gapBelow: true,
@@ -337,7 +337,7 @@ class _GoogleLevelPopupsState extends ConsumerState<GoogleLevelPopups>
                       if (onSettings != null) ...[
                         _PopupButton(
                           label: l10n.quickSettingsMoreSettings,
-                          icon: Icons.more_horiz_rounded,
+                          icon: Symbols.moreHoriz,
                           active: true,
                           onPressed: () {
                             _dismiss();
@@ -394,7 +394,7 @@ class _GoogleLevelPopupsState extends ConsumerState<GoogleLevelPopups>
                       vertical: _Metrics.brightnessFrame,
                     ),
                     child: GoogleSlider(
-                      icon: Icons.brightness_medium_outlined,
+                      icon: Symbols.brightness6,
                       iconAtEnd: true,
                       showsLevelWhileHeld: true,
                       value: _lightLevel,
@@ -499,7 +499,7 @@ class _PopupButton extends StatelessWidget {
                 color: active ? scheme.primary : scheme.surfaceContainerHighest,
                 radius: active ? 14 : _Metrics.volumeButton / 2,
                 child: Icon(
-                  icon,
+                  Symbols.when(icon, on: active),
                   size: 20,
                   color: active ? scheme.onPrimary : scheme.onSurface,
                 ),

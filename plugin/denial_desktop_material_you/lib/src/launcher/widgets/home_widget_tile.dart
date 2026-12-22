@@ -15,6 +15,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../../widgets/google/google_look.dart';
 import '../../widgets/sampled_ink.dart';
+import '../../widgets/symbols.dart';
 
 /// Renders one external grid widget tile on the Stagecraft fast path.
 ///
@@ -457,14 +458,14 @@ class _WidgetPlaceholder extends StatelessWidget {
               height: 34,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => Icon(
-                Icons.widgets_rounded,
+                Symbols.widgets,
                 size: 28,
                 color: colors.panelText.withValues(alpha: 0.78),
               ),
             ),
           )
         : Icon(
-            Icons.widgets_rounded,
+            Symbols.widgets,
             size: 28,
             color: colors.panelText.withValues(alpha: 0.78),
           );

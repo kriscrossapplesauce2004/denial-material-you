@@ -22,6 +22,7 @@ import '../widgets/app_icon_disc.dart';
 import '../widgets/glass.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'omnibox_models.dart';
 
 /// Top Answer Card rendered directly beneath the Omnibox search bar whenever
@@ -164,11 +165,11 @@ class OmniboxTopAnswerCard extends StatelessWidget {
   }
 
   IconData _categoryIcon(String category) => switch (category) {
-    'Calculator' => Icons.calculate_rounded,
-    'Unit Conversion' || 'Temperature' => Icons.straighten_rounded,
-    'Currency' => Icons.currency_exchange_rounded,
-    'Time Zone' || 'Unix Time' => Icons.schedule_rounded,
-    _ => Icons.auto_awesome_rounded,
+    'Calculator' => Symbols.calculate,
+    'Unit Conversion' || 'Temperature' => Symbols.straighten,
+    'Currency' => Symbols.currencyExchange,
+    'Time Zone' || 'Unix Time' => Symbols.schedule,
+    _ => Symbols.autoAwesomeFilled,
   };
 }
 
@@ -310,8 +311,8 @@ class OmniboxResultList extends StatelessWidget {
                       children: <Widget>[
                         Icon(
                           file.isDirectory
-                              ? Icons.folder_rounded
-                              : Icons.insert_drive_file_rounded,
+                              ? Symbols.folderFilled
+                              : Symbols.draft,
                           size: 16,
                           color: scheme.primary,
                         ),
@@ -607,20 +608,20 @@ class _OmniboxResultRow extends StatelessWidget {
       );
     }
     final icon = switch (item.kind) {
-      OmniboxResultKind.topAnswer => Icons.calculate_rounded,
-      OmniboxResultKind.window => Icons.web_asset_rounded,
+      OmniboxResultKind.topAnswer => Symbols.calculate,
+      OmniboxResultKind.window => Symbols.webAsset,
       OmniboxResultKind.application ||
-      OmniboxResultKind.shortcut => Icons.apps_rounded,
-      OmniboxResultKind.plugin => Icons.extension_rounded,
-      OmniboxResultKind.command => Icons.terminal_rounded,
+      OmniboxResultKind.shortcut => Symbols.apps,
+      OmniboxResultKind.plugin => Symbols.extension,
+      OmniboxResultKind.command => Symbols.terminal,
       OmniboxResultKind.file =>
         item.file?.isDirectory == true
-            ? Icons.folder_rounded
-            : Icons.insert_drive_file_rounded,
-      OmniboxResultKind.clipboard => Icons.content_paste_rounded,
-      OmniboxResultKind.emoji => Icons.emoji_emotions_rounded,
-      OmniboxResultKind.assistant => Icons.auto_awesome_rounded,
-      OmniboxResultKind.web => Icons.travel_explore_rounded,
+            ? Symbols.folderFilled
+            : Symbols.draft,
+      OmniboxResultKind.clipboard => Symbols.contentPaste,
+      OmniboxResultKind.emoji => Symbols.emojiEmotions,
+      OmniboxResultKind.assistant => Symbols.autoAwesomeFilled,
+      OmniboxResultKind.web => Symbols.travelExplore,
     };
     return Container(
       width: 32,
@@ -686,7 +687,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              Icons.content_paste_off_rounded,
+              Symbols.contentPasteOff,
               size: 28,
               color: scheme.onSurfaceVariant,
             ),
@@ -795,7 +796,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                           ),
                           if (clip?.pinned == true)
                             Icon(
-                              Icons.push_pin_rounded,
+                              Symbols.pushPinFilled,
                               size: 13,
                               color: scheme.primary,
                             ),
@@ -840,25 +841,25 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                         children: <Widget>[
                           _ClipActionChip(
                             label: 'Copy',
-                            icon: Icons.content_copy_rounded,
+                            icon: Symbols.contentCopy,
                             primary: true,
                             onTap: () => onPaste(activeClip),
                           ),
                           _ClipActionChip(
                             label: activeClip.pinned ? 'Unpin' : 'Pin',
                             icon: activeClip.pinned
-                                ? Icons.push_pin_rounded
-                                : Icons.push_pin_outlined,
+                                ? Symbols.pushPinFilled
+                                : Symbols.pushPin,
                             onTap: () => onTogglePin(activeClip),
                           ),
                           _ClipActionChip(
                             label: 'Delete',
-                            icon: Icons.delete_outline_rounded,
+                            icon: Symbols.delete,
                             onTap: () => onDelete(activeClip),
                           ),
                           _ClipActionChip(
                             label: 'Clear all',
-                            icon: Icons.cleaning_services_rounded,
+                            icon: Symbols.cleaningServices,
                             destructive: true,
                             onTap: onWipe,
                           ),
@@ -867,7 +868,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                             for (final (label, request) in _requests)
                               _ClipActionChip(
                                 label: label,
-                                icon: Icons.auto_awesome_rounded,
+                                icon: Symbols.autoAwesomeFilled,
                                 onTap: () => ask(activeClip, request),
                               ),
                         ],
@@ -908,7 +909,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
-                Icons.image_outlined,
+                Symbols.image,
                 size: 32,
                 color: scheme.onSurfaceVariant,
               ),
@@ -954,11 +955,11 @@ class OmniboxClipboardVaultView extends StatelessWidget {
   }
 
   IconData _clipIcon(OmniboxClipKind kind) => switch (kind) {
-    OmniboxClipKind.text => Icons.notes_rounded,
-    OmniboxClipKind.code => Icons.code_rounded,
-    OmniboxClipKind.url => Icons.link_rounded,
-    OmniboxClipKind.color => Icons.palette_outlined,
-    OmniboxClipKind.image => Icons.image_outlined,
+    OmniboxClipKind.text => Symbols.notes,
+    OmniboxClipKind.code => Symbols.code,
+    OmniboxClipKind.url => Symbols.link,
+    OmniboxClipKind.color => Symbols.palette,
+    OmniboxClipKind.image => Symbols.image,
   };
 }
 

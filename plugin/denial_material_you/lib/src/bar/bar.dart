@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/theme.dart';
+import '../widgets/symbols.dart';
 import 'bar_button.dart';
 import 'bar_math.dart';
 import 'clock_pill.dart';
@@ -209,7 +210,7 @@ class _BarContentState extends ConsumerState<_BarContent> {
                         tooltip: 'Hide app menu, workspaces, and tray',
                         onPressed: _toggleTools,
                         child: const Icon(
-                          Icons.close_rounded,
+                          Symbols.close,
                           size: 14.5,
                           color: Colors.white,
                           shadows: barScrimShadows,

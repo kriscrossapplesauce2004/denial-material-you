@@ -647,7 +647,7 @@ class _SignOutPillButtonState extends ConsumerState<_SignOutPillButton> {
                       ),
                     )
                   else
-                    Icon(Icons.logout_rounded, size: 14, color: pillInk),
+                    Icon(Symbols.logout, size: 14, color: pillInk),
                   const SizedBox(width: 5.5),
                   Text(
                     _signingOut
@@ -687,7 +687,7 @@ class _SignOutPillButtonState extends ConsumerState<_SignOutPillButton> {
                   ),
                 ),
                 child: const Icon(
-                  Icons.close_rounded,
+                  Symbols.close,
                   size: 13.5,
                   color: Colors.white,
                 ),
@@ -711,7 +711,7 @@ class _LockWifiGlyph extends StatelessWidget {
     final glyphColor = Colors.white.withValues(alpha: connected ? 0.96 : 0.62);
     if (!connected) {
       return Icon(
-        Icons.wifi_off_rounded,
+        Symbols.wifiOff,
         size: 15.0,
         color: glyphColor,
         shadows: _kLockScrimShadows,
@@ -719,11 +719,11 @@ class _LockWifiGlyph extends StatelessWidget {
     }
     final bars = (strength.clamp(0, 100) / 25).ceil();
     final icon = switch (bars) {
-      >= 4 => Icons.signal_wifi_4_bar_rounded,
-      3 => Icons.network_wifi_3_bar_rounded,
-      2 => Icons.network_wifi_2_bar_rounded,
-      1 => Icons.network_wifi_1_bar_rounded,
-      _ => Icons.signal_wifi_0_bar_rounded,
+      >= 4 => Symbols.signalWifi4Bar,
+      3 => Symbols.networkWifi3Bar,
+      2 => Symbols.networkWifi2Bar,
+      1 => Symbols.networkWifi1Bar,
+      _ => Symbols.signalWifi0Bar,
     };
     return Icon(
       icon,
@@ -869,7 +869,7 @@ class _LockBatteryCapsule extends StatelessWidget {
         if (charging) ...[
           const SizedBox(width: 1.5),
           const Icon(
-            Icons.bolt_rounded,
+            Symbols.boltFilled,
             size: 13.5,
             color: Colors.white,
             shadows: _kLockScrimShadows,
@@ -1011,7 +1011,7 @@ class _GooglebookLockMediaPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                playing ? Icons.graphic_eq_rounded : Icons.music_note_rounded,
+                playing ? Symbols.graphicEq : Symbols.musicNote,
                 size: 15,
                 color: scheme.primaryFixed,
               ),
@@ -1081,7 +1081,7 @@ class _GooglebookUnlockCueState extends State<_GooglebookUnlockCue> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(
-                        Icons.lock_outline_rounded,
+                        Symbols.lock,
                         size: 22,
                         color: Colors.white,
                         shadows: _kLockScrimShadows,
@@ -1535,9 +1535,8 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
                                                   ),
                                               child: Icon(
                                                 _obscureText
-                                                    ? Icons.visibility_outlined
-                                                    : Icons
-                                                          .visibility_off_outlined,
+                                                    ? Symbols.visibility
+                                                    : Symbols.visibilityOff,
                                                 size: 18,
                                                 color: scheme.onSurfaceVariant,
                                               ),
@@ -1603,7 +1602,7 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.keyboard_capslock_rounded,
+                                  Symbols.keyboardCapslock,
                                   size: 15,
                                   color: scheme.primary,
                                 ),
@@ -1623,7 +1622,7 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.fingerprint_rounded,
+                                  Symbols.fingerprint,
                                   size: 17,
                                   color: scheme.primary,
                                 ),
@@ -1672,8 +1671,8 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
                                     icon:
                                         _pendingPowerConfirm ==
                                             SessionPowerAction.reboot
-                                        ? Icons.restart_alt_rounded
-                                        : Icons.power_settings_new_rounded,
+                                        ? Symbols.restartAlt
+                                        : Symbols.powerSettingsNew,
                                     label:
                                         _pendingPowerConfirm ==
                                             SessionPowerAction.reboot
@@ -1709,7 +1708,7 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
                                 ] else if (_powerMenuOpen) ...[
                                   if (canReboot)
                                     _SheetActionPill(
-                                      icon: Icons.restart_alt_rounded,
+                                      icon: Symbols.restartAlt,
                                       label: 'Restart',
                                       scheme: scheme,
                                       fill: pillSurface,
@@ -1721,7 +1720,7 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
                                     ),
                                   if (canPowerOff)
                                     _SheetActionPill(
-                                      icon: Icons.power_settings_new_rounded,
+                                      icon: Symbols.powerSettingsNew,
                                       label: 'Shut down',
                                       scheme: scheme,
                                       fill: pillSurface,
@@ -1732,7 +1731,7 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
                                       ),
                                     ),
                                   _SheetActionPill(
-                                    icon: Icons.close_rounded,
+                                    icon: Symbols.close,
                                     scheme: scheme,
                                     fill: pillSurface,
                                     foreground: scheme.onSurface,
@@ -1742,7 +1741,7 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
                                 ] else ...[
                                   if (canSuspend)
                                     _SheetActionPill(
-                                      icon: Icons.bedtime_outlined,
+                                      icon: Symbols.bedtime,
                                       label: 'Sleep',
                                       scheme: scheme,
                                       fill: pillSurface,
@@ -1757,7 +1756,7 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
                                     ),
                                   if (canReboot || canPowerOff)
                                     _SheetActionPill(
-                                      icon: Icons.power_settings_new_rounded,
+                                      icon: Symbols.powerSettingsNew,
                                       label: 'Power',
                                       scheme: scheme,
                                       fill: pillSurface,
@@ -1903,7 +1902,7 @@ class _UnlockSubmitCircleState extends State<_UnlockSubmitCircle> {
                     ),
                   )
                 : Icon(
-                    Icons.arrow_forward_rounded,
+                    Symbols.arrowForward,
                     size: 18,
                     color: active
                         ? scheme.onPrimary

@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Icons;
+import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +20,7 @@ import '../../widgets/connectivity/wifi_detail_surface.dart';
 import '../../widgets/denial_wordmark.dart';
 import '../../widgets/edge_panel_layer.dart';
 import '../../widgets/lock/lock_screen_layer.dart' show PinKeypad;
+import '../../widgets/symbols.dart';
 import '../mobile/mobile_application_scene.dart'
     show mobileWallpaperGlassProvider;
 import 'fingerprint_text.dart';
@@ -721,40 +721,36 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     final colors = context.shellColors;
     final (title, body, icon) = switch (_step) {
       _Step.language => (l10n.setupWelcome, l10n.setupLanguageBody, null),
-      _Step.wifi => (
-        l10n.setupWifiTitle,
-        l10n.setupWifiBody,
-        Icons.wifi_rounded,
-      ),
-      _Step.timeZone => (l10n.setupTimeZoneTitle, null, Icons.public_rounded),
-      _Step.person => (l10n.setupPersonTitle, null, Icons.person_rounded),
+      _Step.wifi => (l10n.setupWifiTitle, l10n.setupWifiBody, Symbols.wifi),
+      _Step.timeZone => (l10n.setupTimeZoneTitle, null, Symbols.public),
+      _Step.person => (l10n.setupPersonTitle, null, Symbols.personFilled),
       _Step.password => (
         l10n.setupPasswordTitle,
         l10n.setupPasswordBody,
-        Icons.lock_rounded,
+        Symbols.lock,
       ),
       // The keypad and the fingerprint ring are these steps' pictures.
       _Step.pin => (l10n.setupPinTitle, l10n.setupPinBody, null),
       _Step.device => (
         l10n.setupDeviceTitle,
         l10n.setupDeviceBody,
-        Icons.smartphone_rounded,
+        Symbols.mobile,
       ),
       _Step.encryption => switch (_encryptionFailure?.outcome) {
         EncryptionOutcome.noTrustZone => (
           l10n.setupEncryptionNoTrustZoneTitle,
           l10n.setupEncryptionNoTrustZone,
-          Icons.warning_amber_rounded,
+          Symbols.warning,
         ),
         EncryptionOutcome.trustZone => (
           l10n.setupEncryptionTitle,
           l10n.setupEncryptionTrustZone,
-          Icons.lock_open_rounded,
+          Symbols.lockOpen,
         ),
         _ => (
           l10n.setupEncryptionTitle,
           l10n.setupEncryptionFailed,
-          Icons.lock_open_rounded,
+          Symbols.lockOpen,
         ),
       },
       _Step.recovery => (
@@ -762,7 +758,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         _recoveryKey == null
             ? l10n.setupRecoveryBody
             : l10n.setupRecoveryWriteDown,
-        Icons.key_rounded,
+        Symbols.key,
       ),
       _Step.fingerprint => (
         l10n.setupFingerprintTitle,
@@ -1200,7 +1196,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         _SetupField(
           label: context.l10n.setupTimeZoneSearch,
           controller: _zoneSearch,
-          icon: Icons.search_rounded,
+          icon: Symbols.search,
           keyboardType: TextInputType.text,
         ),
         const SizedBox(height: 12),
@@ -1329,7 +1325,7 @@ class _Header extends StatelessWidget {
               ignoring: !showBack,
               child: _RoundButton(
                 size: _size,
-                icon: Icons.arrow_back_rounded,
+                icon: Symbols.arrowBack,
                 label: backLabel,
                 onPressed: onBack,
               ),
@@ -1481,11 +1477,7 @@ class _Notice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.error_outline_rounded,
-            size: 20,
-            color: colors.performanceBad,
-          ),
+          Icon(Symbols.error, size: 20, color: colors.performanceBad),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -1585,7 +1577,7 @@ class _Starting extends StatelessWidget {
               ),
               child: trimmed.isEmpty
                   ? Icon(
-                      Icons.person_rounded,
+                      Symbols.personFilled,
                       size: 48,
                       color: palette.onPrimary,
                     )
@@ -1662,7 +1654,7 @@ class _FingerprintRing extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: Icon(
-              Icons.fingerprint_rounded,
+              Symbols.fingerprint,
               size: 76,
               color: palette.onContainer,
             ),
@@ -1880,7 +1872,7 @@ class _ChoiceRow extends StatelessWidget {
                       ),
                       child: selected
                           ? Icon(
-                              Icons.check_rounded,
+                              Symbols.check,
                               size: 15,
                               color: theme.accentPalette.onPrimary,
                             )

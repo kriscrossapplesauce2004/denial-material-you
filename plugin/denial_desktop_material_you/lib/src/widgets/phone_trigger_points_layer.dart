@@ -1,6 +1,5 @@
 import 'package:denial_desktop_material_you/src/state/reference_shell_controller.dart';
 
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +12,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../state/phone_triggers.dart';
 import 'google/google_look.dart';
+import 'symbols.dart';
 
 /// Places where the shoulder triggers touch in the app in front. The app
 /// stays visible under a light veil; the L and R marks are dragged to the
@@ -132,20 +132,20 @@ class _PhoneTriggerPointsLayerState
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         _TriggerEditorButton(
-                          icon: Icons.close_rounded,
+                          icon: Symbols.close,
                           label: l10n.commonCancel,
                           onPressed: _close,
                         ),
                         const SizedBox(width: 12),
                         _TriggerEditorButton(
-                          icon: Icons.delete_outline_rounded,
+                          icon: Symbols.delete,
                           label: l10n.triggerPointsReset,
                           onPressed: () =>
                               setState(() => _points = <Offset?>[null, null]),
                         ),
                         const SizedBox(width: 12),
                         _TriggerEditorButton(
-                          icon: Icons.check_rounded,
+                          icon: Symbols.check,
                           label: l10n.lockEditorDone,
                           primary: true,
                           onPressed: _save,

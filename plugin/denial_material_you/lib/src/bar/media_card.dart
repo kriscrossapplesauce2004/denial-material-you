@@ -13,6 +13,7 @@ import '../color/theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/media_art.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'bar_math.dart' show barThicknessFor;
 import 'media_pill.dart' show mediaSeekHookProvider;
 
@@ -251,7 +252,7 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
           height: 32,
           child: Row(
             children: [
-              const Icon(Icons.music_note_rounded, size: 16),
+              const Icon(Symbols.musicNote, size: 16),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
@@ -272,8 +273,8 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
             children: [
               Icon(
                 playback.playing
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
+                    ? Symbols.pauseFilled
+                    : Symbols.playArrowFilled,
                 size: 18,
               ),
               const SizedBox(width: 10),
@@ -287,7 +288,7 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
           height: 36,
           child: Row(
             children: [
-              const Icon(Icons.skip_previous_rounded, size: 18),
+              const Icon(Symbols.skipPreviousFilled, size: 18),
               const SizedBox(width: 10),
               Text(strings.mediaPrevious),
             ],
@@ -299,7 +300,7 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
           height: 36,
           child: Row(
             children: [
-              const Icon(Icons.skip_next_rounded, size: 18),
+              const Icon(Symbols.skipNextFilled, size: 18),
               const SizedBox(width: 10),
               Text(strings.mediaNext),
             ],
@@ -311,7 +312,7 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
           height: 36,
           child: Row(
             children: [
-              Icon(Icons.visibility_off_outlined, size: 18),
+              Icon(Symbols.visibilityOff, size: 18),
               SizedBox(width: 10),
               Text('Hide for this track'),
             ],
@@ -573,7 +574,7 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
                                         children: [
                                           Flexible(
                                             child: _MediaTransportButton(
-                                              icon: Icons.fast_rewind_rounded,
+                                              icon: Symbols.fastRewindFilled,
                                               iconSize: 20,
                                               hitSize: 28,
                                               color: primaryInk,
@@ -588,8 +589,8 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
                                           Flexible(
                                             child: _MediaTransportButton(
                                               icon: playing
-                                                  ? Icons.pause_rounded
-                                                  : Icons.play_arrow_rounded,
+                                                  ? Symbols.pauseFilled
+                                                  : Symbols.playArrowFilled,
                                               iconSize: 22,
                                               hitSize: 32,
                                               filled: false,
@@ -610,7 +611,7 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
                                           ),
                                           Flexible(
                                             child: _MediaTransportButton(
-                                              icon: Icons.fast_forward_rounded,
+                                              icon: Symbols.fastForwardFilled,
                                               iconSize: 20,
                                               hitSize: 28,
                                               color: primaryInk,
@@ -765,7 +766,7 @@ class _ArtFallback extends StatelessWidget {
       ),
       child: Center(
         child: Icon(
-          Icons.music_note_rounded,
+          Symbols.musicNote,
           size: (size * 0.42).clamp(14.0, 30.0),
           color: scheme.onPrimaryContainer,
         ),
@@ -832,7 +833,7 @@ class _CornerStatusOrDismiss extends StatelessWidget {
         dimension: 20,
         child: Center(
           child: Icon(
-            Icons.music_note_rounded,
+            Symbols.musicNote,
             size: 16,
             color: ink.withValues(alpha: 0.86),
           ),
@@ -894,7 +895,7 @@ class _DismissIconButtonState extends State<_DismissIconButton> {
               ),
               child: Center(
                 child: Icon(
-                  Icons.close_rounded,
+                  Symbols.close,
                   size: 14,
                   color: widget.ink.withValues(alpha: _hovered ? 1.0 : 0.84),
                 ),

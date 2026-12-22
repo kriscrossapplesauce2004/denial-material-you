@@ -13,7 +13,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../../state/desk_session.dart';
 import '../../state/osk_split.dart';
@@ -24,6 +23,7 @@ import '../../state/reference_shell_metrics.dart';
 import '../google/google_look.dart';
 import '../google/google_motion.dart';
 import '../overview/overview_card_label.dart' show windowApplicationProvider;
+import '../symbols.dart';
 import 'desk_button.dart';
 import 'desk_text.dart';
 import 'trackpad_gestures.dart';
@@ -194,7 +194,7 @@ class _Heading extends ConsumerWidget {
             dimension: 36,
             child: window == null
                 ? Icon(
-                    Icons.desktop_windows_rounded,
+                    Symbols.desktopWindows,
                     size: 26,
                     color: scheme.onSurfaceVariant,
                   )
@@ -232,14 +232,14 @@ class _Heading extends ConsumerWidget {
             const SizedBox(width: 8),
             DeskButton(
               label: 'Bring $name to the phone',
-              icon: Icons.install_mobile_rounded,
+              icon: Symbols.installMobile,
               onTap: () => _bringToPhone(ref, window),
             ),
           ],
           const SizedBox(width: 8),
           DeskButton(
             label: context.l10n.polkitClose,
-            icon: Icons.close_rounded,
+            icon: Symbols.close,
             tone: DeskButtonTone.plain,
             onTap: ref.read(deskSessionProvider.notifier).closeTrackpad,
           ),
@@ -288,7 +288,7 @@ class _Controls extends ConsumerWidget {
     final buttons = <Widget>[
       DeskButton(
         label: 'Keyboard',
-        icon: Icons.keyboard_rounded,
+        icon: Symbols.keyboard,
         height: height,
         selected: keyboardUp,
         text: axis == Axis.horizontal ? 'Type' : null,
@@ -296,14 +296,14 @@ class _Controls extends ConsumerWidget {
       ),
       DeskButton(
         label: 'All windows',
-        icon: Icons.grid_view_rounded,
+        icon: Symbols.gridView,
         height: height,
         text: axis == Axis.horizontal ? 'Windows' : null,
         onTap: () => commands.add(DeskCommand.overview),
       ),
       DeskButton(
         label: 'Show desktop',
-        icon: Icons.desktop_windows_rounded,
+        icon: Symbols.desktopWindows,
         height: height,
         text: axis == Axis.horizontal ? 'Desktop' : null,
         onTap: () => commands.add(DeskCommand.showDesktop),
@@ -319,7 +319,7 @@ class _Controls extends ConsumerWidget {
             children: [
               DeskButton(
                 label: context.l10n.polkitClose,
-                icon: Icons.close_rounded,
+                icon: Symbols.close,
                 tone: DeskButtonTone.plain,
                 height: height,
                 onTap: ref.read(deskSessionProvider.notifier).closeTrackpad,
@@ -327,7 +327,7 @@ class _Controls extends ConsumerWidget {
               if (window != null)
                 DeskButton(
                   label: 'Bring ${_appName(context, ref, window)} to the phone',
-                  icon: Icons.install_mobile_rounded,
+                  icon: Symbols.installMobile,
                   height: height,
                   onTap: () => _bringToPhone(ref, window),
                 ),

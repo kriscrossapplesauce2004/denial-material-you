@@ -11,6 +11,8 @@ import 'package:denial_flutter_sdk/controls.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 
+import '../../widgets/symbols.dart';
+
 class WallpaperSpanAlignmentSelector extends StatelessWidget {
   const WallpaperSpanAlignmentSelector({
     super.key,
@@ -43,7 +45,7 @@ class WallpaperSpanAlignmentSelector extends StatelessWidget {
         builder: (context, constraints) {
           final horizontal = WallpaperAlignmentSlider(
             label: l10n.wallpaperMobileHorizontalPosition,
-            icon: Icons.align_horizontal_center_rounded,
+            icon: Symbols.alignHorizontalCenter,
             value: value.x,
             onChangeStart: onChangeStart,
             onChanged: (next) => onChanged(_withPosition(x: next)),
@@ -51,14 +53,14 @@ class WallpaperSpanAlignmentSelector extends StatelessWidget {
           );
           final vertical = WallpaperAlignmentSlider(
             label: l10n.wallpaperMobileVerticalPosition,
-            icon: Icons.align_vertical_center_rounded,
+            icon: Symbols.alignVerticalCenter,
             value: value.y,
             onChangeStart: onChangeStart,
             onChanged: (next) => onChanged(_withPosition(y: next)),
             onChangeEnd: (next) => onChangeEnd(_withPosition(y: next)),
           );
           final center = _ShellIconControl(
-            icon: Icons.center_focus_strong_rounded,
+            icon: Symbols.centerFocusStrong,
             semanticsLabel: l10n.wallpaperMobileCenterPosition,
             selected: value == const WallpaperSpanAlignment(),
             onPressed: () {
@@ -234,7 +236,7 @@ class WallpaperSelectorCloseButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _ShellIconControl(
-      icon: Icons.close_rounded,
+      icon: Symbols.close,
       semanticsLabel: context.l10n.wallpaperCloseSelector,
       selected: false,
       dimension: 46,

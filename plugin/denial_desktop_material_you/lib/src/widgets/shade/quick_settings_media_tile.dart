@@ -5,12 +5,12 @@ import 'package:denial_flutter_sdk/glass_configuration.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/media_tile_artwork.dart';
 import '../notification_media.dart' show MediaCoverBuilder;
+import '../symbols.dart';
 import 'quick_settings_tiles.dart' show QuickTileLabel;
 import 'shade_live_scope.dart';
 import 'shade_reference_geometry.dart';
@@ -119,7 +119,7 @@ class _QuickSettingsMediaTileState
       );
       final play = button(
         playback.playing ? l10n.mediaPause : l10n.mediaPlay,
-        playback.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        playback.playing ? Symbols.pauseFilled : Symbols.playArrowFilled,
         playEnabled,
         _playPause,
         prominent: true,
@@ -164,7 +164,7 @@ class _QuickSettingsMediaTileState
             play,
             button(
               l10n.mediaNext,
-              Icons.skip_next_rounded,
+              Symbols.skipNextFilled,
               nextEnabled,
               _next,
               width: 38,
@@ -299,7 +299,7 @@ class _QuickSettingsMediaTileState
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Icon(
-                                                  Icons.music_note_rounded,
+                                                  Symbols.musicNote,
                                                   size: 25 * visualScale,
                                                   color: colors.textTertiary
                                                       .withValues(alpha: 0.55),
@@ -334,7 +334,7 @@ class _QuickSettingsMediaTileState
                                     Expanded(
                                       child: _MediaTransportButton(
                                         label: l10n.mediaPrevious,
-                                        icon: Icons.skip_previous_rounded,
+                                        icon: Symbols.skipPreviousFilled,
                                         enabled: prevEnabled,
                                         overArtwork: hasMedia,
                                         visualScale: visualScale,
@@ -349,8 +349,8 @@ class _QuickSettingsMediaTileState
                                             ? l10n.mediaPause
                                             : l10n.mediaPlay,
                                         icon: playback.playing
-                                            ? Icons.pause_rounded
-                                            : Icons.play_arrow_rounded,
+                                            ? Symbols.pauseFilled
+                                            : Symbols.playArrowFilled,
                                         enabled: playEnabled,
                                         overArtwork: hasMedia,
                                         prominent: true,
@@ -363,7 +363,7 @@ class _QuickSettingsMediaTileState
                                     Expanded(
                                       child: _MediaTransportButton(
                                         label: l10n.mediaNext,
-                                        icon: Icons.skip_next_rounded,
+                                        icon: Symbols.skipNextFilled,
                                         enabled: nextEnabled,
                                         overArtwork: hasMedia,
                                         visualScale: visualScale,
@@ -480,7 +480,7 @@ class _MediaTileBackdropState extends State<_MediaTileBackdrop>
             ? const SizedBox.shrink()
             : Center(
                 child: Icon(
-                  Icons.music_note_rounded,
+                  Symbols.musicNote,
                   color: const Color(0x40FFFFFF),
                   size: 42 * widget.visualScale,
                 ),

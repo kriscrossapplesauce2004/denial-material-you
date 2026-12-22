@@ -5,6 +5,7 @@ import '../color/theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'mobile_contracts.dart';
 
 const _kRobotoFlex = 'RobotoFlex';
@@ -262,7 +263,7 @@ class _PhoneHomeScreenState extends State<PhoneHomeScreen> {
                           child: Row(
                             children: [
                               Icon(
-                                Icons.search_rounded,
+                                Symbols.search,
                                 size: 20,
                                 color: scheme.primary,
                               ),
@@ -281,7 +282,7 @@ class _PhoneHomeScreenState extends State<PhoneHomeScreen> {
                                 ),
                               ),
                               Icon(
-                                Icons.apps_rounded,
+                                Symbols.apps,
                                 size: 18,
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -751,7 +752,7 @@ class _LiquidGlassAppDrawerState extends State<LiquidGlassAppDrawer> {
               contextMenuBuilder: shellTextMenu,
               controller: _searchController,
               hintText: 'Search apps…',
-              leading: Icon(Icons.search_rounded, color: scheme.primary),
+              leading: Icon(Symbols.search, color: scheme.primary),
               elevation: const WidgetStatePropertyAll(0),
               backgroundColor: WidgetStatePropertyAll(tokens.glassTileFill),
               onChanged: (v) => setState(() => _query = v),

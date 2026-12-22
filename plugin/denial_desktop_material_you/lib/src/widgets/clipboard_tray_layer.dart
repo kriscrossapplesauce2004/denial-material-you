@@ -22,6 +22,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/effects.dart';
 
 import '../state/phone_desk.dart';
+import 'symbols.dart';
 
 part 'clipboard_drag_preview.dart';
 part 'clipboard_entry_visual.dart';

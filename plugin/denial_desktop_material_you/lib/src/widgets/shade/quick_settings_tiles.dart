@@ -7,7 +7,7 @@ import 'package:flutter/gestures.dart'
         PointerDeviceKind,
         TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, ColorScheme, Icons, IconData;
+    show CircularProgressIndicator, ColorScheme, IconData;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -22,6 +22,7 @@ import '../../state/mobile_quick_tile_layout.dart';
 import '../google/google_look.dart';
 import '../google/google_motion.dart';
 import '../liquid/water_reveal.dart';
+import '../symbols.dart';
 import 'quick_settings_pages.dart';
 import 'shade_reference_geometry.dart';
 
@@ -946,7 +947,14 @@ class _QuickTileState extends State<QuickTile> {
             color: color,
           ),
         )
-      : Icon(widget.icon, color: color, size: size);
+      : Icon(
+          Symbols.when(
+            widget.icon,
+            on: widget.active && !QuickTileEditScope.of(context),
+          ),
+          color: color,
+          size: size,
+        );
 
   Widget _buildWide(double height) =>
       _wideSurface(height, child: _wideContent(height));
@@ -1048,7 +1056,7 @@ class _QuickTileState extends State<QuickTile> {
               onPressed: widget.onDetails!,
             )
           else if (active && _onPage)
-            Icon(Icons.check_rounded, size: 22, color: foreground),
+            Icon(Symbols.check, size: 22, color: foreground),
         ],
       ),
     );
@@ -1157,9 +1165,9 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
               dimension: widget.expanded == null ? 24 : 44,
               child: Icon(
                 switch (widget.expanded) {
-                  null => Icons.chevron_right_rounded,
-                  true => Icons.expand_less_rounded,
-                  false => Icons.expand_more_rounded,
+                  null => Symbols.chevronRight,
+                  true => Symbols.expandLess,
+                  false => Symbols.expandMore,
                 },
                 size: 17 * ShadeReferenceGeometry.tileIconScaleOf(context),
                 color: widget.foreground,
@@ -1193,20 +1201,20 @@ class QuickSettingsHeader extends StatelessWidget {
       children: [
         QuickSettingsIconButton(
           label: 'Edit tiles',
-          icon: Icons.dashboard_customize_rounded,
+          icon: Symbols.dashboardCustomize,
           glyph: _EditTilesPainter.new,
           onPressed: onEdit,
         ),
         QuickSettingsIconButton(
           label: l10n.settingsShortcutActionOpenSettings,
-          icon: Icons.settings_rounded,
+          icon: Symbols.settings,
           onPressed: onOpenSettings,
         ),
         const Spacer(),
         QuickSettingsIconButton(
           label: l10n.desktopOpenPowerControls,
-          icon: Icons.power_settings_new_rounded,
-          trailing: Icons.expand_more_rounded,
+          icon: Symbols.powerSettingsNew,
+          trailing: Symbols.expandMore,
           onPressed: onOpenPower,
         ),
       ],
@@ -1381,9 +1389,9 @@ class _EditTilesPainter extends CustomPainter {
 }
 
 IconData quickSettingsProfileIcon(String profile) => switch (profile) {
-  PowerProfile.powerSave => Icons.energy_savings_leaf_rounded,
-  PowerProfile.performance => Icons.speed_rounded,
-  _ => Icons.balance_rounded,
+  PowerProfile.powerSave => Symbols.energySavingsLeaf,
+  PowerProfile.performance => Symbols.speed,
+  _ => Symbols.balance,
 };
 
 String quickSettingsProfileLabel(String profile, AppLocalizations l10n) =>

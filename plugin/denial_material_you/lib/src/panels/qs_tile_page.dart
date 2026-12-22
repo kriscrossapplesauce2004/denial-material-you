@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../preferences_model.dart';
+import '../widgets/symbols.dart';
 import 'qs_catalog.dart';
 import 'qs_page.dart';
 import 'qs_plugin_cards.dart';
@@ -123,7 +124,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
           ]),
         ] else
           QsPageRow(
-            icon: Icons.signal_cellular_off_rounded,
+            icon: Symbols.signalCellularOff,
             title: state.modemPath == null
                 ? l10n.mobileUnavailable
                 : state.locked
@@ -132,7 +133,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
           ),
         const QsPageSection('More'),
         QsPageRow(
-          icon: Icons.airplanemode_active_rounded,
+          icon: Symbols.airplanemodeActive,
           title: 'Airplane mode',
           value: airplane.enabled,
           onTap: airplane.busy
@@ -199,7 +200,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
         if (battery != null && battery.chargeThresholdSupported) ...[
           const QsPageSection('Battery care'),
           QsPageRow(
-            icon: Icons.battery_saver_rounded,
+            icon: Symbols.batteryAndroidShield,
             title: 'Limit charging',
             subtitle: limit != null && limit < 100
                 ? 'Stops at $limit% so the battery ages slower'
@@ -317,7 +318,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
         ),
         const QsPageSection('Notifications'),
         QsPageRow(
-          icon: Icons.lock_outline_rounded,
+          icon: Symbols.lock,
           title: 'Previews on lock screen',
           subtitle: previews
               ? 'Shows what they say'
@@ -332,7 +333,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
               : null,
         ),
         QsPageRow(
-          icon: Icons.light_mode_outlined,
+          icon: Symbols.lightMode,
           title: 'Wake the screen',
           subtitle: 'When a notification comes in',
           value: notifications.wakeScreen,
@@ -342,7 +343,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
         ),
         const QsPageSection('Vibration'),
         QsPageRow(
-          icon: Icons.vibration_rounded,
+          icon: Symbols.mobileVibrate,
           title: 'Vibrate',
           value: sound.vibration,
           onTap: ready ? () => settings.setVibration(!sound.vibration) : null,
@@ -350,7 +351,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
         if (sound.vibration && ready)
           QsPageSlider(
             label: 'Vibration strength',
-            icon: Icons.graphic_eq_rounded,
+            icon: Symbols.graphicEq,
             value: _vibration ?? sound.vibrationStrength,
             onChanged: (value) => setState(() => _vibration = value),
             onChangeEnd: (value) {
@@ -375,14 +376,14 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
       children: [
         if (state.error != null) QsPageSection(context.l10n.commonError),
         QsPageRow(
-          icon: Icons.screen_rotation_rounded,
+          icon: Symbols.mobileRotate,
           title: 'Turn with the device',
           subtitle: 'The screen follows how you hold it',
           selected: !state.locked,
           onTap: state.locked ? toggle : () {},
         ),
         QsPageRow(
-          icon: Icons.screen_lock_rotation_rounded,
+          icon: Symbols.mobileRotateLock,
           title: 'Keep it this way',
           subtitle: 'The screen stays the way it is now',
           selected: state.locked,
@@ -418,7 +419,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
         ),
         const QsPageSection('While recording'),
         QsPageRow(
-          icon: Icons.do_not_disturb_on_rounded,
+          icon: Symbols.doNotDisturbOn,
           title: 'Keep notifications out',
           subtitle: 'Turns on Do not disturb',
           value: quiet,
@@ -462,7 +463,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
           const QsPageSection('Connections'),
         if (network.wifiDeviceAvailable)
           QsPageRow(
-            icon: Icons.wifi_rounded,
+            icon: Symbols.wifi,
             title: l10n.commonWifi,
             subtitle: network.wirelessEnabled
                 ? network.connectedNetwork?.ssid ?? l10n.commonNotConnected
@@ -477,7 +478,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
           ),
         if (bluetooth.available)
           QsPageRow(
-            icon: Icons.bluetooth_rounded,
+            icon: Symbols.bluetooth,
             title: l10n.commonBluetooth,
             subtitle: _onOff(bluetooth.powered),
             value: bluetooth.powered,
@@ -487,7 +488,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
           ),
         if (mobile.modemPath != null)
           QsPageRow(
-            icon: Icons.signal_cellular_alt_rounded,
+            icon: Symbols.signalCellularAlt,
             title: l10n.mobileData,
             subtitle: mobile.registered
                 ? mobile.operatorName
@@ -532,7 +533,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
         ),
         QsPageSlider(
           label: 'Flashlight strength',
-          icon: Icons.flashlight_on_rounded,
+          icon: Symbols.flashlightOn,
           value: level,
           onChanged: controller.setLevel,
           onChangeEnd: controller.commitLevel,

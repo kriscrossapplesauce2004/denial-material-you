@@ -20,28 +20,28 @@ class _WifiNetworkList extends StatelessWidget {
     if (state.initializing) return connectionLoading(context);
     if (!snapshot.serviceAvailable) {
       return ConnectionEmpty(
-        icon: Icons.portable_wifi_off_rounded,
+        icon: Symbols.portableWifiOff,
         title: l10n.wifiServiceUnavailable,
         body: l10n.wifiServiceUnavailableDescription,
       );
     }
     if (!snapshot.wifiDeviceAvailable) {
       return ConnectionEmpty(
-        icon: Icons.wifi_off_rounded,
+        icon: Symbols.wifiOff,
         title: l10n.wifiNoAdapter,
         body: l10n.wifiNoAdapterDescription,
       );
     }
     if (!snapshot.wirelessHardwareEnabled) {
       return ConnectionEmpty(
-        icon: Icons.phonelink_erase_rounded,
+        icon: Symbols.mobileCancel,
         title: l10n.wifiHardwareBlocked,
         body: l10n.wifiHardwareBlockedDescription,
       );
     }
     if (!snapshot.wirelessEnabled) {
       return ConnectionEmpty(
-        icon: Icons.wifi_off_rounded,
+        icon: Symbols.wifiOff,
         title: l10n.wifiOff,
         body: l10n.wifiOffDescription,
       );
@@ -51,7 +51,7 @@ class _WifiNetworkList extends StatelessWidget {
         title: l10n.settingsAvailableNetworksTitle,
         scan: scan,
         child: ConnectionEmpty(
-          icon: state.scanning ? Icons.radar_rounded : Icons.wifi_find_rounded,
+          icon: state.scanning ? Symbols.radar : Symbols.wifiFind,
           title: state.scanning ? l10n.commonScanning : l10n.wifiNoNetworks,
           body: state.scanning
               ? l10n.wifiScanningDescription
@@ -145,7 +145,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
         actions: [
           if (widget.onForget case final forget?)
             (
-              icon: Icons.delete_outline_rounded,
+              icon: Symbols.delete,
               label: l10n.wifiForgetNetwork(network.ssid),
               onTap: forget,
             ),
@@ -247,8 +247,8 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                 if (network.security != WifiSecurity.open)
                   Icon(
                     network.security == WifiSecurity.enterprise
-                        ? Icons.business_rounded
-                        : Icons.lock_rounded,
+                        ? Symbols.business
+                        : Symbols.lock,
                     size: 16,
                     color: network.connected
                         ? context.shellTheme.accentPalette.onContainerSecondary
@@ -258,7 +258,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                   const SizedBox(width: 7),
                   _WifiInlineButton(
                     label: l10n.wifiForgetNetwork(network.ssid),
-                    icon: Icons.delete_outline_rounded,
+                    icon: Symbols.delete,
                     enabled: !widget.busy,
                     onPressed: widget.onForget!,
                   ),
@@ -274,9 +274,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                   )
                 else
                   Icon(
-                    network.connected
-                        ? Icons.link_off_rounded
-                        : Icons.chevron_right_rounded,
+                    network.connected ? Symbols.linkOff : Symbols.chevronRight,
                     size: 20,
                     color: network.connected
                         ? context.shellTheme.accentPalette.onContainer

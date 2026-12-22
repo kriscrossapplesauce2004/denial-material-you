@@ -11,7 +11,6 @@ import 'package:flutter/gestures.dart'
         PointerEvent,
         PointerUpEvent,
         TapGestureRecognizer;
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -50,6 +49,7 @@ import '../state/reference_shell_presentation.dart';
 import '../state/reference_shell_profile.dart';
 import '../state/phone_desk.dart';
 import '../state/shown_banners.dart';
+import 'symbols.dart';
 
 part 'notification_card.dart';
 part 'notification_reveal.dart';

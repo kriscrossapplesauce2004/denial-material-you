@@ -20,6 +20,7 @@ import '../widgets/app_icon_disc.dart';
 import '../widgets/expressive_shape.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'desktop_items.dart';
 
 typedef _Action = ({String label, IconData icon, VoidCallback run});
@@ -344,17 +345,17 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       return [
         (
           label: 'Tidy up',
-          icon: Icons.auto_awesome_mosaic_rounded,
+          icon: Symbols.autoAwesomeMosaic,
           run: _controller.tidy,
         ),
         (
           label: 'New folder',
-          icon: Icons.create_new_folder_rounded,
+          icon: Symbols.createNewFolder,
           run: () => _newFolder(_grid.cellAt(at)),
         ),
         (
           label: 'Wallpaper',
-          icon: Icons.wallpaper_rounded,
+          icon: Symbols.wallpaper,
           run: _pickWallpaper,
         ),
       ];
@@ -364,17 +365,17 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
         if (files.length > 1) ...[
           (
             label: 'Put in a folder',
-            icon: Icons.create_new_folder_rounded,
+            icon: Symbols.createNewFolder,
             run: () => _gather(files),
           ),
           (
             label: 'Zip ${files.length} files',
-            icon: Icons.folder_zip_rounded,
+            icon: Symbols.folderZip,
             run: () => unawaited(_controller.compress(files)),
           ),
           (
             label: 'Copy',
-            icon: Icons.content_copy_rounded,
+            icon: Symbols.contentCopy,
             run: () => unawaited(_controller.copy(files)),
           ),
         ],
@@ -384,37 +385,37 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
     return [
       (
         label: 'Open',
-        icon: Icons.open_in_new_rounded,
+        icon: Symbols.openInNew,
         run: () => _activate(item),
       ),
       if (item is DesktopFile) ...[
         if (item.landed != null)
           (
             label: 'Keep here',
-            icon: Icons.push_pin_rounded,
+            icon: Symbols.pushPinFilled,
             run: () => unawaited(_controller.keep(item, cell: _cells[item.id])),
           ),
         if (!item.directory && DesktopFileKind.canBeWallpaper(item.name))
           (
             label: 'Use as wallpaper',
-            icon: Icons.wallpaper_rounded,
+            icon: Symbols.wallpaper,
             run: () => _useAsWallpaper(item),
           ),
         if (!item.directory && DesktopFileKind.canExtract(item.name))
           (
             label: 'Extract',
-            icon: Icons.unarchive_rounded,
+            icon: Symbols.unarchive,
             run: () => unawaited(_controller.extract(item)),
           )
         else if (item.directory)
           (
             label: 'Zip',
-            icon: Icons.folder_zip_rounded,
+            icon: Symbols.folderZip,
             run: () => unawaited(_controller.compress([item])),
           ),
         (
           label: 'Copy',
-          icon: Icons.content_copy_rounded,
+          icon: Symbols.contentCopy,
           run: () => unawaited(_controller.copy([item])),
         ),
       ],
@@ -481,16 +482,16 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
         ),
       ],
       DesktopAppFolder() => [
-        MenuEntry('Open', Icons.folder_open_rounded, () => _activate(single)),
+        MenuEntry('Open', Symbols.folderOpen, () => _activate(single)),
         MenuEntry(
           'Rename',
-          Icons.drive_file_rename_outline_rounded,
+          Symbols.driveFileRename,
           () => setState(() => _renaming = single.id),
         ),
         const Divider(),
         MenuEntry(
           'Remove',
-          Icons.remove_circle_outline_rounded,
+          Symbols.removeCircle,
           () => _controller.removeFolder(single),
         ),
       ],
@@ -507,21 +508,21 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       if (folder != null) ...[
         MenuEntry(
           'New folder',
-          Icons.create_new_folder_outlined,
+          Symbols.createNewFolder,
           () => _newFolder(cell),
         ),
         SubmenuButton(
-          leadingIcon: const Icon(Icons.note_add_outlined, size: 18),
+          leadingIcon: const Icon(Symbols.noteAdd, size: 18),
           menuChildren: [
             MenuEntry(
               'Text file',
-              Icons.description_outlined,
+              Symbols.description,
               () => _newFile(cell),
             ),
             for (final path in _templates)
               MenuEntry(
                 path.substring(path.lastIndexOf('/') + 1),
-                Icons.insert_drive_file_outlined,
+                Symbols.draft,
                 () => _newFile(cell, path),
               ),
           ],
@@ -529,19 +530,19 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
         ),
         MenuEntry(
           'Paste',
-          Icons.content_paste_rounded,
+          Symbols.contentPaste,
           () => unawaited(_controller.paste(cell: cell)),
         ),
         const Divider(),
       ],
       SubmenuButton(
-        leadingIcon: const Icon(Icons.sort_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.sort, size: 18),
         menuChildren: [
           for (final (by, label, icon) in const [
-            (DesktopSort.name, 'Name', Icons.sort_by_alpha_rounded),
-            (DesktopSort.type, 'Type', Icons.category_outlined),
-            (DesktopSort.newest, 'Newest first', Icons.schedule_rounded),
-            (DesktopSort.size, 'Largest first', Icons.straighten_rounded),
+            (DesktopSort.name, 'Name', Symbols.sortByAlpha),
+            (DesktopSort.type, 'Type', Symbols.category),
+            (DesktopSort.newest, 'Newest first', Symbols.schedule),
+            (DesktopSort.size, 'Largest first', Symbols.straighten),
           ])
             MenuEntry(label, icon, () => unawaited(_sort(by))),
         ],
@@ -549,13 +550,13 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       ),
       MenuEntry(
         'Tidy up icons',
-        Icons.auto_awesome_mosaic_outlined,
+        Symbols.autoAwesomeMosaic,
         _controller.tidy,
       ),
       if (_items.isNotEmpty)
         MenuEntry(
           'Select all',
-          Icons.select_all_rounded,
+          Symbols.selectAll,
           () => setState(
             () => _selected
               ..clear()
@@ -563,18 +564,18 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
           ),
         ),
       const Divider(),
-      MenuEntry('Browse widgets', Icons.widgets_outlined, widget.onAddWidgets),
-      MenuEntry('Wallpaper', Icons.wallpaper_rounded, _pickWallpaper),
+      MenuEntry('Browse widgets', Symbols.widgets, widget.onAddWidgets),
+      MenuEntry('Wallpaper', Symbols.wallpaper, _pickWallpaper),
       MenuEntry(
         'Display settings',
-        Icons.monitor_rounded,
+        Symbols.monitor,
         () => openSettingsPage(ref.read, 'display'),
       ),
       if (folder != null) ...[
         const Divider(),
         MenuEntry(
           'Open in Files',
-          Icons.folder_open_rounded,
+          Symbols.folderOpen,
           _controller.openFolder,
         ),
         _TerminalItem(folder: folder),
@@ -583,15 +584,15 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       MenuEntry(
         'New downloads',
         arrangement.arrivals
-            ? Icons.check_box_rounded
-            : Icons.check_box_outline_blank_rounded,
+            ? Symbols.checkBoxFilled
+            : Symbols.checkBoxOutlineBlank,
         () => _controller.showArrivals(!arrangement.arrivals),
       ),
       MenuEntry(
         'Desktop icons',
         arrangement.shown
-            ? Icons.check_box_rounded
-            : Icons.check_box_outline_blank_rounded,
+            ? Symbols.checkBoxFilled
+            : Symbols.checkBoxOutlineBlank,
         () => _controller.show(!arrangement.shown),
       ),
     ];
@@ -601,7 +602,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
     final here = file.landed == null;
     return [
       MenuHeading(_menuAbout),
-      MenuEntry('Open', Icons.open_in_new_rounded, () => _activate(file)),
+      MenuEntry('Open', Symbols.openInNew, () => _activate(file)),
       if (!file.directory) OpenWithItem(path: file.path),
       if (file.directory) _TerminalItem(folder: file.path),
       // What fits this kind of file; the wiggle bar offers the same.
@@ -611,41 +612,41 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       const Divider(),
       MenuEntry(
         'Copy',
-        Icons.content_copy_rounded,
+        Symbols.contentCopy,
         () => unawaited(_controller.copy([file])),
       ),
       MenuEntry(
         'Copy path',
-        Icons.alternate_email_rounded,
+        Symbols.alternateEmail,
         () => _copyPath([file]),
       ),
       if (here) ...[
         MenuEntry(
           'Duplicate',
-          Icons.file_copy_outlined,
+          Symbols.fileCopy,
           () => unawaited(_controller.duplicate([file])),
         ),
         MenuEntry(
           'Rename',
-          Icons.drive_file_rename_outline_rounded,
+          Symbols.driveFileRename,
           () => setState(() => _renaming = file.id),
         ),
       ],
       MenuEntry(
         'Show in folder',
-        Icons.folder_open_rounded,
+        Symbols.folderOpen,
         () => unawaited(showInFolder(ref.read, file.path)),
       ),
       const Divider(),
       if (!here)
         MenuEntry(
           'Remove',
-          Icons.visibility_off_outlined,
+          Symbols.visibilityOff,
           () => _controller.dismiss(file),
         ),
       MenuEntry(
         'Move to Trash',
-        Icons.delete_outline_rounded,
+        Symbols.delete,
         () => unawaited(_controller.trash([file])),
         destructive: true,
       ),
@@ -659,7 +660,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
     ];
     return [
       MenuHeading('${items.length} selected'),
-      MenuEntry('Open all', Icons.open_in_new_rounded, () {
+      MenuEntry('Open all', Symbols.openInNew, () {
         for (final item in items) {
           if (item is! DesktopAppFolder) _activate(item);
         }
@@ -669,13 +670,13 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
           MenuEntry(action.label, action.icon, action.run),
         MenuEntry(
           files.length == 1 ? 'Copy path' : 'Copy paths',
-          Icons.alternate_email_rounded,
+          Symbols.alternateEmail,
           () => _copyPath(files),
         ),
       ],
       const Divider(),
       if (others.isNotEmpty)
-        MenuEntry('Remove', Icons.remove_circle_outline_rounded, () {
+        MenuEntry('Remove', Symbols.removeCircle, () {
           for (final item in others) {
             switch (item) {
               case DesktopAppIcon():
@@ -692,7 +693,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
           files.length == 1
               ? 'Move to Trash'
               : 'Move ${files.length} files to Trash',
-          Icons.delete_outline_rounded,
+          Symbols.delete,
           () => unawaited(_controller.trash(files)),
           destructive: true,
         ),
@@ -1188,7 +1189,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
         ),
         MenuEntry(
           'Take out of folder',
-          Icons.output_rounded,
+          Symbols.output,
           () => _controller.takeOut(appId),
         ),
       ],
@@ -1626,41 +1627,41 @@ class DesktopFileIcon extends StatelessWidget {
         color: scheme.primaryContainer,
         size: DesktopIconTile.iconSize,
         child: Icon(
-          Icons.folder_rounded,
+          Symbols.folderFilled,
           size: 32,
           color: scheme.onPrimaryContainer,
         ),
       );
     }
     final (icon, color) = switch (file.kind) {
-      DesktopFileKind.image => (Icons.image_rounded, const Color(0xFFD93025)),
-      DesktopFileKind.video => (Icons.movie_rounded, const Color(0xFFD93025)),
+      DesktopFileKind.image => (Symbols.imageFilled, const Color(0xFFD93025)),
+      DesktopFileKind.video => (Symbols.movieFilled, const Color(0xFFD93025)),
       DesktopFileKind.audio => (
-        Icons.music_note_rounded,
+        Symbols.musicNote,
         const Color(0xFFE8710A),
       ),
       DesktopFileKind.pdf => (
-        Icons.picture_as_pdf_rounded,
+        Symbols.pictureAsPdfFilled,
         const Color(0xFFD93025),
       ),
       DesktopFileKind.document => (
-        Icons.article_rounded,
+        Symbols.articleFilled,
         const Color(0xFF1A73E8),
       ),
       DesktopFileKind.sheet => (
-        Icons.table_chart_rounded,
+        Symbols.tableChartFilled,
         const Color(0xFF188038),
       ),
       DesktopFileKind.slides => (
-        Icons.slideshow_rounded,
+        Symbols.slideshowFilled,
         const Color(0xFFE37400),
       ),
       DesktopFileKind.archive => (
-        Icons.folder_zip_rounded,
+        Symbols.folderZipFilled,
         const Color(0xFF5F6368),
       ),
-      DesktopFileKind.code => (Icons.code_rounded, const Color(0xFF9334E6)),
-      _ => (Icons.insert_drive_file_rounded, const Color(0xFF5F6368)),
+      DesktopFileKind.code => (Symbols.code, const Color(0xFF9334E6)),
+      _ => (Symbols.draftFilled, const Color(0xFF5F6368)),
     };
     final plain = DecoratedBox(
       decoration: BoxDecoration(
@@ -1759,7 +1760,7 @@ class _TerminalItem extends ConsumerWidget {
     if (terminal == null) return const SizedBox.shrink();
     return MenuEntry(
       'Open in ${terminal.name}',
-      Icons.terminal_rounded,
+      Symbols.terminal,
       () => openTerminalIn(read, terminal, folder),
     );
   }

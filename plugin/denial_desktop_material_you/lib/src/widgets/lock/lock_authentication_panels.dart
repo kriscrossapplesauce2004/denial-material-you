@@ -279,7 +279,7 @@ class _PasswordStageFrame extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            Icons.lock_rounded,
+                            Symbols.lockFilled,
                             size: 24,
                             color: ShellMediaColors.lightForegroundSecondary,
                           ),
@@ -452,9 +452,7 @@ class _PasswordFieldState extends State<_PasswordField> {
               ),
               if (widget.secret)
                 _MobileLockFieldButton(
-                  icon: _legible
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
+                  icon: _legible ? Symbols.visibilityOff : Symbols.visibility,
                   label: _legible ? 'Hide password' : 'Show password',
                   color: tones.surfaceContainerHighest,
                   ink: tones.onSurfaceVariant,
@@ -462,7 +460,7 @@ class _PasswordFieldState extends State<_PasswordField> {
                 ),
               const SizedBox(width: 4),
               _MobileLockFieldButton(
-                icon: Icons.arrow_forward_rounded,
+                icon: Symbols.arrowForward,
                 label: widget.submitLabel,
                 color: tones.primary,
                 ink: tones.onPrimary,
@@ -612,7 +610,7 @@ class _LockFingerprintFeedback extends StatelessWidget {
                           children: [
                             ExcludeSemantics(
                               child: Icon(
-                                Icons.fingerprint_rounded,
+                                Symbols.fingerprint,
                                 color: colors.performanceBad,
                                 size: 24,
                               ),

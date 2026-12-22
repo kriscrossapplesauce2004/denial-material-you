@@ -7,6 +7,7 @@ import 'package:denial_material_you/src/launcher/launcher_files.dart';
 import 'package:denial_material_you/src/omnibox/omnibox_controller.dart';
 import 'package:denial_material_you/src/omnibox/omnibox_views.dart';
 import 'package:denial_material_you/src/preferences.dart';
+import 'package:denial_material_you/src/widgets/symbols.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -96,7 +97,7 @@ void main() {
                           ),
                       ],
                       recentIds: recent,
-                      buildIcon: (_, _) => const Icon(Icons.apps),
+                      buildIcon: (_, _) => const Icon(Symbols.apps),
                       onLaunch: launched.add,
                       strings: _Strings(),
                       linkCursor: SystemMouseCursors.click,

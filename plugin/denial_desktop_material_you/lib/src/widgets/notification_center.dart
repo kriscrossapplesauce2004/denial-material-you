@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +15,7 @@ import '../state/notification_groups.dart';
 import '../state/notification_memory.dart';
 import 'notification_banner.dart';
 import 'notification_rows.dart';
+import 'symbols.dart';
 
 class NotificationCenter extends ConsumerStatefulWidget {
   const NotificationCenter({
@@ -211,8 +211,8 @@ class _NotificationCenterHeader extends StatelessWidget {
                     : l10n.notificationsEnableDoNotDisturb)
               : l10n.notificationsLoadingPolicy,
           icon: doNotDisturb
-              ? Icons.notifications_off_rounded
-              : Icons.notifications_active_rounded,
+              ? Symbols.notificationsOff
+              : Symbols.notificationsActiveFilled,
           active: doNotDisturb,
           enabled: policyLoaded,
           onPressed: onToggleDoNotDisturb,
@@ -220,7 +220,7 @@ class _NotificationCenterHeader extends StatelessWidget {
         const SizedBox(width: 7),
         _CenterIconButton(
           label: l10n.notificationsClearAll,
-          icon: Icons.clear_all_rounded,
+          icon: Symbols.clearAll,
           enabled: canClear,
           onPressed: onClearAll,
         ),
@@ -247,8 +247,8 @@ class _ScreenRecordingButton extends ConsumerWidget {
             ? l10n.quickSettingsRecording
             : l10n.quickSettingsScreenRecording,
         icon: recording.recording
-            ? Icons.stop_circle_rounded
-            : Icons.radio_button_checked_rounded,
+            ? Symbols.stopCircleFilled
+            : Symbols.screenRecord,
         active: recording.recording,
         enabled: !recording.busy,
         onPressed: () => ref.read(screenRecordingProvider.notifier).toggle(),
@@ -437,7 +437,7 @@ class _DoNotDisturbNotice extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                Icons.notifications_off_rounded,
+                Symbols.notificationsOff,
                 size: 16,
                 color: context.shellTheme.accentPalette.onMutedContainer,
               ),
@@ -472,7 +472,7 @@ class _NotificationEmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.notifications_none_rounded,
+              Symbols.notifications,
               size: 34,
               color: context.shellColors.textTertiary,
             ),
@@ -531,7 +531,7 @@ class _NotificationGroupHeader extends StatelessWidget {
           ),
           _CenterIconButton(
             label: l10n.notificationGroupCollapse(appName),
-            icon: Icons.expand_less_rounded,
+            icon: Symbols.expandLess,
             onPressed: onCollapse,
           ),
         ],

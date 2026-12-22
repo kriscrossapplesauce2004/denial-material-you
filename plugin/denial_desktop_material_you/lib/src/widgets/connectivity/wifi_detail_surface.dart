@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Icons;
+import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +16,7 @@ import 'package:denial_flutter_sdk/effects.dart';
 import '../../desktop/settings_application.dart';
 import '../shade/quick_settings_tiles.dart';
 import '../network_sign_in_binding.dart';
+import '../symbols.dart';
 import 'connection_prompt.dart';
 import 'mobile_connection_dialog.dart';
 
@@ -160,15 +160,12 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
           snapshot.controlPermission ==
               NetworkPermission.authenticationRequired)
         _WifiNotice(
-          icon: Icons.admin_panel_settings_rounded,
+          icon: Symbols.adminPanelSettings,
           message: l10n.wifiAuthorizationMayBeRequired,
         ),
       if (snapshot.controlPermission == NetworkPermission.denied ||
           snapshot.modifyPermission == NetworkPermission.denied)
-        _WifiNotice(
-          icon: Icons.block_rounded,
-          message: l10n.wifiPermissionLimited,
-        ),
+        _WifiNotice(icon: Symbols.block, message: l10n.wifiPermissionLimited),
       if (state.error != null)
         _WifiErrorNotice(
           message: l10n.wifiOperationFailed,
@@ -241,11 +238,7 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            Icons.wifi_rounded,
-                            size: 23,
-                            color: theme.accent,
-                          ),
+                          Icon(Symbols.wifi, size: 23, color: theme.accent),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -275,7 +268,7 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
                             label: snapshot.wirelessEnabled
                                 ? l10n.wifiTurnOff
                                 : l10n.wifiTurnOn,
-                            icon: Icons.power_settings_new_rounded,
+                            icon: Symbols.powerSettingsNew,
                             active: snapshot.wirelessEnabled,
                             busy: state.radioChanging,
                             enabled: radioEnabled && !state.radioChanging,
@@ -286,7 +279,7 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
                             label: state.scanning
                                 ? l10n.wifiScanningNetworks
                                 : l10n.wifiScanNetworks,
-                            icon: Icons.refresh_rounded,
+                            icon: Symbols.refresh,
                             active: state.scanning,
                             busy: state.scanning,
                             enabled: scanEnabled,
@@ -295,7 +288,7 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
                           const SizedBox(width: 7),
                           _WifiIconButton(
                             label: l10n.wifiCloseDetails,
-                            icon: Icons.close_rounded,
+                            icon: Symbols.close,
                             onPressed: widget.onClose,
                           ),
                         ],

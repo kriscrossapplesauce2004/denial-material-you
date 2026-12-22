@@ -6,6 +6,8 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../widgets/symbols.dart';
+
 /// Catalog pages, shared by both desktop preview layouts. Not strip indices.
 class WallpaperPaginationControls extends StatelessWidget {
   const WallpaperPaginationControls({
@@ -39,7 +41,7 @@ class WallpaperPaginationControls extends StatelessWidget {
         children: [
           _PageButton(
             key: const ValueKey('wallpaper-previous-page'),
-            icon: Icons.chevron_left_rounded,
+            icon: Symbols.chevronLeft,
             label: l10n.wallpaperPreviousPage,
             onPressed: !loading && page > 1 ? onPrevious : null,
           ),
@@ -59,7 +61,7 @@ class WallpaperPaginationControls extends StatelessWidget {
           ),
           _PageButton(
             key: const ValueKey('wallpaper-next-page'),
-            icon: Icons.chevron_right_rounded,
+            icon: Symbols.chevronRight,
             label: l10n.wallpaperNextPage,
             onPressed: !loading && !hasError && hasMore ? onNext : null,
           ),
@@ -67,7 +69,7 @@ class WallpaperPaginationControls extends StatelessWidget {
             const SizedBox(width: 8),
             _PageButton(
               key: const ValueKey('wallpaper-retry-page'),
-              icon: Icons.refresh_rounded,
+              icon: Symbols.refresh,
               label: l10n.commonRetry,
               onPressed: loading ? null : onRetry,
             ),

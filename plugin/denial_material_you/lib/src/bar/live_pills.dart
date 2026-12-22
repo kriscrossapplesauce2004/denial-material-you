@@ -14,6 +14,7 @@ import '../widgets/flyout.dart';
 import '../widgets/live_ring.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'bar.dart';
 import 'bar_button.dart';
 
@@ -98,8 +99,8 @@ class LivePillsMenu extends ConsumerWidget {
           MenuEntry(
             kind.label,
             hidden.contains(kind)
-                ? Icons.check_box_outline_blank_rounded
-                : Icons.check_box_rounded,
+                ? Symbols.checkBoxOutlineBlank
+                : Symbols.checkBoxFilled,
             () {
               final next = {...hidden};
               if (!next.remove(kind)) next.add(kind);

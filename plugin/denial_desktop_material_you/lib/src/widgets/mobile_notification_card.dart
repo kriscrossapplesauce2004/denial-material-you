@@ -203,7 +203,7 @@ class _MobileNotificationDetailsButton extends StatelessWidget {
                         ? Duration.zero
                         : Motion.pill,
                     child: Icon(
-                      Icons.expand_more_rounded,
+                      Symbols.expandMore,
                       color: scheme.onSurface,
                       size: metrics.visual(20),
                     ),

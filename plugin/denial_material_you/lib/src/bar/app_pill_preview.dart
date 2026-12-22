@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../color/theme.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 
 /// The windows of one app, live, over its place on the taskbar: point at one
 /// to look at it on the desktop, click to go there, or close it from here.
@@ -231,7 +232,7 @@ class _WindowPreviewTileState extends State<_WindowPreviewTile> {
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             foregroundColor: sys.onPanel,
                           ),
-                          icon: const Icon(Icons.close_rounded, size: 16),
+                          icon: const Icon(Symbols.close, size: 16),
                         ),
                       ],
                     ),

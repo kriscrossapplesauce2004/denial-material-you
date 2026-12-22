@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../google/google_look.dart';
+import '../symbols.dart';
 import 'osk_tools.dart';
 
 /// The cursor and the clipboard under the thumbs: arrows by letter, word and
@@ -52,39 +52,24 @@ class OskEditTray extends StatelessWidget {
       child: Column(
         children: [
           row([
-            key(Icons.first_page_rounded, 'Start of line', 'Home'),
-            key(Icons.keyboard_arrow_up_rounded, 'Up', 'Up', repeats: true),
-            key(Icons.last_page_rounded, 'End of line', 'End'),
+            key(Symbols.firstPage, 'Start of line', 'Home'),
+            key(Symbols.keyboardArrowUp, 'Up', 'Up', repeats: true),
+            key(Symbols.lastPage, 'End of line', 'End'),
           ]),
           gap,
           row([
             key(
-              Icons.keyboard_double_arrow_left_rounded,
+              Symbols.keyboardDoubleArrowLeft,
               'Word left',
               'Left',
               ctrl: true,
               repeats: true,
             ),
+            key(Symbols.keyboardArrowLeft, 'Left', 'Left', repeats: true),
+            key(Symbols.keyboardArrowDown, 'Down', 'Down', repeats: true),
+            key(Symbols.keyboardArrowRight, 'Right', 'Right', repeats: true),
             key(
-              Icons.keyboard_arrow_left_rounded,
-              'Left',
-              'Left',
-              repeats: true,
-            ),
-            key(
-              Icons.keyboard_arrow_down_rounded,
-              'Down',
-              'Down',
-              repeats: true,
-            ),
-            key(
-              Icons.keyboard_arrow_right_rounded,
-              'Right',
-              'Right',
-              repeats: true,
-            ),
-            key(
-              Icons.keyboard_double_arrow_right_rounded,
+              Symbols.keyboardDoubleArrowRight,
               'Word right',
               'Right',
               ctrl: true,
@@ -95,14 +80,14 @@ class OskEditTray extends StatelessWidget {
           row([
             // A terminal has nothing to select, cut or undo.
             if (!typing.terminal) ...[
-              action(Icons.select_all_rounded, 'Select all', 'a'),
-              action(Icons.content_cut_rounded, 'Cut', 'x'),
+              action(Symbols.selectAll, 'Select all', 'a'),
+              action(Symbols.contentCut, 'Cut', 'x'),
             ],
-            action(Icons.content_copy_rounded, 'Copy', letter('c')),
-            action(Icons.content_paste_rounded, 'Paste', letter('v')),
+            action(Symbols.contentCopy, 'Copy', letter('c')),
+            action(Symbols.contentPaste, 'Paste', letter('v')),
             if (!typing.terminal) ...[
-              action(Icons.undo_rounded, 'Undo', 'z'),
-              action(Icons.redo_rounded, 'Redo', 'Z'),
+              action(Symbols.undo, 'Undo', 'z'),
+              action(Symbols.redo, 'Redo', 'Z'),
             ],
           ]),
         ],

@@ -4,7 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show ColorScheme, Icons;
+import 'package:material_ui/material_ui.dart' show ColorScheme;
 
 import 'package:denial_flutter_sdk/environment.dart';
 import 'package:denial_flutter_sdk/input.dart';
@@ -17,6 +17,7 @@ import '../state/reference_shell_controller.dart';
 import 'edge_panel_layer.dart';
 import 'google/google_look.dart';
 import 'google/google_motion.dart';
+import 'symbols.dart';
 
 /// The files deniald writes screenshots to.
 final screenshotFilesProvider = Provider<ScreenshotFiles>((ref) {
@@ -469,11 +470,7 @@ class _DeleteButton extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.delete_outline_rounded,
-                    size: 20,
-                    color: tones.onSurface,
-                  ),
+                  Icon(Symbols.delete, size: 20, color: tones.onSurface),
                   const SizedBox(width: 8),
                   Text(
                     label,

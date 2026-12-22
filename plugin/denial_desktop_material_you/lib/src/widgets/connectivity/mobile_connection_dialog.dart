@@ -1,6 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
-import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Icons;
+import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/motion.dart';
@@ -12,6 +11,7 @@ import '../google/google_look.dart';
 import '../shade/quick_settings_tiles.dart';
 import '../shade/shade_page.dart';
 import '../shade/shade_reference_geometry.dart';
+import '../symbols.dart';
 
 /// The title and Settings shortcut stay put while discovery updates the list.
 class MobileConnectionDialog extends StatelessWidget {
@@ -228,7 +228,7 @@ class ConnectionScan extends StatelessWidget {
               ),
             )
           : Icon(
-              stop ? Icons.stop_rounded : Icons.refresh_rounded,
+              stop ? Symbols.stopFilled : Symbols.refresh,
               size: 20,
               color: stop
                   ? context.shellTheme.accent

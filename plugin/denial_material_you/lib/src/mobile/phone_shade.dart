@@ -6,6 +6,7 @@ import '../widgets/glass.dart';
 import '../widgets/liquid_slider.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import '../widgets/water_reveal.dart';
 import 'mobile_contracts.dart';
 
@@ -405,8 +406,8 @@ class _PhoneNotificationsSheetState extends State<PhoneNotificationsSheet> {
                   children: [
                     Icon(
                       widget.doNotDisturb
-                          ? Icons.do_not_disturb_on_rounded
-                          : Icons.do_not_disturb_off_outlined,
+                          ? Symbols.doNotDisturbOnFilled
+                          : Symbols.doNotDisturbOff,
                       size: 16,
                       color: widget.doNotDisturb
                           ? scheme.onSecondaryContainer
@@ -591,7 +592,7 @@ class _SwipeableNotificationCardState
                 Row(
                   children: [
                     Icon(
-                      widget.item.icon ?? Icons.notifications_rounded,
+                      widget.item.icon ?? Symbols.notifications,
                       size: 16,
                       color: scheme.primary,
                     ),
@@ -726,7 +727,7 @@ class _SwipeableNotificationCardState
                                 padding: const EdgeInsets.all(8),
                                 onTap: widget.onSubmitReply,
                                 child: Icon(
-                                  Icons.send_rounded,
+                                  Symbols.sendFilled,
                                   size: 16,
                                   color: scheme.onSecondaryContainer,
                                 ),
@@ -856,7 +857,7 @@ class PhoneControlCentreSheet extends StatelessWidget {
           _positioned(
             layout.wifiTileRect,
             _SplitConnectivityTile(
-              icon: wifiConnected ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+              icon: wifiConnected ? Symbols.wifi : Symbols.wifiOff,
               title: 'Wi-Fi',
               subtitle: wifiLabel,
               active: wifiConnected,
@@ -867,8 +868,8 @@ class PhoneControlCentreSheet extends StatelessWidget {
             layout.bluetoothTileRect,
             _SplitConnectivityTile(
               icon: bluetoothConnected
-                  ? Icons.bluetooth_connected_rounded
-                  : Icons.bluetooth_disabled_rounded,
+                  ? Symbols.bluetoothConnected
+                  : Symbols.bluetoothDisabled,
               title: 'Bluetooth',
               subtitle: bluetoothLabel,
               active: bluetoothConnected,
@@ -879,7 +880,7 @@ class PhoneControlCentreSheet extends StatelessWidget {
             layout.brightnessSliderRect,
             LiquidSlider(
               value: brightness,
-              icon: Icons.brightness_6_rounded,
+              icon: Symbols.brightness6,
               label: 'Brightness',
               axis: Axis.vertical,
               onChanged: (v) => onBrightnessChanged?.call(v),
@@ -890,7 +891,7 @@ class PhoneControlCentreSheet extends StatelessWidget {
             layout.volumeSliderRect,
             LiquidSlider(
               value: volume,
-              icon: Icons.volume_up_rounded,
+              icon: Symbols.volumeUpFilled,
               label: 'Volume',
               axis: Axis.vertical,
               onChanged: (v) => onVolumeChanged?.call(v),
@@ -917,7 +918,7 @@ class PhoneControlCentreSheet extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        toggles[i].icon,
+                        Symbols.when(toggles[i].icon, on: toggles[i].active),
                         size: 20,
                         color: toggles[i].active
                             ? scheme.onSecondaryContainer
@@ -958,7 +959,7 @@ class PhoneControlCentreSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      Icons.music_note_rounded,
+                      Symbols.musicNote,
                       color: scheme.onPrimaryContainer,
                     ),
                   ),
@@ -997,7 +998,7 @@ class PhoneControlCentreSheet extends StatelessWidget {
                   Squash(
                     child: IconButton(
                       onPressed: onMediaPrevious,
-                      icon: const Icon(Icons.skip_previous_rounded, size: 20),
+                      icon: const Icon(Symbols.skipPreviousFilled, size: 20),
                       color: scheme.onSurface,
                       splashColor: Colors.transparent,
                       highlightColor: Colors.transparent,
@@ -1008,8 +1009,8 @@ class PhoneControlCentreSheet extends StatelessWidget {
                       onPressed: onMediaPlayPause,
                       icon: Icon(
                         (media?.playing ?? false)
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
+                            ? Symbols.pauseFilled
+                            : Symbols.playArrowFilled,
                         size: 22,
                       ),
                       color: scheme.primary,
@@ -1020,7 +1021,7 @@ class PhoneControlCentreSheet extends StatelessWidget {
                   Squash(
                     child: IconButton(
                       onPressed: onMediaNext,
-                      icon: const Icon(Icons.skip_next_rounded, size: 20),
+                      icon: const Icon(Symbols.skipNextFilled, size: 20),
                       color: scheme.onSurface,
                       splashColor: Colors.transparent,
                       highlightColor: Colors.transparent,
@@ -1079,7 +1080,7 @@ class _SplitConnectivityTile extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          Icon(icon, size: 20, color: fg),
+          Icon(Symbols.when(icon, on: active), size: 20, color: fg),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

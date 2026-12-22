@@ -253,7 +253,7 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage>
       rise: _rise,
       focusNode: _keys,
       onKeyEvent: _handleKey,
-      icon: Icons.lock_rounded,
+      icon: Symbols.lockFilled,
       title: opens == null ? l10n.lockEnterPin : l10n.lockEnterPinToOpen(opens),
       shakeOffset: _shakeOffset,
       length: authentication.pinLength.clamp(1, 12),
@@ -271,7 +271,7 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage>
             )
           : _PinIconKey(
               size: keySize,
-              icon: Icons.backspace_outlined,
+              icon: Symbols.backspace,
               label: l10n.lockPinDelete,
               onPressed: _delete,
               onLongPress: _clear,
@@ -474,7 +474,7 @@ class _MobileSimPinStageState extends ConsumerState<_MobileSimPinStage>
       rise: _rise,
       focusNode: _keys,
       onKeyEvent: _handleKey,
-      icon: Icons.sim_card_rounded,
+      icon: Symbols.simCard,
       title: l10n.simPinTitle,
       shakeOffset: _shakeOffset,
       length: _filled.clamp(_minLength, _maxLength),
@@ -487,7 +487,7 @@ class _MobileSimPinStageState extends ConsumerState<_MobileSimPinStage>
       leading: (keySize) => _filled >= _minLength && !_busy
           ? _PinIconKey(
               size: keySize,
-              icon: Icons.check_rounded,
+              icon: Symbols.check,
               label: l10n.simPinUnlock,
               primary: true,
               onPressed: _submit,
@@ -503,7 +503,7 @@ class _MobileSimPinStageState extends ConsumerState<_MobileSimPinStage>
             )
           : _PinIconKey(
               size: keySize,
-              icon: Icons.backspace_outlined,
+              icon: Symbols.backspace,
               label: l10n.lockPinDelete,
               onPressed: _delete,
               onLongPress: _clear,
@@ -1143,7 +1143,7 @@ class PinKeypad extends StatelessWidget {
                     ? SizedBox.square(dimension: keySize)
                     : _PinIconKey(
                         size: keySize,
-                        icon: Icons.backspace_outlined,
+                        icon: Symbols.backspace,
                         label: deleteLabel,
                         onPressed: onDelete,
                         onLongPress: onClear,

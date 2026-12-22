@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
     show ValueListenable, listEquals, setEquals;
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -21,6 +20,8 @@ import 'package:denial_desktop_material_you/src/widgets/osk/osk_alternates.dart'
 import 'package:denial_desktop_material_you/src/widgets/osk/osk_denial_mark.dart';
 import 'package:denial_desktop_material_you/src/widgets/osk/osk_layouts.dart';
 import 'package:denial_desktop_material_you/src/widgets/osk/osk_tools.dart';
+
+import '../symbols.dart';
 
 enum ShellOskKeyAction { text, key, space, backspace, enter, replace }
 
@@ -3512,14 +3513,14 @@ class _OskKeyCap extends StatelessWidget {
 
   static IconData _enterIcon(DenialTextInputEnterAction action) =>
       switch (action) {
-        DenialTextInputEnterAction.search => Icons.search_rounded,
-        DenialTextInputEnterAction.go => Icons.arrow_forward_rounded,
-        DenialTextInputEnterAction.send => Icons.send_rounded,
-        DenialTextInputEnterAction.next => Icons.keyboard_tab_rounded,
-        DenialTextInputEnterAction.done => Icons.check_rounded,
-        DenialTextInputEnterAction.previous => Icons.arrow_back_rounded,
+        DenialTextInputEnterAction.search => Symbols.search,
+        DenialTextInputEnterAction.go => Symbols.arrowForward,
+        DenialTextInputEnterAction.send => Symbols.sendFilled,
+        DenialTextInputEnterAction.next => Symbols.keyboardTab,
+        DenialTextInputEnterAction.done => Symbols.check,
+        DenialTextInputEnterAction.previous => Symbols.arrowBack,
         DenialTextInputEnterAction.standard ||
-        DenialTextInputEnterAction.newline => Icons.keyboard_return_rounded,
+        DenialTextInputEnterAction.newline => Symbols.keyboardReturn,
       };
 
   /// The sheet's keys in Material You's roles: letters a step off the sheet,
@@ -3594,8 +3595,8 @@ class _OskKeyCap extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
                     for (final icon in const [
-                      Icons.chevron_left_rounded,
-                      Icons.chevron_right_rounded,
+                      Symbols.chevronLeft,
+                      Symbols.chevronRight,
                     ])
                       Icon(icon, size: 28, color: scheme.primary),
                   ],
@@ -3603,7 +3604,7 @@ class _OskKeyCap extends StatelessWidget {
               : spaceLabel == null || spec.flex < 28
               // Among digits it needs a sign; as a wide bar it does not.
               ? spec.flex < 28
-                    ? Icon(Icons.space_bar_rounded, size: 26, color: ink)
+                    ? Icon(Symbols.spaceBar, size: 26, color: ink)
                     : const SizedBox()
               : Opacity(
                   opacity: 0.72,
@@ -3611,12 +3612,12 @@ class _OskKeyCap extends StatelessWidget {
                 ),
         );
       case _OskControl.backspace:
-        content = Icon(Icons.backspace_outlined, size: 26, color: ink);
+        content = Icon(Symbols.backspace, size: 26, color: ink);
       case _OskControl.enter:
         content = Icon(_enterIcon(enterAction), size: 28, color: ink);
       // Few text fonts have it.
       case null when spec.value == '✓':
-        content = Icon(Icons.check_rounded, size: 26, color: ink);
+        content = Icon(Symbols.check, size: 26, color: ink);
       case _ when spec.icon != null && control != _OskControl.superKey:
         content = Icon(spec.icon, size: 26, color: ink);
       default:
@@ -3700,8 +3701,7 @@ class _OskKeyCap extends StatelessWidget {
         ? colors.panelText
         : colors.textSecondary;
     final icon = switch (control) {
-      _OskControl.shift when shift == _Shift.locked =>
-        Icons.keyboard_capslock_rounded,
+      _OskControl.shift when shift == _Shift.locked => Symbols.shiftLockFilled,
       _OskControl.enter => _enterIcon(enterAction),
       _ => spec.icon,
     };
@@ -4511,7 +4511,7 @@ class _HandButtons extends StatelessWidget {
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       OskToolButton(
-        icon: Icons.open_in_full_rounded,
+        icon: Symbols.openInFull,
         label: 'Both hands',
         width: 56,
         onTap: () => onHand?.call(OskHand.both),
@@ -4519,8 +4519,8 @@ class _HandButtons extends StatelessWidget {
       const SizedBox(height: 24),
       OskToolButton(
         icon: hand == OskHand.right
-            ? Icons.chevron_left_rounded
-            : Icons.chevron_right_rounded,
+            ? Symbols.chevronLeft
+            : Symbols.chevronRight,
         label: hand == OskHand.right ? 'Left hand' : 'Right hand',
         width: 56,
         onTap: () =>
@@ -4606,7 +4606,7 @@ class _SuggestionStrip extends StatelessWidget {
     final onTray = this.onTray;
     Widget trayButton(OskTray shown, IconData icon, String label) =>
         OskToolButton(
-          icon: tray == shown ? Icons.keyboard_alt_outlined : icon,
+          icon: tray == shown ? Symbols.keyboard : icon,
           label: tray == shown ? context.l10n.oskLetters : label,
           selected: tray == shown,
           width: buttonWidth,
@@ -4623,28 +4623,20 @@ class _SuggestionStrip extends StatelessWidget {
       return Row(
         children: [
           if (!emojiKey)
-            trayButton(OskTray.emoji, Icons.emoji_emotions_outlined, 'Emoji'),
-          trayButton(
-            OskTray.clipboard,
-            Icons.content_paste_rounded,
-            'Clipboard',
-          ),
-          trayButton(OskTray.edit, Icons.text_fields_rounded, 'Edit text'),
-          trayButton(
-            OskTray.options,
-            Icons.settings_outlined,
-            'Keyboard options',
-          ),
+            trayButton(OskTray.emoji, Symbols.emojiEmotions, 'Emoji'),
+          trayButton(OskTray.clipboard, Symbols.contentPaste, 'Clipboard'),
+          trayButton(OskTray.edit, Symbols.textFields, 'Edit text'),
+          trayButton(OskTray.options, Symbols.settings, 'Keyboard options'),
           // Last, so that the others stay where they were tapped.
           if (emojiKey && tray != null)
-            trayButton(OskTray.emoji, Icons.emoji_emotions_outlined, 'Emoji'),
+            trayButton(OskTray.emoji, Symbols.emojiEmotions, 'Emoji'),
           Expanded(
             child: tray != null
                 ? const SizedBox()
                 : undo != null
                 ? OskChip(
                     key: ValueKey(undo),
-                    icon: Icons.undo_rounded,
+                    icon: Symbols.undo,
                     label: undo!,
                     semantics: 'Undo, $undo',
                     onTap: onUndo!,
@@ -4660,7 +4652,7 @@ class _SuggestionStrip extends StatelessWidget {
         // The middle suggestion stays over the space bar.
         if (onTray != null)
           OskToolButton(
-            icon: Icons.grid_view_rounded,
+            icon: Symbols.gridView,
             label: 'Tools',
             width: buttonWidth,
             onTap: onTools!,
@@ -4783,7 +4775,7 @@ class _CandidateStrip extends StatelessWidget {
               ),
             ),
           ),
-        if (panel.previous) arrow(Icons.keyboard_arrow_left_rounded, false),
+        if (panel.previous) arrow(Symbols.keyboardArrowLeft, false),
         Expanded(
           child: ListView.builder(
             // A new word starts at its first candidate.
@@ -4814,7 +4806,7 @@ class _CandidateStrip extends StatelessWidget {
             ),
           ),
         ),
-        if (panel.next) arrow(Icons.keyboard_arrow_right_rounded, true),
+        if (panel.next) arrow(Symbols.keyboardArrowRight, true),
         if (shortcuts != null)
           _ShortcutsToggle(
             width: _SuggestionStrip._toggleWidth,
@@ -4841,7 +4833,7 @@ class _ShortcutsToggle extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     toggled: shown,
     child: OskToolButton(
-      icon: Icons.terminal_rounded,
+      icon: Symbols.terminal,
       label: context.l10n.oskShortcutKeys,
       width: width,
       selected: shown,
@@ -5176,15 +5168,11 @@ List<_OskRowData> _buildLetterRows(
     row(rows[0]),
     row(rows[1]),
     _OskRowData([
-      _OskKeySpec.control(
-        _OskControl.shift,
-        icon: Icons.keyboard_arrow_up_rounded,
-        flex: edge,
-      ),
+      _OskKeySpec.control(_OskControl.shift, icon: Symbols.shift, flex: edge),
       ...letters(rows[2]),
       _OskKeySpec.control(
         _OskControl.backspace,
-        icon: Icons.backspace_rounded,
+        icon: Symbols.backspace,
         flex: edge,
       ),
     ]),
@@ -5202,32 +5190,32 @@ List<_OskRowData> _buildLetterRows(
 
 const _languageKey = _OskKeySpec.control(
   _OskControl.language,
-  icon: Icons.language_rounded,
+  icon: Symbols.language,
   flex: 10,
 );
 const _emojiKeySpec = _OskKeySpec.control(
   _OskControl.emoji,
-  icon: Icons.emoji_emotions_outlined,
+  icon: Symbols.emojiEmotions,
   flex: 10,
 );
 const _padKey = _OskKeySpec.control(
   _OskControl.pad,
-  icon: Icons.dialpad_rounded,
+  icon: Symbols.dialpad,
   flex: 10,
 );
 const _spaceKey = _OskKeySpec.control(
   _OskControl.space,
-  icon: Icons.space_bar_rounded,
+  icon: Symbols.spaceBar,
   flex: 15,
 );
 const _backspaceKey = _OskKeySpec.control(
   _OskControl.backspace,
-  icon: Icons.backspace_rounded,
+  icon: Symbols.backspace,
   flex: 15,
 );
 const _enterKey = _OskKeySpec.control(
   _OskControl.enter,
-  icon: Icons.keyboard_return_rounded,
+  icon: Symbols.keyboardReturn,
   flex: 15,
 );
 
@@ -5243,7 +5231,7 @@ _OskRowData _bottomRow(
   ?second,
   _OskKeySpec.control(
     _OskControl.space,
-    icon: Icons.space_bar_rounded,
+    icon: Symbols.spaceBar,
     flex: second == null ? 50 : 40,
   ),
   const _OskKeySpec.text('.'),
@@ -5335,13 +5323,13 @@ final _pinRows = [
   const _OskRowData([
     _OskKeySpec.control(
       _OskControl.backspace,
-      icon: Icons.backspace_rounded,
+      icon: Symbols.backspace,
       flex: 20,
     ),
     _OskKeySpec.text('0', flex: 20),
     _OskKeySpec.control(
       _OskControl.enter,
-      icon: Icons.keyboard_return_rounded,
+      icon: Symbols.keyboardReturn,
       flex: 20,
     ),
   ]),
@@ -5353,7 +5341,7 @@ const _ctrlKey = _OskKeySpec.control(_OskControl.ctrl, flex: 10);
 const _altKey = _OskKeySpec.control(_OskControl.alt, flex: 10);
 const _superKey = _OskKeySpec.control(
   _OskControl.superKey,
-  icon: Icons.apps_rounded,
+  icon: Symbols.apps,
   flex: 10,
 );
 const _deleteKey = _OskKeySpec.control(_OskControl.deleteKey, flex: 10);
@@ -5363,22 +5351,22 @@ const _pageUpKey = _OskKeySpec.control(_OskControl.pageUpKey, flex: 10);
 const _pageDownKey = _OskKeySpec.control(_OskControl.pageDownKey, flex: 10);
 const _leftKey = _OskKeySpec.control(
   _OskControl.arrowLeft,
-  icon: Icons.keyboard_arrow_left_rounded,
+  icon: Symbols.keyboardArrowLeft,
   flex: 10,
 );
 const _upKey = _OskKeySpec.control(
   _OskControl.arrowUp,
-  icon: Icons.keyboard_arrow_up_rounded,
+  icon: Symbols.keyboardArrowUp,
   flex: 10,
 );
 const _downKey = _OskKeySpec.control(
   _OskControl.arrowDown,
-  icon: Icons.keyboard_arrow_down_rounded,
+  icon: Symbols.keyboardArrowDown,
   flex: 10,
 );
 const _rightKey = _OskKeySpec.control(
   _OskControl.arrowRight,
-  icon: Icons.keyboard_arrow_right_rounded,
+  icon: Symbols.keyboardArrowRight,
   flex: 10,
 );
 

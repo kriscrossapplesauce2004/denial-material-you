@@ -7,6 +7,7 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 
+import '../../widgets/symbols.dart';
 import 'wallpaper_strip.dart';
 
 /// Deterministic geometry for the wallpaper selector's uncropped gallery.
@@ -325,11 +326,11 @@ class _WallpaperGalleryTileState extends State<_WallpaperGalleryTile> {
                         excludeFromSemantics: true,
                         errorBuilder: (context, error, stackTrace) =>
                             const WallpaperTilePlaceholder(
-                              icon: Icons.broken_image_rounded,
+                              icon: Symbols.brokenImage,
                             ),
                       )
                     else
-                      const WallpaperTilePlaceholder(icon: Icons.image_rounded),
+                      const WallpaperTilePlaceholder(icon: Symbols.image),
                     if (widget.downloading)
                       WallpaperDownloadOverlay(
                         progress: widget.downloadProgress,

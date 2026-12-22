@@ -5,13 +5,13 @@ import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../../state/desk_session.dart';
 import '../../state/phone_desk.dart';
 import '../../state/reference_shell_controller.dart';
 import '../overview/overview_card_label.dart' show windowApplicationProvider;
 import '../shade/shade_page.dart';
+import '../symbols.dart';
 
 /// The desktop tile's page beside a monitor: everything about that monitor in
 /// one place.
@@ -29,7 +29,7 @@ class MonitorPageBody extends ConsumerWidget {
     final controller = ref.read(deskSessionProvider.notifier);
     if (session.off case final off?) {
       return ShadePageRow(
-        icon: Icons.desktop_windows_rounded,
+        icon: Symbols.desktopWindows,
         title: 'Turn ${off.name ?? 'the monitor'} back on',
         subtitle: 'Your desktop and its windows return to it',
         onTap: () {
@@ -69,7 +69,7 @@ class MonitorPageBody extends ConsumerWidget {
         ),
         const SizedBox(height: 6),
         ShadePageRow(
-          icon: Icons.cable_rounded,
+          icon: Symbols.cable,
           title: 'Open by itself',
           subtitle: 'When this monitor connects and no app is open',
           value: session.trackpadOpensItself,
@@ -78,7 +78,7 @@ class MonitorPageBody extends ConsumerWidget {
           ),
         ),
         ShadePageRow(
-          icon: Icons.swipe_vertical_rounded,
+          icon: Symbols.swipeVertical,
           title: context.l10n.inputDeckNaturalScroll,
           subtitle: context.l10n.inputDeckNaturalScrollDescription,
           value: natural.naturalScroll,
@@ -101,7 +101,7 @@ class MonitorPageBody extends ConsumerWidget {
           _DeskWindowRow(window: window, onClose: onClose),
         const ShadePageSection('Monitor'),
         ShadePageRow(
-          icon: Icons.desktop_access_disabled_rounded,
+          icon: Symbols.desktopAccessDisabled,
           title: 'Turn it off',
           subtitle: 'Just the phone, until you turn it back on',
           onTap: () {
@@ -125,7 +125,7 @@ class _DeskWindowRow extends ConsumerWidget {
     final title = localizedWindowTitle(context, window);
     final name = ref.watch(windowApplicationProvider(window.appId)).name;
     return ShadePageRow(
-      icon: Icons.install_mobile_rounded,
+      icon: Symbols.installMobile,
       title: name ?? title,
       subtitle: name == null || name == title ? null : title,
       onTap: () {

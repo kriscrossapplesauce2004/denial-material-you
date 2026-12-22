@@ -10,6 +10,7 @@ import '../widgets/motion.dart';
 import '../widgets/page_switch.dart';
 import '../widgets/water_reveal.dart';
 import '../preferences_model.dart' show DenialQuickTiles;
+import '../widgets/symbols.dart';
 import 'qs_details.dart';
 import 'qs_page.dart';
 import 'qs_power_page.dart';
@@ -195,13 +196,13 @@ class _QsToolbar extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           _BareIconButton(
-            icon: const Icon(Icons.settings_rounded, size: 22),
+            icon: const Icon(Symbols.settings, size: 22),
             tooltip: 'Settings',
             onPressed: onSettings,
           ),
           const Spacer(),
           _BareIconButton(
-            icon: const Icon(Icons.power_settings_new_rounded, size: 22),
+            icon: const Icon(Symbols.powerSettingsNew, size: 22),
             tooltip: 'Power',
             onPressed: onPower,
           ),

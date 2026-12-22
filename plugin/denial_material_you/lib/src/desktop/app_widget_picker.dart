@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/theme.dart';
+import '../widgets/symbols.dart';
 
 /// Every widget the installed apps offer, by app. A click adds one.
 class AppWidgetPicker extends ConsumerStatefulWidget {
@@ -98,7 +99,7 @@ class _AppWidgetPickerState extends ConsumerState<AppWidgetPicker> {
                   onPressed: () =>
                       ref.read(homeWidgetsControllerProvider).refreshCatalog(),
                   icon: const Icon(
-                    Icons.refresh_rounded,
+                    Symbols.refresh,
                     size: 20,
                     semanticLabel: 'Refresh',
                   ),
@@ -108,7 +109,7 @@ class _AppWidgetPickerState extends ConsumerState<AppWidgetPicker> {
                   color: sys.onPanel,
                   onPressed: widget.onClose,
                   icon: const Icon(
-                    Icons.close_rounded,
+                    Symbols.close,
                     size: 20,
                     semanticLabel: 'Close',
                   ),
@@ -204,7 +205,7 @@ class _StartCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(Icons.play_arrow_rounded, color: sys.onPanel),
+              Icon(Symbols.playArrowFilled, color: sys.onPanel),
             ],
           ),
         ),
@@ -425,7 +426,7 @@ class AppWidgetIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = Icon(Icons.widgets_rounded, size: size * 0.85);
+    final fallback = Icon(Symbols.widgets, size: size * 0.85);
     final path = this.path;
     if (path == null) return SizedBox.square(dimension: size, child: fallback);
     return ClipRRect(

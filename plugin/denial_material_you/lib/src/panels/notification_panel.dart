@@ -26,6 +26,7 @@ import '../widgets/flyout.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import '../widgets/page_switch.dart';
+import '../widgets/symbols.dart';
 import 'clock_math.dart';
 
 /// Session-scoped notification history populated whenever the user dismisses
@@ -509,7 +510,7 @@ class _DndBanner extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.do_not_disturb_on_rounded,
+              Symbols.doNotDisturbOnFilled,
               size: 18,
               color: sys.controlOn,
             ),
@@ -556,8 +557,8 @@ class _EmptyNotificationsCard extends StatelessWidget {
               child: Center(
                 child: Icon(
                   dnd
-                      ? Icons.notifications_off_outlined
-                      : Icons.notifications_none_rounded,
+                      ? Symbols.notificationsOff
+                      : Symbols.notifications,
                   size: 19,
                   color: dnd ? sys.controlOn : sys.onPanelVariant,
                 ),
@@ -672,8 +673,8 @@ class _NotificationCardState extends ConsumerState<_NotificationCard> {
         ? null
         : _TextActionPill(
             icon: _copiedCode
-                ? Icons.check_rounded
-                : Icons.content_copy_rounded,
+                ? Symbols.check
+                : Symbols.contentCopy,
             label: _copiedCode ? 'Copied $otpCode' : 'Copy $otpCode',
             filled: true,
             onPressed: () => _copyToClipboard(otpCode, markCodeCopied: true),
@@ -693,32 +694,32 @@ class _NotificationCardState extends ConsumerState<_NotificationCard> {
         menuChildren: [
           if (n.opensApp)
             MenuItemButton(
-              leadingIcon: const Icon(Icons.open_in_new_rounded),
+              leadingIcon: const Icon(Symbols.openInNew),
               onPressed: () => widget.onOpen(n.id),
               child: Text('Open $app'),
             ),
           MenuItemButton(
             leadingIcon: Icon(
-              _expanded ? Icons.unfold_less_rounded : Icons.unfold_more_rounded,
+              _expanded ? Symbols.unfoldLess : Symbols.unfoldMore,
             ),
             onPressed: () => setState(() => _expanded = !_expanded),
             child: Text(_expanded ? 'Collapse' : 'Expand'),
           ),
           if (otpCode != null)
             MenuItemButton(
-              leadingIcon: const Icon(Icons.pin_outlined),
+              leadingIcon: const Icon(Symbols.pin),
               onPressed: () => _copyToClipboard(otpCode, markCodeCopied: true),
               child: Text('Copy code $otpCode'),
             ),
           MenuItemButton(
-            leadingIcon: const Icon(Icons.content_copy_rounded),
+            leadingIcon: const Icon(Symbols.contentCopy),
             onPressed: () => _copyToClipboard(copyableText),
             child: const Text('Copy text'),
           ),
           if (widget.onDismiss != null) ...[
             const Divider(),
             MenuItemButton(
-              leadingIcon: const Icon(Icons.close_rounded),
+              leadingIcon: const Icon(Symbols.close),
               onPressed: widget.onDismiss,
               child: Text(group.stacked ? 'Dismiss group' : 'Dismiss'),
             ),
@@ -853,7 +854,7 @@ class _NotificationCardState extends ConsumerState<_NotificationCard> {
                                   tooltip: 'Dismiss',
                                   onPressed: widget.onDismiss!,
                                   child: Icon(
-                                    Icons.close_rounded,
+                                    Symbols.close,
                                     size: 15.5,
                                     color: sys.onPanel,
                                   ),
@@ -1221,7 +1222,7 @@ class _SwipeDismissPlate extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       alignment: alignment,
       child: Icon(
-        Icons.delete_outline_rounded,
+        Symbols.delete,
         size: 20,
         color: sys.onPanelVariant,
       ),
@@ -1247,7 +1248,7 @@ class _ExpandChevronButton extends StatelessWidget {
         builder: (context, turns, icon) =>
             Transform.rotate(angle: turns * 2 * math.pi, child: icon),
         child: Icon(
-          Icons.keyboard_arrow_down_rounded,
+          Symbols.keyboardArrowDown,
           size: 17,
           color: sys.onPanel,
         ),
@@ -1339,7 +1340,7 @@ class _StackedMemberRowState extends State<_StackedMemberRow> {
                   tooltip: 'Dismiss',
                   onPressed: widget.onDismiss!,
                   child: Icon(
-                    Icons.close_rounded,
+                    Symbols.close,
                     size: 14,
                     color: sys.onPanel,
                   ),
@@ -1644,7 +1645,7 @@ class _NotificationsFooterBar extends StatelessWidget {
                   builder: (context, turns, icon) =>
                       Transform.rotate(angle: turns * 2 * math.pi, child: icon),
                   child: Icon(
-                    Icons.history_rounded,
+                    Symbols.history,
                     size: 20,
                     color: sys.onPanel,
                   ),
@@ -1680,7 +1681,7 @@ class _NotificationsFooterBar extends StatelessWidget {
               label: 'Summarize notifications',
               onPressed: summarize,
               builder: (context, _) => Icon(
-                Icons.auto_awesome_rounded,
+                Symbols.autoAwesomeFilled,
                 size: 20,
                 color: sys.onPanel,
               ),
@@ -1818,7 +1819,7 @@ class _BellSettingsIcon extends StatelessWidget {
           Positioned(
             left: 0,
             bottom: 0,
-            child: Icon(Icons.notifications_rounded, size: 18, color: resolved),
+            child: Icon(Symbols.notifications, size: 18, color: resolved),
           ),
           Positioned(
             right: 0,
@@ -1828,7 +1829,7 @@ class _BellSettingsIcon extends StatelessWidget {
               spring: LiquidSprings.stretch,
               builder: (context, turns, icon) =>
                   Transform.rotate(angle: turns * 2 * math.pi, child: icon),
-              child: Icon(Icons.settings_rounded, size: 10.5, color: resolved),
+              child: Icon(Symbols.settings, size: 10.5, color: resolved),
             ),
           ),
         ],
@@ -1874,7 +1875,7 @@ class _SubpageHeader extends StatelessWidget {
                   dimension: 38,
                   child: Center(
                     child: Icon(
-                      Icons.arrow_back_rounded,
+                      Symbols.arrowBack,
                       size: 20,
                       color: sys.onPanel,
                     ),
@@ -2033,7 +2034,7 @@ class _NotificationsHistoryPageState
                 hintText: 'Search history',
                 hintStyle: TextStyle(color: sys.onPanelVariant),
                 prefixIcon: Icon(
-                  Icons.search_rounded,
+                  Symbols.search,
                   size: 18,
                   color: sys.onPanelVariant,
                 ),
@@ -2045,7 +2046,7 @@ class _NotificationsHistoryPageState
                           setState(() => _query = '');
                         },
                         icon: Icon(
-                          Icons.close_rounded,
+                          Symbols.close,
                           size: 16,
                           color: sys.onPanelVariant,
                         ),
@@ -2077,7 +2078,7 @@ class _NotificationsHistoryPageState
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      Icons.history_rounded,
+                      Symbols.history,
                       size: 20,
                       color: sys.onPanelVariant,
                     ),
@@ -2257,7 +2258,7 @@ class _HistoryEntryCardState extends State<_HistoryEntryCard> {
                       tooltip: 'Open ${entry.appName}',
                       onPressed: widget.onOpenApp!,
                       child: Icon(
-                        Icons.open_in_new_rounded,
+                        Symbols.openInNew,
                         size: 13.5,
                         color: sys.onPanel,
                       ),
@@ -2268,7 +2269,7 @@ class _HistoryEntryCardState extends State<_HistoryEntryCard> {
                     tooltip: 'Remove from history',
                     onPressed: widget.onRemove,
                     child: Icon(
-                      Icons.close_rounded,
+                      Symbols.close,
                       size: 14.5,
                       color: sys.onPanel,
                     ),
@@ -2366,8 +2367,8 @@ class _NotificationsSettingsPage extends ConsumerWidget {
                     children: [
                       Icon(
                         state.doNotDisturb
-                            ? Icons.do_not_disturb_on_rounded
-                            : Icons.do_not_disturb_off_outlined,
+                            ? Symbols.doNotDisturbOnFilled
+                            : Symbols.doNotDisturbOff,
                         size: 20,
                         color: state.doNotDisturb
                             ? sys.controlOn
@@ -2429,8 +2430,8 @@ class _NotificationsSettingsPage extends ConsumerWidget {
                     children: [
                       Icon(
                         showOnLock
-                            ? Icons.lock_open_rounded
-                            : Icons.lock_outline_rounded,
+                            ? Symbols.lockOpen
+                            : Symbols.lock,
                         size: 20,
                         color: sys.onPanelVariant,
                       ),
@@ -2494,7 +2495,7 @@ class _NotificationsSettingsPage extends ConsumerWidget {
                   child: Row(
                     children: [
                       Icon(
-                        Icons.settings_rounded,
+                        Symbols.settings,
                         size: 20,
                         color: sys.onPanelVariant,
                       ),
@@ -2510,7 +2511,7 @@ class _NotificationsSettingsPage extends ConsumerWidget {
                         ),
                       ),
                       Icon(
-                        Icons.chevron_right_rounded,
+                        Symbols.chevronRight,
                         size: 20,
                         color: sys.onPanelVariant,
                       ),

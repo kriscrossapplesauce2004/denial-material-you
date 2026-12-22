@@ -4,17 +4,16 @@ import 'package:flutter/material.dart';
 
 import '../live/live_activity.dart';
 import 'motion.dart';
+import 'symbols.dart';
 
 IconData liveIcon(LiveActivity activity) => switch (activity.kind) {
-  LiveKind.download => Icons.arrow_downward_rounded,
-  LiveKind.job => Icons.file_copy_rounded,
-  LiveKind.timer => Icons.timer_rounded,
-  LiveKind.drive => Icons.usb_rounded,
+  LiveKind.download => Symbols.arrowDownward,
+  LiveKind.job => Symbols.fileCopy,
+  LiveKind.timer => Symbols.timer,
+  LiveKind.drive => Symbols.usb,
   LiveKind.microphone =>
-    activity.state == LiveState.paused
-        ? Icons.mic_off_rounded
-        : Icons.mic_rounded,
-  LiveKind.memory => Icons.memory_rounded,
+    activity.state == LiveState.paused ? Symbols.micOff : Symbols.mic,
+  LiveKind.memory => Symbols.memory,
 };
 
 /// A ring that fills as an activity gets on. It turns while nobody knows how
@@ -103,11 +102,11 @@ class _LiveRingState extends State<LiveRing>
     final ring = activity.hasRing;
     final icon = switch (activity.state) {
       LiveState.done when activity.kind == LiveKind.timer =>
-        Icons.notifications_active_rounded,
-      LiveState.done => Icons.check_rounded,
-      LiveState.failed => Icons.priority_high_rounded,
+        Symbols.notificationsActiveFilled,
+      LiveState.done => Symbols.check,
+      LiveState.failed => Symbols.priorityHigh,
       LiveState.paused when activity.kind != LiveKind.microphone =>
-        Icons.pause_rounded,
+        Symbols.pauseFilled,
       _ => liveIcon(activity),
     };
     return RepaintBoundary(

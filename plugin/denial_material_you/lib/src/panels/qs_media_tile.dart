@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/theme.dart';
 import '../widgets/media_art.dart';
+import '../widgets/symbols.dart';
 import '../widgets/wavy_progress.dart';
 import 'qs_math.dart';
 
@@ -96,7 +97,7 @@ class _QsMediaTileState extends ConsumerState<QsMediaTile> {
     );
     final canPlay = song != null && (song.canPlay || song.canPause);
     final play = _Control(
-      icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+      icon: playing ? Symbols.pauseFilled : Symbols.playArrowFilled,
       label: playing ? l10n.mediaPause : l10n.mediaPlay,
       size: 44,
       fill: scheme.primary,
@@ -105,7 +106,7 @@ class _QsMediaTileState extends ConsumerState<QsMediaTile> {
       onTap: canPlay ? () => unawaited(service.playPause()) : null,
     );
     final next = _Control(
-      icon: Icons.skip_next_rounded,
+      icon: Symbols.skipNextFilled,
       label: l10n.mediaNext,
       size: 40,
       ink: ink,
@@ -148,7 +149,7 @@ class _QsMediaTileState extends ConsumerState<QsMediaTile> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _Control(
-                    icon: Icons.skip_previous_rounded,
+                    icon: Symbols.skipPreviousFilled,
                     label: l10n.mediaPrevious,
                     size: 40,
                     ink: ink,
@@ -251,7 +252,7 @@ class _NoCover extends StatelessWidget {
       color: scheme.primaryContainer,
       child: Center(
         child: Icon(
-          Icons.music_note_rounded,
+          Symbols.musicNote,
           size: 22,
           color: scheme.onPrimaryContainer,
         ),

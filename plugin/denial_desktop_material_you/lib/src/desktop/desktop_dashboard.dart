@@ -28,6 +28,7 @@ import 'desktop_dashboard_controls.dart';
 import 'desktop_dashboard_power_modes.dart';
 import 'desktop_workspace.dart';
 import '../state/phone_desk.dart';
+import '../widgets/symbols.dart';
 
 const _dashboardBluetoothMaxHeight = 240.0;
 
@@ -425,7 +426,7 @@ class _DashboardHeader extends ConsumerWidget {
         if (singleOutput) ...[
           DashboardIconButton(
             semanticLabel: l10n.shellPresentationMobile,
-            icon: Icons.smartphone_rounded,
+            icon: Symbols.mobile,
             active: presentation == ReferenceShellProfile.mobile,
             onTap: () {
               ref.read(desktopWorkspaceProvider.notifier).closePanels();
@@ -441,15 +442,15 @@ class _DashboardHeader extends ConsumerWidget {
               ? l10n.desktopOpenNotificationCenter
               : l10n.desktopOpenNotificationCenterUnread(unreadCount),
           icon: unreadCount == 0
-              ? Icons.notifications_none_rounded
-              : Icons.notifications_active_rounded,
+              ? Symbols.notifications
+              : Symbols.notificationsActiveFilled,
           active: notificationsOpen || unreadCount > 0,
           onTap: onToggleNotifications,
         ),
         const SizedBox(width: 7),
         DashboardIconButton(
           semanticLabel: l10n.settingsApplicationSemanticsLabel,
-          icon: Icons.settings_rounded,
+          icon: Symbols.settings,
           onTap: onOpenSettings,
         ),
         const SizedBox(width: 7),
@@ -458,7 +459,7 @@ class _DashboardHeader extends ConsumerWidget {
           focusNode: powerFocusNode,
           active: powerOpen,
           semanticLabel: l10n.desktopOpenPowerControls,
-          icon: Icons.power_settings_new_rounded,
+          icon: Symbols.powerSettingsNew,
           onTap: onTogglePower,
         ),
       ],
@@ -529,7 +530,7 @@ class _DashboardVolumeCard extends ConsumerWidget {
                 child: Opacity(
                   opacity: 0.45,
                   child: RangeBar(
-                    icon: Icons.volume_off_rounded,
+                    icon: Symbols.volumeOffFilled,
                     value: 0,
                     activeColor: ShellTheme.of(context).accent,
                     inactiveColor: context.shellColors.volumeTrack,
@@ -554,8 +555,8 @@ class _DashboardVolumeCard extends ConsumerWidget {
               ),
               child: RangeBar(
                 icon: volume <= 0.01
-                    ? Icons.volume_off_rounded
-                    : Icons.volume_up_rounded,
+                    ? Symbols.volumeOffFilled
+                    : Symbols.volumeUpFilled,
                 value: volume,
                 activeColor: ShellTheme.of(context).accent,
                 inactiveColor: context.shellColors.volumeTrack,
@@ -594,7 +595,7 @@ class _DashboardBluetoothCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.bluetooth_rounded, size: 21, color: accent),
+              Icon(Symbols.bluetooth, size: 21, color: accent),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -606,7 +607,7 @@ class _DashboardBluetoothCard extends ConsumerWidget {
                 semanticLabel: bluetooth.powered
                     ? l10n.desktopTurnBluetoothOff
                     : l10n.desktopTurnBluetoothOn,
-                icon: Icons.power_settings_new_rounded,
+                icon: Symbols.powerSettingsNew,
                 active: bluetooth.powered,
                 busy: bluetooth.powerChanging,
                 onTap: controller.togglePower,
@@ -614,7 +615,7 @@ class _DashboardBluetoothCard extends ConsumerWidget {
               const SizedBox(width: 7),
               DashboardIconButton(
                 semanticLabel: l10n.desktopScanBluetooth,
-                icon: Icons.bluetooth_searching_rounded,
+                icon: Symbols.bluetoothSearching,
                 active: bluetooth.scanning || bluetooth.discovering,
                 busy: bluetooth.scanning,
                 enabled: bluetooth.powered,
@@ -623,7 +624,7 @@ class _DashboardBluetoothCard extends ConsumerWidget {
               const SizedBox(width: 7),
               DashboardIconButton(
                 semanticLabel: l10n.desktopRefreshBluetooth,
-                icon: Icons.refresh_rounded,
+                icon: Symbols.refresh,
                 busy: bluetooth.refreshing,
                 onTap: controller.refresh,
               ),
@@ -688,7 +689,7 @@ class _DashboardNotificationCard extends StatelessWidget {
                   ),
                   DashboardIconButton(
                     semanticLabel: l10n.notificationsCloseCenter,
-                    icon: Icons.close_rounded,
+                    icon: Symbols.close,
                     onTap: onClose,
                   ),
                 ],

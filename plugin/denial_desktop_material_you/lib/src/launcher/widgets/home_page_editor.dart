@@ -11,6 +11,7 @@ import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../widgets/symbols.dart';
 import '../home_grid_geometry.dart';
 import '../home_preferences.dart';
 import 'home_grid_page.dart';
@@ -116,7 +117,7 @@ class HomePageEditor extends StatelessWidget {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const Icon(
-                                      Icons.add_rounded,
+                                      Symbols.add,
                                       size: 48,
                                       color: ShellMediaColors.lightForeground,
                                     ),
@@ -265,7 +266,7 @@ class _HomePageCard extends StatelessWidget {
                       border: Border.all(color: context.shellColors.hairline),
                     ),
                     child: Icon(
-                      Icons.remove_rounded,
+                      Symbols.remove,
                       size: 24,
                       color: context.shellColors.panelText,
                     ),
@@ -332,7 +333,7 @@ class _HomeEditorSettings extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _HomeEditorSwitch(
-                      icon: Icons.apps_rounded,
+                      icon: Symbols.apps,
                       label: l10n.homeEditorDrawer,
                       detail: l10n.homeEditorDrawerDetail,
                       value: drawer,
@@ -341,21 +342,21 @@ class _HomeEditorSettings extends ConsumerWidget {
                     // Without the drawer every app is on home.
                     if (drawer)
                       _HomeEditorSwitch(
-                        icon: Icons.add_to_home_screen_rounded,
+                        icon: Symbols.addToHomeScreen,
                         label: l10n.homeEditorNewApps,
                         detail: l10n.homeEditorNewAppsDetail,
                         value: newAppsOnHome,
                         onChanged: onNewAppsOnHome,
                       ),
                     _HomeEditorSwitch(
-                      icon: Icons.dock_rounded,
+                      icon: Symbols.dock,
                       label: l10n.homeEditorSharedRow,
                       detail: l10n.homeEditorSharedRowDetail,
                       value: sharedBottomRow,
                       onChanged: onSharedBottomRow,
                     ),
                     _HomeEditorSwitch(
-                      icon: Icons.mark_unread_chat_alt_rounded,
+                      icon: Symbols.markUnreadChatAlt,
                       label: 'Notification dots',
                       detail: 'Mark apps with unread notifications',
                       value: ref.watch(homeNotificationDotsEnabledProvider),
@@ -368,7 +369,7 @@ class _HomeEditorSettings extends ConsumerWidget {
                           setOption(HomePreferences.iconShape, shape.name),
                     ),
                     _HomeEditorAction(
-                      icon: Icons.widgets_rounded,
+                      icon: Symbols.widgets,
                       label: l10n.homeEditorWidgets,
                       detail: l10n.homeEditorWidgetsDetail,
                       onTap: onOpenWidgets,
@@ -538,11 +539,7 @@ class _HomeEditorShape extends StatelessWidget {
             ),
             child: SizedBox.square(
               dimension: 40,
-              child: Icon(
-                Icons.interests_rounded,
-                size: 21,
-                color: colors.panelText,
-              ),
+              child: Icon(Symbols.interests, size: 21, color: colors.panelText),
             ),
           ),
           const SizedBox(width: 14),
@@ -602,7 +599,7 @@ class _HomeEditorShape extends StatelessWidget {
                       // No outline of its own: a drawing of any shape.
                       child: shape == HomeIconShape.original
                           ? Icon(
-                              Icons.extension_rounded,
+                              Symbols.extension,
                               size: 32,
                               color: shape == value
                                   ? accent.primary
@@ -682,11 +679,7 @@ class _HomeEditorAction extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 22,
-                color: colors.textSecondary,
-              ),
+              Icon(Symbols.chevronRight, size: 22, color: colors.textSecondary),
             ],
           ),
         ),

@@ -8,6 +8,8 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../widgets/symbols.dart';
+
 enum WallpaperSelectorLayout { strips, gallery }
 
 /// The wallpaper selector's preview layout.
@@ -51,7 +53,7 @@ class WallpaperLayoutSwitch extends StatelessWidget {
           children: [
             _WallpaperLayoutButton(
               key: const ValueKey<String>('wallpaper-layout-strips'),
-              icon: Icons.view_week_rounded,
+              icon: Symbols.viewWeek,
               label: l10n.wallpaperLayoutStrips,
               semanticsLabel: l10n.wallpaperLayoutStripsDescription,
               selected: value == WallpaperSelectorLayout.strips,
@@ -60,7 +62,7 @@ class WallpaperLayoutSwitch extends StatelessWidget {
             const SizedBox(width: 8),
             _WallpaperLayoutButton(
               key: const ValueKey<String>('wallpaper-layout-gallery'),
-              icon: Icons.grid_view_rounded,
+              icon: Symbols.gridView,
               label: l10n.wallpaperLayoutGallery,
               semanticsLabel: l10n.wallpaperLayoutGalleryDescription,
               selected: value == WallpaperSelectorLayout.gallery,

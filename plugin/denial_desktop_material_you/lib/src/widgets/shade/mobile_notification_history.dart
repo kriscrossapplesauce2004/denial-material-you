@@ -6,7 +6,6 @@ import 'package:denial_desktop_material_you/src/state/notification_groups.dart';
 import 'package:denial_desktop_material_you/src/state/notification_memory.dart';
 import 'package:denial_desktop_material_you/src/state/reference_shell_controller.dart';
 
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +27,7 @@ import '../notification_rows.dart';
 import '../google/google_look.dart';
 import '../liquid/water_reveal.dart';
 import '../mobile_ui_metrics.dart';
+import '../symbols.dart';
 import 'notification_shade_list.dart';
 import 'recent_notifications.dart';
 import 'quick_settings_tiles.dart' show QuickSettingsIconButton;
@@ -896,7 +896,7 @@ class _HistoryGroupHeader extends StatelessWidget {
               ),
               _HistoryButton(
                 label: l10n.notificationGroupCollapse(appName),
-                icon: Icons.expand_less_rounded,
+                icon: Symbols.expandLess,
                 onPressed: onCollapse,
               ),
             ],
@@ -958,7 +958,7 @@ class _SectionHeader extends StatelessWidget {
                 if (onClear case final clear?)
                   _HistoryButton(
                     label: clearLabel,
-                    icon: Icons.close_rounded,
+                    icon: Symbols.close,
                     onPressed: clear,
                   ),
               ],
@@ -1005,9 +1005,7 @@ class _HistoryFooter extends LiveGatedConsumerWidget {
       children: [
         QuickSettingsIconButton(
           label: 'Do Not Disturb',
-          icon: quiet
-              ? Icons.notifications_off_rounded
-              : Icons.notifications_rounded,
+          icon: quiet ? Symbols.notificationsOff : Symbols.notifications,
           toggled: quiet,
           extent: extent,
           fill: quiet ? scheme.primary : scheme.surfaceContainerHighest,
@@ -1022,7 +1020,7 @@ class _HistoryFooter extends LiveGatedConsumerWidget {
         if (hasRecent) ...[
           QuickSettingsIconButton(
             label: 'Recent notifications',
-            icon: Icons.history_rounded,
+            icon: Symbols.history,
             toggled: recent,
             extent: extent,
             fill: recent ? scheme.primary : scheme.surfaceContainerHighest,
@@ -1033,7 +1031,7 @@ class _HistoryFooter extends LiveGatedConsumerWidget {
         ],
         QuickSettingsIconButton(
           label: 'Notification settings',
-          icon: Icons.settings_rounded,
+          icon: Symbols.settings,
           extent: extent,
           fill: scheme.surfaceContainerHighest,
           onPressed: () {

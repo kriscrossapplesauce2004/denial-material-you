@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/popups.dart';
 import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, IconData, Icons;
+    show CircularProgressIndicator, IconData;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +16,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../main_output_centered_surface.dart';
+import '../symbols.dart';
 
 void showPowerSessionSurface(WidgetRef ref) {
   unawaited(ref.read(sessionPowerProvider.notifier).refresh());
@@ -100,7 +101,7 @@ class PowerSessionContent extends ConsumerWidget {
                 if (state.error != null) ...<Widget>[
                   _PowerNotice(
                     key: const ValueKey<String>('session-power-error'),
-                    icon: Icons.error_outline_rounded,
+                    icon: Symbols.error,
                     message: l10n.powerSessionRequestError,
                     color: context.shellColors.performanceBad,
                     actionLabel: l10n.actionDismiss,
@@ -112,7 +113,7 @@ class PowerSessionContent extends ConsumerWidget {
                     !state.snapshot.serviceAvailable) ...<Widget>[
                   _PowerNotice(
                     key: const ValueKey<String>('session-power-unavailable'),
-                    icon: Icons.cloud_off_rounded,
+                    icon: Symbols.cloudOff,
                     message: l10n.powerSessionUnavailable,
                     color: context.shellColors.textSecondary,
                   ),
@@ -190,7 +191,7 @@ class _PowerHeader extends StatelessWidget {
             child: SizedBox.square(
               dimension: 42,
               child: Icon(
-                Icons.power_settings_new_rounded,
+                Symbols.powerSettingsNew,
                 size: 22,
                 color: accent.onContainer,
               ),
@@ -222,14 +223,14 @@ class _PowerHeader extends StatelessWidget {
         ),
         _PowerIconButton(
           label: l10n.powerSessionRefresh,
-          icon: Icons.refresh_rounded,
+          icon: Symbols.refresh,
           enabled: !busy,
           onPressed: onRefresh,
         ),
         const SizedBox(width: 7),
         _PowerIconButton(
           label: l10n.powerSessionClose,
-          icon: Icons.close_rounded,
+          icon: Symbols.close,
           onPressed: onClose,
         ),
       ],
@@ -285,7 +286,7 @@ class _ActionList extends StatelessWidget {
             if (!state.initialized) ...[
               _PowerNotice(
                 key: const ValueKey<String>('session-power-loading'),
-                icon: Icons.sync_rounded,
+                icon: Symbols.sync,
                 message: context.l10n.powerSessionLoading,
                 color: context.shellColors.textSecondary,
                 busy: true,
@@ -464,7 +465,7 @@ class _SessionActionTileState extends State<_SessionActionTile> {
                   Padding(
                     padding: EdgeInsets.only(left: 8),
                     child: Icon(
-                      Icons.chevron_right_rounded,
+                      Symbols.chevronRight,
                       size: 20,
                       color: context.shellColors.textTertiary,
                     ),
@@ -837,13 +838,13 @@ String _actionSubtitle(SessionPowerAction action, AppLocalizations l10n) =>
     };
 
 IconData _actionIcon(SessionPowerAction action) => switch (action) {
-  SessionPowerAction.lock => Icons.lock_rounded,
-  SessionPowerAction.logout => Icons.logout_rounded,
-  SessionPowerAction.restartDenial => Icons.refresh_rounded,
-  SessionPowerAction.suspend => Icons.bedtime_rounded,
-  SessionPowerAction.hibernate => Icons.ac_unit_rounded,
-  SessionPowerAction.reboot => Icons.restart_alt_rounded,
-  SessionPowerAction.powerOff => Icons.power_settings_new_rounded,
+  SessionPowerAction.lock => Symbols.lock,
+  SessionPowerAction.logout => Symbols.logout,
+  SessionPowerAction.restartDenial => Symbols.refresh,
+  SessionPowerAction.suspend => Symbols.bedtime,
+  SessionPowerAction.hibernate => Symbols.acUnit,
+  SessionPowerAction.reboot => Symbols.restartAlt,
+  SessionPowerAction.powerOff => Symbols.powerSettingsNew,
 };
 
 String _confirmationTitle(SessionPowerAction action, AppLocalizations l10n) =>

@@ -18,6 +18,8 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 
+import '../widgets/symbols.dart';
+
 @immutable
 class SystemTrayIconRequest {
   const SystemTrayIconRequest({
@@ -770,15 +772,15 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
       return reserveSpace ? const SizedBox(width: 16, height: 16) : null;
     }
     if (entry.toggleState < 0) {
-      return Icon(Icons.remove, size: 16);
+      return Icon(Symbols.remove, size: 16);
     }
     if (entry.toggleState == 0) {
       return const SizedBox(width: 16, height: 16);
     }
     return Icon(
       entry.toggleType == SystemTrayMenuToggleType.radio
-          ? Icons.radio_button_checked
-          : Icons.check,
+          ? Symbols.radioButtonChecked
+          : Symbols.check,
       size: 16,
     );
   }

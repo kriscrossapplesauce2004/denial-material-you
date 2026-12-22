@@ -1,7 +1,8 @@
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:material_ui/material_ui.dart' show IconData, Icons;
+import 'package:material_ui/material_ui.dart' show IconData;
 
+import '../widgets/symbols.dart';
 import 'quick_answer.dart';
 
 /// A page of Settings the drawer's search can open.
@@ -25,127 +26,122 @@ const List<SettingsDestination> settingsDestinations = [
   SettingsDestination(
     'wifi',
     'Wi-Fi',
-    Icons.wifi_rounded,
+    Symbols.wifi,
     'wifi wireless internet network password',
   ),
   SettingsDestination(
     'mobile',
     'Mobile network',
-    Icons.signal_cellular_alt_rounded,
+    Symbols.signalCellularAlt,
     'cellular data sim apn roaming',
   ),
   SettingsDestination(
     'bluetooth',
     'Bluetooth',
-    Icons.bluetooth_rounded,
+    Symbols.bluetooth,
     'headphones pair devices',
   ),
   SettingsDestination(
     'display',
     'Display',
-    Icons.brightness_6_rounded,
+    Symbols.brightness6,
     'brightness dark light theme screen timeout always-on',
   ),
   SettingsDestination(
     'displays',
     'Display configuration',
-    Icons.monitor_rounded,
+    Symbols.monitor,
     'resolution refresh rate scale rotation',
   ),
   SettingsDestination(
     'sound',
     'Sound and vibration',
-    Icons.volume_up_rounded,
+    Symbols.volumeUpFilled,
     'volume ringtone haptics mute',
   ),
   SettingsDestination(
     'notifications',
     'Notifications',
-    Icons.notifications_rounded,
+    Symbols.notifications,
     'do not disturb alerts',
   ),
   SettingsDestination(
     'power',
     'Power',
-    Icons.power_settings_new_rounded,
+    Symbols.powerSettingsNew,
     'sleep suspend idle button',
   ),
   SettingsDestination(
     'battery',
     'Battery',
-    Icons.battery_full_rounded,
+    Symbols.batteryAndroidFull,
     'charge health',
   ),
-  SettingsDestination(
-    'storage',
-    'Storage',
-    Icons.storage_rounded,
-    'space disk free',
-  ),
+  SettingsDestination('storage', 'Storage', Symbols.storage, 'space disk free'),
   SettingsDestination(
     'style',
     'Wallpaper and style',
-    Icons.palette_rounded,
+    Symbols.palette,
     'background accent color theme glass blur font',
   ),
   SettingsDestination(
     'security',
     'Lock screen and security',
-    Icons.lock_rounded,
+    Symbols.lock,
     'pin fingerprint password unlock',
   ),
   SettingsDestination(
     'privacy',
     'Privacy',
-    Icons.shield_rounded,
+    Symbols.shield,
     'camera microphone',
   ),
   SettingsDestination(
     'location',
     'Location',
-    Icons.location_on_rounded,
+    Symbols.locationOn,
     'gps position',
   ),
   SettingsDestination(
     'permissions',
     'Permissions',
-    Icons.key_rounded,
+    Symbols.key,
     'access allow',
   ),
   SettingsDestination(
     'apps',
     'Apps',
-    Icons.apps_rounded,
+    Symbols.apps,
     'installed default uninstall',
   ),
   SettingsDestination(
     'android',
     'Android (Droidloom)',
-    Icons.android_rounded,
+    Symbols.android,
     'droidloom waydroid',
   ),
   SettingsDestination(
     'language',
     'Language and keyboard',
-    Icons.language_rounded,
+    Symbols.language,
     'locale typing',
   ),
   SettingsDestination(
     'time',
     'Date and time',
-    Icons.schedule_rounded,
+    Symbols.schedule,
     'clock timezone 24-hour weather',
   ),
   SettingsDestination(
     'plugins',
     'Plugins',
-    Icons.extension_rounded,
+    Symbols.extension,
     'extensions addons',
   ),
   SettingsDestination(
     'about',
     'About phone',
-    Icons.info_rounded,
+    Symbols.info,
     'version model system',
   ),
 ];

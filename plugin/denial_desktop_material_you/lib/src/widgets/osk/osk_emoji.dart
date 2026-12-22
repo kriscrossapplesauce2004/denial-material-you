@@ -5,10 +5,10 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../google/google_look.dart';
 import '../../state/osk_fit.dart';
+import '../symbols.dart';
 import 'osk_emoji_data.dart';
 import 'osk_tools.dart';
 
@@ -134,15 +134,15 @@ class _Section {
 List<String> _split(String key) => oskEmoji[key]!.split(' ');
 
 final List<_Section> _sections = [
-  _Section('Smileys', Icons.emoji_emotions_outlined, _split('smileys')),
-  _Section('People', Icons.emoji_people_rounded, _split('people')),
-  _Section('Nature', Icons.emoji_nature_outlined, _split('nature')),
-  _Section('Food', Icons.emoji_food_beverage_outlined, _split('food')),
-  _Section('Travel', Icons.directions_car_outlined, _split('travel')),
-  _Section('Activities', Icons.emoji_events_outlined, _split('activities')),
-  _Section('Objects', Icons.emoji_objects_outlined, _split('objects')),
-  _Section('Symbols', Icons.emoji_symbols_rounded, _split('symbols')),
-  _Section('Flags', Icons.outlined_flag_rounded, _split('flags')),
+  _Section('Smileys', Symbols.emojiEmotions, _split('smileys')),
+  _Section('People', Symbols.emojiPeople, _split('people')),
+  _Section('Nature', Symbols.emojiNature, _split('nature')),
+  _Section('Food', Symbols.emojiFoodBeverage, _split('food')),
+  _Section('Travel', Symbols.directionsCar, _split('travel')),
+  _Section('Activities', Symbols.emojiEvents, _split('activities')),
+  _Section('Objects', Symbols.emojiObjects, _split('objects')),
+  _Section('Symbols', Symbols.emojiSymbols, _split('symbols')),
+  _Section('Flags', Symbols.flag, _split('flags')),
 ];
 
 /// Every emoji in one list, with a tab for each part of it.
@@ -167,7 +167,7 @@ class _OskEmojiTrayState extends ConsumerState<OskEmojiTray> {
   late final List<_Section> _shown = [
     if (ref.read(oskEmojiRecentsProvider) case final recent
         when recent.isNotEmpty)
-      _Section('Recent', Icons.schedule_rounded, recent),
+      _Section('Recent', Symbols.schedule, recent),
     ..._sections,
   ];
   List<double> _starts = const [];
@@ -210,7 +210,7 @@ class _OskEmojiTrayState extends ConsumerState<OskEmojiTray> {
               builder: (context, selected, _) => Row(
                 children: [
                   OskToolButton(
-                    icon: Icons.search_rounded,
+                    icon: Symbols.search,
                     label: 'Search emoji',
                     onTap: widget.typing.search,
                   ),
@@ -234,7 +234,10 @@ class _OskEmojiTrayState extends ConsumerState<OskEmojiTray> {
                                     : null,
                               ),
                               child: Icon(
-                                section.icon,
+                                Symbols.when(
+                                  section.icon,
+                                  on: index == selected,
+                                ),
                                 size: 22,
                                 color: index == selected
                                     ? scheme.onSecondaryContainer
@@ -498,7 +501,7 @@ class OskEmojiSearch extends ConsumerWidget {
         return Row(
           children: [
             OskToolButton(
-              icon: Icons.arrow_back_rounded,
+              icon: Symbols.arrowBack,
               label: 'Emoji',
               onTap: () => typing.show(OskTray.emoji),
             ),

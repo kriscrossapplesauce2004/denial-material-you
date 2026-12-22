@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../google/google_look.dart';
+import '../symbols.dart';
 
 /// What the sheet keyboard shows in place of its keys.
 enum OskTray { emoji, clipboard, edit, options }
@@ -266,7 +266,7 @@ class OskTrayBackspace extends StatelessWidget {
     label: context.l10n.oskBackspace,
     repeats: true,
     onTap: typing.backspace,
-    child: const Icon(Icons.backspace_outlined),
+    child: const Icon(Symbols.backspace),
   );
 }
 

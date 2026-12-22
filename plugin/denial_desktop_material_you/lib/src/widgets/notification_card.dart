@@ -242,7 +242,7 @@ class NotificationCard extends StatelessWidget {
                   if (onDismiss != null)
                     _NotificationIconButton(
                       label: l10n.notificationDismiss,
-                      icon: Icons.close_rounded,
+                      icon: Symbols.close,
                       visualScale: visual(1),
                       onPressed: onDismiss!,
                     ),

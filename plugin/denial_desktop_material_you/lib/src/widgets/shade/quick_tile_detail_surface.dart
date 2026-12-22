@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,6 +20,7 @@ import '../../state/reference_shell_profile.dart';
 import '../connectivity/mobile_connection_dialog.dart';
 import '../desk/monitor_page.dart';
 import '../google/google_slider.dart';
+import '../symbols.dart';
 import 'plugin_card_tile.dart';
 import 'quick_settings_tiles.dart';
 import 'shade_page.dart';
@@ -147,7 +147,7 @@ class _QuickTileDetailSurfaceState
           ]),
         ] else
           ShadePageRow(
-            icon: Icons.signal_cellular_off_rounded,
+            icon: Symbols.signalCellularOff,
             title: state.modemPath == null
                 ? l10n.mobileUnavailable
                 : state.locked
@@ -156,7 +156,7 @@ class _QuickTileDetailSurfaceState
           ),
         const ShadePageSection('More'),
         ShadePageRow(
-          icon: Icons.airplanemode_active_rounded,
+          icon: Symbols.airplanemodeActive,
           title: 'Airplane mode',
           value: airplane.enabled,
           onTap: airplane.busy
@@ -229,7 +229,7 @@ class _QuickTileDetailSurfaceState
         if (battery != null && battery.chargeThresholdSupported) ...[
           const ShadePageSection('Battery care'),
           ShadePageRow(
-            icon: Icons.battery_saver_rounded,
+            icon: Symbols.batteryAndroidShield,
             title: 'Limit charging',
             subtitle: limit != null && limit < 100
                 ? 'Stops at $limit% so the battery ages slower'
@@ -348,7 +348,7 @@ class _QuickTileDetailSurfaceState
         ),
         const ShadePageSection('Notifications'),
         ShadePageRow(
-          icon: Icons.lock_outline_rounded,
+          icon: Symbols.lock,
           title: 'Previews on lock screen',
           subtitle: previews
               ? 'Shows what they say'
@@ -363,7 +363,7 @@ class _QuickTileDetailSurfaceState
               : null,
         ),
         ShadePageRow(
-          icon: Icons.light_mode_outlined,
+          icon: Symbols.lightMode,
           title: 'Wake the screen',
           subtitle: 'When a notification comes in',
           value: notifications.wakeScreen,
@@ -373,7 +373,7 @@ class _QuickTileDetailSurfaceState
         ),
         const ShadePageSection('Vibration'),
         ShadePageRow(
-          icon: Icons.vibration_rounded,
+          icon: Symbols.mobileVibrate,
           title: 'Vibrate',
           value: sound.vibration,
           onTap: ready ? () => settings.setVibration(!sound.vibration) : null,
@@ -381,7 +381,7 @@ class _QuickTileDetailSurfaceState
         if (sound.vibration)
           _slider(
             label: 'Vibration strength',
-            icon: Icons.graphic_eq_rounded,
+            icon: Symbols.graphicEq,
             value: _vibration ?? sound.vibrationStrength,
             onChanged: ready
                 ? (value) => setState(() => _vibration = value)
@@ -436,14 +436,14 @@ class _QuickTileDetailSurfaceState
       children: [
         if (state.error != null) ShadePageSection(context.l10n.commonError),
         ShadePageRow(
-          icon: Icons.screen_rotation_rounded,
+          icon: Symbols.mobileRotate,
           title: 'Turn with the device',
           subtitle: 'The screen follows how you hold it',
           selected: !state.locked,
           onTap: state.locked ? toggle : () {},
         ),
         ShadePageRow(
-          icon: Icons.screen_lock_rotation_rounded,
+          icon: Symbols.mobileRotateLock,
           title: 'Keep it this way',
           subtitle: 'The screen stays the way it is now',
           selected: state.locked,
@@ -479,7 +479,7 @@ class _QuickTileDetailSurfaceState
         ),
         const ShadePageSection('While recording'),
         ShadePageRow(
-          icon: Icons.do_not_disturb_on_rounded,
+          icon: Symbols.doNotDisturbOn,
           title: 'Keep notifications out',
           subtitle: 'Turns on Do Not Disturb',
           value: quiet,
@@ -536,14 +536,14 @@ class _QuickTileDetailSurfaceState
       settings: 'display',
       children: [
         ShadePageRow(
-          icon: Icons.smartphone_rounded,
+          icon: Symbols.mobile,
           title: 'Phone',
           subtitle: 'One app at a time, with gestures',
           selected: !desktop,
           onTap: desktop ? change : () {},
         ),
         ShadePageRow(
-          icon: Icons.desktop_windows_rounded,
+          icon: Symbols.desktopWindows,
           title: 'Desktop',
           subtitle: 'Windows, a taskbar and a pointer',
           selected: desktop,
@@ -583,7 +583,7 @@ class _QuickTileDetailSurfaceState
           const ShadePageSection('Connections'),
         if (network.wifiDeviceAvailable)
           ShadePageRow(
-            icon: Icons.wifi_rounded,
+            icon: Symbols.wifi,
             title: l10n.commonWifi,
             subtitle: network.wirelessEnabled
                 ? network.connectedNetwork?.ssid ?? l10n.commonNotConnected
@@ -598,7 +598,7 @@ class _QuickTileDetailSurfaceState
           ),
         if (bluetooth.available)
           ShadePageRow(
-            icon: Icons.bluetooth_rounded,
+            icon: Symbols.bluetooth,
             title: l10n.commonBluetooth,
             subtitle: _onOff(bluetooth.powered),
             value: bluetooth.powered,
@@ -608,7 +608,7 @@ class _QuickTileDetailSurfaceState
           ),
         if (mobile.modemPath != null)
           ShadePageRow(
-            icon: Icons.signal_cellular_alt_rounded,
+            icon: Symbols.signalCellularAlt,
             title: l10n.mobileData,
             subtitle: mobile.registered
                 ? mobile.operatorName
@@ -646,7 +646,7 @@ class _QuickTileDetailSurfaceState
         ),
         _slider(
           label: 'Flashlight strength',
-          icon: Icons.flashlight_on_rounded,
+          icon: Symbols.flashlightOn,
           value: state.available ? level : null,
           onChanged: state.available ? controller.setLevel : null,
           onChangeEnd: controller.commitLevel,

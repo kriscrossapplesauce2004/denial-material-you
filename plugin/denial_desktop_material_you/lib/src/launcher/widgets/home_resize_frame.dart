@@ -8,6 +8,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../../widgets/google/google_look.dart';
+import '../../widgets/symbols.dart';
 import '../home_grid_geometry.dart';
 import '../home_interactions.dart';
 import '../home_resize_controller.dart';
@@ -342,7 +343,7 @@ class _WidgetFrameActions extends ConsumerWidget {
             if (canConfigure) ...[
               Expanded(
                 child: _ActionPillButton(
-                  icon: Icons.tune_rounded,
+                  icon: Symbols.tune,
                   label: l10n.homeWidgetConfigure,
                   onTap: () => interactions.reconfigureWidget(item),
                 ),
@@ -351,7 +352,7 @@ class _WidgetFrameActions extends ConsumerWidget {
             ],
             Expanded(
               child: _ActionPillButton(
-                icon: Icons.delete_outline_rounded,
+                icon: Symbols.delete,
                 label: l10n.homeWidgetRemove,
                 onTap: () => interactions.removeWidget(item),
               ),

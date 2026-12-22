@@ -7,13 +7,13 @@ import 'package:denial_flutter_sdk/rendering.dart' show AppIconImage;
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../../state/desk_session.dart';
 import '../../state/reference_shell_controller.dart';
 import '../google/google_look.dart';
 import '../google/google_motion.dart';
 import '../overview/overview_card_label.dart' show windowApplicationProvider;
+import '../symbols.dart';
 import 'desk_button.dart';
 import 'desk_text.dart';
 
@@ -231,7 +231,7 @@ class _Card extends StatelessWidget {
                 const SizedBox(width: 8),
                 DeskButton(
                   label: context.l10n.polkitClose,
-                  icon: Icons.close_rounded,
+                  icon: Symbols.close,
                   tone: DeskButtonTone.plain,
                   onTap: onDone,
                 ),
@@ -286,7 +286,7 @@ class _Connected extends ConsumerWidget {
     );
     final pointer = devices.hasMouse || devices.hasTouchpad;
     return _Card(
-      leading: const _Badge(Icons.desktop_windows_rounded),
+      leading: const _Badge(Symbols.desktopWindows),
       title: monitor?.name ?? 'Monitor connected',
       note: monitor?.name == null ? 'Your desktop is on it' : 'Your desktop is ready',
       onDone: onDone,
@@ -294,7 +294,7 @@ class _Connected extends ConsumerWidget {
         if (app != null) _moveApp(context, ref, app),
         DeskButton(
           label: 'Use phone as trackpad',
-          icon: Icons.touch_app_rounded,
+          icon: Symbols.touchApp,
           text: app == null ? 'Use phone as trackpad' : 'Trackpad',
           // With a mouse there, the app is the likelier wish.
           tone: pointer || app != null
@@ -312,7 +312,7 @@ class _Connected extends ConsumerWidget {
         localizedWindowTitle(context, app);
     return DeskButton(
       label: '${context.l10n.moveToMonitor}, $name',
-      icon: Icons.open_in_new_rounded,
+      icon: Symbols.openInNew,
       // Names of apps are too long for half a card.
       text: 'Move app',
       tone: DeskButtonTone.filled,
@@ -345,7 +345,7 @@ class _Left extends ConsumerWidget {
         DeskButton(
           label: 'Continue in $name',
           text: 'Continue on phone',
-          icon: Icons.smartphone_rounded,
+          icon: Symbols.mobile,
           tone: DeskButtonTone.filled,
           onTap: () {
             onDone();

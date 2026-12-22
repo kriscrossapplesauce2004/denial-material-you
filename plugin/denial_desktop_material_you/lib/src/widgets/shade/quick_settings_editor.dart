@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart' show ColorScheme, IconData, Icons;
+import 'package:material_ui/material_ui.dart' show ColorScheme, IconData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,16 +9,17 @@ import 'package:denial_flutter_sdk/system_services.dart';
 import '../../state/mobile_quick_tile_edit.dart';
 import '../../state/mobile_quick_tile_layout.dart';
 import '../google/google_look.dart';
+import '../symbols.dart';
 import 'quick_settings_tiles.dart';
 import 'shade_reference_geometry.dart';
 
 /// The headings the edit page files tiles under.
 enum _TileCategory {
-  connectivity('Connectivity', Icons.wifi_rounded),
-  utilities('Utilities', Icons.settings_rounded),
-  display('Display', Icons.brightness_medium_outlined),
-  sound('Sound', Icons.volume_up_rounded),
-  plugins('From plugins', Icons.extension_rounded);
+  connectivity('Connectivity', Symbols.wifi),
+  utilities('Utilities', Symbols.settings),
+  display('Display', Symbols.brightness6),
+  sound('Sound', Symbols.volumeUpFilled),
+  plugins('From plugins', Symbols.extension);
 
   const _TileCategory(this.title, this.icon);
 
@@ -186,7 +187,7 @@ class _QuickSettingsEditorState extends ConsumerState<QuickSettingsEditor> {
         children: [
           QuickSettingsIconButton(
             label: context.l10n.lockEditorDone,
-            icon: Icons.arrow_back_rounded,
+            icon: Symbols.arrowBack,
             onPressed: controller.finish,
           ),
           Expanded(
@@ -396,10 +397,10 @@ class _Choice extends StatelessWidget {
                             ),
                             child: Icon(
                               dimmed
-                                  ? Icons.check_rounded
+                                  ? Symbols.check
                                   : inUse
-                                  ? Icons.remove_rounded
-                                  : Icons.add_rounded,
+                                  ? Symbols.remove
+                                  : Symbols.add,
                               size: (dimmed ? 15 : 18) * scale,
                               color: dimmed
                                   ? scheme.onSecondaryContainer

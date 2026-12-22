@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Icons;
+import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,6 +19,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../google/google_look.dart';
 import '../google/google_motion.dart';
+import '../symbols.dart';
 
 /// The phone's power menu: lock, restart Denial, restart and power off as four
 /// large circles in a card, two by two. All but lock ask for a second tap on
@@ -319,9 +319,9 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
   }
 
   static IconData _icon(SessionPowerAction action) => switch (action) {
-    SessionPowerAction.lock => Icons.lock_rounded,
-    SessionPowerAction.restartDenial => Icons.refresh_rounded,
-    SessionPowerAction.reboot => Icons.restart_alt_rounded,
-    _ => Icons.power_settings_new_rounded,
+    SessionPowerAction.lock => Symbols.lock,
+    SessionPowerAction.restartDenial => Symbols.refresh,
+    SessionPowerAction.reboot => Symbols.restartAlt,
+    _ => Symbols.powerSettingsNew,
   };
 }

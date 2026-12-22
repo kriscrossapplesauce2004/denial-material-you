@@ -206,7 +206,7 @@ class _ClipboardHistoryBody extends StatelessWidget {
     final l10n = context.l10n;
     if (state.snapshot?.locked ?? false) {
       return _ClipboardMessage(
-        icon: Icons.lock_outline_rounded,
+        icon: Symbols.lock,
         title: l10n.clipboardHistoryLockedTitle,
         message: l10n.clipboardHistoryLockedDescription,
       );
@@ -216,7 +216,7 @@ class _ClipboardHistoryBody extends StatelessWidget {
     }
     if (state.entries.isEmpty && state.error != null) {
       return _ClipboardMessage(
-        icon: Icons.sync_problem_rounded,
+        icon: Symbols.syncProblem,
         title: l10n.clipboardUnavailableTitle,
         message: l10n.clipboardUnavailableDescription,
         actionLabel: l10n.commonRetry,
@@ -225,9 +225,7 @@ class _ClipboardHistoryBody extends StatelessWidget {
     }
     if (state.entries.isEmpty) {
       return _ClipboardMessage(
-        icon: state.query.isEmpty
-            ? Icons.content_paste_off_rounded
-            : Icons.search_off_rounded,
+        icon: state.query.isEmpty ? Symbols.contentPasteOff : Symbols.searchOff,
         title: state.query.isEmpty
             ? l10n.clipboardEmptyTitle
             : l10n.clipboardNoSearchResultsTitle,
@@ -340,7 +338,7 @@ class _ClipboardClearAllButton extends StatelessWidget {
               dimension: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : Icon(Icons.clear_all_rounded, size: 18),
+          : Icon(Symbols.clearAll, size: 18),
       label: Text(label),
     );
   }

@@ -1317,8 +1317,12 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       for (final language in {_layout.language, ..._languages})
         ...?oskAccents[language]?[spec.value],
       ?digit,
+      // Names and loanwords, whatever the language.
+      if (_latin) ...?oskLatinAccents[spec.value],
     }.toList(growable: false);
   }
+
+  bool get _latin => _layout.keys.any((row) => row.contains('e'));
 
   /// The digit above [spec] on a real keyboard: the first ten keys of the
   /// top row. The deck has a row of digits of its own.
@@ -2230,13 +2234,15 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     return _letters;
   }
 
+  /// The deck and a split board have digits of their own.
+  bool get _hasPad =>
+      !_split && widget.presentation != ShellOskPresentation.deck;
+
   List<_OskRowData> get _rows => switch (_layer) {
     _OskLayer.letters => _letterRows,
-    _OskLayer.numbers => _numberRows,
-    _OskLayer.symbols => _extraSymbolRows,
-    _OskLayer.pad
-        when _split || widget.presentation == ShellOskPresentation.deck =>
-      _numberRows,
+    _OskLayer.numbers => _hasPad ? _numberRows : _numberRowsAlone,
+    _OskLayer.symbols => _hasPad ? _extraSymbolRows : _extraSymbolRowsAlone,
+    _OskLayer.pad when !_hasPad => _numberRowsAlone,
     _OskLayer.pad => switch (_input?.contentPurpose) {
       _ContentType.purposeDigits || _ContentType.purposePin => _pinRows,
       _ContentType.purposePhone => _phoneRows,
@@ -3548,8 +3554,9 @@ class _OskKeyCap extends StatelessWidget {
     // Pills at the row's ends, as wide keys have the room for them.
     final pill =
         control == _OskControl.enter ||
-        control == _OskControl.symbols ||
-        control == _OskControl.letters;
+        control == _OskControl.letters ||
+        // Above the bottom row it stands where Shift does.
+        control == _OskControl.symbols && !spec.aboveBottom;
 
     Widget label(String text, double size, [FontWeight? weight]) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -3593,8 +3600,11 @@ class _OskKeyCap extends StatelessWidget {
                       Icon(icon, size: 28, color: scheme.primary),
                   ],
                 )
-              : spaceLabel == null
-              ? const SizedBox()
+              : spaceLabel == null || spec.flex < 28
+              // Among digits it needs a sign; as a wide bar it does not.
+              ? spec.flex < 28
+                    ? Icon(Icons.space_bar_rounded, size: 26, color: ink)
+                    : const SizedBox()
               : Opacity(
                   opacity: 0.72,
                   child: label(spaceLabel!, 17, FontWeight.w500),
@@ -3604,6 +3614,9 @@ class _OskKeyCap extends StatelessWidget {
         content = Icon(Icons.backspace_outlined, size: 26, color: ink);
       case _OskControl.enter:
         content = Icon(_enterIcon(enterAction), size: 28, color: ink);
+      // Few text fonts have it.
+      case null when spec.value == '✓':
+        content = Icon(Icons.check_rounded, size: 26, color: ink);
       case _ when spec.icon != null && control != _OskControl.superKey:
         content = Icon(spec.icon, size: 26, color: ink);
       default:
@@ -4574,6 +4587,7 @@ class _SuggestionStrip extends StatelessWidget {
   );
 
   Widget _build(BuildContext context, double buttonWidth) {
+    final marked = autoCommit && !deck;
     String? at(int index) => index < words.length ? words[index] : null;
     final slots = [at(1), at(0), at(2)];
     final scheme = GoogleLook.of(context);
@@ -4608,7 +4622,7 @@ class _SuggestionStrip extends StatelessWidget {
     if (onTray != null && (words.isEmpty || tray != null)) {
       return Row(
         children: [
-          if (!emojiKey || tray != null)
+          if (!emojiKey)
             trayButton(OskTray.emoji, Icons.emoji_emotions_outlined, 'Emoji'),
           trayButton(
             OskTray.clipboard,
@@ -4621,6 +4635,9 @@ class _SuggestionStrip extends StatelessWidget {
             Icons.settings_outlined,
             'Keyboard options',
           ),
+          // Last, so that the others stay where they were tapped.
+          if (emojiKey && tray != null)
+            trayButton(OskTray.emoji, Icons.emoji_emotions_outlined, 'Emoji'),
           Expanded(
             child: tray != null
                 ? const SizedBox()
@@ -4659,26 +4676,41 @@ class _SuggestionStrip extends StatelessWidget {
                   ? null
                   : () => onSelected!(slots[index]!),
               child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: _fit(
-                    Text(
-                      slots[index] ?? '',
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: narrow ? null : TextOverflow.ellipsis,
-                      style: ShellText.base.copyWith(
-                        color: deck
-                            ? context.shellColors.panelText
-                            : index == 1
-                            ? scheme.onSurface
-                            : scheme.onSurfaceVariant,
-                        fontSize: narrow ? 20 : 23,
-                        fontWeight: index == 1 && autoCommit
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        // Room for the letters that hang below the line.
-                        height: 1.2,
+                child: Container(
+                  height: 40,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: index == 1 && marked ? 14 : 6,
+                  ),
+                  // The word Space puts in place of the typed one.
+                  decoration: index == 1 && marked
+                      ? BoxDecoration(
+                          color: scheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(20),
+                        )
+                      : null,
+                  child: Center(
+                    widthFactor: 1,
+                    child: _fit(
+                      Text(
+                        slots[index] ?? '',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: narrow ? null : TextOverflow.ellipsis,
+                        style: ShellText.base.copyWith(
+                          color: deck
+                              ? context.shellColors.panelText
+                              : index == 1 && marked
+                              ? scheme.onSecondaryContainer
+                              : index == 1
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
+                          fontSize: narrow ? 20 : 23,
+                          fontWeight: index == 1 && autoCommit
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          // Room for the letters that hang below the line.
+                          height: 1.2,
+                        ),
                       ),
                     ),
                   ),
@@ -4868,24 +4900,33 @@ class _OskKeySpec {
     this.capital,
     this.part = 0,
   }) : control = null,
-       icon = null;
+       icon = null,
+       aboveBottom = false;
 
-  const _OskKeySpec.control(this.control, {this.icon, this.flex = 14})
-    : value = null,
-      capital = null,
-      part = 0;
+  const _OskKeySpec.control(
+    this.control, {
+    this.icon,
+    this.flex = 14,
+    this.aboveBottom = false,
+  }) : value = null,
+       capital = null,
+       part = 0;
 
   const _OskKeySpec.functionKey(this.value)
     : control = _OskControl.functionKey,
       icon = null,
       flex = 10,
       capital = null,
+      aboveBottom = false,
       part = 0;
 
   final String? value;
   final _OskControl? control;
   final IconData? icon;
   final int flex;
+
+  /// Not at the start of the bottom row, where the key is a pill.
+  final bool aboveBottom;
 
   /// Another copy of a key the layers have, such as the split board's
   /// number pad: each copy lights alone under its finger.
@@ -5225,11 +5266,19 @@ final _numberRows = [
   _bottomRow(_OskControl.letters, second: _padKey),
 ];
 
+/// The same where there is no pad to turn to.
+List<_OskRowData> _withoutPad(List<_OskRowData> rows) => [
+  ...rows.take(rows.length - 1),
+  _bottomRow(_OskControl.letters),
+];
+final _numberRowsAlone = _withoutPad(_numberRows);
+final _extraSymbolRowsAlone = _withoutPad(_extraSymbolRows);
+
 final _extraSymbolRows = [
   _OskRowData(_signs('~ ` | • √ π ÷ × § ∆')),
   _OskRowData(_signs(r'£ ¢ € ¥ ^ ° = { } \')),
   _OskRowData([
-    const _OskKeySpec.control(_OskControl.symbols, flex: 15),
+    const _OskKeySpec.control(_OskControl.symbols, flex: 15, aboveBottom: true),
     ..._signs('% © ® ™ ✓ [ ]'),
     _backspaceKey,
   ]),

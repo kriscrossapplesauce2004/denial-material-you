@@ -514,7 +514,7 @@ class _HomeClockThermalText extends StatelessWidget {
 /// fitted to Roboto Flex's outlines at display sizes.
 /// The time's face on a Pixel, bundled by the Material You plugin; without
 /// it the time keeps Roboto Flex.
-const String _googleSans = 'packages/denial_material_you/GoogleSansFlex';
+const String _googleSans = 'packages/denial_desktop_material_you/GoogleSansFlex';
 
 TextStyle _timeStyle(double size, double stretch) {
   const style = TextStyle(

@@ -104,17 +104,20 @@ List<String> findOskEmoji(String query, {int limit = 40}) {
       continue;
     }
     final exact = parts.every(words.contains);
+    final first = words.first.startsWith(parts.first);
     found.add((
-      exact
-          ? 0
-          : words.first.startsWith(parts.first)
-          ? 1
-          : 2,
+      switch ((exact, first)) {
+        // Little more than what was asked for: the cat before its moods.
+        (true, true) => words.length <= parts.length + 1 ? 0 : 1,
+        (true, false) => 2,
+        (false, true) => 3,
+        (false, false) => 4,
+      },
       emoji,
     ));
   }
   return [
-    for (var rank = 0; rank < 3; rank++)
+    for (var rank = 0; rank < 5; rank++)
       for (final (at, emoji) in found)
         if (at == rank) emoji,
   ].take(limit).toList(growable: false);

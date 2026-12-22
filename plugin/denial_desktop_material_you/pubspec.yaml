@@ -78,3 +78,7 @@ denial_plugin:
     max: 1
 flutter:
   uses-material-design: true
+  fonts:
+    - family: GoogleSansFlex
+      fonts:
+        - asset: assets/fonts/GoogleSansFlex.ttf

@@ -1,7 +1,7 @@
 part of 'lock_screen_layer.dart';
 
 const String _kLockFont = 'GoogleSansFlex';
-const String _kLockFontPackage = 'denial_material_you';
+const String _kLockFontPackage = 'denial_desktop_material_you';
 const List<String> _kLockFontFallback = <String>[
   ShellText.variableFontFamily,
   ...ShellText.fallbackFontFamilies,

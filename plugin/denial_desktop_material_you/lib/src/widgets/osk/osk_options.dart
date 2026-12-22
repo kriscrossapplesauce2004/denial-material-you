@@ -28,54 +28,63 @@ class OskOptionsTray extends ConsumerWidget {
     final view = MediaQuery.sizeOf(context);
     return OskTrayFrame(
       typing: typing,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          children: [
-            // Only the upright board has a size and a hand.
-            if (view.width <= view.height) ...[
-              _Choice(
-                icon: Icons.height_rounded,
-                label: 'Height',
-                options: const ['Short', 'Regular', 'Tall', 'Tallest'],
-                selected: fit.size.index,
-                onSelected: (index) =>
-                    change(fit.copyWith(size: OskSize.values[index])),
-              ),
-              _Choice(
-                icon: Icons.back_hand_outlined,
-                label: 'Hand',
-                options: const ['Both', 'Left', 'Right'],
-                selected: fit.hand.index,
-                onSelected: (index) =>
-                    change(fit.copyWith(hand: OskHand.values[index])),
-              ),
-              _Choice(
-                icon: Icons.pin_outlined,
-                label: 'Number row',
-                options: const ['Off', 'On'],
-                selected: fit.numberRow ? 1 : 0,
-                onSelected: (index) =>
-                    change(fit.copyWith(numberRow: index == 1)),
-              ),
-            ],
-            _Choice(
-              icon: Icons.vibration_rounded,
-              label: 'Vibration',
-              options: const ['Off', 'Keys', 'Keys and swipes'],
-              selected: !vibrate
-                  ? 0
-                  : swipe
-                  ? 2
-                  : 1,
-              onSelected: (index) {
-                settings
-                  ..setKeyboardVibration(index > 0)
-                  ..setSwipeVibration(index == 2);
-              },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // The four lines show whole where they can.
+          final height = (constraints.maxHeight / 4).clamp(48.0, 56.0);
+          return SingleChildScrollView(
+            child: Column(
+              children: [
+                // Only the upright board has a size and a hand.
+                if (view.width <= view.height) ...[
+                  _Choice(
+                    height: height,
+                    icon: Icons.height_rounded,
+                    label: 'Height',
+                    options: const ['Short', 'Regular', 'Tall', 'Tallest'],
+                    selected: fit.size.index,
+                    onSelected: (index) =>
+                        change(fit.copyWith(size: OskSize.values[index])),
+                  ),
+                  _Choice(
+                    height: height,
+                    icon: Icons.back_hand_outlined,
+                    label: 'Hand',
+                    options: const ['Both', 'Left', 'Right'],
+                    selected: fit.hand.index,
+                    onSelected: (index) =>
+                        change(fit.copyWith(hand: OskHand.values[index])),
+                  ),
+                  _Choice(
+                    height: height,
+                    icon: Icons.pin_outlined,
+                    label: 'Number row',
+                    options: const ['Off', 'On'],
+                    selected: fit.numberRow ? 1 : 0,
+                    onSelected: (index) =>
+                        change(fit.copyWith(numberRow: index == 1)),
+                  ),
+                ],
+                _Choice(
+                  height: height,
+                  icon: Icons.vibration_rounded,
+                  label: 'Vibration',
+                  options: const ['Off', 'Keys', 'Keys and swipes'],
+                  selected: !vibrate
+                      ? 0
+                      : swipe
+                      ? 2
+                      : 1,
+                  onSelected: (index) {
+                    settings
+                      ..setKeyboardVibration(index > 0)
+                      ..setSwipeVibration(index == 2);
+                  },
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -84,6 +93,7 @@ class OskOptionsTray extends ConsumerWidget {
 /// A line with its choices side by side, the current one filled.
 class _Choice extends StatelessWidget {
   const _Choice({
+    required this.height,
     required this.icon,
     required this.label,
     required this.options,
@@ -91,6 +101,7 @@ class _Choice extends StatelessWidget {
     required this.onSelected,
   });
 
+  final double height;
   final IconData icon;
   final String label;
   final List<String> options;
@@ -101,14 +112,14 @@ class _Choice extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = GoogleLook.of(context);
     return SizedBox(
-      height: 56,
+      height: height,
       child: Row(
         children: [
           const SizedBox(width: 8),
           Icon(icon, size: 22, color: scheme.onSurfaceVariant),
           const SizedBox(width: 12),
           SizedBox(
-            width: 92,
+            width: 98,
             child: Text(
               label,
               maxLines: 1,
@@ -133,7 +144,7 @@ class _Choice extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onSelected(index),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 6, 0, 6),
+                    padding: const EdgeInsets.fromLTRB(4, 4, 0, 4),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: index == selected

@@ -11,7 +11,7 @@ abstract final class GoogleLook {
   /// Google Sans Flex, bundled by the Material You plugin. Without that
   /// plugin the shell's fallback families take over.
   static const String fontFamily =
-      'packages/denial_material_you/GoogleSansFlex';
+      'packages/denial_desktop_material_you/GoogleSansFlex';
 
   static final Map<(int, Brightness), ColorScheme> _schemes = {};
 

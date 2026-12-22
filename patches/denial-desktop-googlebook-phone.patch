@@ -13743,10 +13743,18 @@ index 4404f41..29ddaee 100644
  
    /// Start edge of the expanded block, in reference units, so the clock
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart b/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
-index 3cb2dbb..cc91dbb 100644
+index 3cb2dbb..4f2d237 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
-@@ -489,7 +489,11 @@ class _ShadeHeaderStatusLayerState
+@@ -16,6 +16,7 @@ import 'package:denial_flutter_sdk/shell_color_scheme.dart';
+ import 'package:denial_flutter_sdk/shell_theme.dart';
+ import 'package:denial_flutter_sdk/tokens.dart';
+ 
++import '../google/google_look.dart';
+ import '../burn_in_shift.dart';
+ import 'shade_expansion_motion.dart';
+ import 'shade_live_scope.dart';
+@@ -489,7 +490,11 @@ class _ShadeHeaderStatusLayerState
                            progress: widget.progress,
                            from: foreground,
                            to: panelText,
@@ -13754,12 +13762,12 @@ index 3cb2dbb..cc91dbb 100644
 +                          builder: (_, color) => _HeaderClock(
 +                            progress: widget.progress,
 +                            color: color,
-+                            accent: ShellTheme.of(context).accent,
++                            accent: GoogleLook.of(context).primary,
 +                          ),
                          ),
                          builder: (context, child) {
                            final fraction =
-@@ -623,14 +627,17 @@ class _StatusClock extends ConsumerStatefulWidget {
+@@ -623,14 +628,17 @@ class _StatusClock extends ConsumerStatefulWidget {
  class _StatusClockState extends ConsumerState<_StatusClock> {
    static final TextStyle _baseStyle = ShellText.statusClock.copyWith(
      fontSize: ShadeHeaderClock.fontSize,
@@ -13781,7 +13789,7 @@ index 3cb2dbb..cc91dbb 100644
    Widget? _frozen;
  
    @override
-@@ -647,45 +654,166 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
+@@ -647,45 +655,166 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
      final now = ref.watch(clockProvider).value ?? DateTime.now();
      final key = _clockFormatKey(context, now);
      if (_cachedKey != key || _cachedTime == null) {
@@ -13859,7 +13867,7 @@ index 3cb2dbb..cc91dbb 100644
 +  final Animation<double> progress;
 +  final Color color;
 +
-+  /// The minutes', once the shade is open.
++  /// The minutes', once the shade is open: the wallpaper's Material primary.
 +  final Color accent;
 +
 +  /// Each weight is a font of its own to the rasterizer, so only a few.

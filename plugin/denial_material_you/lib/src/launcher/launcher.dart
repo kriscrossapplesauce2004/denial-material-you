@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../apps/app_catalog.dart';
 import '../bar/bar.dart' show shelfHeight;
 import '../caption/mosaic_tiler.dart';
 import '../color/theme.dart';
@@ -172,6 +173,17 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
         power.request(SessionPowerAction.reboot);
       case 'system.shutdown':
         power.request(SessionPowerAction.powerOff);
+      case 'settings.wifi' ||
+          'settings.bluetooth' ||
+          'settings.display' ||
+          'settings.power':
+        openSettingsPage(ref.read, commandId.substring('settings.'.length));
+      case 'desktop.wallpaper':
+        unawaited(ref.read(denialBridgeProvider).openWallpaperSelector());
+      case 'capture.screenshot':
+        final bridge = ref.read(denialBridgeProvider);
+        // Once the launcher is out of the picture.
+        Timer(const Duration(milliseconds: 450), bridge.takeScreenshot);
       case 'theme.toggleDark':
         final pref = ref
             .read(shellSettingsProvider)
@@ -250,6 +262,7 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
           ),
     ];
 
+    final desktopApps = ref.watch(desktopAppsProvider);
     final data = LauncherData.of(
       widget.launcher,
       runningAppIds: runningIds,
@@ -291,6 +304,31 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
         }
       },
       onExecuteCommand: _executeCommand,
+      shortcuts: {
+        for (final MapEntry(:key, value: app) in desktopApps.entries)
+          if (app.actions.isNotEmpty)
+            key: [
+              for (final action in app.actions)
+                (id: action.id, name: action.name),
+            ],
+      },
+      onShortcut: (appId, shortcutId) {
+        final app = desktopApps[appId];
+        final action = app?.actions
+            .where((action) => action.id == shortcutId)
+            .firstOrNull;
+        if (app != null && action != null)
+          runAppShortcut(ref.read, app, action);
+        widget.launcher.onDismiss();
+      },
+      onOpenFile: (path) {
+        bridge.launchApplication(['xdg-open', path]);
+        widget.launcher.onDismiss();
+      },
+      onShowFile: (path) {
+        unawaited(showInFolder(ref.read, path));
+        widget.launcher.onDismiss();
+      },
       onSearchWeb: (query) {
         bridge.launchApplication([
           'xdg-open',

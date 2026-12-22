@@ -223,6 +223,19 @@ XDG_PICTURES_DIR="/mnt/pics"
   });
 
   group('files', () {
+    test('new ones start empty or from a template', () async {
+      final container = files();
+      final template = put('Templates/letter.odt', 'Dear');
+      final controller = container.read(desktopItemsProvider.notifier);
+      expect(await controller.newFile(), 'New text file.txt');
+      expect(await controller.newFile(), 'New text file (2).txt');
+      expect(await controller.newFile(template: template.path), 'letter.odt');
+      expect(
+        File('${temp.path}/Desktop/letter.odt').readAsStringSync(),
+        'Dear',
+      );
+    });
+
     test('are read, renamed, gathered and moved without loss', () async {
       final container = files();
       put('Desktop/b.txt', 'b');
@@ -502,6 +515,50 @@ XDG_PICTURES_DIR="/mnt/pics"
       await t.tap(find.text('Desktop icons'));
       await t.pumpAndSettle();
       expect(find.byType(DesktopIconTile), findsNothing);
+    });
+
+    testWidgets('a file can be sorted, copied and made', (t) async {
+      final old = put('Desktop/a.txt');
+      old.setLastModifiedSync(DateTime(2020));
+      final fresh = put('Desktop/b.txt');
+      await pump(
+        t,
+        DesktopItemsState(
+          files: [DesktopFile(old.path), DesktopFile(fresh.path)],
+        ),
+      );
+      final controller = container.read(desktopItemsProvider.notifier);
+      final order = await t.runAsync(
+        () => controller.sorted(DesktopSort.newest),
+      );
+      expect(
+        [for (final item in order!) item.id],
+        ['file:b.txt', 'file:a.txt'],
+      );
+
+      await t.tapAt(
+        t.getCenter(find.byType(DesktopIconTile).first),
+        buttons: kSecondaryButton,
+      );
+      await t.pumpAndSettle();
+      expect(find.textContaining('TXT · '), findsOneWidget);
+      expect(find.text('Copy path'), findsOneWidget);
+      await t.tap(find.text('Rename'));
+      await t.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+
+      await t.runAsync(() async {
+        await controller.duplicate([DesktopFile(old.path)]);
+      });
+      final parent = old.parent.path;
+      final names = [
+        for (final file in old.parent.listSync())
+          file.path.substring(parent.length + 1),
+      ];
+      expect(names, unorderedEquals(['a.txt', 'a (2).txt', 'b.txt']));
+      await t.pump(const Duration(seconds: 5));
     });
 
     testWidgets('a band selects, and a click on nothing lets go', (t) async {

@@ -9,9 +9,12 @@ import 'package:denial_flutter_sdk/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
-    show HardwareKeyboard, LogicalKeyboardKey;
+    show Clipboard, ClipboardData, HardwareKeyboard, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../apps/app_catalog.dart';
+import '../apps/app_menu.dart';
+import '../apps/file_types.dart';
 import '../color/theme.dart';
 import '../widgets/app_icon_disc.dart';
 import '../widgets/expressive_shape.dart';
@@ -68,6 +71,10 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
   /// What the menu is about; empty for the desktop itself.
   List<DesktopItem> _menuFor = const [];
   DesktopCell? _menuCell;
+
+  /// Read once per opening: the build runs far more often.
+  String _menuAbout = '';
+  List<String> _templates = const [];
 
   // A drag of the selection.
   String? _dragged;
@@ -185,6 +192,12 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
             ..add(item.id);
         }
         _menuFor = _with(item);
+      }
+      switch (_menuFor) {
+        case []:
+          _templates = _controller.templates;
+        case [final DesktopFile file]:
+          _menuAbout = fileSummary(file.path, directory: file.directory);
       }
     });
     // The menu takes its entries from this build.
@@ -424,94 +437,234 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
     if (name != null && mounted) setState(() => _renaming = 'file:$name');
   }
 
+  Future<void> _newFile(DesktopCell? cell, [String? template]) async {
+    final name = await _controller.newFile(template: template, cell: cell);
+    if (name != null && mounted) setState(() => _renaming = 'file:$name');
+  }
+
+  /// Puts the icons in order from the top right. New arrivals stay below.
+  Future<void> _sort(DesktopSort by) async {
+    final items = await _controller.sorted(by);
+    if (mounted) _controller.place(_grid.place(items, const {}, widget.taken));
+  }
+
+  void _copyPath(List<DesktopFile> files) => unawaited(
+    Clipboard.setData(
+      ClipboardData(text: [for (final file in files) file.path].join('\n')),
+    ),
+  );
+
   List<Widget> _menuEntries(BuildContext context) {
-    MenuItemButton entry(String label, IconData icon, VoidCallback run) =>
-        MenuItemButton(
-          leadingIcon: Icon(icon, size: 18),
-          onPressed: run,
-          child: Text(label),
-        );
     final items = _menuFor;
-    if (items.isEmpty) {
-      final arrangement = ref.read(desktopItemsProvider).arrangement;
-      return [
-        if (_controller.folder != null)
-          entry(
-            'New folder',
-            Icons.create_new_folder_outlined,
-            () => _newFolder(_menuCell),
-          ),
-        entry(
-          'Tidy up icons',
-          Icons.auto_awesome_mosaic_outlined,
-          _controller.tidy,
-        ),
-        const Divider(),
-        entry('Browse widgets', Icons.widgets_outlined, widget.onAddWidgets),
-        entry('Wallpaper', Icons.wallpaper_rounded, _pickWallpaper),
-        const Divider(),
-        entry(
-          'New downloads',
-          arrangement.arrivals
-              ? Icons.check_box_rounded
-              : Icons.check_box_outline_blank_rounded,
-          () => _controller.showArrivals(!arrangement.arrivals),
-        ),
-        entry(
-          'Desktop icons',
-          arrangement.shown
-              ? Icons.check_box_rounded
-              : Icons.check_box_outline_blank_rounded,
-          () => _controller.show(!arrangement.shown),
-        ),
-      ];
-    }
-    final files = items.whereType<DesktopFile>().toList();
+    if (items.isEmpty) return _desktopEntries();
     final single = items.singleOrNull;
-    return [
-      for (final action in _actionsFor(items, Offset.zero))
-        entry(action.label, action.icon, action.run),
-      if (single is DesktopFile && single.landed == null ||
-          single is DesktopAppFolder)
-        entry(
+    final files = items.whereType<DesktopFile>().toList();
+    return switch (single) {
+      DesktopAppIcon(:final appId) => [
+        AppMenuItems(
+          id: appId,
+          name: _labelOf(single),
+          onOpen: () => _activate(single),
+          onRemove: () => _controller.removeApp(appId),
+        ),
+      ],
+      DesktopAppFolder() => [
+        MenuEntry('Open', Icons.folder_open_rounded, () => _activate(single)),
+        MenuEntry(
           'Rename',
           Icons.drive_file_rename_outline_rounded,
-          () => setState(() => _renaming = single!.id),
+          () => setState(() => _renaming = single.id),
         ),
-      if (single is DesktopFile && single.landed != null) ...[
-        entry(
-          'Show in folder',
+        const Divider(),
+        MenuEntry(
+          'Remove',
+          Icons.remove_circle_outline_rounded,
+          () => _controller.removeFolder(single),
+        ),
+      ],
+      DesktopFile() => _fileEntries(single),
+      null => _manyEntries(items, files),
+    };
+  }
+
+  List<Widget> _desktopEntries() {
+    final arrangement = ref.read(desktopItemsProvider).arrangement;
+    final folder = _controller.folder;
+    final cell = _menuCell;
+    return [
+      if (folder != null) ...[
+        MenuEntry(
+          'New folder',
+          Icons.create_new_folder_outlined,
+          () => _newFolder(cell),
+        ),
+        SubmenuButton(
+          leadingIcon: const Icon(Icons.note_add_outlined, size: 18),
+          menuChildren: [
+            MenuEntry(
+              'Text file',
+              Icons.description_outlined,
+              () => _newFile(cell),
+            ),
+            for (final path in _templates)
+              MenuEntry(
+                path.substring(path.lastIndexOf('/') + 1),
+                Icons.insert_drive_file_outlined,
+                () => _newFile(cell, path),
+              ),
+          ],
+          child: const Text('New file'),
+        ),
+        MenuEntry(
+          'Paste',
+          Icons.content_paste_rounded,
+          () => unawaited(_controller.paste(cell: cell)),
+        ),
+        const Divider(),
+      ],
+      SubmenuButton(
+        leadingIcon: const Icon(Icons.sort_rounded, size: 18),
+        menuChildren: [
+          for (final (by, label, icon) in const [
+            (DesktopSort.name, 'Name', Icons.sort_by_alpha_rounded),
+            (DesktopSort.type, 'Type', Icons.category_outlined),
+            (DesktopSort.newest, 'Newest first', Icons.schedule_rounded),
+            (DesktopSort.size, 'Largest first', Icons.straighten_rounded),
+          ])
+            MenuEntry(label, icon, () => unawaited(_sort(by))),
+        ],
+        child: const Text('Sort by'),
+      ),
+      MenuEntry(
+        'Tidy up icons',
+        Icons.auto_awesome_mosaic_outlined,
+        _controller.tidy,
+      ),
+      if (_items.isNotEmpty)
+        MenuEntry(
+          'Select all',
+          Icons.select_all_rounded,
+          () => setState(
+            () => _selected
+              ..clear()
+              ..addAll(_cells.keys),
+          ),
+        ),
+      const Divider(),
+      MenuEntry('Browse widgets', Icons.widgets_outlined, widget.onAddWidgets),
+      MenuEntry('Wallpaper', Icons.wallpaper_rounded, _pickWallpaper),
+      MenuEntry(
+        'Display settings',
+        Icons.monitor_rounded,
+        () => openSettingsPage(ref.read, 'display'),
+      ),
+      if (folder != null) ...[
+        const Divider(),
+        MenuEntry(
+          'Open in Files',
           Icons.folder_open_rounded,
-          () => _controller.openFolder(File(single.path).parent.path),
+          _controller.openFolder,
         ),
-        entry(
+        _TerminalItem(folder: folder),
+      ],
+      const Divider(),
+      MenuEntry(
+        'New downloads',
+        arrangement.arrivals
+            ? Icons.check_box_rounded
+            : Icons.check_box_outline_blank_rounded,
+        () => _controller.showArrivals(!arrangement.arrivals),
+      ),
+      MenuEntry(
+        'Desktop icons',
+        arrangement.shown
+            ? Icons.check_box_rounded
+            : Icons.check_box_outline_blank_rounded,
+        () => _controller.show(!arrangement.shown),
+      ),
+    ];
+  }
+
+  List<Widget> _fileEntries(DesktopFile file) {
+    final here = file.landed == null;
+    return [
+      MenuHeading(_menuAbout),
+      MenuEntry('Open', Icons.open_in_new_rounded, () => _activate(file)),
+      if (!file.directory) OpenWithItem(path: file.path),
+      if (file.directory) _TerminalItem(folder: file.path),
+      // What fits this kind of file; the wiggle bar offers the same.
+      for (final action in _actionsFor([file], Offset.zero))
+        if (action.label != 'Open' && action.label != 'Copy')
+          MenuEntry(action.label, action.icon, action.run),
+      const Divider(),
+      MenuEntry(
+        'Copy',
+        Icons.content_copy_rounded,
+        () => unawaited(_controller.copy([file])),
+      ),
+      MenuEntry(
+        'Copy path',
+        Icons.alternate_email_rounded,
+        () => _copyPath([file]),
+      ),
+      if (here) ...[
+        MenuEntry(
+          'Duplicate',
+          Icons.file_copy_outlined,
+          () => unawaited(_controller.duplicate([file])),
+        ),
+        MenuEntry(
+          'Rename',
+          Icons.drive_file_rename_outline_rounded,
+          () => setState(() => _renaming = file.id),
+        ),
+      ],
+      MenuEntry(
+        'Show in folder',
+        Icons.folder_open_rounded,
+        () => unawaited(showInFolder(ref.read, file.path)),
+      ),
+      const Divider(),
+      if (!here)
+        MenuEntry(
           'Remove',
           Icons.visibility_off_outlined,
-          () => _controller.dismiss(single),
+          () => _controller.dismiss(file),
+        ),
+      MenuEntry(
+        'Move to Trash',
+        Icons.delete_outline_rounded,
+        () => unawaited(_controller.trash([file])),
+        destructive: true,
+      ),
+    ];
+  }
+
+  List<Widget> _manyEntries(List<DesktopItem> items, List<DesktopFile> files) {
+    final others = [
+      for (final item in items)
+        if (item is! DesktopFile) item,
+    ];
+    return [
+      MenuHeading('${items.length} selected'),
+      MenuEntry('Open all', Icons.open_in_new_rounded, () {
+        for (final item in items) {
+          if (item is! DesktopAppFolder) _activate(item);
+        }
+      }),
+      if (files.isNotEmpty) ...[
+        for (final action in _actionsFor(items, Offset.zero))
+          MenuEntry(action.label, action.icon, action.run),
+        MenuEntry(
+          files.length == 1 ? 'Copy path' : 'Copy paths',
+          Icons.alternate_email_rounded,
+          () => _copyPath(files),
         ),
       ],
       const Divider(),
-      if (single is DesktopAppIcon)
-        entry(
-          'Remove',
-          Icons.close_rounded,
-          () => _controller.removeApp(single.appId),
-        ),
-      if (single is DesktopAppFolder)
-        entry(
-          'Remove',
-          Icons.close_rounded,
-          () => _controller.removeFolder(single),
-        ),
-      if (files.isNotEmpty)
-        entry(
-          'Move to Trash',
-          Icons.delete_outline_rounded,
-          () => unawaited(_controller.trash(files)),
-        ),
-      if (files.isEmpty && single == null)
-        entry('Remove', Icons.close_rounded, () {
-          for (final item in items) {
+      if (others.isNotEmpty)
+        MenuEntry('Remove', Icons.remove_circle_outline_rounded, () {
+          for (final item in others) {
             switch (item) {
               case DesktopAppIcon():
                 _controller.removeApp(item.appId);
@@ -522,6 +675,15 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
             }
           }
         }),
+      if (files.isNotEmpty)
+        MenuEntry(
+          files.length == 1
+              ? 'Move to Trash'
+              : 'Move ${files.length} files to Trash',
+          Icons.delete_outline_rounded,
+          () => unawaited(_controller.trash(files)),
+          destructive: true,
+        ),
     ];
   }
 
@@ -980,15 +1142,19 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
     return ShellMenuAnchor(
       debugLabel: 'Desktop folder app',
       menuChildren: [
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.output_rounded, size: 18),
-          onPressed: () => _controller.takeOut(appId),
-          child: const Text('Take out of folder'),
+        AppMenuItems(
+          id: appId,
+          name: name,
+          onOpen: () {
+            setState(() => _open = null);
+            _launch(appId);
+          },
+          onRemove: () => _controller.removeApp(appId),
         ),
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.close_rounded, size: 18),
-          onPressed: () => _controller.removeApp(appId),
-          child: const Text('Remove'),
+        MenuEntry(
+          'Take out of folder',
+          Icons.output_rounded,
+          () => _controller.takeOut(appId),
         ),
       ],
       builder: (context, menu, _) => InkWell(
@@ -1541,6 +1707,25 @@ class _Pill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Opens a terminal in [folder]; nothing without one installed.
+class _TerminalItem extends ConsumerWidget {
+  const _TerminalItem({required this.folder});
+
+  final String folder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final read = ProviderScope.containerOf(context).read;
+    final terminal = terminalIn(ref.watch(desktopAppsProvider));
+    if (terminal == null) return const SizedBox.shrink();
+    return MenuEntry(
+      'Open in ${terminal.name}',
+      Icons.terminal_rounded,
+      () => openTerminalIn(read, terminal, folder),
     );
   }
 }

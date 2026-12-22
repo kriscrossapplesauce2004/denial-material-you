@@ -7,6 +7,9 @@ import 'package:denial_flutter_sdk/state.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../apps/app_catalog.dart';
+import '../apps/app_menu.dart';
+import '../caption/mosaic_tiler.dart' show onTileWorkspaceAction;
 import '../color/theme.dart';
 import '../desktop/app_widgets.dart' show AppWidgetsLauncher;
 import '../panels/clock_math.dart';
@@ -377,6 +380,23 @@ class _ShelfSurfaceState extends ConsumerState<_ShelfSurface> {
       onOpen: () => setState(() => _menuOpen = true),
       onClose: () => setState(() => _menuOpen = false),
       menuChildren: [
+        MenuEntry(
+          'Show desktop',
+          Icons.desktop_windows_outlined,
+          services.toggleDesktop,
+        ),
+        MenuEntry(
+          'Tile windows',
+          Icons.dashboard_outlined,
+          () => unawaited(onTileWorkspaceAction?.call() ?? Future.value()),
+          hint: 'Super+T',
+        ),
+        MenuEntry(
+          'Settings',
+          Icons.settings_outlined,
+          () => openSettingsPage(ref.read),
+        ),
+        const Divider(),
         MenuItemButton(
           leadingIcon: const Icon(Icons.drag_indicator_rounded, size: 18),
           onPressed: () => _openCustomizer(tab: ShelfCustomizerTab.layout),
@@ -394,7 +414,7 @@ class _ShelfSurfaceState extends ConsumerState<_ShelfSurface> {
         ),
         const Divider(),
         for (final (presetKey, label) in const [
-          ('centred', 'Centred layout'),
+          ('centred', 'Centered layout'),
           ('split', '3-zone split'),
           ('desktop', 'Left apps, right controls'),
         ])

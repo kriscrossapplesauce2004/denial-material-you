@@ -81,6 +81,39 @@ double fzyScore(String lowerNeedle, String haystack) {
   return _dpScore(lowerNeedle, haystack);
 }
 
+/// Whether [score] of a needle of [length] is a real match and not letters
+/// that happen to be there in order.
+bool fzyIsClose(double score, int length) =>
+    score.isFinite && score >= (length - 1) * 0.72;
+
+/// How many typing slips are between [typed] and the start of [name]: letters
+/// missing, added, wrong or swapped. More than [most] counts as `most + 1`.
+int typingSlips(String typed, String name, {int most = 2}) {
+  final n = typed.length;
+  final m = math.min(name.length, n + most);
+  var before = List<int>.filled(m + 1, 0);
+  var last = List<int>.generate(m + 1, (j) => j);
+  for (var i = 1; i <= n; i++) {
+    final row = List<int>.filled(m + 1, i);
+    for (var j = 1; j <= m; j++) {
+      final same = typed.codeUnitAt(i - 1) == name.codeUnitAt(j - 1);
+      var best = math.min(last[j] + 1, row[j - 1] + 1);
+      best = math.min(best, last[j - 1] + (same ? 0 : 1));
+      if (i > 1 &&
+          j > 1 &&
+          typed.codeUnitAt(i - 1) == name.codeUnitAt(j - 2) &&
+          typed.codeUnitAt(i - 2) == name.codeUnitAt(j - 1)) {
+        best = math.min(best, before[j - 2] + 1);
+      }
+      row[j] = best;
+    }
+    before = last;
+    last = row;
+  }
+  // What was typed may be only the start of the name.
+  return math.min(last.reduce(math.min), most + 1);
+}
+
 double _charBonus(int prev, int curr) {
   if (prev == 47 || prev == 92) return _scoreMatchSlash; // '/' or '\'
   if (prev == 32 || prev == 45 || prev == 95) {
@@ -214,11 +247,22 @@ class OmniboxFrecencyStore {
   final Duration halfLife;
   final Map<String, FrecencyRecord> _records;
 
+  /// Called after each use, to remember it.
+  void Function()? onChanged;
+
+  /// Takes in what was remembered, except for what was used since.
+  void restore(Map<String, FrecencyRecord> records) {
+    for (final MapEntry(:key, :value) in records.entries) {
+      _records.putIfAbsent(key, () => value);
+    }
+  }
+
   /// Records one launch/execution of [itemId] at [now].
   void recordUse(String itemId, {DateTime? now}) {
     final ts = now ?? DateTime.now();
     final decayed = scoreFor(itemId, now: ts);
     _records[itemId] = FrecencyRecord(score: decayed + 1.0, lastUsed: ts);
+    onChanged?.call();
   }
 
   /// Returns the decayed frecency weight (`>= 0.0`) of [itemId] at [now].

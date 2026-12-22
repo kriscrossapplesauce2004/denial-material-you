@@ -1280,11 +1280,12 @@ ThemeData _withShellMenus(ThemeData theme, SystemRoles sys) {
           EdgeInsets.symmetric(horizontal: 18),
         ),
         shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(
+        // From the theme's own text, or the font is the system's.
+        textStyle: WidgetStatePropertyAll(
+          (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
             fontSize: 15,
             height: 1.2,
-            fontVariations: [FontVariation('wght', 420)],
+            fontVariations: const [FontVariation('wght', 420)],
           ),
         ),
       ),

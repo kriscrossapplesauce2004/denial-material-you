@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../apps/app_menu.dart';
 import '../color/theme.dart';
 import '../launcher/launcher_math.dart' show togglePinnedAppIds;
 import '../preferences.dart';
@@ -97,12 +98,13 @@ class ShelfAppDisc extends StatelessWidget {
                   ? BorderSide(color: Colors.black.withValues(alpha: 0.08))
                   : BorderSide.none),
       ),
-      'bare' => focusedHalo
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(sizes.disc * 0.28),
-              side: BorderSide(color: scheme.primary, width: 2.0),
-            )
-          : null,
+      'bare' =>
+        focusedHalo
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(sizes.disc * 0.28),
+                side: BorderSide(color: scheme.primary, width: 2.0),
+              )
+            : null,
       _ => CircleBorder(
         side: focusedHalo
             ? BorderSide(color: scheme.primary, width: 2.2)
@@ -472,8 +474,7 @@ class _AppPillsState extends ConsumerState<AppPills> {
             !prefs.shelfShowLabels && stripWidth > limits.maxWidth + 0.5;
         final row = MouseRegion(
           opaque: false,
-          onHover: (event) =>
-              waveController?.updatePointer(event.position.dx),
+          onHover: (event) => waveController?.updatePointer(event.position.dx),
           onExit: (_) => waveController?.clearPointer(),
           child: Row(mainAxisSize: MainAxisSize.min, children: children),
         );
@@ -627,6 +628,13 @@ class _PinnedAppTileState extends ConsumerState<_PinnedAppTile> {
   bool _hovered = false;
   int _launchTrigger = 0;
 
+  void _launch(ShellServices services) {
+    setState(() => _launchTrigger++);
+    unawaited(
+      services.launchApplication(widget.app.id, monitorId: widget.monitorId),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final services = ShellServicesScope.of(context);
@@ -638,10 +646,10 @@ class _PinnedAppTileState extends ConsumerState<_PinnedAppTile> {
       controller: _menu,
       debugLabel: 'Pinned app menu',
       menuChildren: [
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.push_pin_outlined, size: 18),
-          onPressed: widget.onUnpin,
-          child: const Text('Unpin from taskbar'),
+        AppMenuItems(
+          id: widget.pinId,
+          name: app.name,
+          onOpen: () => _launch(services),
         ),
       ],
       builder: (context, menu, child) => Tooltip(
@@ -656,15 +664,7 @@ class _PinnedAppTileState extends ConsumerState<_PinnedAppTile> {
               onExit: (_) => setState(() => _hovered = false),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  setState(() => _launchTrigger++);
-                  unawaited(
-                    services.launchApplication(
-                      app.id,
-                      monitorId: widget.monitorId,
-                    ),
-                  );
-                },
+                onTap: () => _launch(services),
                 onSecondaryTap: () => menu.isOpen ? menu.close() : menu.open(),
                 child: SizedBox(
                   width: sizes.slot,
@@ -1137,10 +1137,7 @@ class _AppPillState extends ConsumerState<_AppPill> {
     final status = ref.read(services.workspace(widget.monitorId));
     final next = (status.active + step).clamp(1, status.count);
     if (next != status.active) {
-      services.switchWorkspace(
-        monitorId: widget.monitorId,
-        workspaceId: next,
-      );
+      services.switchWorkspace(monitorId: widget.monitorId, workspaceId: next);
     }
   }
 
@@ -1302,9 +1299,7 @@ class _AppPillState extends ConsumerState<_AppPill> {
               decoration: BoxDecoration(
                 color: isFocused && !allMinimized
                     ? scheme.primaryContainer.withValues(alpha: 0.90)
-                    : sys.shelfButton.withValues(
-                        alpha: _hovered ? 0.95 : 0.72,
-                      ),
+                    : sys.shelfButton.withValues(alpha: _hovered ? 0.95 : 0.72),
                 borderRadius: BorderRadius.circular(999),
                 border: isFocused && !allMinimized
                     ? Border.all(
@@ -1501,6 +1496,7 @@ class _AppPillState extends ConsumerState<_AppPill> {
               debugLabel: 'App pill menu',
               alignmentOffset: const Offset(0, -10),
               menuChildren: [
+                AppShortcutItems(id: first.appId, onRun: _hidePreviewNow),
                 if (widget.onTogglePin != null) ...[
                   MenuItemButton(
                     leadingIcon: Icon(
@@ -1512,8 +1508,8 @@ class _AppPillState extends ConsumerState<_AppPill> {
                     onPressed: widget.onTogglePin,
                     child: Text(
                       widget.pinId != null
-                          ? 'Unpin from shelf'
-                          : 'Pin to shelf',
+                          ? 'Unpin from taskbar'
+                          : 'Pin to taskbar',
                     ),
                   ),
                   const Divider(),
@@ -1551,7 +1547,7 @@ class _AppPillState extends ConsumerState<_AppPill> {
                       }
                     },
                     child: Text(
-                      widget.windows.length > 1 ? 'Minimise all' : 'Minimise',
+                      widget.windows.length > 1 ? 'Minimize all' : 'Minimize',
                     ),
                   ),
                 if (nativeWindows.isNotEmpty)

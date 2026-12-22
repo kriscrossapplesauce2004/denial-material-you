@@ -404,13 +404,23 @@ final class WiggleDetector {
   }
 }
 
+/// How the icons can be put in order, once.
+enum DesktopSort { name, type, newest, size }
+
 /// The folders this desktop reads, from the user's XDG settings.
 @immutable
 final class DesktopFolders {
-  const DesktopFolders({this.desktop, this.arrivals = const []});
+  const DesktopFolders({
+    this.desktop,
+    this.arrivals = const [],
+    this.templates,
+  });
 
   final String? desktop;
   final List<String> arrivals;
+
+  /// Files to start new ones from.
+  final String? templates;
 
   static DesktopFolders read([Map<String, String>? environment]) {
     final env = environment ?? Platform.environment;
@@ -445,6 +455,7 @@ final class DesktopFolders {
     final pictures = folder('PICTURES', 'Pictures');
     return DesktopFolders(
       desktop: desktop,
+      templates: folder('TEMPLATES', 'Templates'),
       arrivals: [
         for (final path in {
           ?folder('DOWNLOAD', 'Downloads'),

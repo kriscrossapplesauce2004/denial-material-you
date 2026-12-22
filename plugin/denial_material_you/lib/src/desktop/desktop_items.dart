@@ -464,6 +464,137 @@ class DesktopItemsController extends Notifier<DesktopItemsState> {
     }
   }
 
+  /// An empty text file, or a copy of [template]. Answers its name.
+  Future<String?> newFile({String? template, DesktopCell? cell}) async {
+    final parent = folder;
+    if (parent == null) return null;
+    final name = freeName(
+      template == null ? 'New text file.txt' : _nameOf(template),
+      (name) => _exists('$parent/$name'),
+    );
+    final path = '$parent/$name';
+    try {
+      await Directory(parent).create(recursive: true);
+      if (template == null) {
+        await File(path).create(exclusive: true);
+      } else {
+        await File(template).copy(path);
+      }
+    } on FileSystemException {
+      _say('Couldn’t make “$name”');
+      return null;
+    }
+    if (cell != null) place({'file:$name': cell});
+    await _read();
+    return name;
+  }
+
+  /// The files in the user's Templates folder.
+  List<String> get templates {
+    final path = _folders.templates;
+    if (path == null) return const [];
+    try {
+      return [
+        for (final entity in Directory(path).listSync().take(200))
+          if (entity is File && !isPassingFile(_nameOf(entity.path)))
+            entity.path,
+      ]..sort();
+    } on FileSystemException {
+      return const [];
+    }
+  }
+
+  /// Makes a copy of each of [files] beside it.
+  Future<void> duplicate(List<DesktopFile> files) async {
+    for (final file in files) {
+      final parent = File(file.path).parent.path;
+      final name = freeName(file.name, (name) => _exists('$parent/$name'));
+      if (!await _run('cp', [
+        '-r',
+        '-n',
+        '-T',
+        '--',
+        file.path,
+        '$parent/$name',
+      ])) {
+        _say('Couldn’t copy “${file.name}”');
+      }
+    }
+    await _read();
+  }
+
+  /// Puts the copied files, or a copied picture, on the desktop.
+  Future<void> paste({DesktopCell? cell}) async {
+    final parent = folder;
+    if (parent == null) return;
+    try {
+      final listed = await Process.run('wl-paste', ['--list-types']);
+      final types = '${listed.stdout}'.split('\n').map((t) => t.trim()).toSet();
+      if (listed.exitCode != 0) return _say('Nothing to paste');
+      if (types.contains('text/uri-list')) {
+        final copied = await Process.run('wl-paste', [
+          '--no-newline',
+          '--type',
+          'text/uri-list',
+        ]);
+        return await copyHere([
+          for (final line in '${copied.stdout}'.split('\n'))
+            if (line.trim().isNotEmpty && !line.startsWith('#'))
+              ?Uri.tryParse(line.trim()),
+        ], cell: cell);
+      }
+      if (types.contains('image/png')) {
+        final picture = await Process.run('wl-paste', [
+          '--type',
+          'image/png',
+        ], stdoutEncoding: null);
+        final name = freeName(
+          'Pasted picture.png',
+          (name) => _exists('$parent/$name'),
+        );
+        await File('$parent/$name')
+            .writeAsBytes(picture.stdout as List<int>, flush: true);
+        if (cell != null) place({'file:$name': cell});
+        return await _read();
+      }
+      _say('Only files and pictures can be pasted here');
+    } on ProcessException {
+      _say('Pasting needs wl-clipboard');
+    } on FileSystemException {
+      _say('Couldn’t paste');
+    }
+  }
+
+  /// [state]'s items in the order [by] asks for: apps, then folders, then
+  /// files.
+  Future<List<DesktopItem>> sorted(DesktopSort by) async {
+    final stats = {
+      for (final file in state.files) file.path: await FileStat.stat(file.path),
+    };
+    final files = [...state.files]
+      ..sort((a, b) {
+        if (a.directory != b.directory) return a.directory ? -1 : 1;
+        final first = switch (by) {
+          DesktopSort.name => 0,
+          DesktopSort.type => a.kind.index.compareTo(b.kind.index),
+          DesktopSort.newest => stats[b.path]!.modified.compareTo(
+            stats[a.path]!.modified,
+          ),
+          DesktopSort.size => stats[b.path]!.size.compareTo(
+            stats[a.path]!.size,
+          ),
+        };
+        return first != 0
+            ? first
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+    return [
+      for (final item in state.items)
+        if (item is! DesktopFile) item,
+      ...files,
+    ];
+  }
+
   /// Renames [item]; false when the name can't be used.
   Future<bool> rename(DesktopItem item, String name) async {
     final to = name.trim();

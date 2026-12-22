@@ -468,7 +468,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
       MenuItemButton(
         leadingIcon: const Icon(Icons.remove_rounded, size: 18),
         onPressed: () => services.minimizeWindow(focused!.id),
-        child: const Text('Minimise'),
+        child: const Text('Minimize'),
       ),
       MenuItemButton(
         leadingIcon: Icon(
@@ -480,7 +480,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
         onPressed: nativeWin == null
             ? null
             : () => _toggleMaximize(nativeWin, workArea),
-        child: Text(nativeWin?.maximized ?? false ? 'Restore' : 'Maximise'),
+        child: Text(nativeWin?.maximized ?? false ? 'Restore' : 'Maximize'),
       ),
       MenuItemButton(
         leadingIcon: const Icon(Icons.align_horizontal_left_rounded, size: 18),
@@ -536,7 +536,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
       MenuItemButton(
         leadingIcon: const Icon(Icons.remove_rounded, size: 18),
         onPressed: () => services.minimizeWindow(focused!.id),
-        child: const Text('Minimise'),
+        child: const Text('Minimize'),
       ),
       MenuItemButton(
         leadingIcon: Icon(
@@ -548,7 +548,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
         onPressed: nativeWin == null
             ? null
             : () => _toggleMaximize(nativeWin, workArea),
-        child: Text(nativeWin?.maximized ?? false ? 'Restore' : 'Maximise'),
+        child: Text(nativeWin?.maximized ?? false ? 'Restore' : 'Maximize'),
       ),
       MenuItemButton(
         leadingIcon: const Icon(Icons.align_horizontal_left_rounded, size: 18),

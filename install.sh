@@ -198,7 +198,8 @@ check_folder() { # NAME
 }
 
 add_published() { # NAME
-  if plugin_is "$1" installed true && plugin_is "$1" kind local; then
+  # Turning off a plugin that is already off is an error to the manager.
+  if plugin_is "$1" selected true && plugin_is "$1" kind local; then
     denial-plugins remove "$1" >/dev/null
   fi
   denial-plugins --path "plugin/$1" --ref "$ref" add "$REPO.git" >/dev/null ||

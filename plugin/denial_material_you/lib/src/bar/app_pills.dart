@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:denial_flutter_sdk/motion.dart' show springTo;
 import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/shell.dart' show userAppWindowsProvider;
 import 'package:denial_flutter_sdk/state.dart';
@@ -17,10 +18,12 @@ import '../widgets/glass.dart';
 import 'shelf.dart' show ShelfSizesScope;
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'app_pill_geometry.dart';
 import 'app_pill_preview.dart';
 import 'app_signals.dart';
 import 'bar_math.dart';
+import 'phone_button.dart' show SendToPhoneItem;
 import 'shelf_animations.dart';
 
 /// The short vertical line between pinned apps and running ones.
@@ -150,25 +153,11 @@ class ShelfAppDisc extends StatelessWidget {
                 ? ShapeDecoration(
                     color: scheme.primary.withValues(alpha: 0.14),
                     shape: plateBorder!,
-                    shadows: [
-                      BoxShadow(
-                        color: scheme.primary.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                      ),
-                    ],
                   )
                 : null)
           : ShapeDecoration(
               color: tinted ? scheme.primaryContainer : Colors.white,
               shape: plateBorder!,
-              shadows: focusedHalo
-                  ? [
-                      BoxShadow(
-                        color: scheme.primary.withValues(alpha: 0.42),
-                        blurRadius: 10,
-                      ),
-                    ]
-                  : null,
             ),
       clipBehavior: bare ? Clip.none : Clip.antiAlias,
       child: innerStack,
@@ -189,7 +178,7 @@ class ShelfAppDisc extends StatelessWidget {
 /// - Dragging a pin onto another pin to change its saved position
 /// - `AppPillGeometryRegistry` publication (`(monitorId, normalizedAppId) -> Rect`)
 /// - Unity LauncherEntry `progress`, `count` badge, and `urgent` dot
-/// - `380 ms` hover glass preview card (`AppPillPreviewCard`)
+/// - live window previews on hover (`AppPillPreviewCard`)
 /// - Click-to-focus/minimize, middle-click close, scroll-wheel window cycle
 /// - Drag `AppPill` onto `WorkspaceDots` to move window(s) to that workspace
 /// - Smooth horizontal paging inside the capped dock capsule on overflow.
@@ -434,12 +423,6 @@ class _AppPillsState extends ConsumerState<AppPills> {
                         decoration: BoxDecoration(
                           color: scheme.primary,
                           borderRadius: BorderRadius.circular(3.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: scheme.primary.withValues(alpha: 0.45),
-                              blurRadius: 6,
-                            ),
-                          ],
                         ),
                       ),
                     ),
@@ -514,7 +497,7 @@ class _AppPillsState extends ConsumerState<AppPills> {
             children: [
               _ShelfPageButton(
                 tooltip: 'Previous apps',
-                icon: Icons.chevron_left_rounded,
+                icon: Symbols.chevronLeft,
                 enabled: _canPageBack,
                 onPressed: () => _page(false),
               ),
@@ -523,7 +506,7 @@ class _AppPillsState extends ConsumerState<AppPills> {
               const SizedBox(width: 2),
               _ShelfPageButton(
                 tooltip: 'More apps',
-                icon: Icons.chevron_right_rounded,
+                icon: Symbols.chevronRight,
                 enabled: _canPageForward,
                 onPressed: () => _page(true),
               ),
@@ -571,6 +554,7 @@ class _ShelfPageButtonState extends State<_ShelfPageButton> {
         button: true,
         enabled: widget.enabled,
         label: widget.tooltip,
+        onTap: widget.enabled ? widget.onPressed : null,
         child: ExcludeSemantics(
           child: MouseRegion(
             cursor: widget.enabled
@@ -657,6 +641,7 @@ class _PinnedAppTileState extends ConsumerState<_PinnedAppTile> {
         child: Semantics(
           button: true,
           label: 'Launch ${app.name}',
+          onTap: () => _launch(services),
           child: ExcludeSemantics(
             child: MouseRegion(
               cursor: services.linkCursor,
@@ -774,13 +759,6 @@ class _ShelfBadge extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: urgent ? scheme.error : scheme.tertiary,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: (urgent ? scheme.error : scheme.tertiary)
-                            .withValues(alpha: 0.45),
-                        blurRadius: 6,
-                      ),
-                    ],
                   ),
                 ),
               ),
@@ -836,14 +814,6 @@ class _RunningIndicator extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: color,
                     shape: BoxShape.circle,
-                    boxShadow: active
-                        ? [
-                            BoxShadow(
-                              color: scheme.primary.withValues(alpha: 0.65),
-                              blurRadius: 6,
-                            ),
-                          ]
-                        : null,
                   ),
                 );
               },
@@ -877,14 +847,6 @@ class _RunningIndicator extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(3.5),
-                  boxShadow: active
-                      ? [
-                          BoxShadow(
-                            color: scheme.primary.withValues(alpha: 0.55),
-                            blurRadius: 8,
-                          ),
-                        ]
-                      : null,
                 ),
               ),
             ),
@@ -967,8 +929,17 @@ class _AppPill extends ConsumerStatefulWidget {
   ConsumerState<_AppPill> createState() => _AppPillState();
 }
 
-class _AppPillState extends ConsumerState<_AppPill> {
+class _AppPillState extends ConsumerState<_AppPill>
+    with SingleTickerProviderStateMixin {
+  /// When a preview was last up, on any app: the next one along comes at once
+  /// instead of after the hover delay.
+  static DateTime _previewSeen = DateTime(0);
+
   final _menu = MenuController();
+  late final AnimationController _reveal = AnimationController.unbounded(
+    vsync: this,
+  );
+  var _previewOpen = false;
   final _previewPortal = OverlayPortalController();
   final _pillKey = GlobalKey();
   var _next = 0;
@@ -1024,7 +995,42 @@ class _AppPillState extends ConsumerState<_AppPill> {
     _closePreviewTimer?.cancel();
     _closePreviewTimer = null;
     _clearEmphasis();
-    if (_previewPortal.isShowing) _previewPortal.hide();
+    // A card that goes away under the pointer never reports it leaving.
+    _pointerInCard = false;
+    if (!_previewOpen) return;
+    _previewOpen = false;
+    _previewSeen = DateTime.now();
+    _revealTo(0);
+  }
+
+  void _showPreview() {
+    _hoverTimer?.cancel();
+    _closePreviewTimer?.cancel();
+    if (_previewOpen) return;
+    _previewOpen = true;
+    _previewPortal.show();
+    _revealTo(1);
+  }
+
+  void _revealTo(double target) {
+    void rest() {
+      if (mounted && !_previewOpen && _previewPortal.isShowing) {
+        _previewPortal.hide();
+      }
+    }
+
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _reveal.value = target;
+      return rest();
+    }
+    springTo(
+      _reveal,
+      target,
+      velocity: _reveal.velocity,
+      spring: target > 0 ? LiquidSprings.layout : LiquidSprings.growOut,
+      tolerance: const Tolerance(distance: 0.01, velocity: 0.1),
+      telemetryLabel: 'material_you_window_preview',
+    ).whenComplete(rest);
   }
 
   void _schedulePreviewClose() {
@@ -1038,9 +1044,11 @@ class _AppPillState extends ConsumerState<_AppPill> {
   void _scheduleHoverPreview(bool enabled) {
     _hoverTimer?.cancel();
     if (!enabled || _menu.isOpen) return;
-    _hoverTimer = Timer(const Duration(milliseconds: 380), () {
-      if (!mounted || !_pointerInPill || _menu.isOpen) return;
-      if (!_previewPortal.isShowing) _previewPortal.show();
+    final moving =
+        DateTime.now().difference(_previewSeen) <
+        const Duration(milliseconds: 400);
+    _hoverTimer = Timer(Duration(milliseconds: moving ? 60 : 380), () {
+      if (mounted && _pointerInPill && !_menu.isOpen) _showPreview();
     });
   }
 
@@ -1089,6 +1097,7 @@ class _AppPillState extends ConsumerState<_AppPill> {
     _hoverTimer?.cancel();
     _closePreviewTimer?.cancel();
     _clearEmphasis();
+    _reveal.dispose();
     final regId = _registeredAppId ?? widget.windows.first.appId;
     AppPillGeometryRegistry.instance.unregister(
       monitorId: widget.monitorId,
@@ -1104,13 +1113,7 @@ class _AppPillState extends ConsumerState<_AppPill> {
     final windows = widget.windows;
 
     if (clickAction == 'preview' && (windows.length > 1 || focused != null)) {
-      if (_previewPortal.isShowing) {
-        _hidePreviewNow();
-      } else {
-        _hoverTimer?.cancel();
-        _closePreviewTimer?.cancel();
-        _previewPortal.show();
-      }
+      _previewOpen ? _hidePreviewNow() : _showPreview();
       return;
     }
 
@@ -1157,26 +1160,33 @@ class _AppPillState extends ConsumerState<_AppPill> {
     );
     final screen = Offset.zero & layout.overlaySize;
     final output = (monitorBounds ?? screen).intersect(screen);
-    final count = math.min(widget.windows.length, 4);
-    final estWidth =
-        count * AppPillPreviewCard.tileWidth + (count - 1) * 8 + 20;
-    final left = (anchor.center.dx - estWidth / 2)
-        .clamp(
-          output.left + 8,
-          math.max(output.left + 8, output.right - 8 - estWidth),
-        )
+    final maxWidth = output.width - 16;
+    final width = math.min(
+      AppPillPreviewCard.widthOf(widget.windows.length),
+      maxWidth,
+    );
+    final left = (anchor.center.dx - width / 2)
+        .clamp(output.left + 8, output.right - 8 - width)
         .toDouble();
-    // `_pillKey` tracks the 40×40 icon disc centered inside the 54 px dock
-    // (7 px below the capsule top edge), so +15 keeps 8 px of clear air above
-    // the floating dock rim.
-    final bottom = screen.bottom - anchor.top + 15;
+    // `_pillKey` is the icon, centered on the taskbar: this leaves 8 px of
+    // clear air above the taskbar.
+    final bottom =
+        screen.bottom -
+        anchor.center.dy +
+        ShelfSizesScope.of(context).barHeight / 2 +
+        8;
 
     return Positioned(
       left: left,
       bottom: bottom,
-      child: AppPillPreviewCard(
+      child: IgnorePointer(
+        ignoring: !_previewOpen,
+        child: AppPillPreviewCard(
         windows: widget.windows,
         appName: appName,
+        reveal: _reveal,
+        maxWidth: maxWidth,
+        originX: (2 * (anchor.center.dx - left) / width - 1).clamp(-1.0, 1.0),
         onActivate: (w) {
           _hidePreviewNow();
           widget.onActivate(w.id);
@@ -1198,6 +1208,7 @@ class _AppPillState extends ConsumerState<_AppPill> {
           _pointerInCard = false;
           _schedulePreviewClose();
         },
+      ),
       ),
     );
   }
@@ -1298,15 +1309,12 @@ class _AppPillState extends ConsumerState<_AppPill> {
               padding: const EdgeInsets.only(left: 4, right: 12),
               decoration: BoxDecoration(
                 color: isFocused && !allMinimized
-                    ? scheme.primaryContainer.withValues(alpha: 0.90)
-                    : sys.shelfButton.withValues(alpha: _hovered ? 0.95 : 0.72),
+                    ? scheme.primaryContainer
+                    : Color.alphaBlend(
+                        sys.onShelf.withValues(alpha: _hovered ? 0.10 : 0),
+                        sys.shelfButton,
+                      ),
                 borderRadius: BorderRadius.circular(999),
-                border: isFocused && !allMinimized
-                    ? Border.all(
-                        color: scheme.primary.withValues(alpha: 0.55),
-                        width: 1,
-                      )
-                    : null,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1391,6 +1399,7 @@ class _AppPillState extends ConsumerState<_AppPill> {
       button: true,
       selected: isFocused,
       label: semanticsLabel,
+      onTap: () => _press(services, prefs.shelfClickAction),
       child: ExcludeSemantics(child: slot),
     );
     if (tip != null) {
@@ -1497,12 +1506,13 @@ class _AppPillState extends ConsumerState<_AppPill> {
               alignmentOffset: const Offset(0, -10),
               menuChildren: [
                 AppShortcutItems(id: first.appId, onRun: _hidePreviewNow),
+                AppRecentItems(id: first.appId, onRun: _hidePreviewNow),
                 if (widget.onTogglePin != null) ...[
                   MenuItemButton(
                     leadingIcon: Icon(
                       widget.pinId != null
-                          ? Icons.push_pin_outlined
-                          : Icons.push_pin_rounded,
+                          ? Symbols.pushPin
+                          : Symbols.pushPinFilled,
                       size: 18,
                     ),
                     onPressed: widget.onTogglePin,
@@ -1518,8 +1528,8 @@ class _AppPillState extends ConsumerState<_AppPill> {
                   MenuItemButton(
                     leadingIcon: Icon(
                       w.active
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_unchecked_rounded,
+                          ? Symbols.radioButtonChecked
+                          : Symbols.radioButtonUnchecked,
                       size: 18,
                     ),
                     onPressed: () {
@@ -1539,7 +1549,7 @@ class _AppPillState extends ConsumerState<_AppPill> {
                   const Divider(),
                 if (widget.windows.any((w) => !w.minimized))
                   MenuItemButton(
-                    leadingIcon: const Icon(Icons.remove_rounded, size: 18),
+                    leadingIcon: const Icon(Symbols.remove, size: 18),
                     onPressed: () {
                       _hidePreviewNow();
                       for (final w in widget.windows) {
@@ -1550,10 +1560,16 @@ class _AppPillState extends ConsumerState<_AppPill> {
                       widget.windows.length > 1 ? 'Minimize all' : 'Minimize',
                     ),
                   ),
+                SendToPhoneItem(
+                  window: nativeWindows
+                      .where((w) => !w.minimized)
+                      .firstOrNull,
+                  onRun: _hidePreviewNow,
+                ),
                 if (nativeWindows.isNotEmpty)
                   MenuItemButton(
                     leadingIcon: Icon(
-                      Icons.close_rounded,
+                      Symbols.close,
                       size: 18,
                       color: scheme.error,
                     ),

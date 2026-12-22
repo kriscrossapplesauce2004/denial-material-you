@@ -211,7 +211,7 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
       children: [
         _MediaCardButton(
           label: l10n.mediaPrevious,
-          icon: Icons.skip_previous_rounded,
+          icon: Symbols.skipPreviousFilled,
           enabled: playback.canGoPrevious,
           onPressed: () => unawaited(service.previous()),
         ),
@@ -219,8 +219,8 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
         _MediaCardButton(
           label: playback.playing ? l10n.mediaPause : l10n.mediaPlay,
           icon: playback.playing
-              ? Icons.pause_rounded
-              : Icons.play_arrow_rounded,
+              ? Symbols.pauseFilled
+              : Symbols.playArrowFilled,
           enabled: playback.playing ? playback.canPause : playback.canPlay,
           prominent: true,
           onPressed: () => unawaited(service.playPause()),
@@ -228,7 +228,7 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
         SizedBox(width: visual(MobileMediaMetrics.controlSpacing)),
         _MediaCardButton(
           label: l10n.mediaNext,
-          icon: Icons.skip_next_rounded,
+          icon: Symbols.skipNextFilled,
           enabled: playback.canGoNext,
           onPressed: () => unawaited(service.next()),
         ),
@@ -589,7 +589,7 @@ class _MediaCardArtworkFallback extends StatelessWidget {
     return ColoredBox(
       color: accent.withValues(alpha: 0.18),
       child: Center(
-        child: Icon(Icons.music_note_rounded, color: accent, size: size * 0.45),
+        child: Icon(Symbols.musicNote, color: accent, size: size * 0.45),
       ),
     );
   }

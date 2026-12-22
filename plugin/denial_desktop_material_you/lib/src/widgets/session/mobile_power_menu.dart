@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Icons;
+import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,6 +19,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../google/google_look.dart';
 import '../google/google_motion.dart';
+import '../symbols.dart';
 
 /// The phone's power menu: lock, restart Denial, restart and power off as four
 /// large circles in a card, two by two. All but lock ask for a second tap on
@@ -56,7 +56,8 @@ class _MobilePowerMenu extends ConsumerWidget {
 
   static const double _radius = 36;
   static const double _gap = 24;
-  static const double _width = _MobilePowerButton.width * 2 + 4;
+  static double _width(int columns) =>
+      _MobilePowerButton.width * columns + 4 * (columns - 1);
 
   void _press(WidgetRef ref, SessionPowerAction action) {
     final state = ref.read(sessionPowerProvider);
@@ -92,6 +93,9 @@ class _MobilePowerMenu extends ConsumerWidget {
         l10n.powerSessionUnavailable,
       _ => null,
     };
+    // On its side a phone has no room for two rows and what they ask.
+    final view = MediaQuery.sizeOf(context);
+    final columns = view.height < 480 && view.width >= _width(4) + 64 ? 4 : 2;
     // How much is open is nobody's business on the lock screen.
     final open = locked ? 0 : ref.watch(userAppWindowsProvider).length;
     final scheme = GoogleLook.of(context);
@@ -121,14 +125,14 @@ class _MobilePowerMenu extends ConsumerWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: glass
-                          ? scheme.surfaceContainer.withValues(alpha: 0.7)
+                          ? scheme.surfaceContainer.withValues(alpha: 0.86)
                           : scheme.surfaceContainer,
                       borderRadius: radius,
                     ),
-                    child: Padding(
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(14, _gap, 14, _gap),
                       child: SizedBox(
-                        width: _width,
+                        width: _width(columns),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -229,11 +233,10 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.shellColors;
     final scheme = GoogleLook.of(context);
     final l10n = context.l10n;
     final powerOff = widget.action == SessionPowerAction.powerOff;
-    // They look alike until one is armed, which fills it with its colour.
+    // They look alike until one is armed, which fills it with its color.
     final (Color fill, Color foreground) = !widget.enabled
         ? (
             scheme.surfaceContainerHighest.withValues(alpha: 0.5),
@@ -241,9 +244,9 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
           )
         : widget.armed
         ? powerOff
-              ? (colors.performanceBad, const Color(0xFFFFFFFF))
+              ? (scheme.error, scheme.onError)
               : (scheme.primary, scheme.onPrimary)
-        : (scheme.surfaceContainerHighest, scheme.onSurface);
+        : (scheme.secondaryContainer, scheme.onSecondaryContainer);
     final label = switch (widget.action) {
       SessionPowerAction.lock => l10n.powerActionLock,
       SessionPowerAction.restartDenial => l10n.powerActionRestartDenial,
@@ -316,9 +319,9 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
   }
 
   static IconData _icon(SessionPowerAction action) => switch (action) {
-    SessionPowerAction.lock => Icons.lock_rounded,
-    SessionPowerAction.restartDenial => Icons.refresh_rounded,
-    SessionPowerAction.reboot => Icons.restart_alt_rounded,
-    _ => Icons.power_settings_new_rounded,
+    SessionPowerAction.lock => Symbols.lock,
+    SessionPowerAction.restartDenial => Symbols.refresh,
+    SessionPowerAction.reboot => Symbols.restartAlt,
+    _ => Symbols.powerSettingsNew,
   };
 }

@@ -7,15 +7,20 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 
+import '../../widgets/symbols.dart';
+
 class WallpaperSearchField extends StatelessWidget {
   const WallpaperSearchField({
     super.key,
+    this.color,
     required this.controller,
     required this.focusNode,
     required this.onClear,
     required this.onSubmit,
   });
 
+  /// Its ground, where it lies on a panel; the panel's own by default.
+  final Color? color;
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onClear;
@@ -32,7 +37,7 @@ class WallpaperSearchField extends StatelessWidget {
       label: l10n.wallpaperSearchSemantics,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: theme.panelColor(context.shellColors.panelBackground),
+          color: color ?? theme.panelColor(context.shellColors.panelBackground),
           borderRadius: BorderRadius.circular(theme.nestedPanelRadius),
           border: Border.all(
             color: focusNode.hasFocus
@@ -47,7 +52,7 @@ class WallpaperSearchField extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  Icons.search_rounded,
+                  Symbols.search,
                   size: 23,
                   color: context.shellColors.textSecondary,
                 ),
@@ -95,7 +100,7 @@ class WallpaperSearchField extends StatelessWidget {
                     child: SizedBox.square(
                       dimension: 34,
                       child: Icon(
-                        Icons.close_rounded,
+                        Symbols.close,
                         size: 20,
                         color: context.shellColors.textSecondary,
                       ),
@@ -165,7 +170,7 @@ class WallpaperFolderHint extends StatelessWidget {
       children: [
         ExcludeSemantics(
           child: Icon(
-            Icons.folder_outlined,
+            Symbols.folder,
             size: 16,
             color: context.shellColors.textTertiary,
           ),
@@ -209,7 +214,7 @@ class WallpaperNetworkWarning extends StatelessWidget {
           child: Row(
             children: [
               ExcludeSemantics(
-                child: Icon(Icons.cloud_off_rounded, size: 18, color: warning),
+                child: Icon(Symbols.cloudOff, size: 18, color: warning),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -289,7 +294,7 @@ class _WallpaperRetryButtonState extends State<_WallpaperRetryButton> {
             ),
             child: SizedBox.square(
               dimension: 34,
-              child: Icon(Icons.refresh_rounded, size: 19, color: widget.color),
+              child: Icon(Symbols.refresh, size: 19, color: widget.color),
             ),
           ),
         ),
@@ -320,7 +325,7 @@ class WallpaperEmptyState extends StatelessWidget {
             CircularProgressIndicator(color: accent.primary)
           else
             Icon(
-              Icons.image_search_rounded,
+              Symbols.imageSearch,
               size: 52,
               color: context.shellColors.textTertiary,
             ),

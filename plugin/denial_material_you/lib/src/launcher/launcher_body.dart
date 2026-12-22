@@ -28,6 +28,7 @@ import '../preferences.dart';
 import '../widgets/app_icon_disc.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'launcher_math.dart';
 
 /// Filters and ranks [apps] by whitespace-split words in [query].
@@ -165,6 +166,11 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
   final ScrollController _scrollController = ScrollController();
 
   bool _snapToggleRight = false;
+
+  /// Which of the apps, the results and the modes is up. The first one comes
+  /// with the sheet; each after it fades in.
+  Object? _view;
+  var _views = 0;
 
   /// What other plugins found, and for what.
   ({String query, List<LauncherApplication> results}) _found = (
@@ -775,6 +781,12 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
     }
     _listed = response?.results ?? const [];
 
+    final view = response?.mode ?? 'apps';
+    if (view != _view) {
+      if (_view != null) _views++;
+      _view = view;
+    }
+
     final sortedApps = List<LauncherApplication>.of(widget.data.applications)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final suggested = suggestedApps(
@@ -815,7 +827,9 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
             ),
             const SizedBox(height: LauncherSheetMetrics.searchGap),
             Expanded(
-              child: omniboxActive && response != null
+              child: _Arrival(
+                view: _views,
+                child: omniboxActive && response != null
                   ? Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: LauncherSheetMetrics.padding,
@@ -838,6 +852,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
                             onLaunch: _launchApp,
                             onDismissed: widget.onDismissed,
                           )),
+              ),
             ),
           ],
         ),
@@ -911,12 +926,12 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
     }
     if (result.file case final file?) {
       return [
-        MenuEntry('Open', Icons.open_in_new_rounded, () => _openFile(file)),
+        MenuEntry('Open', Symbols.openInNew, () => _openFile(file)),
         if (!file.isDirectory)
           OpenWithItem(path: file.path, onRun: widget.onDismissed),
         MenuEntry(
           'Show in folder',
-          Icons.folder_open_rounded,
+          Symbols.folderOpen,
           () => widget.data.onShowFile?.call(file.path),
           hint: 'Ctrl+R',
         ),
@@ -924,19 +939,19 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
             readableFileTypes.contains(file.extension))
           MenuEntry(
             'Summarize',
-            Icons.auto_awesome_rounded,
+            Symbols.autoAwesomeFilled,
             () => unawaited(_summarizeFile(file)),
           ),
         const Divider(),
         MenuEntry(
           'Copy',
-          Icons.content_copy_rounded,
+          Symbols.contentCopy,
           () => _copyFile(file),
           hint: 'Ctrl+C',
         ),
         MenuEntry(
           'Copy path',
-          Icons.alternate_email_rounded,
+          Symbols.alternateEmail,
           () => _copyToClipboard(file.path),
         ),
       ];
@@ -946,18 +961,18 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
           result.kind != OmniboxResultKind.topAnswer)
         MenuEntry(
           result.kind == OmniboxResultKind.window ? 'Switch to' : 'Open',
-          Icons.open_in_new_rounded,
+          Symbols.openInNew,
           () => _activateResult(result),
         ),
       for (final action in result.secondaryActions)
         MenuEntry(
           action.label,
           switch (action.id) {
-            'move_here' => Icons.move_down_rounded,
-            'snap_left' => Icons.align_horizontal_left_rounded,
-            'snap_right' => Icons.align_horizontal_right_rounded,
-            'close_window' => Icons.close_rounded,
-            _ => Icons.content_copy_rounded,
+            'move_here' => Symbols.moveDown,
+            'snap_left' => Symbols.alignHorizontalLeft,
+            'snap_right' => Symbols.alignHorizontalRight,
+            'close_window' => Symbols.close,
+            _ => Symbols.contentCopy,
           },
           () => _executeSecondaryAction(result, action),
           hint: action.shortcutHint,
@@ -1032,11 +1047,10 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
           child: OmniboxResultList(
             results: listResults,
             selectedIndex: topAnswer != null
-                ? (session.state.selectedIndex - 1).clamp(
-                    0,
-                    listResults.isEmpty ? 0 : listResults.length - 1,
-                  )
+                ? session.state.selectedIndex - 1
                 : session.state.selectedIndex,
+            // Ctrl+1 is the answer when there is one.
+            firstShortcut: topAnswer != null ? 2 : 1,
             secondaryMenuOpen: session.state.secondaryMenuOpen,
             onSelect: (i) => session.setSelectedIndex(
               topAnswer != null ? i + 1 : i,
@@ -1091,7 +1105,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
             height: 20,
             filterQuality: FilterQuality.high,
             errorBuilder: (_, _, _) =>
-                Icon(Icons.search_rounded, size: 20, color: sys.onLauncher),
+                Icon(Symbols.search, size: 20, color: sys.onLauncher),
           ),
           const SizedBox(width: 19),
           Expanded(
@@ -1112,7 +1126,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
           if (searching)
             IconButton(
               tooltip: widget.data.strings.clearSearch,
-              icon: Icon(Icons.close_rounded, size: 20, color: sys.onLauncher),
+              icon: Icon(Symbols.close, size: 20, color: sys.onLauncher),
               onPressed: () {
                 _session.setQuery('');
                 _session.clearMode();
@@ -1137,6 +1151,28 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
   }
 }
 
+/// Fades [child] in with a small rise each time [view] changes; results
+/// updating within a view stay put.
+class _Arrival extends StatelessWidget {
+  const _Arrival({required this.view, required this.child});
+
+  final int view;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SpringValue(
+    key: ValueKey(view),
+    from: view == 0 ? 1 : 0,
+    value: 1,
+    spring: LiquidSprings.layout,
+    builder: (context, t, child) => Opacity(
+      opacity: (t * 1.5).clamp(0.0, 1.0),
+      child: Transform.translate(offset: Offset(0, 12 * (1 - t)), child: child),
+    ),
+    child: child,
+  );
+}
+
 /// The ▾ at the end of the search pill: what to search.
 class _ModeMenuButton extends StatelessWidget {
   const _ModeMenuButton({required this.activeMode, required this.onSelectMode});
@@ -1145,13 +1181,13 @@ class _ModeMenuButton extends StatelessWidget {
   final ValueChanged<OmniboxMode?> onSelectMode;
 
   static const _modes = <(OmniboxMode?, String, IconData)>[
-    (null, 'Everything', Icons.apps_rounded),
-    (OmniboxMode.windows, 'Open windows', Icons.web_asset_rounded),
-    (OmniboxMode.files, 'Files', Icons.folder_outlined),
-    (OmniboxMode.clipboard, 'Clipboard', Icons.content_paste_rounded),
-    (OmniboxMode.emoji, 'Emoji', Icons.mood_rounded),
-    (OmniboxMode.commands, 'Commands', Icons.terminal_rounded),
-    (OmniboxMode.assistant, 'Assistant', Icons.auto_awesome_rounded),
+    (null, 'Everything', Symbols.apps),
+    (OmniboxMode.windows, 'Open windows', Symbols.webAsset),
+    (OmniboxMode.files, 'Files', Symbols.folder),
+    (OmniboxMode.clipboard, 'Clipboard', Symbols.contentPaste),
+    (OmniboxMode.emoji, 'Emoji', Symbols.mood),
+    (OmniboxMode.commands, 'Commands', Symbols.terminal),
+    (OmniboxMode.assistant, 'Assistant', Symbols.autoAwesomeFilled),
   ];
 
   @override
@@ -1163,7 +1199,7 @@ class _ModeMenuButton extends StatelessWidget {
           MenuItemButton(
             leadingIcon: Icon(icon, size: 18),
             trailingIcon: activeMode == mode
-                ? const Icon(Icons.check_rounded, size: 18)
+                ? const Icon(Symbols.check, size: 18)
                 : null,
             onPressed: () => onSelectMode(mode),
             child: Text(label),
@@ -1182,8 +1218,8 @@ class _ModeMenuButton extends StatelessWidget {
               dimension: 38,
               child: Icon(
                 controller.isOpen
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded,
+                    ? Symbols.expandLess
+                    : Symbols.expandMore,
                 size: 24,
                 color: sys.onLauncher,
               ),

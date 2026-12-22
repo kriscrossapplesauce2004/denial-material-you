@@ -15,7 +15,9 @@ import 'gesture_pill_tuck.dart';
 import 'liquid_pill.dart';
 import 'sampled_ink.dart';
 import 'osk/shell_osk_host.dart';
+import '../state/desk_session.dart' show trackpadOpenProvider;
 import '../state/input_deck.dart';
+import '../state/osk_fit.dart';
 import '../state/osk_split.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -133,6 +135,7 @@ class _MobileKeyboardViewportState
           constraints.biggest,
           shortcuts: shortcuts,
           split: split,
+          fit: ref.watch(oskFitProvider),
         );
         _syncTranslation();
         return CompositedTranslation(
@@ -203,6 +206,7 @@ class _KeyboardRideState extends ConsumerState<KeyboardRide> {
         referenceShellProvider.select((state) => state.oskShortcuts),
       ),
       split: ref.watch(oskSplitProvider),
+      fit: ref.watch(oskFitProvider),
     );
     _sync();
     return CompositedTranslation(
@@ -270,6 +274,7 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
       MediaQuery.sizeOf(context),
       shortcuts: state.oskShortcuts,
       split: ref.read(oskSplitProvider),
+      fit: ref.read(oskFitProvider),
     );
     _updateTranslation();
     _reportMotion(state.edgePanelVisible);
@@ -350,6 +355,7 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
       (_, _) => _measure(),
     );
     ref.listen(oskSplitProvider, (_, _) => _measure());
+    ref.listen(oskFitProvider, (_, _) => _measure());
 
     return SizedBox.expand(
       child: Stack(
@@ -549,9 +555,12 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final trackpad = ref.watch(trackpadOpenProvider);
     final (stripVisible, shortcuts) = ref.watch(
       referenceShellProvider.select(
-        (state) => (state.keyboardScrollStripVisible, state.oskShortcuts),
+        // Under the trackpad there is nothing of the phone to scroll.
+        (state) =>
+            (state.keyboardScrollStripVisible && !trackpad, state.oskShortcuts),
       ),
     );
     if (!stripVisible || !enabled) {
@@ -564,6 +573,7 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
       size,
       shortcuts: shortcuts,
       split: ref.watch(oskSplitProvider),
+      fit: ref.watch(oskFitProvider),
     );
 
     return Positioned(
@@ -737,6 +747,7 @@ class _EdgePanelSheet extends ConsumerWidget {
       size,
       shortcuts: shortcuts,
       split: split,
+      fit: ref.watch(oskFitProvider),
     );
 
     return Align(
@@ -756,7 +767,11 @@ class _EdgePanelSheet extends ConsumerWidget {
 class _EdgePanelHandle extends ConsumerWidget {
   const _EdgePanelHandle();
 
-  static const double _pillWidth = 44;
+  static const double _pillWidth = 32;
+
+  /// Less than [ReferenceShellMetrics.oskHandleHeight], which the sheet's
+  /// height counts with: the rest goes to the rows of keys.
+  static const double _height = 12;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -766,6 +781,8 @@ class _EdgePanelHandle extends ConsumerWidget {
         (settings) => settings.appearance.hideGesturePills,
       ),
     );
+    final view = MediaQuery.sizeOf(context);
+    final upright = view.width <= view.height;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragStart: (_) => controller.startEdgePanelDrag(),
@@ -777,16 +794,17 @@ class _EdgePanelHandle extends ConsumerWidget {
       },
       onVerticalDragCancel: () => controller.endEdgePanelDrag(0.0),
       child: SizedBox(
-        height: ReferenceShellMetrics.oskHandleHeight,
+        height: _height,
         child: Center(
-          child: pillHidden
+          // An upright phone has an arrow under the keys instead.
+          child: pillHidden || upright
               ? null
               : Container(
                   width: _pillWidth,
                   height: PillLiquid.restThickness,
                   decoration: BoxDecoration(
                     color: context.shellColors.gesturePill.withValues(
-                      alpha: 0.6,
+                      alpha: 0.4,
                     ),
                     borderRadius: BorderRadius.circular(
                       PillLiquid.restThickness / 2,
@@ -818,16 +836,10 @@ class _EdgePanelContent extends ConsumerWidget {
         ShellBackdropBlur(
           separateChild: true,
           blur: theme.effectivePanelOpacity < 1.0,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(theme.panelRadius),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: theme.panelColor(context.shellColors.panelBackground),
-              border: Border(
-                top: BorderSide(color: context.shellColors.hairline, width: 1),
-              ),
-            ),
+          // Flat from edge to edge, as Gboard: no corners and no line.
+          borderRadius: BorderRadius.zero,
+          child: ColoredBox(
+            color: theme.panelColor(context.shellColors.panelBackground),
           ),
         ),
         // Keep OSK presses inside the focused EditableText tap group. A

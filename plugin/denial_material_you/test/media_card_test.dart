@@ -9,6 +9,7 @@ import 'package:denial_material_you/src/bar/media_pill.dart'
 import 'package:denial_material_you/src/color/theme.dart';
 import 'package:denial_material_you/src/preferences.dart';
 import 'package:denial_material_you/src/widgets/glass.dart';
+import 'package:denial_material_you/src/widgets/symbols.dart';
 import 'package:denial_sdk/system.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -433,8 +434,8 @@ void main() {
         commands: commands,
       );
       expect(find.byType(GlassBox), findsNothing);
-      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
-      expect(find.byIcon(Icons.pause_rounded), findsNothing);
+      expect(find.byIcon(Symbols.playArrowFilled), findsNothing);
+      expect(find.byIcon(Symbols.pauseFilled), findsNothing);
     });
 
     testWidgets(
@@ -464,7 +465,7 @@ void main() {
         );
         expect(find.byType(GlassBox), findsOneWidget);
         expect(find.byTooltip('Play'), findsOneWidget);
-        expect(find.byIcon(Icons.music_note_rounded), findsWidgets);
+        expect(find.byIcon(Symbols.musicNote), findsWidgets);
       },
     );
 

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../color/theme.dart';
 import '../preferences.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'qs_catalog.dart';
 import 'qs_math.dart';
 import 'qs_media_tile.dart';
@@ -168,7 +169,7 @@ class QsPillTile extends StatelessWidget {
                             color: ink,
                           ),
                         )
-                      : Icon(icon, size: 22, color: ink),
+                      : Icon(Symbols.when(icon, on: on), size: 22, color: ink),
                 ),
               ),
             );
@@ -263,7 +264,11 @@ class QsWideTile extends StatelessWidget {
                     hoverColor: ink.withValues(alpha: 0.10),
                     child: SizedBox.square(
                       dimension: size,
-                      child: Icon(icon, size: 22, color: ink),
+                      child: Icon(
+                        Symbols.when(icon, on: on),
+                        size: 22,
+                        color: ink,
+                      ),
                     ),
                   ),
                 );
@@ -344,9 +349,9 @@ Set<String> _cardsOf(Iterable<QsTileView> tiles) => {
 const _pluginSection = 'Plugins';
 
 const _sectionIcons = <String, IconData>{
-  'Connectivity': Icons.wifi_rounded,
-  'Utilities': Icons.settings_rounded,
-  _pluginSection: Icons.extension_rounded,
+  'Connectivity': Symbols.wifi,
+  'Utilities': Symbols.settings,
+  _pluginSection: Symbols.extension,
 };
 
 /// Edit tiles: the current tiles in an outlined box, laid out exactly as on
@@ -664,7 +669,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                   children: [
                     _EditIconButton(
                       sys: sys,
-                      icon: Icons.arrow_back_rounded,
+                      icon: Symbols.arrowBack,
                       tooltip: 'Back',
                       onPressed: widget.onBack,
                     ),
@@ -672,7 +677,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                     if (_undo.isNotEmpty)
                       _EditIconButton(
                         sys: sys,
-                        icon: Icons.undo_rounded,
+                        icon: Symbols.undo,
                         tooltip: 'Undo',
                         onPressed: () {
                           final last = _undo.removeLast();
@@ -764,7 +769,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                           Row(
                             children: [
                               Icon(
-                                _sectionIcons[title] ?? Icons.apps_rounded,
+                                _sectionIcons[title] ?? Symbols.apps,
                                 size: 22,
                                 color: sys.onPanel,
                               ),
@@ -1149,7 +1154,7 @@ class _AvailableTile extends StatelessWidget {
                           child: SizedBox.square(
                             dimension: 26,
                             child: Icon(
-                              Icons.add_rounded,
+                              Symbols.add,
                               size: 18,
                               color: sys.onControlOn,
                             ),

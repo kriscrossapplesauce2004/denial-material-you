@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xbel version="1.0"
+      xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks"
+      xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info">
+  <bookmark href="file:///home/me/Pictures/old%20sketch.xcf" added="2026-01-02T10:00:00Z" modified="2026-01-02T10:00:00Z" visited="2026-01-02T10:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <mime:mime-type type="image/x-xcf"/>
+      <bookmark:applications>
+        <bookmark:application name="GNU Image Manipulation Program" exec="&apos;gimp-3.0 %u&apos;" modified="2026-01-02T10:00:00Z" count="1"/>
+      </bookmark:applications>
+    </metadata></info>
+  </bookmark>
+  <bookmark href="file:///home/me/Documents/Q&amp;A%20%C3%BCber%20alles.odt" added="2026-03-01T09:00:00.123456Z" modified="2026-03-04T09:00:00.123456Z" visited="2026-03-04T09:00:00.123456Z">
+    <info><metadata owner="http://freedesktop.org">
+      <mime:mime-type type="application/vnd.oasis.opendocument.text"/>
+      <bookmark:applications>
+        <bookmark:application name="org.gnome.Nautilus" exec="&apos;org.gnome.Nautilus %u&apos;" modified="2026-03-01T09:00:00Z" count="1"/>
+        <bookmark:application name="LibreOffice Writer" exec="/usr/bin/lowriter %u" modified="2026-03-04T09:00:00Z" count="3"/>
+      </bookmark:applications>
+    </metadata></info>
+  </bookmark>
+  <bookmark href="file:///home/me/secret.odt" added="2026-05-01T09:00:00Z" modified="2026-05-01T09:00:00Z" visited="2026-05-01T09:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <bookmark:applications>
+        <bookmark:application name="LibreOffice Writer" exec="lowriter %u" modified="2026-05-01T09:00:00Z" count="1"/>
+      </bookmark:applications>
+      <bookmark:private/>
+    </metadata></info>
+  </bookmark>
+  <bookmark href="https://example.com/page.odt" added="2026-05-01T09:00:00Z" modified="2026-05-01T09:00:00Z" visited="2026-05-01T09:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <bookmark:applications>
+        <bookmark:application name="LibreOffice Writer" exec="lowriter %u" modified="2026-05-01T09:00:00Z" count="1"/>
+      </bookmark:applications>
+    </metadata></info>
+  </bookmark>
+  <bookmark href="file:///home/me/budget.odt" added="2026-04-01T09:00:00Z" modified="2026-04-01T09:00:00Z" visited="2026-04-01T09:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <bookmark:applications>
+        <bookmark:application name="Writer from a Flatpak" exec="&apos;flatpak run org.libreoffice&apos;" modified="2026-04-01T09:00:00Z" count="1"/>
+        <bookmark:application name="soffice" exec="lowriter %u" modified="2026-04-01T09:00:00Z" count="1"/>
+      </bookmark:applications>
+    </metadata></info>
+  </bookmark>
+</xbel>

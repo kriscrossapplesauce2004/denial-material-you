@@ -102,11 +102,7 @@ class _WifiSignInNotice extends StatelessWidget {
         padding: const EdgeInsets.only(left: 10, top: 7, bottom: 7),
         child: Row(
           children: [
-            Icon(
-              Icons.login_rounded,
-              size: 16,
-              color: palette.onMutedContainer,
-            ),
+            Icon(Symbols.login, size: 16, color: palette.onMutedContainer),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -124,7 +120,7 @@ class _WifiSignInNotice extends StatelessWidget {
             ),
             _WifiInlineButton(
               label: actionLabel,
-              icon: Icons.open_in_new_rounded,
+              icon: Symbols.openInNew,
               onPressed: onSignIn,
             ),
           ],
@@ -153,7 +149,7 @@ class _WifiErrorNotice extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.error_outline_rounded,
+              Symbols.error,
               size: 17,
               color: context.shellColors.performanceBad,
             ),
@@ -174,7 +170,7 @@ class _WifiErrorNotice extends StatelessWidget {
             ),
             _WifiInlineButton(
               label: context.l10n.wifiDismissError,
-              icon: Icons.close_rounded,
+              icon: Symbols.close,
               onPressed: onDismiss,
             ),
           ],
@@ -366,15 +362,15 @@ class _WifiInlineButtonState extends State<_WifiInlineButton> {
 
 IconData wifiStrengthIcon(int strength) {
   if (strength >= 70) {
-    return Icons.wifi_rounded;
+    return Symbols.wifi;
   }
   if (strength >= 40) {
-    return Icons.network_wifi_2_bar_rounded;
+    return Symbols.networkWifi2Bar;
   }
   if (strength > 0) {
-    return Icons.network_wifi_1_bar_rounded;
+    return Symbols.networkWifi1Bar;
   }
-  return Icons.wifi_find_rounded;
+  return Symbols.wifiFind;
 }
 
 bool _validPersonalPassword(String value) {

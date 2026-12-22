@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../color/theme.dart';
 import '../widgets/liquid_slider.dart';
+import '../widgets/symbols.dart';
 import 'qs_hero.dart' show qsSliderColors;
 import 'qs_math.dart';
 
@@ -60,7 +61,7 @@ class QsPage extends StatelessWidget {
                     tooltip: 'Back',
                     color: sys.onPanel,
                     onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back_rounded, size: 22),
+                    icon: const Icon(Symbols.arrowBack, size: 22),
                   ),
                   Expanded(
                     child: Semantics(
@@ -82,7 +83,7 @@ class QsPage extends StatelessWidget {
                       tooltip: 'Settings',
                       color: sys.onPanel,
                       onPressed: settings,
-                      icon: const Icon(Icons.settings_rounded, size: 22),
+                      icon: const Icon(Symbols.settings, size: 22),
                     )
                   else
                     const SizedBox(width: 40),
@@ -117,14 +118,15 @@ class QsPage extends StatelessWidget {
   }
 }
 
-/// Rows have no fill of their own: the chosen one is marked by its colour.
+/// Rows have no fill of their own but the chosen one, or what is connected
+/// reads as switched off.
 ListTileThemeData _rowTheme(SystemRoles sys) => ListTileThemeData(
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
   tileColor: Colors.transparent,
-  selectedTileColor: Colors.transparent,
+  selectedTileColor: sys.control,
   textColor: sys.onPanel,
   iconColor: sys.onPanel,
-  selectedColor: sys.onPanelVariant,
+  selectedColor: sys.onPanel,
   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
   horizontalTitleGap: 16,
   minTileHeight: 52,
@@ -232,7 +234,7 @@ class QsPageRow extends StatelessWidget {
   Widget build(BuildContext context) => MergeSemantics(
     child: ListTile(
       selected: selected ?? false,
-      leading: Icon(icon, size: 22),
+      leading: Icon(Symbols.when(icon, on: selected ?? false), size: 22),
       title: Text(title),
       subtitle: subtitle == null
           ? null
@@ -249,7 +251,7 @@ class QsPageRow extends StatelessWidget {
               onChanged: onTap == null ? null : (_) => onTap!(),
             )
           : selected ?? false
-          ? const Icon(Icons.check_rounded)
+          ? const Icon(Symbols.check)
           : null,
       onTap: onTap,
     ),

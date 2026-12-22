@@ -7,6 +7,7 @@ import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/platform.dart';
 
+import 'osk_fit.dart';
 import 'phone_desk_input.dart';
 import 'reference_shell_state.dart';
 import 'reference_shell_metrics.dart';
@@ -38,6 +39,7 @@ class ReferenceInputLayoutCoordinator {
     bool appsMoving = false,
     bool resizeApps = false,
     bool splitKeyboard = true,
+    OskFit keyboardFit = OskFit.regular,
     DenialWindow? overLockWindow,
     HomeWidgetRegionsSnapshot homeWidgetRegions =
         HomeWidgetRegionsSnapshot.empty,
@@ -62,6 +64,7 @@ class ReferenceInputLayoutCoordinator {
       resolvedEdgePanelProgress,
       shortcuts: shortcuts,
       split: splitKeyboard,
+      fit: keyboardFit,
     );
     List<Rect> softwareKeyboardRegions({required bool scrollStripVisible}) =>
         ReferenceShellMetrics.softwareKeyboardRegions(
@@ -70,6 +73,7 @@ class ReferenceInputLayoutCoordinator {
           scrollStripVisible: scrollStripVisible,
           shortcuts: shortcuts,
           split: splitKeyboard,
+          fit: keyboardFit,
         );
     // The calls app's window over the lock screen takes its touches; the
     // keyboard stays with the lock screen.
@@ -125,6 +129,7 @@ class ReferenceInputLayoutCoordinator {
           resolvedEdgePanelProgress,
           shortcuts: shortcuts,
           split: splitKeyboard,
+          fit: keyboardFit,
         ),
       );
       _publishInputLayout(
@@ -205,6 +210,7 @@ class ReferenceInputLayoutCoordinator {
             viewSize,
             shortcuts: shortcuts,
             split: splitKeyboard,
+            fit: keyboardFit,
           ),
       ] else ...[
         if (!statusEdge) ReferenceShellMetrics.statusRect(viewSize),

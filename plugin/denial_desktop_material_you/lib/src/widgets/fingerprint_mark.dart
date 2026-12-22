@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/motion.dart';
+
+import 'symbols.dart';
 
 const double _markOuterRadius = 46.25;
 const double _markStroke = 8.0;
@@ -129,7 +130,7 @@ class _FingerprintMarkState extends ConsumerState<FingerprintMark>
                     opacity: _present,
                     child: RepaintBoundary(
                       child: Icon(
-                        Icons.lock_rounded,
+                        Symbols.lockFilled,
                         size: _lockIconSize,
                         color: ShellMediaColors.lightForeground.withValues(
                           alpha: 0.92,

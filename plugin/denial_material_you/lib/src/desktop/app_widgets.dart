@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../color/theme.dart';
 import '../preferences.dart';
 import '../widgets/menu.dart';
+import '../widgets/symbols.dart';
 import 'app_widget_picker.dart';
 import 'app_widgets_model.dart';
 import 'desktop_clock.dart';
@@ -739,25 +740,25 @@ class _EditableAppWidgetState extends ConsumerState<_EditableAppWidget> {
       debugLabel: 'App widget menu',
       menuChildren: [
         MenuItemButton(
-          leadingIcon: const Icon(Icons.open_with_rounded, size: 18),
+          leadingIcon: const Icon(Symbols.openWith, size: 18),
           onPressed: controller.edit,
           child: const Text('Move or resize'),
         ),
         if (canSetUp)
           MenuItemButton(
-            leadingIcon: const Icon(Icons.tune_rounded, size: 18),
+            leadingIcon: const Icon(Symbols.tune, size: 18),
             onPressed: () =>
                 ref.read(denialBridgeProvider).reconfigureWidget(id),
             child: const Text('Widget settings'),
           ),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.add_rounded, size: 18),
+          leadingIcon: const Icon(Symbols.add, size: 18),
           onPressed: () => controller.edit(picking: true),
           child: const Text('Add widgets'),
         ),
         const Divider(),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.delete_outline_rounded, size: 18),
+          leadingIcon: const Icon(Symbols.delete, size: 18),
           onPressed: () => controller.remove(id),
           child: const Text('Remove'),
         ),
@@ -815,7 +816,7 @@ class _EditableAppWidgetState extends ConsumerState<_EditableAppWidget> {
                 start: -10,
                 child: _RoundButton(
                   label: 'Remove $name',
-                  icon: Icons.close_rounded,
+                  icon: Symbols.close,
                   onTap: () => controller.remove(id),
                 ),
               ),
@@ -930,10 +931,7 @@ class AppWidgetEditBar extends StatelessWidget {
                 shape: const StadiumBorder(),
               ),
               onPressed: onAdd,
-              icon: Icon(
-                picking ? Icons.close_rounded : Icons.add_rounded,
-                size: 18,
-              ),
+              icon: Icon(picking ? Symbols.close : Symbols.add, size: 18),
               label: Text(picking ? 'Close list' : 'Add widgets'),
             ),
             FilledButton(

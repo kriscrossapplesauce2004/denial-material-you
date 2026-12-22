@@ -253,7 +253,7 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage>
       rise: _rise,
       focusNode: _keys,
       onKeyEvent: _handleKey,
-      icon: Icons.lock_rounded,
+      icon: Symbols.lockFilled,
       title: opens == null ? l10n.lockEnterPin : l10n.lockEnterPinToOpen(opens),
       shakeOffset: _shakeOffset,
       length: authentication.pinLength.clamp(1, 12),
@@ -271,7 +271,7 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage>
             )
           : _PinIconKey(
               size: keySize,
-              icon: Icons.backspace_outlined,
+              icon: Symbols.backspace,
               label: l10n.lockPinDelete,
               onPressed: _delete,
               onLongPress: _clear,
@@ -474,7 +474,7 @@ class _MobileSimPinStageState extends ConsumerState<_MobileSimPinStage>
       rise: _rise,
       focusNode: _keys,
       onKeyEvent: _handleKey,
-      icon: Icons.sim_card_rounded,
+      icon: Symbols.simCard,
       title: l10n.simPinTitle,
       shakeOffset: _shakeOffset,
       length: _filled.clamp(_minLength, _maxLength),
@@ -487,8 +487,9 @@ class _MobileSimPinStageState extends ConsumerState<_MobileSimPinStage>
       leading: (keySize) => _filled >= _minLength && !_busy
           ? _PinIconKey(
               size: keySize,
-              icon: Icons.check_rounded,
+              icon: Symbols.check,
               label: l10n.simPinUnlock,
+              primary: true,
               onPressed: _submit,
             )
           : SizedBox.square(dimension: keySize),
@@ -502,7 +503,7 @@ class _MobileSimPinStageState extends ConsumerState<_MobileSimPinStage>
             )
           : _PinIconKey(
               size: keySize,
-              icon: Icons.backspace_outlined,
+              icon: Symbols.backspace,
               label: l10n.lockPinDelete,
               onPressed: _delete,
               onLongPress: _clear,
@@ -585,8 +586,11 @@ class _PinStageFrame extends StatelessWidget {
     required this.trailing,
     this.leading,
     this.link,
+    this.scrimAlpha = 0.42,
   });
 
+  /// How dark it makes what is behind it.
+  final double scrimAlpha;
   final Animation<double> reveal;
   final bool interactive;
 
@@ -612,7 +616,7 @@ class _PinStageFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final message = this.message;
-    final scrim = ShellMediaColors.darkness.withValues(alpha: 0.42);
+    final scrim = ShellMediaColors.darkness.withValues(alpha: scrimAlpha);
     final dock = this.dock;
     final docked = dock != null;
     return Positioned(
@@ -646,91 +650,122 @@ class _PinStageFrame extends StatelessWidget {
                   minimum: const EdgeInsets.fromLTRB(24, 16, 24, 20),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final keySize = math
-                          .min(
-                            constraints.maxWidth * 0.25,
-                            constraints.maxHeight * 0.11,
-                          )
-                          .clamp(64.0, 92.0)
-                          .toDouble();
+                      // A phone on its side has no room for the title over
+                      // the keys, so they sit side by side.
+                      final sideways =
+                          !docked &&
+                          constraints.maxHeight < 560 &&
+                          constraints.maxWidth > constraints.maxHeight;
+                      final keySize = sideways
+                          ? math.min(84.0, constraints.maxHeight / 4.6)
+                          : math
+                                .min(
+                                  constraints.maxWidth *
+                                      (docked ? 0.25 : 0.215),
+                                  constraints.maxHeight * 0.1,
+                                )
+                                .clamp(64.0, 120.0)
+                                .toDouble();
                       final compact = constraints.maxHeight < 600;
+                      final header = FadeSnapshot(
+                        opacity: reveal,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              icon,
+                              size: 24,
+                              color: ShellMediaColors.lightForegroundSecondary,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              title,
+                              textAlign: TextAlign.center,
+                              style: ShellText.base.copyWith(
+                                color: ShellMediaColors.lightForeground,
+                                fontSize: 24,
+                                height: 1.2,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+                            CompositedTranslation(
+                              translation: shakeOffset,
+                              devicePixelRatio: MediaQuery.devicePixelRatioOf(
+                                context,
+                              ),
+                              child: FittedBox(
+                                // Twelve marks are wider than a small
+                                // phone.
+                                fit: BoxFit.scaleDown,
+                                child: _PinDots(
+                                  length: length,
+                                  filled: filled,
+                                  error: error,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            SizedBox(
+                              height: 22,
+                              child: message == null
+                                  ? null
+                                  : Semantics(
+                                      liveRegion: true,
+                                      child: Text(
+                                        message,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: ShellText.base.copyWith(
+                                          color: messageColor,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ),
+                      );
+                      final pad = _PinPad(
+                        keySize: keySize,
+                        reveal: reveal,
+                        enabled: enabled,
+                        onDigit: onDigit,
+                        leading:
+                            leading?.call(keySize) ??
+                            SizedBox.square(dimension: keySize),
+                        trailing: trailing(keySize),
+                      );
+                      if (sideways) {
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  header,
+                                  if (link case final link?)
+                                    FadeSnapshot(opacity: reveal, child: link),
+                                ],
+                              ),
+                            ),
+                            Expanded(child: Center(child: pad)),
+                          ],
+                        );
+                      }
                       return Column(
                         children: [
                           // Docked, the title and dots sit just above the
                           // keys.
                           Spacer(flex: compact || docked ? 1 : 3),
-                          FadeSnapshot(
-                            opacity: reveal,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  icon,
-                                  size: 20,
-                                  color:
-                                      ShellMediaColors.lightForegroundSecondary,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  title,
-                                  textAlign: TextAlign.center,
-                                  style: ShellText.base.copyWith(
-                                    color: ShellMediaColors.lightForeground,
-                                    fontSize: 21,
-                                    height: 1.15,
-                                    fontWeight: FontWeight.w500,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                const SizedBox(height: 22),
-                                CompositedTranslation(
-                                  translation: shakeOffset,
-                                  devicePixelRatio:
-                                      MediaQuery.devicePixelRatioOf(context),
-                                  child: _PinDots(
-                                    length: length,
-                                    filled: filled,
-                                    error: error,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                SizedBox(
-                                  height: 18,
-                                  child: message == null
-                                      ? null
-                                      : Semantics(
-                                          liveRegion: true,
-                                          child: Text(
-                                            message,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            textAlign: TextAlign.center,
-                                            style: ShellText.base.copyWith(
-                                              color: messageColor,
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                ),
-                              ],
-                            ),
-                          ),
+                          header,
                           if (docked)
                             const SizedBox(height: 32)
                           else
                             Spacer(flex: compact ? 1 : 2),
-                          _PinPad(
-                            keySize: keySize,
-                            reveal: reveal,
-                            glass: true,
-                            enabled: enabled,
-                            onDigit: onDigit,
-                            leading:
-                                leading?.call(keySize) ??
-                                SizedBox.square(dimension: keySize),
-                            trailing: trailing(keySize),
-                          ),
+                          pad,
                           SizedBox(height: compact ? 10 : 22),
                           if (link case final link?)
                             FadeSnapshot(opacity: reveal, child: link),
@@ -810,9 +845,10 @@ class _PinStageScrimPainter extends CustomPainter {
       oldDelegate.reveal != reveal || oldDelegate.color != color;
 }
 
-/// One dot per digit. A new digit pops its dot full with a ripple; a deleted
-/// digit drains its dot with a small bump, the last first when several go at
-/// once. Each dot repaints only its own layer.
+/// One mark per digit: a ring until its digit is typed, then a shape that
+/// springs open in it, each place with a shape of its own whatever the digit.
+/// A deleted digit drains its shape, the last first when several go at once.
+/// Each mark repaints only its own layer.
 class _PinDots extends StatefulWidget {
   const _PinDots({
     required this.length,
@@ -845,7 +881,7 @@ class _PinDotsState extends State<_PinDots> {
     final still = MediaQuery.disableAnimationsOf(context);
     final ink = widget.error
         ? ShellTelemetryColors.danger
-        : _PinInk.of(context);
+        : _PinInk.accentOf(context);
     return Semantics(
       label: context.l10n.lockPinProgress(widget.filled, widget.length),
       child: ExcludeSemantics(
@@ -857,8 +893,9 @@ class _PinDotsState extends State<_PinDots> {
             children: [
               for (var index = 0; index < widget.length; index++)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: _PinDot(
+                    shape: _PinShape.values[index % _PinShape.values.length],
                     filled: index < widget.filled,
                     ink: ink!,
                     still: still,
@@ -877,12 +914,14 @@ class _PinDotsState extends State<_PinDots> {
 
 class _PinDot extends StatefulWidget {
   const _PinDot({
+    required this.shape,
     required this.filled,
     required this.ink,
     required this.still,
     required this.drainDelay,
   });
 
+  final _PinShape shape;
   final bool filled;
   final Color ink;
   final bool still;
@@ -892,21 +931,10 @@ class _PinDot extends StatefulWidget {
   State<_PinDot> createState() => _PinDotState();
 }
 
-class _PinDotState extends State<_PinDot> with TickerProviderStateMixin {
-  late final AnimationController _fill = MotionController(
+class _PinDotState extends State<_PinDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _fill = AnimationController.unbounded(
     vsync: this,
-    duration: Motion.scaled(const Duration(milliseconds: 320)),
-    reverseDuration: Motion.scaled(const Duration(milliseconds: 220)),
     value: widget.filled ? 1.0 : 0.0,
-  );
-  late final AnimationController _ripple = MotionController(
-    vsync: this,
-    duration: Motion.scaled(const Duration(milliseconds: 480)),
-  );
-  late final Animation<double> _disc = CurvedAnimation(
-    parent: _fill,
-    curve: Curves.easeOutBack,
-    reverseCurve: Curves.easeInCubic,
   );
   Timer? _drain;
 
@@ -918,25 +946,27 @@ class _PinDotState extends State<_PinDot> with TickerProviderStateMixin {
     }
     _drain?.cancel();
     _drain = null;
-    if (widget.still) {
-      _fill.value = widget.filled ? 1.0 : 0.0;
-    } else if (widget.filled) {
-      _fill.forward();
-      _ripple.forward(from: 0.0);
-    } else if (widget.drainDelay == Duration.zero) {
-      _fill.reverse();
+    if (widget.filled || widget.still || widget.drainDelay == Duration.zero) {
+      _move();
     } else {
-      _drain = Timer(widget.drainDelay, () {
-        if (mounted && !widget.filled) _fill.reverse();
-      });
+      _drain = Timer(widget.drainDelay, _move);
     }
+  }
+
+  void _move() {
+    if (!mounted) return;
+    springControllerTo(
+      _fill,
+      widget.filled ? 1 : 0,
+      widget.filled ? GoogleSprings.fast : _pinDrain,
+      still: widget.still,
+    );
   }
 
   @override
   void dispose() {
     _drain?.cancel();
     _fill.dispose();
-    _ripple.dispose();
     super.dispose();
   }
 
@@ -944,73 +974,86 @@ class _PinDotState extends State<_PinDot> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: CustomPaint(
-        size: const Size.square(13),
+        size: const Size.square(22),
         painter: _PinDotPainter(
           fill: _fill,
-          disc: _disc,
-          ripple: _ripple,
+          shape: widget.shape,
           ink: widget.ink,
+          rest: _PinInk.of(context),
         ),
       ),
     );
   }
 }
 
+/// Leaves without a bounce: nothing should show where a digit was.
+final SpringDescription _pinDrain = SpringDescription.withDampingRatio(
+  mass: 1,
+  stiffness: 700,
+);
+
+/// A round shape whose edge waves in and out [lobes] times by [depth].
+enum _PinShape {
+  cookie(8, 0.075),
+  clover(4, 0.13),
+  pentagon(5, 0.05),
+  sun(12, 0.06),
+  triangle(3, 0.09),
+  flower(6, 0.1);
+
+  const _PinShape(this.lobes, this.depth);
+
+  final int lobes;
+  final double depth;
+
+  Path path(Offset center, double radius, double turn) {
+    const steps = 72;
+    final path = Path();
+    for (var step = 0; step < steps; step++) {
+      final angle = step / steps * 2 * math.pi;
+      final reach = radius * (1 - depth + depth * math.cos(lobes * angle));
+      final point =
+          center + Offset.fromDirection(angle + turn - math.pi / 2, reach);
+      step == 0
+          ? path.moveTo(point.dx, point.dy)
+          : path.lineTo(point.dx, point.dy);
+    }
+    return path..close();
+  }
+}
+
 class _PinDotPainter extends CustomPainter {
   _PinDotPainter({
     required this.fill,
-    required this.disc,
-    required this.ripple,
+    required this.shape,
     required this.ink,
-  }) : super(repaint: Listenable.merge([fill, ripple]));
+    required this.rest,
+  }) : super(repaint: fill);
 
-  final AnimationController fill;
-  final Animation<double> disc;
-  final Animation<double> ripple;
+  final Animation<double> fill;
+  final _PinShape shape;
   final Color ink;
-
-  static const double _stroke = 1.4;
+  final Color rest;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2;
     final level = fill.value;
-    // Draining, the outline bumps out once as the ink leaves it.
-    final bump = fill.status == AnimationStatus.reverse
-        ? math.sin(math.pi * level) * 0.18
-        : 0.0;
-    final outline = radius * (0.84 + 0.16 * level + bump) - _stroke / 2;
-    canvas.drawCircle(
-      center,
-      outline,
-      Paint()
-        ..isAntiAlias = true
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = _stroke
-        ..color = ink.withValues(alpha: ink.a * (0.55 + 0.45 * level)),
-    );
-    final discRadius = radius * disc.value;
-    if (discRadius > 0.0) {
+    final shown = level.clamp(0.0, 1.0);
+    if (shown < 1) {
       canvas.drawCircle(
         center,
-        discRadius,
+        5.5,
         Paint()
-          ..isAntiAlias = true
-          ..color = ink.withValues(alpha: ink.a * level.clamp(0.0, 1.0)),
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = rest.withValues(alpha: rest.a * 0.6 * (1 - shown)),
       );
     }
-    final wave = ripple.value;
-    if (wave > 0.0 && wave < 1.0) {
-      final fade = (1.0 - wave) * (1.0 - wave);
-      canvas.drawCircle(
-        center,
-        radius * (1.0 + 1.2 * Curves.easeOutCubic.transform(wave)),
-        Paint()
-          ..isAntiAlias = true
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = _stroke
-          ..color = ink.withValues(alpha: ink.a * 0.5 * fade),
+    if (level > 0) {
+      canvas.drawPath(
+        shape.path(center, size.shortestSide / 2 * level, (1 - level) * -1.2),
+        Paint()..color = ink,
       );
     }
   }
@@ -1018,9 +1061,9 @@ class _PinDotPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PinDotPainter oldDelegate) =>
       oldDelegate.fill != fill ||
-      oldDelegate.disc != disc ||
-      oldDelegate.ripple != ripple ||
-      oldDelegate.ink != ink;
+      oldDelegate.shape != shape ||
+      oldDelegate.ink != ink ||
+      oldDelegate.rest != rest;
 }
 
 /// The keys' and dots' ink: light over the lock screen's darkened backdrop
@@ -1029,6 +1072,15 @@ class _PinInk extends InheritedWidget {
   const _PinInk({required this.color, required super.child});
 
   final Color color;
+
+  /// The tones the keys are filled with: the lock screen's are dark whatever
+  /// the scheme, as its backdrop is; another place follows the scheme.
+  static ColorScheme tonesOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PinInk>() == null
+      ? GoogleLook.schemeFor(ShellTheme.of(context).accentSeed, Brightness.dark)
+      : GoogleLook.of(context);
+
+  static Color accentOf(BuildContext context) => tonesOf(context).primary;
 
   static Color of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PinInk>()?.color ??
@@ -1084,7 +1136,6 @@ class PinKeypad extends StatelessWidget {
               _PinPad(
                 keySize: keySize,
                 reveal: kAlwaysCompleteAnimation,
-                glass: false,
                 enabled: enabled,
                 onDigit: onDigit,
                 leading: SizedBox.square(dimension: keySize),
@@ -1092,7 +1143,7 @@ class PinKeypad extends StatelessWidget {
                     ? SizedBox.square(dimension: keySize)
                     : _PinIconKey(
                         size: keySize,
-                        icon: Icons.backspace_outlined,
+                        icon: Symbols.backspace,
                         label: deleteLabel,
                         onPressed: onDelete,
                         onLongPress: onClear,
@@ -1110,7 +1161,6 @@ class _PinPad extends StatelessWidget {
   const _PinPad({
     required this.keySize,
     required this.reveal,
-    required this.glass,
     required this.enabled,
     required this.onDigit,
     required this.leading,
@@ -1120,9 +1170,6 @@ class _PinPad extends StatelessWidget {
   final double keySize;
   final Animation<double> reveal;
 
-  /// Glass keys, as the lock screen's; plain ones where the backdrop is not
-  /// the shell's own.
-  final bool glass;
   final bool enabled;
   final ValueChanged<int> onDigit;
   final Widget leading;
@@ -1174,8 +1221,6 @@ class _PinPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ShellTheme.of(context);
-    final glass = this.glass && theme.effectivePanelOpacity < 1.0;
     final keys = _grid((slot) {
       final digit = _slots[slot];
       if (digit == null) return slot == 9 ? leading : trailing;
@@ -1184,46 +1229,16 @@ class _PinPad extends StatelessWidget {
         digit: digit,
         letters: _letters[digit],
         enabled: enabled,
-        glass: glass,
-        solid: this.glass && !glass,
         onPressed: () => onDigit(digit),
       );
     });
-    if (!glass) {
-      return FadeSnapshot(opacity: reveal, child: keys);
-    }
-    // Live glass, as the panels have: a moving wallpaper shows through it.
-    // Each key fades its own glass, beneath a snapshot of the labels; in
-    // that snapshot a blur would have nothing behind it.
-    final radius = BorderRadius.circular(keySize / 2);
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        BackdropGroup(
-          child: _grid(
-            (slot) => SizedBox.square(
-              dimension: keySize,
-              child: _slots[slot] == null
-                  ? null
-                  : ShellBackdropBlur(
-                      grouped: true,
-                      borderRadius: radius,
-                      opacity: reveal,
-                      separateChild: true,
-                      clipUnfiltered: false,
-                      child: const SizedBox.expand(),
-                    ),
-            ),
-          ),
-        ),
-        FadeSnapshot(opacity: reveal, child: keys),
-      ],
-    );
+    return FadeSnapshot(opacity: reveal, child: keys);
   }
 }
 
 /// Responds on touch-down, like a dial pad: the highlight appears at once and
-/// fades after release. Only the key's own layer repaints.
+/// fades after release, while the key's corners spring square under the
+/// finger and round again after it. Only the key's own layer repaints.
 class _PinKeyPress extends StatefulWidget {
   const _PinKeyPress({
     required this.size,
@@ -1239,14 +1254,28 @@ class _PinKeyPress extends StatefulWidget {
   final String label;
   final VoidCallback onPressed;
   final VoidCallback? onLongPress;
-  final Widget Function(BuildContext context, Animation<double> press) builder;
+  final Widget Function(
+    BuildContext context,
+    Animation<double> press,
+    Animation<double> shape,
+  )
+  builder;
 
   @override
   State<_PinKeyPress> createState() => _PinKeyPressState();
 }
 
 class _PinKeyPressState extends State<_PinKeyPress>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  /// Long enough for the shape to show under the quickest tap.
+  static const _minimumHold = Duration(milliseconds: 90);
+
+  late final AnimationController _shape = AnimationController.unbounded(
+    vsync: this,
+  );
+  final Stopwatch _held = Stopwatch();
+  Timer? _lift;
+
   late final AnimationController _press = MotionController(
     vsync: this,
     duration: Motion.scaled(const Duration(milliseconds: 260)),
@@ -1254,18 +1283,48 @@ class _PinKeyPressState extends State<_PinKeyPress>
 
   @override
   void dispose() {
+    _lift?.cancel();
     _press.dispose();
+    _shape.dispose();
     super.dispose();
   }
+
+  void _hold() {
+    _lift?.cancel();
+    _held
+      ..reset()
+      ..start();
+    _press.value = 1;
+    _morph(1);
+  }
+
+  void _morph(double target) => springControllerTo(
+    _shape,
+    target,
+    GoogleSprings.fast,
+    still: MediaQuery.disableAnimationsOf(context),
+  );
 
   void _release() {
     // The key that completes a PIN can take its stage away before the lift.
     if (!mounted) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       _press.value = 0;
-    } else {
-      _press.animateTo(0, curve: Curves.easeOut);
+      _shape.value = 0;
+      return;
     }
+    final left = _minimumHold - _held.elapsed;
+    if (left > Duration.zero) {
+      _lift = Timer(left, _letGo);
+    } else {
+      _letGo();
+    }
+  }
+
+  void _letGo() {
+    if (!mounted) return;
+    _press.animateTo(0, curve: Curves.easeOut);
+    _morph(0);
   }
 
   @override
@@ -1284,14 +1343,16 @@ class _PinKeyPressState extends State<_PinKeyPress>
             behavior: HitTestBehavior.opaque,
             onPointerDown: (_) {
               if (!widget.enabled) return;
-              _press.value = 1;
+              _hold();
               widget.onPressed();
             },
             onPointerUp: (_) => _release(),
             onPointerCancel: (_) => _release(),
             child: SizedBox.square(
               dimension: widget.size,
-              child: RepaintBoundary(child: widget.builder(context, _press)),
+              child: RepaintBoundary(
+                child: widget.builder(context, _press, _shape),
+              ),
             ),
           ),
         ),
@@ -1306,8 +1367,6 @@ class _PinDigitKey extends StatelessWidget {
     required this.digit,
     required this.letters,
     required this.enabled,
-    required this.glass,
-    required this.solid,
     required this.onPressed,
   });
 
@@ -1315,79 +1374,75 @@ class _PinDigitKey extends StatelessWidget {
   final int digit;
   final String letters;
   final bool enabled;
-
-  /// The pad draws this key's glass beneath it; the key adds only the press.
-  final bool glass;
-
-  /// A solid tonal key over the lock screen, dark whatever the scheme: the
-  /// lock screen's text is light.
-  final bool solid;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final foreground = _PinInk.of(context);
-    final tones = GoogleLook.schemeFor(
-      ShellTheme.of(context).accentSeed,
-      Brightness.dark,
-    );
-    final ink = enabled ? foreground : foreground.withValues(alpha: 0.38);
+    final tones = _PinInk.tonesOf(context);
+    final light = tones.brightness == Brightness.light;
+    final ink = enabled
+        ? tones.onSurface
+        : tones.onSurface.withValues(alpha: 0.38);
     return _PinKeyPress(
       size: size,
       enabled: enabled,
       label: '$digit',
       onPressed: onPressed,
-      builder: (context, press) => CustomPaint(
+      builder: (context, press, shape) => CustomPaint(
         painter: _PinKeyFillPainter(
           press: press,
-          rest: solid
-              ? tones.surfaceContainerHighest.withValues(
-                  alpha: enabled ? 1 : 0.5,
-                )
-              : foreground.withValues(
-                  alpha: glass ? 0 : (enabled ? 0.11 : 0.06),
-                ),
-          pressed: solid
-              ? tones.primaryContainer
-              : foreground.withValues(alpha: glass ? 0.24 : 0.32),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '$digit',
-                style: ShellText.base.copyWith(
-                  color: ink,
-                  fontSize: size * 0.42,
-                  height: 1.0,
-                  fontWeight: FontWeight.w400,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              SizedBox(
-                height: size * 0.15,
-                child: letters.isEmpty
-                    ? null
-                    : Text(
-                        letters,
-                        style: ShellText.base.copyWith(
-                          color: ink.withValues(alpha: ink.a * 0.72),
-                          fontSize: size * 0.12,
-                          height: 1.25,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: size * 0.024,
-                        ),
-                      ),
-              ),
-            ],
+          shape: shape,
+          rest: tones.surfaceContainerHighest.withValues(
+            alpha: enabled ? 1 : 0.5,
           ),
+          pressed: light ? tones.primary : tones.primaryFixed,
+        ),
+        child: AnimatedBuilder(
+          animation: press,
+          builder: (context, _) {
+            final shown = Color.lerp(
+              ink,
+              light ? tones.onPrimary : tones.onPrimaryFixed,
+              press.value,
+            )!;
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '$digit',
+                    style: ShellText.base.copyWith(
+                      color: shown,
+                      fontSize: size * 0.4,
+                      height: 1.0,
+                      fontWeight: FontWeight.w400,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  // 1 and 0 have no letters, and keep to the middle.
+                  if (letters.isNotEmpty)
+                    Text(
+                      letters,
+                      style: ShellText.base.copyWith(
+                        color: shown.withValues(alpha: shown.a * 0.72),
+                        fontSize: size * 0.125,
+                        height: 1.3,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: size * 0.018,
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
   }
 }
 
+/// Delete or confirm: a key of the pad in the secondary tone, or in the
+/// accent when it is the [primary] one.
 class _PinIconKey extends StatelessWidget {
   const _PinIconKey({
     required this.size,
@@ -1395,6 +1450,7 @@ class _PinIconKey extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.onLongPress,
+    this.primary = false,
   });
 
   final double size;
@@ -1402,24 +1458,29 @@ class _PinIconKey extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
   final VoidCallback? onLongPress;
+  final bool primary;
 
   @override
   Widget build(BuildContext context) {
-    final ink = _PinInk.of(context);
+    final tones = _PinInk.tonesOf(context);
+    final (rest, ink) = primary
+        ? (tones.primary, tones.onPrimary)
+        : (tones.secondaryContainer, tones.onSecondaryContainer);
     return _PinKeyPress(
       size: size,
       enabled: true,
       label: label,
       onPressed: onPressed,
       onLongPress: onLongPress,
-      builder: (context, press) => CustomPaint(
+      builder: (context, press, shape) => CustomPaint(
         painter: _PinKeyFillPainter(
           press: press,
-          rest: ink.withValues(alpha: 0),
-          pressed: ink.withValues(alpha: 0.16),
+          shape: shape,
+          rest: rest,
+          pressed: Color.lerp(rest, ink, 0.24)!,
         ),
         child: Center(
-          child: Icon(icon, size: size * 0.32, color: ink),
+          child: Icon(icon, size: size * 0.3, color: ink),
         ),
       ),
     );
@@ -1445,22 +1506,28 @@ class _PinTextKey extends StatelessWidget {
       enabled: true,
       label: label,
       onPressed: onPressed,
-      builder: (context, press) => CustomPaint(
+      builder: (context, press, shape) => CustomPaint(
         painter: _PinKeyFillPainter(
           press: press,
+          shape: shape,
           rest: ink.withValues(alpha: 0),
           pressed: ink.withValues(alpha: 0.16),
         ),
         child: Center(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.fade,
-            softWrap: false,
-            style: ShellText.base.copyWith(
-              color: ink,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: ShellText.base.copyWith(
+                  color: ink,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ),
@@ -1472,11 +1539,13 @@ class _PinTextKey extends StatelessWidget {
 class _PinKeyFillPainter extends CustomPainter {
   _PinKeyFillPainter({
     required this.press,
+    required this.shape,
     required this.rest,
     required this.pressed,
-  }) : super(repaint: press);
+  }) : super(repaint: Listenable.merge([press, shape]));
 
   final Animation<double> press;
+  final Animation<double> shape;
   final Color rest;
   final Color pressed;
 
@@ -1487,10 +1556,11 @@ class _PinKeyFillPainter extends CustomPainter {
       return;
     }
     // A pressed key squares off, as on a Pixel.
+    final corner = (0.5 - 0.24 * shape.value).clamp(0.0, 0.5);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Offset.zero & size,
-        Radius.circular(size.shortestSide * (0.5 - 0.2 * press.value)),
+        Radius.circular(size.shortestSide * corner),
       ),
       Paint()
         ..isAntiAlias = true
@@ -1501,6 +1571,7 @@ class _PinKeyFillPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PinKeyFillPainter oldDelegate) =>
       oldDelegate.press != press ||
+      oldDelegate.shape != shape ||
       oldDelegate.rest != rest ||
       oldDelegate.pressed != pressed;
 }
@@ -1526,13 +1597,19 @@ class _PinLink extends StatelessWidget {
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              child: Text(
-                label,
-                style: ShellText.base.copyWith(
-                  color: color ?? context.shellColors.textSecondary,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: SizedBox(
+                height: 48,
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    style: ShellText.base.copyWith(
+                      color: color ?? context.shellColors.textSecondary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
               ),
             ),

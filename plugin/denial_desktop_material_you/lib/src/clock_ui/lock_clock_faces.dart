@@ -2,11 +2,11 @@ part of 'clock_face.dart';
 
 /// Foreground opacity for primary editorial clock glyphs so the wallpaper
 /// shows through while remaining clearly brighter than secondary glyphs.
-const double _editorialPrimaryAlpha = 0.72;
+const double _editorialPrimaryAlpha = 0.94;
 
 /// Foreground opacity for secondary lock clock elements (separators, weekday,
 /// degree symbol and location), matching the under-display fingerprint ring.
-const double lockClockSecondaryAlpha = 0.55;
+const double lockClockSecondaryAlpha = 0.78;
 
 ({String hours, String minutes, String? period}) _clockTimePieces(
   BuildContext context,
@@ -162,8 +162,11 @@ class _EditorialClockFace extends StatelessWidget {
                       color: crisp,
                     ),
                     SizedBox(width: smallSize * 0.50),
+                    Text(
+                      clock.weather.formattedTemperature,
+                      style: glanceStyle,
+                    ),
                   ],
-                  Text(clock.weather.formattedTemperature, style: glanceStyle),
                   if (conditionLabel.isNotEmpty) ...[
                     SizedBox(width: smallSize * 0.45),
                     Text(
@@ -290,16 +293,15 @@ class _EditorialClockFace extends StatelessWidget {
                           .toDouble(),
                       color: semi,
                     ),
-                    if (clock.weather.available)
-                      Padding(
-                        padding: EdgeInsets.only(left: displaySize * 0.14),
-                        child: _WeatherGlyph(
-                          condition: clock.weather.condition,
-                          isDay: clock.weather.isDay,
-                          size: displaySize * 0.34,
-                          color: crisp,
-                        ),
+                    Padding(
+                      padding: EdgeInsets.only(left: displaySize * 0.14),
+                      child: _WeatherGlyph(
+                        condition: clock.weather.condition,
+                        isDay: clock.weather.isDay,
+                        size: displaySize * 0.34,
+                        color: crisp,
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -340,8 +342,10 @@ class _EditorialClockFace extends StatelessWidget {
                   timeRow,
                   SizedBox(height: displaySize * 0.04),
                   dateRow,
-                  SizedBox(height: displaySize * 0.04),
-                  weatherRow,
+                  if (clock.weather.available) ...[
+                    SizedBox(height: displaySize * 0.04),
+                    weatherRow,
+                  ],
                   if (statusRow != null) ...[
                     SizedBox(height: displaySize * 0.14),
                     statusRow,
@@ -663,12 +667,12 @@ class _CompactClockFace extends StatelessWidget {
                 softWrap: false,
                 style: dateStyle,
               ),
-              SizedBox(height: gap * 0.65),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  if (clock.weather.available) ...[
+              if (clock.weather.available) ...[
+                SizedBox(height: gap * 0.65),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
                     _WeatherGlyph(
                       condition: clock.weather.condition,
                       isDay: clock.weather.isDay,
@@ -676,17 +680,17 @@ class _CompactClockFace extends StatelessWidget {
                       color: semi,
                     ),
                     SizedBox(width: subSize * 0.45),
+                    Text(
+                      clock.weather.location.isNotEmpty
+                          ? '${clock.weather.formattedTemperature}  ·  ${clock.weather.location}'
+                          : clock.weather.formattedTemperature,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: dateStyle.copyWith(fontSize: subSize),
+                    ),
                   ],
-                  Text(
-                    clock.weather.available && clock.weather.location.isNotEmpty
-                        ? '${clock.weather.formattedTemperature}  ·  ${clock.weather.location}'
-                        : clock.weather.formattedTemperature,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: dateStyle.copyWith(fontSize: subSize),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ],
           ),
         );
@@ -867,7 +871,9 @@ class _MonoClockFace extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
-                    '$shortWeekday $dd/$mm · ',
+                    clock.weather.available
+                        ? '$shortWeekday $dd/$mm · '
+                        : '$shortWeekday $dd/$mm',
                     maxLines: 1,
                     softWrap: false,
                     style: metaStyle,
@@ -880,15 +886,15 @@ class _MonoClockFace extends StatelessWidget {
                       color: semi,
                     ),
                     SizedBox(width: metaSize * 0.4),
+                    Text(
+                      clock.weather.location.isNotEmpty
+                          ? '${clock.weather.formattedTemperature} · ${clock.weather.location.toUpperCase()}'
+                          : clock.weather.formattedTemperature,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: metaStyle,
+                    ),
                   ],
-                  Text(
-                    clock.weather.available && clock.weather.location.isNotEmpty
-                        ? '${clock.weather.formattedTemperature} · ${clock.weather.location.toUpperCase()}'
-                        : clock.weather.formattedTemperature,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: metaStyle,
-                  ),
                 ],
               ),
             ],

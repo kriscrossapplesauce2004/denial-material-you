@@ -57,12 +57,18 @@ class HomeIconLocator {
   }
 
   void _publish() {
+    if (_disposed) return;
     if (!setEquals(_hidden.value, _holds.keys.toSet())) {
       _hidden.value = Set.unmodifiable(_holds.keys);
     }
   }
 
-  void dispose() => _hidden.dispose();
+  bool _disposed = false;
+
+  void dispose() {
+    _disposed = true;
+    _hidden.dispose();
+  }
 }
 
 final homeIconLocatorProvider = Provider<HomeIconLocator>((ref) {

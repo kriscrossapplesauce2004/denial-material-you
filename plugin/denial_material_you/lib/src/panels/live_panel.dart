@@ -6,18 +6,19 @@ import '../live/live_activities.dart';
 import '../widgets/flyout.dart';
 import '../widgets/live_ring.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'clock_math.dart';
 
 IconData _actionIcon(LiveAction action) => switch (action) {
-  LiveAction.open => Icons.open_in_new_rounded,
-  LiveAction.showInFolder => Icons.folder_open_rounded,
-  LiveAction.addMinute => Icons.plus_one_rounded,
-  LiveAction.pause => Icons.pause_rounded,
-  LiveAction.resume => Icons.play_arrow_rounded,
-  LiveAction.mute => Icons.mic_off_rounded,
-  LiveAction.unmute => Icons.mic_rounded,
-  LiveAction.eject => Icons.eject_rounded,
-  LiveAction.cancel || LiveAction.dismiss => Icons.close_rounded,
+  LiveAction.open => Symbols.openInNew,
+  LiveAction.showInFolder => Symbols.folderOpen,
+  LiveAction.addMinute => Symbols.plusOne,
+  LiveAction.pause => Symbols.pauseFilled,
+  LiveAction.resume => Symbols.playArrowFilled,
+  LiveAction.mute => Symbols.micOff,
+  LiveAction.unmute => Symbols.mic,
+  LiveAction.eject => Symbols.eject,
+  LiveAction.cancel || LiveAction.dismiss => Symbols.close,
 };
 
 /// Everything going on, with what can be done about it.

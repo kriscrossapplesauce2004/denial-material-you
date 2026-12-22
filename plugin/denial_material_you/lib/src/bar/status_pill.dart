@@ -6,31 +6,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../color/theme.dart';
 import '../panels/quick_settings.dart';
 import '../widgets/flyout.dart';
+import '../widgets/symbols.dart';
 import 'bar.dart';
 import 'bar_button.dart';
 import 'bar_math.dart';
 import 'battery_capsule.dart';
 
 IconData batteryIcon(int? capacity, bool charging) {
-  if (capacity == null) return Icons.battery_unknown_rounded;
-  if (charging) return Icons.battery_charging_full_rounded;
+  if (capacity == null) return Symbols.batteryAndroidQuestionFilled;
+  if (charging) return Symbols.batteryAndroidBoltFilled;
   return switch (capacity) {
-    >= 95 => Icons.battery_full_rounded,
-    >= 80 => Icons.battery_6_bar_rounded,
-    >= 65 => Icons.battery_5_bar_rounded,
-    >= 50 => Icons.battery_4_bar_rounded,
-    >= 35 => Icons.battery_3_bar_rounded,
-    >= 20 => Icons.battery_2_bar_rounded,
-    >= 8 => Icons.battery_1_bar_rounded,
-    _ => Icons.battery_alert_rounded,
+    >= 95 => Symbols.batteryAndroidFull,
+    >= 80 => Symbols.batteryAndroid6,
+    >= 65 => Symbols.batteryAndroid5,
+    >= 50 => Symbols.batteryAndroid4,
+    >= 35 => Symbols.batteryAndroid3,
+    >= 20 => Symbols.batteryAndroid2,
+    >= 8 => Symbols.batteryAndroid1,
+    _ => Symbols.batteryAndroidAlertFilled,
   };
 }
 
 IconData volumeIcon(double volume) => volume <= 0.01
-    ? Icons.volume_off_rounded
+    ? Symbols.volumeOffFilled
     : volume < 0.5
-    ? Icons.volume_down_rounded
-    : Icons.volume_up_rounded;
+    ? Symbols.volumeDownFilled
+    : Symbols.volumeUpFilled;
 
 /// Status pill: DND (when active), Bluetooth (when connected), Mute (when
 /// muted), crisp 3-arc Wi-Fi glyph, and iconic horizontal battery fuel capsule.
@@ -152,7 +153,7 @@ class _StatusPillState extends ConsumerState<StatusPill> {
               children: [
                 if (dnd) ...[
                   Icon(
-                    Icons.do_not_disturb_on_rounded,
+                    Symbols.doNotDisturbOnFilled,
                     size: metrics.touch ? 17 : 14.5,
                     color: open ? onOpen : glyphColor,
                     shadows: open ? null : barScrimShadows,
@@ -161,7 +162,7 @@ class _StatusPillState extends ConsumerState<StatusPill> {
                 ],
                 if (btConnected) ...[
                   Icon(
-                    Icons.bluetooth_connected_rounded,
+                    Symbols.bluetoothConnected,
                     size: metrics.touch ? 17.5 : 15,
                     color: open ? onOpen : glyphColor,
                     shadows: open ? null : barScrimShadows,
@@ -224,7 +225,7 @@ class _StatusWifiGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!active) {
       return Icon(
-        Icons.wifi_off_rounded,
+        Symbols.wifiOff,
         size: size - 0.5,
         color: color.withValues(alpha: 0.62),
         shadows: open ? null : barScrimShadows,
@@ -233,11 +234,11 @@ class _StatusWifiGlyph extends StatelessWidget {
     final bars = (strength.clamp(0, 100) / 25).ceil();
     // Android's filled fan, like the reference desktop.
     final icon = switch (bars) {
-      >= 4 => Icons.signal_wifi_4_bar_rounded,
-      3 => Icons.network_wifi_3_bar_rounded,
-      2 => Icons.network_wifi_2_bar_rounded,
-      1 => Icons.network_wifi_1_bar_rounded,
-      _ => Icons.signal_wifi_0_bar_rounded,
+      >= 4 => Symbols.signalWifi4Bar,
+      3 => Symbols.networkWifi3Bar,
+      2 => Symbols.networkWifi2Bar,
+      1 => Symbols.networkWifi1Bar,
+      _ => Symbols.signalWifi0Bar,
     };
     return Icon(
       icon,

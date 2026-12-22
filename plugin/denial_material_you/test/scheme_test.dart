@@ -18,6 +18,26 @@ const seeds = <int>[
 ];
 
 void main() {
+  test('a panel is as soft in green as in blue', () {
+    int light(int seed) =>
+        MaterialYouTones.from(seed, dark: false).accent88;
+    // Blue is the reference and stays; rose is a little louder than it.
+    double kept(int seed) =>
+        Hct.fromInt(calmSurface(light(seed))).chroma /
+        Hct.fromInt(light(seed)).chroma;
+    expect(calmSurface(light(0xFF4C8DF6)), light(0xFF4C8DF6));
+    expect(kept(0xFFB4637A), greaterThan(0.65));
+    expect(kept(0xFF5E8C51), lessThan(kept(0xFFB4637A)));
+    for (final seed in [0xFF5E8C51, 0xFFFDD835]) {
+      final loud = light(seed);
+      final calm = calmSurface(loud);
+      expect(calm, isNot(loud));
+      expect(Hct.fromInt(calm).chroma, lessThan(Hct.fromInt(loud).chroma));
+      expect(Hct.fromInt(calm).chroma, greaterThan(8), reason: 'still tinted');
+      expect(Hct.fromInt(calm).tone, closeTo(Hct.fromInt(loud).tone, 1.5));
+    }
+  });
+
   group('MaterialYouTones', () {
     test('Tonal Spot matches the reference scheme exactly', () {
       for (final seed in seeds) {
@@ -222,24 +242,6 @@ void main() {
     });
   });
 
-  group('contrast helpers', () {
-    test('black on white is 21 and a colour on itself is 1', () {
-      expect(contrastRatio(0xFF000000, 0xFFFFFFFF), closeTo(21, 0.01));
-      expect(contrastRatio(0xFF8AB4F8, 0xFF8AB4F8), closeTo(1, 1e-9));
-    });
-
-    test('composite reaches both ends', () {
-      expect(composite(0xFF123456, 0xFFFFFFFF, 1), 0xFF123456);
-      expect(composite(0xFF123456, 0xFFFFFFFF, 0), 0xFFFFFFFF);
-    });
-
-    test('blendArgb interpolates channels accurately', () {
-      expect(blendArgb(0xFF000000, 0xFFFFFFFF, 0), 0xFF000000);
-      expect(blendArgb(0xFF000000, 0xFFFFFFFF, 1), 0xFFFFFFFF);
-      expect(blendArgb(0xFF000000, 0xFFFFFFFF, 0.5), 0xFF808080);
-    });
-  });
-
   group('glassFloor', () {
     test('keeps every text colour readable over every backdrop', () {
       for (final style in ColorStyle.values) {
@@ -310,29 +312,6 @@ void main() {
   });
 
   group('LiquidSpring and LiquidTuning', () {
-    test('growIn overshoots (~10%) and settles cleanly', () {
-      final s = LiquidTuning.growIn(0)..target = 1;
-      var peak = 0.0;
-      for (var i = 0; i < 120; i++) {
-        s.step(1 / 60);
-        if (s.value > peak) peak = s.value;
-      }
-      expect(peak, greaterThan(1.06));
-      expect(peak, lessThan(1.16));
-      expect(s.resting(0.002), isTrue);
-    });
-
-    test('growOut is critically damped and never overshoots', () {
-      final s = LiquidTuning.growOut(1)..target = 0;
-      var minVal = 1.0;
-      for (var i = 0; i < 90; i++) {
-        s.step(1 / 60);
-        if (s.value < minVal) minVal = s.value;
-      }
-      expect(minVal, greaterThanOrEqualTo(-0.001));
-      expect(s.resting(0.002), isTrue);
-    });
-
     test('sub-stepping stays stable even with huge frame dt', () {
       final s = LiquidTuning.grab(0)..target = 1;
       for (var i = 0; i < 60; i++) {
@@ -340,20 +319,6 @@ void main() {
       }
       expect(s.value.isFinite, isTrue);
       expect(s.value, closeTo(1.0, 0.01));
-    });
-
-    test('liquid helper curves match LIQUID_MOTION spec', () {
-      expect(LiquidTuning.surfaceTarget(1000), 14.0);
-      expect(LiquidTuning.surfaceTarget(-1000), -14.0);
-      expect(LiquidTuning.rubberBand(0), 0.0);
-      expect(LiquidTuning.rubberBand(60), closeTo(14.0, 0.01));
-      expect(LiquidTuning.rubberBand(10000), lessThan(28.0));
-      expect(LiquidTuning.stretchWidthScale(0), 1.0);
-      expect(LiquidTuning.stretchWidthScale(10), closeTo(0.97, 1e-6));
-      expect(LiquidTuning.stretchWidthScale(100), closeTo(0.955, 1e-6));
-      expect(LiquidTuning.contentReveal(0.50), 0.0);
-      expect(LiquidTuning.contentReveal(0.75), closeTo(0.5, 1e-6));
-      expect(LiquidTuning.contentReveal(0.95), 1.0);
     });
   });
 

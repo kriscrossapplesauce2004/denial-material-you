@@ -23,6 +23,7 @@ import 'package:denial_material_you/src/panels/qs_tile_page.dart';
 import 'package:denial_material_you/src/panels/qs_tiles.dart';
 import 'package:denial_material_you/src/preferences.dart';
 import 'package:denial_material_you/src/preferences_model.dart';
+import 'package:denial_material_you/src/widgets/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,7 +68,7 @@ class _Lamp implements ShellQuickTile {
   String get id => 'org.example.lamp';
   @override
   QuickTileState? watch(BuildContext context, WidgetRef ref) => QuickTileState(
-    icon: Icons.lightbulb_rounded,
+    icon: Symbols.lightbulb,
     title: 'Desk lamp',
     active: ref.watch(_on),
   );
@@ -508,12 +509,12 @@ void main() {
     );
     final circles = [
       for (final icon in [
-        Icons.lock_outline_rounded,
-        Icons.bedtime_outlined,
-        Icons.logout_rounded,
-        Icons.refresh_rounded,
-        Icons.restart_alt_rounded,
-        Icons.power_settings_new_rounded,
+        Symbols.lock,
+        Symbols.bedtime,
+        Symbols.logout,
+        Symbols.refresh,
+        Symbols.restartAlt,
+        Symbols.powerSettingsNew,
       ])
         tester.getSize(
           find.ancestor(of: find.byIcon(icon), matching: find.byType(InkWell)),

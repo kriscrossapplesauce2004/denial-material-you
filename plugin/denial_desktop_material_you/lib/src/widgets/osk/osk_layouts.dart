@@ -189,6 +189,18 @@ OskLetterLayout oskLetterLayout(String layout, String variant) => switch ((
   _ => const OskLetterLayout('en', _qwerty),
 };
 
+/// What a long press offers after the letters of the languages in use.
+const oskLatinAccents = <String, List<String>>{
+  'a': ['à', 'á', 'â', 'ä', 'æ', 'ã', 'å', 'ā'],
+  'c': ['ç'],
+  'e': ['é', 'è', 'ê', 'ë', 'ē'],
+  'i': ['í', 'î', 'ï', 'ì', 'ī'],
+  'n': ['ñ'],
+  'o': ['ó', 'ô', 'ö', 'ò', 'œ', 'ø', 'õ', 'ō'],
+  's': ['ß'],
+  'u': ['ú', 'ü', 'û', 'ù', 'ū'],
+};
+
 /// Accented letters a long press offers, per language.
 const oskAccents = <String, Map<String, List<String>>>{
   'it': {

@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -21,7 +22,9 @@ import 'wallpaper_darkness_control.dart';
 import 'wallpaper_search_controls.dart';
 import 'wallpaper_span_controls.dart';
 import 'wallpaper_target_selector.dart';
+import '../../widgets/google/google_look.dart';
 import '../../state/phone_desk.dart';
+import '../../widgets/symbols.dart';
 
 enum _MobileWallpaperMode { browse, position, preview }
 
@@ -223,7 +226,17 @@ class _MobileWallpaperSelectorSurfaceState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _modeSurface(state, outputs, displayLayout),
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : Motion.scaled(const Duration(milliseconds: 180)),
+            layoutBuilder: (child, leaving) =>
+                Stack(fit: StackFit.expand, children: [...leaving, ?child]),
+            child: KeyedSubtree(
+              key: ValueKey(_mode),
+              child: _modeSurface(state, outputs, displayLayout),
+            ),
+          ),
           // The picker covers the shell's own Back strips.
           MobileBackGestureLayer(onBack: _navigateBack),
         ],
@@ -314,7 +327,7 @@ class _BrowseSurface extends ConsumerWidget {
       children: [
         _MobileWallpaperTopBar(
           title: l10n.wallpaperMobileTitle,
-          leadingIcon: Icons.close_rounded,
+          leadingIcon: Symbols.close,
           leadingLabel: l10n.wallpaperCloseSelector,
           onLeading: onDismiss,
           onPreview: onPreview,
@@ -333,6 +346,7 @@ class _BrowseSurface extends ConsumerWidget {
                 ),
                 const SizedBox(height: 10),
                 WallpaperSearchField(
+                  color: GoogleLook.of(context).surfaceContainerHighest,
                   controller: searchController,
                   focusNode: searchFocusNode,
                   onClear: () {
@@ -390,7 +404,7 @@ class _BrowseSurface extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: _MobileWallpaperActionButton(
-                        icon: Icons.open_with_rounded,
+                        icon: Symbols.openWith,
                         label: l10n.wallpaperMobilePosition,
                         onPressed: onPosition,
                       ),
@@ -517,7 +531,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
         ),
         _MobileWallpaperTopBar(
           title: l10n.wallpaperMobilePosition,
-          leadingIcon: Icons.arrow_back_rounded,
+          leadingIcon: Symbols.arrowBack,
           leadingLabel: l10n.wallpaperMobileBackToSelection,
           onLeading: widget.onBack,
           onPreview: widget.onPreview,
@@ -538,7 +552,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
                 const SizedBox(height: 14),
                 WallpaperAlignmentSlider(
                   label: l10n.wallpaperMobileHorizontalPosition,
-                  icon: Icons.align_horizontal_center_rounded,
+                  icon: Symbols.alignHorizontalCenter,
                   value: alignment.x,
                   onChanged: (value) => _preview(x: value),
                   onChangeEnd: (value) => _commit(x: value),
@@ -546,7 +560,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
                 const SizedBox(height: 10),
                 WallpaperAlignmentSlider(
                   label: l10n.wallpaperMobileVerticalPosition,
-                  icon: Icons.align_vertical_center_rounded,
+                  icon: Symbols.alignVerticalCenter,
                   value: alignment.y,
                   onChanged: (value) => _preview(y: value),
                   onChangeEnd: (value) => _commit(y: value),
@@ -556,7 +570,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
                   children: [
                     Expanded(
                       child: _MobileWallpaperActionButton(
-                        icon: Icons.center_focus_strong_rounded,
+                        icon: Symbols.centerFocusStrong,
                         label: l10n.wallpaperMobileCenterPosition,
                         onPressed: () {
                           const centered = WallpaperSpanAlignment();
@@ -567,7 +581,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _MobileWallpaperActionButton(
-                        icon: Icons.check_rounded,
+                        icon: Symbols.check,
                         label: l10n.wallpaperMobileDone,
                         primary: true,
                         onPressed: widget.onBack,
@@ -645,7 +659,7 @@ class _MobileWallpaperTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           _MobileWallpaperRoundButton(
-            icon: Icons.visibility_off_rounded,
+            icon: Symbols.visibilityOff,
             semanticsLabel: context.l10n.wallpaperMobileHideControls,
             onPressed: onPreview,
           ),
@@ -671,10 +685,13 @@ class _MobileWallpaperPanel extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: theme.panelColor(context.shellColors.panelBackgroundBottom),
-            borderRadius: BorderRadius.circular(theme.panelRadius),
+            borderRadius: BorderRadius.circular(32),
             border: Border.all(color: context.shellColors.hairline),
           ),
-          child: Padding(padding: const EdgeInsets.all(16), child: child),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+            child: child,
+          ),
         ),
       ),
     );
@@ -748,7 +765,7 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                         errorBuilder: (_, _, _) => ColoredBox(
                           color: context.shellColors.surfaceContainerHigh,
                           child: Icon(
-                            Icons.broken_image_rounded,
+                            Symbols.brokenImage,
                             color: context.shellColors.textTertiary,
                           ),
                         ),
@@ -757,7 +774,7 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                       ColoredBox(
                         color: context.shellColors.surfaceContainerHigh,
                         child: Icon(
-                          Icons.image_rounded,
+                          Symbols.image,
                           color: context.shellColors.textTertiary,
                         ),
                       ),
@@ -778,7 +795,10 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: ShellText.cardTitle.copyWith(fontSize: 12),
+                            style: ShellText.cardTitle.copyWith(
+                              color: ShellMediaColors.lightForeground,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ),
@@ -825,7 +845,7 @@ class _MobileWallpaperActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
+    final look = GoogleLook.of(context);
     return Semantics(
       excludeSemantics: true,
       button: true,
@@ -835,25 +855,18 @@ class _MobileWallpaperActionButton extends StatelessWidget {
         onTap: onPressed,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: primary
-                ? accent.container
-                : context.shellColors.surfaceContainerHigh,
-            borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-            border: Border.all(
-              color: primary ? accent.primary : context.shellColors.hairline,
-            ),
+            color: primary ? look.primary : look.secondaryContainer,
+            borderRadius: BorderRadius.circular(24),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
                   icon,
                   size: 20,
-                  color: primary
-                      ? accent.onContainer
-                      : context.shellColors.textPrimary,
+                  color: primary ? look.onPrimary : look.onSecondaryContainer,
                 ),
                 const SizedBox(width: 8),
                 Flexible(
@@ -863,8 +876,8 @@ class _MobileWallpaperActionButton extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: ShellText.cardTitle.copyWith(
                       color: primary
-                          ? accent.onContainer
-                          : context.shellColors.textPrimary,
+                          ? look.onPrimary
+                          : look.onSecondaryContainer,
                     ),
                   ),
                 ),

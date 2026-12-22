@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/rendering.dart';
 
+import '../symbols.dart';
 import 'shade_live_scope.dart';
 
 import 'package:flutter/widgets.dart';
@@ -1014,7 +1014,7 @@ class _AirplaneGlyph extends StatelessWidget {
         maxWidth: height / _ink,
         maxHeight: height / _ink,
         child: Icon(
-          Icons.airplanemode_active_rounded,
+          Symbols.airplanemodeActive,
           size: height / _ink,
           color: color,
         ),

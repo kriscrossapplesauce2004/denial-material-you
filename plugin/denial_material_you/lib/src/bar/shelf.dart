@@ -17,9 +17,11 @@ import '../preferences.dart';
 import '../widgets/flyout.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'app_pills.dart';
 import 'app_signals.dart';
 import 'bar_math.dart';
+import 'phone_button.dart';
 import 'shelf_animations.dart';
 import 'shelf_components.dart';
 import 'shelf_customizer.dart';
@@ -173,13 +175,13 @@ class _ShelfSurfaceState extends ConsumerState<_ShelfSurface> {
       style: prefs.shelfLauncherStyle,
       onPressed: services.toggleLauncher,
     ),
-    'phone' => const _PhoneButton(),
+    'phone' => ShelfPhoneButton(monitorId: widget.monitorId),
     'workspaces' =>
       workspacesEnabled
           ? WorkspacesButton(monitorId: widget.monitorId)
           : (editMode
                 ? const _EditPlaceholderChip(
-                    icon: Icons.workspaces_rounded,
+                    icon: Symbols.workspaces,
                     label: 'Workspaces',
                   )
                 : const SizedBox.shrink()),
@@ -382,33 +384,33 @@ class _ShelfSurfaceState extends ConsumerState<_ShelfSurface> {
       menuChildren: [
         MenuEntry(
           'Show desktop',
-          Icons.desktop_windows_outlined,
+          Symbols.desktopWindows,
           services.toggleDesktop,
         ),
         MenuEntry(
           'Tile windows',
-          Icons.dashboard_outlined,
+          Symbols.dashboard,
           () => unawaited(onTileWorkspaceAction?.call() ?? Future.value()),
           hint: 'Super+T',
         ),
         MenuEntry(
           'Settings',
-          Icons.settings_outlined,
+          Symbols.settings,
           () => openSettingsPage(ref.read),
         ),
         const Divider(),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.drag_indicator_rounded, size: 18),
+          leadingIcon: const Icon(Symbols.dragIndicator, size: 18),
           onPressed: () => _openCustomizer(tab: ShelfCustomizerTab.layout),
           child: const Text('Edit taskbar…'),
         ),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.auto_awesome_rounded, size: 18),
+          leadingIcon: const Icon(Symbols.autoAwesomeFilled, size: 18),
           onPressed: () => _openCustomizer(tab: ShelfCustomizerTab.motion),
           child: const Text('Animations & feel…'),
         ),
         const MenuItemButton(
-          leadingIcon: Icon(Icons.widgets_rounded, size: 18),
+          leadingIcon: Icon(Symbols.widgets, size: 18),
           onPressed: AppWidgetsLauncher.open,
           child: Text('Desktop widgets…'),
         ),
@@ -421,8 +423,8 @@ class _ShelfSurfaceState extends ConsumerState<_ShelfSurface> {
           MenuItemButton(
             leadingIcon: Icon(
               zones == shelfZonePresets[presetKey]
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_unchecked_rounded,
+                  ? Symbols.radioButtonChecked
+                  : Symbols.radioButtonUnchecked,
               size: 18,
             ),
             onPressed: () => _update(
@@ -434,8 +436,8 @@ class _ShelfSurfaceState extends ConsumerState<_ShelfSurface> {
         MenuItemButton(
           leadingIcon: Icon(
             prefs.shelfHoverEffect == 'magnify'
-                ? Icons.check_box_rounded
-                : Icons.check_box_outline_blank_rounded,
+                ? Symbols.checkBoxFilled
+                : Symbols.checkBoxOutlineBlank,
             size: 18,
           ),
           onPressed: () => _update(
@@ -450,8 +452,8 @@ class _ShelfSurfaceState extends ConsumerState<_ShelfSurface> {
         MenuItemButton(
           leadingIcon: Icon(
             prefs.shelfAutoHide != 'never'
-                ? Icons.check_box_rounded
-                : Icons.check_box_outline_blank_rounded,
+                ? Symbols.checkBoxFilled
+                : Symbols.checkBoxOutlineBlank,
             size: 18,
           ),
           onPressed: () => _update(
@@ -607,7 +609,7 @@ class _EmptyZoneDropSlot extends StatelessWidget {
     final sys = MaterialYouScope.of(context).sys;
     final label = switch (zone) {
       ShelfZone.left => 'Left',
-      ShelfZone.center => 'Centre',
+      ShelfZone.center => 'Center',
       ShelfZone.right => 'Right',
     };
     return DragTarget<ShelfComponentDragData>(
@@ -638,7 +640,7 @@ class _EmptyZoneDropSlot extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  Icons.add_rounded,
+                  Symbols.add,
                   size: 15,
                   color: active
                       ? sys.controlOn
@@ -704,7 +706,7 @@ class _ZoneAppendDropSlot extends StatelessWidget {
               ),
             ),
             child: Icon(
-              Icons.add_rounded,
+              Symbols.add,
               size: 15,
               color: active
                   ? sys.controlOn
@@ -866,12 +868,6 @@ class _EditableBarSlotState extends State<_EditableBarSlot> {
                     decoration: ShapeDecoration(
                       color: sys.controlOn,
                       shape: const StadiumBorder(),
-                      shadows: [
-                        BoxShadow(
-                          color: sys.controlOn.withValues(alpha: 0.65),
-                          blurRadius: 8,
-                        ),
-                      ],
                     ),
                   ),
                 ),
@@ -926,7 +922,7 @@ class _BarRemoveDotState extends State<_BarRemoveDot> {
               ),
             ),
             child: Icon(
-              Icons.close_rounded,
+              Symbols.close,
               size: 11,
               color: _hover ? scheme.onErrorContainer : widget.sys.onPanel,
             ),
@@ -999,7 +995,7 @@ class _LauncherButton extends StatelessWidget {
       _ => ShelfMetrics.launcherWidth,
     };
     final icon = style == 'icon'
-        ? Icon(Icons.apps_rounded, size: 22, color: sys.onShelf)
+        ? Icon(Symbols.apps, size: 22, color: sys.onShelf)
         : Image.asset(
             'assets/launcher-google.png',
             package: 'denial_material_you',
@@ -1008,7 +1004,7 @@ class _LauncherButton extends StatelessWidget {
             color: sys.onShelf,
             filterQuality: FilterQuality.high,
             errorBuilder: (_, _, _) =>
-                Icon(Icons.apps_rounded, size: 22, color: sys.onShelf),
+                Icon(Symbols.apps, size: 22, color: sys.onShelf),
           );
 
     return ShelfUtilityButton(
@@ -1018,33 +1014,6 @@ class _LauncherButton extends StatelessWidget {
       transparentFill: style == 'icon',
       onPressed: onPressed,
       child: icon,
-    );
-  }
-}
-
-/// The phone button. Denial Connect will own it; until then it says so.
-class _PhoneButton extends StatelessWidget {
-  const _PhoneButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final sys = MaterialYouScope.of(context).sys;
-    return ShellMenuAnchor(
-      debugLabel: 'Phone menu',
-      alignmentOffset: const Offset(0, -8),
-      menuChildren: const [
-        MenuItemButton(
-          leadingIcon: Icon(Icons.phonelink_rounded, size: 18),
-          child: Text('Phone connection is coming in Denial Connect'),
-        ),
-      ],
-      builder: (context, menu, _) => ShelfUtilityButton(
-        label: 'Phone',
-        width: ShelfMetrics.phoneWidth,
-        radius: ShelfMetrics.phoneRadius,
-        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-        child: Icon(Icons.phone_android_rounded, size: 22, color: sys.onShelf),
-      ),
     );
   }
 }
@@ -1111,7 +1080,7 @@ class _ShelfQuickSettingsButton extends StatelessWidget {
       width: ShelfMetrics.utilityHeight,
       radius: ShelfMetrics.utilityHeight / 2,
       onPressed: () => BarFlyout.toggleNamed('quickSettings'),
-      child: Icon(Icons.tune_rounded, size: 19, color: sys.onShelf),
+      child: Icon(Symbols.tune, size: 19, color: sys.onShelf),
     );
   }
 }
@@ -1138,10 +1107,10 @@ class _ShelfNotificationsButton extends ConsumerWidget {
         children: [
           Icon(
             dnd
-                ? Icons.notifications_off_rounded
+                ? Symbols.notificationsOff
                 : (unread > 0
-                      ? Icons.notifications_active_rounded
-                      : Icons.notifications_rounded),
+                      ? Symbols.notificationsActiveFilled
+                      : Symbols.notifications),
             size: 19,
             color: sys.onShelf,
           ),
@@ -1196,8 +1165,8 @@ class _ShelfMediaButton extends ConsumerWidget {
           children: [
             Icon(
               available
-                  ? (playing ? Icons.pause_rounded : Icons.play_arrow_rounded)
-                  : Icons.music_note_rounded,
+                  ? (playing ? Symbols.pauseFilled : Symbols.playArrowFilled)
+                  : Symbols.musicNote,
               size: 17,
               color: sys.onShelf,
             ),
@@ -1237,9 +1206,7 @@ class _ShowDesktopButton extends ConsumerWidget {
       active: desktopVisible,
       onPressed: services.toggleDesktop,
       child: Icon(
-        desktopVisible
-            ? Icons.desktop_windows_rounded
-            : Icons.desktop_windows_outlined,
+        desktopVisible ? Symbols.desktopWindowsFilled : Symbols.desktopWindows,
         size: 19,
         color: desktopVisible ? sys.onControlOn : sys.onShelf,
       ),
@@ -1298,6 +1265,7 @@ class _ShelfUtilityButtonState extends State<ShelfUtilityButton> {
         button: true,
         selected: widget.active,
         label: widget.label,
+        onTap: widget.onPressed,
         child: ExcludeSemantics(
           child: MouseRegion(
             cursor: services.linkCursor,

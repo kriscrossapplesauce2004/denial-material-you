@@ -14,6 +14,7 @@ import '../features/default_shell/panel_composition.dart';
 import '../state/desktop_window_switcher.dart';
 import '../state/desktop_visibility.dart';
 import '../state/input_deck.dart';
+import '../state/osk_fit.dart';
 import '../state/osk_split.dart';
 import '../state/reference_shell_metrics.dart';
 
@@ -24,6 +25,7 @@ import 'desktop_workspace.dart';
 import 'desktop_held_layers.dart';
 import 'desktop_input_surface_index.dart';
 import '../state/phone_desk.dart';
+import '../state/popup_parts.dart';
 import '../state/phone_desk_input.dart';
 
 class DesktopInputLayoutPublisher extends ConsumerStatefulWidget {
@@ -46,6 +48,7 @@ class _DesktopInputLayoutPublisherState
   final DesktopWindowConfigureTracker _configureTracker =
       DesktopWindowConfigureTracker();
   bool _scheduled = false;
+  ShellPart _part = ShellPart.whole;
   int _epoch = 0;
   InputLayoutSnapshot? _lastSnapshot;
   _DesktopInputLayoutSource? _lastSource;
@@ -77,6 +80,7 @@ class _DesktopInputLayoutPublisherState
       desktopWorkspaceProvider.select((state) => state.inputLayoutRevision),
     );
     ref.watch(desktopWindowSwitcherProvider);
+    ref.watch(oskFitProvider);
     ref.watch(desktopVisibleProvider);
     ref.watch(inputDeckProvider.select((deck) => deck.activeOutput != null));
     ref.watch(
@@ -102,7 +106,7 @@ class _DesktopInputLayoutPublisherState
     ref.watch(desktopWindowFrameProvider);
     ref.watch(deskDisplayLayoutProvider);
     ref.watch(phoneDeskProvider);
-    ref.watch(shellInteractionRegistryProvider);
+    ref.watch(partInteractionsProvider(_part = ShellPart.of(context)));
     ref.watch(homeWidgetRegionsProvider);
     _schedulePublish(
       MediaQuery.sizeOf(context),
@@ -205,7 +209,7 @@ class _DesktopInputLayoutPublisherState
         layerSurfaces: shell.desk.layerSurfaces,
         desktop: desktop,
         switcher: ref.read(desktopWindowSwitcherProvider),
-        interactions: ref.read(shellInteractionRegistryProvider),
+        interactions: ref.read(partInteractionsProvider(_part)),
         displayLayout: displayLayout,
         phoneRect: phoneRect,
         windowLayout: settings.windowLayout,
@@ -220,6 +224,7 @@ class _DesktopInputLayoutPublisherState
               : ref.read(referenceShellProvider.notifier).edgePanelProgress,
           shortcuts: shell.oskShortcuts,
           split: ref.read(oskSplitProvider),
+          fit: ref.read(oskFitProvider),
         ),
         panelSwipes: panelSwipes,
       );
@@ -254,6 +259,7 @@ class _DesktopInputLayoutPublisherState
             scrollStripVisible: source.softwareKeyboard.visible,
             shortcuts: source.softwareKeyboard.shortcuts,
             split: source.softwareKeyboard.split,
+            fit: source.softwareKeyboard.fit,
           )
         : const <Rect>[];
 
@@ -825,6 +831,7 @@ class _DesktopInputLayoutSource {
     double progress,
     bool shortcuts,
     bool split,
+    OskFit fit,
   })
   softwareKeyboard;
   final ({DesktopPanelSwipe? launcher, DesktopPanelSwipe? dashboard})

@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +8,7 @@ import '../../desktop/settings_application.dart';
 import '../shade/quick_settings_tiles.dart';
 import '../shade/quick_tile_detail_surface.dart';
 import '../shade/shade_live_scope.dart';
+import '../symbols.dart';
 
 class MobileDataTile extends ConsumerStatefulWidget {
   const MobileDataTile({super.key, this.active = true});
@@ -50,7 +50,7 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
               : state.operatorName)
         : l10n.mobileDisconnected;
     return _frozen = QuickTile(
-      icon: Icons.signal_cellular_alt_rounded,
+      icon: Symbols.signalCellularAlt,
       title: l10n.mobileData,
       subtitle: subtitle,
       active: state.enabled && state.radioPowered,

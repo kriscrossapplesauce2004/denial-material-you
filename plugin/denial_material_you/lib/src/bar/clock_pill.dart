@@ -11,6 +11,7 @@ import '../panels/clock_math.dart';
 import '../panels/clock_panel.dart';
 import '../widgets/flyout.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'bar.dart';
 import 'bar_button.dart';
 import 'live_pills.dart';
@@ -210,6 +211,7 @@ class _ClockPillState extends ConsumerState<ClockPill>
 
     final metrics = BarMetrics.of(context);
     final sys = MaterialYouScope.of(context).sys;
+    final scheme = Theme.of(context).colorScheme;
     final bellSize = metrics.touch ? 18.0 : 15.5;
     final dotSize = metrics.touch ? 6.5 : 5.5;
 
@@ -231,7 +233,10 @@ class _ClockPillState extends ConsumerState<ClockPill>
             : Colors.white.withValues(alpha: 0.96);
         final dotColor = open
             ? sys.onControlOn
-            : const Color(0xFFFFF0B3).withValues(alpha: dnd ? 0.78 : 1.0);
+            // The light accent: the bar is white on a scrim in both modes.
+            : (sys.dark ? scheme.primary : scheme.inversePrimary).withValues(
+                alpha: dnd ? 0.78 : 1.0,
+              );
         return AnimatedBuilder(
           animation: _ping,
           builder: (context, child) {
@@ -277,7 +282,7 @@ class _ClockPillState extends ConsumerState<ClockPill>
                       );
                     },
                     child: Icon(
-                      Icons.notifications_rounded,
+                      Symbols.notifications,
                       size: bellSize,
                       color: bellColor,
                       shadows: open ? null : barScrimShadows,

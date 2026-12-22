@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Icons;
+import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +20,7 @@ import '../../widgets/connectivity/wifi_detail_surface.dart';
 import '../../widgets/denial_wordmark.dart';
 import '../../widgets/edge_panel_layer.dart';
 import '../../widgets/lock/lock_screen_layer.dart' show PinKeypad;
+import '../../widgets/symbols.dart';
 import '../mobile/mobile_application_scene.dart'
     show mobileWallpaperGlassProvider;
 import 'fingerprint_text.dart';
@@ -721,40 +721,36 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     final colors = context.shellColors;
     final (title, body, icon) = switch (_step) {
       _Step.language => (l10n.setupWelcome, l10n.setupLanguageBody, null),
-      _Step.wifi => (
-        l10n.setupWifiTitle,
-        l10n.setupWifiBody,
-        Icons.wifi_rounded,
-      ),
-      _Step.timeZone => (l10n.setupTimeZoneTitle, null, Icons.public_rounded),
-      _Step.person => (l10n.setupPersonTitle, null, Icons.person_rounded),
+      _Step.wifi => (l10n.setupWifiTitle, l10n.setupWifiBody, Symbols.wifi),
+      _Step.timeZone => (l10n.setupTimeZoneTitle, null, Symbols.public),
+      _Step.person => (l10n.setupPersonTitle, null, Symbols.personFilled),
       _Step.password => (
         l10n.setupPasswordTitle,
         l10n.setupPasswordBody,
-        Icons.lock_rounded,
+        Symbols.lock,
       ),
       // The keypad and the fingerprint ring are these steps' pictures.
       _Step.pin => (l10n.setupPinTitle, l10n.setupPinBody, null),
       _Step.device => (
         l10n.setupDeviceTitle,
         l10n.setupDeviceBody,
-        Icons.smartphone_rounded,
+        Symbols.mobile,
       ),
       _Step.encryption => switch (_encryptionFailure?.outcome) {
         EncryptionOutcome.noTrustZone => (
           l10n.setupEncryptionNoTrustZoneTitle,
           l10n.setupEncryptionNoTrustZone,
-          Icons.warning_amber_rounded,
+          Symbols.warning,
         ),
         EncryptionOutcome.trustZone => (
           l10n.setupEncryptionTitle,
           l10n.setupEncryptionTrustZone,
-          Icons.lock_open_rounded,
+          Symbols.lockOpen,
         ),
         _ => (
           l10n.setupEncryptionTitle,
           l10n.setupEncryptionFailed,
-          Icons.lock_open_rounded,
+          Symbols.lockOpen,
         ),
       },
       _Step.recovery => (
@@ -762,7 +758,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         _recoveryKey == null
             ? l10n.setupRecoveryBody
             : l10n.setupRecoveryWriteDown,
-        Icons.key_rounded,
+        Symbols.key,
       ),
       _Step.fingerprint => (
         l10n.setupFingerprintTitle,
@@ -793,10 +789,10 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
           title,
           style: ShellText.base.copyWith(
             color: colors.textPrimary,
-            fontSize: welcome ? 38 : 30,
-            fontWeight: FontWeight.w700,
-            height: 1.12,
-            letterSpacing: welcome ? -0.8 : -0.4,
+            fontSize: welcome ? 45 : 36,
+            fontWeight: FontWeight.w400,
+            height: 1.16,
+            letterSpacing: 0,
           ),
         ),
         if (body != null) ...[
@@ -1200,7 +1196,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         _SetupField(
           label: context.l10n.setupTimeZoneSearch,
           controller: _zoneSearch,
-          icon: Icons.search_rounded,
+          icon: Symbols.search,
           keyboardType: TextInputType.text,
         ),
         const SizedBox(height: 12),
@@ -1306,7 +1302,7 @@ class _Header extends StatelessWidget {
     required this.onBack,
   });
 
-  static const double _size = 44;
+  static const double _size = 48;
 
   final int current;
   final int count;
@@ -1329,7 +1325,7 @@ class _Header extends StatelessWidget {
               ignoring: !showBack,
               child: _RoundButton(
                 size: _size,
-                icon: Icons.arrow_back_rounded,
+                icon: Symbols.arrowBack,
                 label: backLabel,
                 onPressed: onBack,
               ),
@@ -1424,8 +1420,8 @@ class _Caption extends StatelessWidget {
         text,
         style: ShellText.base.copyWith(
           color: context.shellColors.textSecondary,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );
@@ -1443,7 +1439,7 @@ class _Island extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
-    final radius = theme.borderRadius(18);
+    final radius = theme.borderRadius(24);
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -1452,8 +1448,8 @@ class _Island extends StatelessWidget {
         color: theme.cardColor(colors.chip),
         borderRadius: radius,
         border: Border.all(
-          color: focused ? theme.accent : colors.hairlineSoft,
-          width: 1.5,
+          color: focused ? theme.accent : theme.cardColor(colors.chip),
+          width: 2,
         ),
       ),
       child: ClipRRect(borderRadius: radius, child: child),
@@ -1481,11 +1477,7 @@ class _Notice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.error_outline_rounded,
-            size: 20,
-            color: colors.performanceBad,
-          ),
+          Icon(Symbols.error, size: 20, color: colors.performanceBad),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -1585,7 +1577,7 @@ class _Starting extends StatelessWidget {
               ),
               child: trimmed.isEmpty
                   ? Icon(
-                      Icons.person_rounded,
+                      Symbols.personFilled,
                       size: 48,
                       color: palette.onPrimary,
                     )
@@ -1662,7 +1654,7 @@ class _FingerprintRing extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: Icon(
-              Icons.fingerprint_rounded,
+              Symbols.fingerprint,
               size: 76,
               color: palette.onContainer,
             ),
@@ -1748,8 +1740,8 @@ class _SetupFieldState extends State<_SetupField> {
                               color: focused
                                   ? theme.accent
                                   : colors.textSecondary,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -1793,7 +1785,7 @@ class _SetupFieldState extends State<_SetupField> {
               hint,
               style: ShellText.base.copyWith(
                 color: colors.textTertiary,
-                fontSize: 12.5,
+                fontSize: 12,
               ),
             ),
           ),
@@ -1858,8 +1850,8 @@ class _ChoiceRow extends StatelessWidget {
                           color: colors.textPrimary,
                           fontSize: 16,
                           fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                              ? FontWeight.w500
+                              : FontWeight.w400,
                         ),
                       ),
                     ),
@@ -1880,7 +1872,7 @@ class _ChoiceRow extends StatelessWidget {
                       ),
                       child: selected
                           ? Icon(
-                              Icons.check_rounded,
+                              Symbols.check,
                               size: 15,
                               color: theme.accentPalette.onPrimary,
                             )
@@ -1972,7 +1964,6 @@ class _RoundButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: theme.cardColor(colors.chip),
             shape: BoxShape.circle,
-            border: Border.all(color: colors.hairlineSoft),
           ),
           child: Icon(icon, size: 22, color: colors.textPrimary),
         ),
@@ -2038,7 +2029,6 @@ class _SetupButton extends StatelessWidget {
               decoration: BoxDecoration(
                 color: primary ? palette.primary : theme.cardColor(colors.chip),
                 borderRadius: BorderRadius.circular(height / 2),
-                border: primary ? null : Border.all(color: colors.hairlineSoft),
               ),
               child: SizedBox(
                 height: height,
@@ -2058,7 +2048,7 @@ class _SetupButton extends StatelessWidget {
                           style: ShellText.cardTitle.copyWith(
                             color: foreground,
                             fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                 ),

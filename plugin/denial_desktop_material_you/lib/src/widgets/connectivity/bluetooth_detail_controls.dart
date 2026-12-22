@@ -72,7 +72,7 @@ class _BluetoothErrorNotice extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.error_outline_rounded,
+              Symbols.error,
               size: 17,
               color: context.shellColors.performanceBad,
             ),
@@ -93,7 +93,7 @@ class _BluetoothErrorNotice extends StatelessWidget {
             ),
             _BluetoothInlineButton(
               label: context.l10n.bluetoothDismissError,
-              icon: Icons.close_rounded,
+              icon: Symbols.close,
               onPressed: onDismiss,
             ),
           ],
@@ -347,19 +347,19 @@ String bluetoothStatusLabel(BluetoothState state, AppLocalizations l10n) {
 
 IconData bluetoothDeviceIcon(String icon) {
   if (icon.contains('audio') || icon.contains('headset')) {
-    return Icons.headphones_rounded;
+    return Symbols.headphones;
   }
   if (icon.contains('mouse')) {
-    return Icons.mouse_rounded;
+    return Symbols.mouse;
   }
   if (icon.contains('input') || icon.contains('keyboard')) {
-    return Icons.keyboard_rounded;
+    return Symbols.keyboard;
   }
   if (icon.contains('phone')) {
-    return Icons.smartphone_rounded;
+    return Symbols.mobile;
   }
   if (icon.contains('computer')) {
-    return Icons.computer_rounded;
+    return Symbols.computer;
   }
-  return Icons.bluetooth_rounded;
+  return Symbols.bluetooth;
 }

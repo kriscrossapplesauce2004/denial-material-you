@@ -7,6 +7,8 @@ import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../widgets/google/google_look.dart';
+import '../../widgets/symbols.dart';
 import '../home_grid_geometry.dart';
 import '../home_interactions.dart';
 import '../home_resize_controller.dart';
@@ -32,15 +34,15 @@ class HomeResizeFrame extends ConsumerStatefulWidget {
 
   /// Touch target of a handle; the dot drawn in it is much smaller.
   static const double handleExtent = 56;
-  static const double _dot = 16;
-  static const double _actionBarHeight = 40;
+  static const double _dot = 20;
+  static const double _actionBarHeight = 48;
   static const double _actionBarGap = 14;
 
   /// Bounds of the floating Remove/Configure action bar around [frame] in
   /// [bounds], used both to position the bar and to keep taps on it from
   /// dismissing the resize frame.
   static Rect actionBarRect(Rect frame, Size bounds, {bool wide = false}) {
-    final width = wide ? 228.0 : 124.0;
+    final width = wide ? 248.0 : 136.0;
     final centerX = frame.center.dx.clamp(
       width / 2 + 12,
       (bounds.width - width / 2 - 12).clamp(width / 2 + 12, double.infinity),
@@ -157,10 +159,11 @@ class _HomeResizeFrameState extends ConsumerState<HomeResizeFrame>
               width: HomeResizeFrame._dot,
               height: HomeResizeFrame._dot,
               decoration: BoxDecoration(
-                color: ShellMediaColors.contrastLight,
+                color: GoogleLook.of(context).primary,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: ShellMediaColors.darkSurface.withValues(alpha: 0.4),
+                  color: ShellMediaColors.contrastLight,
+                  width: 3,
                 ),
                 boxShadow: const [
                   BoxShadow(color: ShellMediaColors.shadow, blurRadius: 6),
@@ -209,7 +212,7 @@ class _HomeResizeFrameState extends ConsumerState<HomeResizeFrame>
                 Curves.easeOutCubic.transform(_settle.value),
               )!
             : span;
-        final radius = context.shellTheme.scaledRadius(18);
+        final radius = context.shellTheme.scaledRadius(22);
         return IgnorePointer(
           // Fading out, the handles no longer take touches.
           ignoring: !ready,
@@ -328,9 +331,8 @@ class _WidgetFrameActions extends ConsumerWidget {
       rect: barRect,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: colors.surfaceContainerHighest.withValues(alpha: 0.94),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: colors.hairline),
+          color: GoogleLook.of(context).surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(24),
           boxShadow: const [
             BoxShadow(color: ShellMediaColors.shadow, blurRadius: 12),
           ],
@@ -341,7 +343,7 @@ class _WidgetFrameActions extends ConsumerWidget {
             if (canConfigure) ...[
               Expanded(
                 child: _ActionPillButton(
-                  icon: Icons.tune_rounded,
+                  icon: Symbols.tune,
                   label: l10n.homeWidgetConfigure,
                   onTap: () => interactions.reconfigureWidget(item),
                 ),
@@ -350,7 +352,7 @@ class _WidgetFrameActions extends ConsumerWidget {
             ],
             Expanded(
               child: _ActionPillButton(
-                icon: Icons.delete_outline_rounded,
+                icon: Symbols.delete,
                 label: l10n.homeWidgetRemove,
                 onTap: () => interactions.removeWidget(item),
               ),
@@ -387,7 +389,7 @@ class _ActionPillButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 17, color: colors.panelText),
+              Icon(icon, size: 20, color: colors.panelText),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -396,7 +398,7 @@ class _ActionPillButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: ShellText.base.copyWith(
                     color: colors.panelText,
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

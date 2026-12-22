@@ -18,8 +18,8 @@ class BatteryCapsule extends StatelessWidget {
   final bool charging;
   final bool touch;
 
-  /// The status chip is selected: the chip is light, so the battery is drawn
-  /// in [openInk] with light digits.
+  /// The status chip is selected: the battery is drawn in the chip's [openInk]
+  /// with digits that stand out from it.
   final bool open;
   final Color openInk;
 
@@ -46,7 +46,8 @@ class BatteryCapsule extends StatelessWidget {
     final track = charging || low
         ? Color.lerp(fill, Colors.black, 0.38)!
         : base.withValues(alpha: 0.55);
-    final ink = low || (open && !charging)
+    final inkIsLight = base.computeLuminance() > 0.5;
+    final ink = low || (!inkIsLight && !charging)
         ? Colors.white
         : charging
         ? (percent < 50 ? Colors.white : chargingInk)

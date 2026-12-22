@@ -17,6 +17,7 @@ class NotificationCard extends StatelessWidget {
     this.onDismiss,
     this.onDefaultAction,
     this.onAction,
+    this.onSnooze,
     this.fade,
     this.cornerControl,
   });
@@ -45,6 +46,9 @@ class NotificationCard extends StatelessWidget {
   final VoidCallback? onDismiss;
   final VoidCallback? onDefaultAction;
   final ValueChanged<String>? onAction;
+
+  /// Offers to put a phone card's notification off for a while.
+  final ValueChanged<Duration>? onSnooze;
 
   /// A phone card's own fade: its live glass and its content fade apart,
   /// so the glass keeps blurring the scene behind it. An enclosing
@@ -144,30 +148,23 @@ class NotificationCard extends StatelessWidget {
             visualScale: mobile ? visual(1) : 1,
           ),
         ],
-        if (code != null || shownActions.isNotEmpty) ...[
+        if (code != null || shownActions.isNotEmpty || onSnooze != null) ...[
           SizedBox(
             height: mobile
                 ? visual(MobileNotificationMetrics.sectionSpacing)
                 : 11,
           ),
-          SizedBox(
-            height: mobile
-                ? visual(MobileNotificationMetrics.actionHeight)
-                : 34,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: shownActions.length + (code == null ? 0 : 1),
-              separatorBuilder: (_, _) => SizedBox(
-                width: mobile
-                    ? visual(MobileNotificationMetrics.actionSpacing)
-                    : 7,
-              ),
-              itemBuilder: (context, index) {
-                if (code != null && index == 0) {
-                  return _CopyCodeButton(code: code, visualScale: visual(1));
-                }
-                final action = shownActions[index - (code == null ? 0 : 1)];
-                return _NotificationActionButton(
+          _CardActions(
+            spacing: mobile
+                ? visual(MobileNotificationMetrics.actionSpacing)
+                : 7,
+            visualScale: visual(1),
+            onSnooze: onSnooze,
+            children: [
+              if (code != null)
+                _CopyCodeButton(code: code, visualScale: visual(1)),
+              for (final action in shownActions)
+                _NotificationActionButton(
                   label: action.label.isEmpty ? action.key : action.label,
                   mobile: mobile,
                   fontSize: mobile
@@ -175,9 +172,8 @@ class NotificationCard extends StatelessWidget {
                       : 12,
                   visualScale: mobile ? visual(1) : 1,
                   onPressed: () => onAction!(action.key),
-                );
-              },
-            ),
+                ),
+            ],
           ),
         ],
       ],
@@ -246,7 +242,7 @@ class NotificationCard extends StatelessWidget {
                   if (onDismiss != null)
                     _NotificationIconButton(
                       label: l10n.notificationDismiss,
-                      icon: Icons.close_rounded,
+                      icon: Symbols.close,
                       visualScale: visual(1),
                       onPressed: onDismiss!,
                     ),
@@ -529,7 +525,7 @@ class _NotificationProgress extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              ColoredBox(color: GoogleLook.of(context).secondaryContainer),
+              ColoredBox(color: GoogleLook.tonalOf(context)),
               FractionallySizedBox(
                 alignment: Alignment.centerLeft,
                 widthFactor: normalized / 100,
@@ -711,4 +707,81 @@ class _CopyCodeButtonState extends State<_CopyCodeButton> {
       setState(() => _copied = true);
     },
   );
+}
+
+/// A card's row of buttons. Snooze comes last and makes way for how long.
+class _CardActions extends StatefulWidget {
+  const _CardActions({
+    required this.children,
+    required this.spacing,
+    required this.visualScale,
+    this.onSnooze,
+  });
+
+  final List<Widget> children;
+  final double spacing;
+  final double visualScale;
+  final ValueChanged<Duration>? onSnooze;
+
+  static const lengths = {
+    '15 min': Duration(minutes: 15),
+    '1 hour': Duration(hours: 1),
+    '3 hours': Duration(hours: 3),
+  };
+
+  @override
+  State<_CardActions> createState() => _CardActionsState();
+}
+
+class _CardActionsState extends State<_CardActions> {
+  bool _choosing = false;
+
+  Widget _button(String label, VoidCallback onPressed) =>
+      _NotificationActionButton(
+        label: label,
+        mobile: true,
+        fontSize: MobileNotificationMetrics.actionFontSize,
+        visualScale: widget.visualScale,
+        onPressed: onPressed,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final snooze = widget.onSnooze;
+    final choosing = snooze != null && _choosing;
+    final buttons = choosing
+        ? [
+            for (final MapEntry(key: label, value: length)
+                in _CardActions.lengths.entries)
+              _button(label, () => snooze(length)),
+            _button('Cancel', () => setState(() => _choosing = false)),
+          ]
+        : [
+            ...widget.children,
+            if (snooze != null)
+              _button('Snooze', () => setState(() => _choosing = true)),
+          ];
+    // What does not fit goes to the next line, never past the edge.
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : Motion.pill,
+      layoutBuilder: (current, previous) => Stack(
+        children: [
+          for (final old in previous)
+            Positioned(left: 0, top: 0, right: 0, child: old),
+          ?current,
+        ],
+      ),
+      child: SizedBox(
+        key: ValueKey(choosing),
+        width: double.infinity,
+        child: Wrap(
+          spacing: widget.spacing,
+          runSpacing: widget.spacing,
+          children: buttons,
+        ),
+      ),
+    );
+  }
 }

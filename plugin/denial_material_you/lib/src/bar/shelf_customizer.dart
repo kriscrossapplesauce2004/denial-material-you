@@ -11,6 +11,7 @@ import '../preferences.dart';
 import '../widgets/dismiss_all.dart';
 import '../widgets/glass.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'bar_math.dart';
 import 'shelf_components.dart';
 
@@ -326,14 +327,14 @@ class _ShelfCustomizerOverlayState
                                 children: [
                                   _CircleIconButton(
                                     sys: sys,
-                                    icon: Icons.restart_alt_rounded,
+                                    icon: Symbols.restartAlt,
                                     tooltip: 'Reset taskbar to defaults',
                                     onPressed: _resetTaskbar,
                                   ),
                                   if (_undo.isNotEmpty)
                                     _CircleIconButton(
                                       sys: sys,
-                                      icon: Icons.undo_rounded,
+                                      icon: Symbols.undo,
                                       tooltip: 'Undo',
                                       onPressed: _popUndo,
                                     ),
@@ -421,9 +422,9 @@ class _SegmentedTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final sys = MaterialYouScope.of(context).sys;
     const tabs = [
-      (ShelfCustomizerTab.layout, Icons.drag_indicator_rounded, 'Layout'),
-      (ShelfCustomizerTab.icons, Icons.apps_rounded, 'Icons'),
-      (ShelfCustomizerTab.motion, Icons.auto_awesome_rounded, 'Motion'),
+      (ShelfCustomizerTab.layout, Symbols.dragIndicator, 'Layout'),
+      (ShelfCustomizerTab.icons, Symbols.apps, 'Icons'),
+      (ShelfCustomizerTab.motion, Symbols.autoAwesomeFilled, 'Motion'),
     ];
     return Material(
       color: sys.control,
@@ -630,7 +631,7 @@ class _LayoutPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Drag components across Left, Centre, or Right — here or directly on the bar',
+                'Drag items between left, center and right, here or on the taskbar',
                 textAlign: TextAlign.center,
                 style: text.labelSmall?.copyWith(
                   color: sys.onPanelVariant,
@@ -645,7 +646,7 @@ class _LayoutPage extends StatelessWidget {
         Row(
           children: [
             for (final (i, preset) in const [
-              ('centred', 'Centred'),
+              ('centred', 'Centered'),
               ('split', '3-Zone'),
               ('desktop', 'Desktop'),
               ('minimal', 'Minimal'),
@@ -749,7 +750,7 @@ class _LayoutPage extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.delete_outline_rounded,
+                                Symbols.delete,
                                 size: 22,
                                 color: Theme.of(
                                   context,
@@ -805,7 +806,7 @@ class _MirrorZoneColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = switch (zone) {
       ShelfZone.left => 'Left',
-      ShelfZone.center => 'Centre',
+      ShelfZone.center => 'Center',
       ShelfZone.right => 'Right',
     };
     final align = switch (zone) {
@@ -1077,7 +1078,7 @@ class _AvailableComponentTile extends StatelessWidget {
                         child: SizedBox.square(
                           dimension: 24,
                           child: Icon(
-                            Icons.add_rounded,
+                            Symbols.add,
                             size: 16,
                             color: sys.onControlOn,
                           ),
@@ -1173,7 +1174,7 @@ class _IconsPage extends StatelessWidget {
           fill: cardFill,
           index: 0,
           total: 2,
-          icon: Icons.apps_rounded,
+          icon: Symbols.apps,
           title: 'Icons & indicators',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1259,7 +1260,7 @@ class _IconsPage extends StatelessWidget {
           fill: cardFill,
           index: 1,
           total: 2,
-          icon: Icons.view_stream_rounded,
+          icon: Symbols.viewStream,
           title: 'Visibility & app strip',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1342,19 +1343,19 @@ class _MotionPage extends StatelessWidget {
           fill: cardFill,
           index: 0,
           total: 3,
-          icon: Icons.waves_rounded,
+          icon: Symbols.waves,
           title: 'Hover motion',
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               for (final (value, label, icon) in const [
-                ('magnify', 'Wave magnify', Icons.waves_rounded),
-                ('lift', 'Float lift', Icons.north_rounded),
-                ('scale', 'Classic', Icons.zoom_out_map_rounded),
-                ('glow', 'Accent glow', Icons.flare_rounded),
-                ('tilt', '3D tilt', Icons.threed_rotation_rounded),
-                ('none', 'None', Icons.block_rounded),
+                ('magnify', 'Wave magnify', Symbols.waves),
+                ('lift', 'Float lift', Symbols.north),
+                ('scale', 'Classic', Symbols.zoomOutMap),
+                ('glow', 'Accent glow', Symbols.flare),
+                ('tilt', '3D tilt', Symbols.symbol3dRotation),
+                ('none', 'None', Symbols.block),
               ])
                 _StadiumIconChip(
                   sys: sys,
@@ -1370,12 +1371,12 @@ class _MotionPage extends StatelessWidget {
           fill: cardFill,
           index: 1,
           total: 3,
-          icon: Icons.auto_awesome_rounded,
+          icon: Symbols.autoAwesomeFilled,
           title: 'Launch & alerts',
           trailing: _HeaderStadiumButton(
             sys: sys,
             label: 'Preview',
-            icon: Icons.play_arrow_rounded,
+            icon: Symbols.playArrowFilled,
             accent: false,
             height: 34,
             onPressed: onTestAnimation,
@@ -1419,7 +1420,7 @@ class _MotionPage extends StatelessWidget {
           fill: cardFill,
           index: 2,
           total: 3,
-          icon: Icons.touch_app_rounded,
+          icon: Symbols.touchApp,
           title: 'Interactions',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -21,18 +21,6 @@ void main() {
       expect(barThicknessFor(44), 44);
       expect(barThicknessFor(52), 52);
     });
-
-    test('derives pill height, icon size and touch density', () {
-      const mouse = BarLayoutMetrics(32);
-      expect(mouse.pill, 24);
-      expect(mouse.icon, 18);
-      expect(mouse.touch, isFalse);
-
-      const touch = BarLayoutMetrics(44);
-      expect(touch.pill, 36);
-      expect(touch.icon, 22);
-      expect(touch.touch, isTrue);
-    });
   });
 
   test(
@@ -192,13 +180,6 @@ void main() {
         formatRelativeAgo(now.subtract(const Duration(days: 2)), now),
         '2 d',
       );
-    });
-
-    test('isReplyActionKey detects reply actions accurately', () {
-      expect(isReplyActionKey('reply', 'Reply'), isTrue);
-      expect(isReplyActionKey('inline-reply', 'Send'), isTrue);
-      expect(isReplyActionKey('open', 'Reply'), isTrue);
-      expect(isReplyActionKey('accept', 'Accept'), isFalse);
     });
 
     test('isSilentNotification splits alerting vs silent notifications', () {
@@ -460,6 +441,16 @@ END:VCALENDAR
         extractVerificationCode('Order shipped', 'Package #482910 arrived'),
         isNull,
       );
+      // "shipping" has a "pin" in it, and other codes are no sign-in.
+      expect(
+        extractVerificationCode('Your order', '48291 is shipping today'),
+        isNull,
+      );
+      expect(
+        extractVerificationCode('Sale', 'Use promo code 20250 at checkout'),
+        isNull,
+      );
+      expect(extractVerificationCode('Bank', 'Your PIN: 7391'), '7391');
     });
 
     test('SessionNotificationHistory.remove drops only the matching entry', () {

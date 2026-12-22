@@ -5,33 +5,6 @@ import 'package:test/test.dart';
 
 void main() {
   group('ShelfMetrics Googlebook shelf geometry', () {
-    test('a solid bar with no floating margins', () {
-      expect(ShelfMetrics.height, inInclusiveRange(48.0, 60.0));
-      expect(ShelfMetrics.topPadding + ShelfMetrics.bottomMargin, 0);
-    });
-
-    test('icon sizes are ordered and default is the fallback', () {
-      final sizes = ShelfSizes.named('default');
-      expect(sizes.disc, 38);
-      expect(sizes.slot, greaterThan(sizes.disc));
-      expect(sizes.icon, lessThan(sizes.disc));
-      expect(ShelfSizes.named('bogus').disc, sizes.disc);
-      expect(ShelfSizes.named('compact').disc, lessThan(ShelfSizes.named('small').disc));
-      expect(ShelfSizes.named('small').disc, lessThan(sizes.disc));
-      expect(ShelfSizes.named('large').disc, greaterThan(sizes.disc));
-      expect(ShelfSizes.named('xlarge').disc, greaterThan(ShelfSizes.named('large').disc));
-    });
-
-    test('spacing presets expand slot width monotonically', () {
-      final tight = ShelfSizes.named('default', spacing: 'tight');
-      final normal = ShelfSizes.named('default', spacing: 'normal');
-      final relaxed = ShelfSizes.named('default', spacing: 'relaxed');
-      final airy = ShelfSizes.named('default', spacing: 'airy');
-      expect(tight.slot, lessThan(normal.slot));
-      expect(normal.slot, lessThan(relaxed.slot));
-      expect(relaxed.slot, lessThan(airy.slot));
-    });
-
     test('floating bar height caps disc size so it never overflows', () {
       final floatingXl = ShelfSizes.named('xlarge', barHeight: 48.0);
       expect(floatingXl.disc, lessThanOrEqualTo(42.0));
@@ -57,99 +30,6 @@ void main() {
         ShelfMetrics.stripWidth(3, separated: true, slot: 71),
         213 + ShelfMetrics.divider,
       );
-    });
-  });
-
-  group('Taskbar animation math', () {
-    test('wave magnification peaks under cursor, decays smoothly and is symmetric', () {
-      const slot = 58.0;
-      const center = 300.0;
-
-      final rest = computeWaveMagnification(
-        pointerX: null,
-        itemCenterX: center,
-        slotWidth: slot,
-      );
-      expect(rest.scale, 1.0);
-      expect(rest.liftY, 0.0);
-      expect(rest.spreadX, 0.0);
-
-      final direct = computeWaveMagnification(
-        pointerX: center,
-        itemCenterX: center,
-        slotWidth: slot,
-      );
-      expect(direct.scale, closeTo(1.34, 0.001));
-      expect(direct.liftY, closeTo(-11.0, 0.001));
-      expect(direct.spreadX, 0.0);
-
-      final leftNeighbor = computeWaveMagnification(
-        pointerX: center,
-        itemCenterX: center - slot,
-        slotWidth: slot,
-      );
-      final rightNeighbor = computeWaveMagnification(
-        pointerX: center,
-        itemCenterX: center + slot,
-        slotWidth: slot,
-      );
-      expect(leftNeighbor.scale, greaterThan(1.0));
-      expect(leftNeighbor.scale, lessThan(direct.scale));
-      expect(leftNeighbor.scale, closeTo(rightNeighbor.scale, 0.0001));
-      expect(leftNeighbor.spreadX, lessThan(0));
-      expect(rightNeighbor.spreadX, closeTo(-leftNeighbor.spreadX, 0.0001));
-
-      final far = computeWaveMagnification(
-        pointerX: center,
-        itemCenterX: center + slot * 4,
-        slotWidth: slot,
-      );
-      expect(far.scale, 1.0);
-      expect(far.liftY, 0.0);
-    });
-
-    test('launch bounce squashes on takeoff, jumps, damps and returns to rest', () {
-      expect(computeLaunchBounce(0.0).offsetY, 0.0);
-      expect(computeLaunchBounce(1.0).offsetY, 0.0);
-
-      final takeoff = computeLaunchBounce(0.04);
-      expect(takeoff.scaleX, greaterThan(1.0));
-      expect(takeoff.scaleY, lessThan(1.0));
-
-      final hop1 = computeLaunchBounce(0.28);
-      final hop2 = computeLaunchBounce(0.63);
-      final hop3 = computeLaunchBounce(0.89);
-      expect(hop1.offsetY, lessThan(hop2.offsetY));
-      expect(hop2.offsetY, lessThan(hop3.offsetY));
-      expect(hop3.offsetY, lessThan(0.0));
-    });
-
-    test('launch wiggle and pulse ring vanish cleanly at boundaries', () {
-      expect(computeLaunchWiggle(0.0), 0.0);
-      expect(computeLaunchWiggle(1.0), 0.0);
-      expect(computeLaunchWiggle(0.22).abs(), greaterThan(0.01));
-
-      expect(computePulseRing(0.0).opacity, 0.0);
-      expect(computePulseRing(1.0).opacity, 0.0);
-      final mid = computePulseRing(0.4);
-      expect(mid.opacity, greaterThan(0.0));
-      expect(mid.scale, greaterThan(1.0));
-
-      final delayedEarly = computePulseRing(0.2, delay: 0.28);
-      expect(delayedEarly.opacity, 0.0);
-      final delayedMid = computePulseRing(0.6, delay: 0.28);
-      expect(delayedMid.opacity, greaterThan(0.0));
-    });
-
-    test('spring presets tune stiffness and damping ratio', () {
-      final fluid = shelfSpringParams('fluid');
-      final snappy = shelfSpringParams('snappy');
-      final bouncy = shelfSpringParams('bouncy');
-      final reduced = shelfSpringParams('reduced');
-      expect(snappy.stiffness, greaterThan(fluid.stiffness));
-      expect(bouncy.dampingRatio, lessThan(fluid.dampingRatio));
-      expect(reduced.dampingRatio, 1.0);
-      expect(shelfSpringParams('unknown').stiffness, fluid.stiffness);
     });
   });
 

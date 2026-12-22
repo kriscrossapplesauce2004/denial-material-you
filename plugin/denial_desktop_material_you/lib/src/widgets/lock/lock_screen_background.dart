@@ -209,14 +209,14 @@ class _DesktopLockStatusBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               _DesktopPerformanceMetric(
-                icon: Icons.memory_rounded,
+                icon: Symbols.memory,
                 label: l10n.lockCpuLabel,
                 series: cpu,
               ),
               for (final gpu in gpus) ...[
                 const SizedBox(width: 8),
                 _DesktopPerformanceMetric(
-                  icon: Icons.developer_board_rounded,
+                  icon: Symbols.developerBoard,
                   label: gpu.label,
                   series: gpu.series,
                 ),
@@ -643,7 +643,7 @@ class _LockGlyph extends StatelessWidget {
       top: MediaQuery.sizeOf(context).height / 16 - _size / 2,
       child: const Center(
         child: Icon(
-          Icons.lock_rounded,
+          Symbols.lockFilled,
           size: _size,
           color: ShellMediaColors.lightForeground,
         ),
@@ -1133,7 +1133,10 @@ class _LockNotifications extends ConsumerWidget {
     // A stacked group is one card with its app and count.
     final groups = hidden
         ? const <DesktopNotificationGroup>[]
-        : state.groups.take(_shown).toList(growable: false);
+        : withoutSnoozed(
+            state.groups,
+            ref.watch(snoozedNotificationsProvider),
+          ).take(_shown).toList(growable: false);
     if (groups.isEmpty && !media) {
       return const SizedBox.shrink();
     }

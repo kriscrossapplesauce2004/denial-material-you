@@ -13,6 +13,7 @@ import '../preferences.dart';
 import '../widgets/flyout.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'bar.dart';
 import 'bar_button.dart';
 import 'bar_math.dart';
@@ -305,8 +306,8 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
                 ? null
                 : Icon(
                     item.checked!
-                        ? Icons.check_rounded
-                        : Icons.check_box_outline_blank_rounded,
+                        ? Symbols.check
+                        : Symbols.checkBoxOutlineBlank,
                     size: 16,
                   ),
             trailingIcon: item.shortcut.isEmpty
@@ -368,7 +369,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
             },
             menuChildren: [
               MenuItemButton(
-                leadingIcon: const Icon(Icons.dashboard_rounded, size: 18),
+                leadingIcon: const Icon(Symbols.dashboard, size: 18),
                 onPressed: windows.any((w) => !w.minimized)
                     ? () => _tileAllVisible(windows, shellState, workArea)
                     : null,
@@ -377,12 +378,12 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
               // Capture region / OCR / eyedropper return with the capture suite.
               const Divider(),
               MenuItemButton(
-                leadingIcon: const Icon(Icons.palette_outlined, size: 18),
+                leadingIcon: const Icon(Symbols.palette, size: 18),
                 onPressed: () => BarFlyout.toggleNamed('quickSettings'),
                 child: const Text('Appearance'),
               ),
               MenuItemButton(
-                leadingIcon: const Icon(Icons.settings_outlined, size: 18),
+                leadingIcon: const Icon(Symbols.settings, size: 18),
                 onPressed: () => openDenialSettings(
                   ref,
                   services,
@@ -422,7 +423,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
                   ),
                   const SizedBox(width: 2),
                   Icon(
-                    Icons.expand_more_rounded,
+                    Symbols.expandMore,
                     size: 16,
                     color: widget.onScrim
                         ? Colors.white.withValues(alpha: desktopOpen ? 1 : 0.90)
@@ -459,22 +460,22 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
     final appMenuItems = <Widget>[
       if (match != null)
         MenuItemButton(
-          leadingIcon: const Icon(Icons.add_rounded, size: 18),
+          leadingIcon: const Icon(Symbols.add, size: 18),
           onPressed: () => unawaited(
             services.launchApplication(match.id, monitorId: widget.monitorId),
           ),
           child: Text('New $displayName window'),
         ),
       MenuItemButton(
-        leadingIcon: const Icon(Icons.remove_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.remove, size: 18),
         onPressed: () => services.minimizeWindow(focused!.id),
         child: const Text('Minimize'),
       ),
       MenuItemButton(
         leadingIcon: Icon(
           nativeWin?.maximized ?? false
-              ? Icons.close_fullscreen_rounded
-              : Icons.open_in_full_rounded,
+              ? Symbols.closeFullscreen
+              : Symbols.openInFull,
           size: 18,
         ),
         onPressed: nativeWin == null
@@ -483,7 +484,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
         child: Text(nativeWin?.maximized ?? false ? 'Restore' : 'Maximize'),
       ),
       MenuItemButton(
-        leadingIcon: const Icon(Icons.align_horizontal_left_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.alignHorizontalLeft, size: 18),
         onPressed: nativeWin == null
             ? null
             : () => _snapWindow(
@@ -494,7 +495,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
         child: const Text('Snap left'),
       ),
       MenuItemButton(
-        leadingIcon: const Icon(Icons.align_horizontal_right_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.alignHorizontalRight, size: 18),
         onPressed: nativeWin == null
             ? null
             : () => _snapWindow(
@@ -506,7 +507,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
       ),
       for (final ws in otherWorkspaces)
         MenuItemButton(
-          leadingIcon: const Icon(Icons.drive_file_move_outlined, size: 18),
+          leadingIcon: const Icon(Symbols.driveFileMove, size: 18),
           onPressed: nativeWin == null
               ? null
               : () => ref
@@ -521,7 +522,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
         ),
       const Divider(),
       MenuItemButton(
-        leadingIcon: Icon(Icons.close_rounded, size: 18, color: scheme.error),
+        leadingIcon: Icon(Symbols.close, size: 18, color: scheme.error),
         style: MenuItemButton.styleFrom(foregroundColor: scheme.error),
         onPressed: nativeWin == null
             ? null
@@ -534,15 +535,15 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
 
     final windowMenuItems = <Widget>[
       MenuItemButton(
-        leadingIcon: const Icon(Icons.remove_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.remove, size: 18),
         onPressed: () => services.minimizeWindow(focused!.id),
         child: const Text('Minimize'),
       ),
       MenuItemButton(
         leadingIcon: Icon(
           nativeWin?.maximized ?? false
-              ? Icons.close_fullscreen_rounded
-              : Icons.open_in_full_rounded,
+              ? Symbols.closeFullscreen
+              : Symbols.openInFull,
           size: 18,
         ),
         onPressed: nativeWin == null
@@ -551,7 +552,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
         child: Text(nativeWin?.maximized ?? false ? 'Restore' : 'Maximize'),
       ),
       MenuItemButton(
-        leadingIcon: const Icon(Icons.align_horizontal_left_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.alignHorizontalLeft, size: 18),
         onPressed: nativeWin == null
             ? null
             : () => _snapWindow(
@@ -562,7 +563,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
         child: const Text('Tile left'),
       ),
       MenuItemButton(
-        leadingIcon: const Icon(Icons.align_horizontal_right_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.alignHorizontalRight, size: 18),
         onPressed: nativeWin == null
             ? null
             : () => _snapWindow(
@@ -574,7 +575,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
       ),
       for (final ws in otherWorkspaces)
         MenuItemButton(
-          leadingIcon: const Icon(Icons.drive_file_move_outlined, size: 18),
+          leadingIcon: const Icon(Symbols.driveFileMove, size: 18),
           onPressed: nativeWin == null
               ? null
               : () => ref
@@ -589,19 +590,19 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
         ),
       const Divider(),
       MenuItemButton(
-        leadingIcon: const Icon(Icons.dashboard_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.dashboard, size: 18),
         onPressed: windows.any((w) => !w.minimized)
             ? () => _tileAllVisible(windows, shellState, workArea)
             : null,
         child: const Text('Tile all windows'),
       ),
       MenuItemButton(
-        leadingIcon: const Icon(Icons.view_carousel_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.viewCarousel, size: 18),
         onPressed: services.toggleDashboard,
         child: const Text('Overview'),
       ),
       MenuItemButton(
-        leadingIcon: const Icon(Icons.desktop_windows_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.desktopWindows, size: 18),
         onPressed: services.toggleDesktop,
         child: Text(desktopVisible ? 'Restore windows' : 'Show desktop'),
       ),
@@ -687,7 +688,7 @@ class _GlobalMenuBarState extends ConsumerState<GlobalMenuBar> {
                     builder: (context, t, icon) =>
                         Transform.rotate(angle: t * math.pi, child: icon),
                     child: Icon(
-                      Icons.expand_more_rounded,
+                      Symbols.expandMore,
                       size: 16,
                       color: widget.onScrim
                           ? Colors.white.withValues(alpha: appOpen ? 1 : 0.90)

@@ -717,7 +717,7 @@ class _TempStat extends StatelessWidget {
                         style: _metricStyle(
                           colors,
                           opacity: opacity,
-                          fontSize: 10.0,
+                          fontSize: 12.0,
                           color: _tempTextColor(colors, sensors[i].tempC),
                         ),
                       ),
@@ -783,7 +783,7 @@ class _StatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.shellColors;
     return SizedBox(
-      height: 13,
+      height: 16,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
@@ -792,9 +792,9 @@ class _StatHeader extends StatelessWidget {
             maxLines: 1,
             style: TextStyle(
               color: _fade(colors.textSecondary, opacity),
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
-              letterSpacing: 0.7,
+              letterSpacing: 0.4,
               height: 1,
               decoration: TextDecoration.none,
               shadows: _subtleTextShadows(colors, opacity: opacity),
@@ -909,7 +909,7 @@ class _CpuCoreBarsPainter extends CustomPainter {
 
     final gap = coreSlots <= 8 ? 5.0 : (coreSlots <= 16 ? 3.0 : 2.0);
     final totalGap = gap * (coreSlots - 1);
-    final barWidth = ((size.width - totalGap) / coreSlots).clamp(2.2, 16.0);
+    final barWidth = ((size.width - totalGap) / coreSlots).clamp(2.2, 48.0);
     final usedWidth = barWidth * coreSlots + totalGap;
     final startX = (size.width - usedWidth) * 0.5;
     final radius = Radius.circular(math.min(barWidth * 0.5, 2.5));
@@ -1012,7 +1012,7 @@ List<Shadow> _subtleTextShadows(
 TextStyle _metricStyle(
   ShellColorScheme colors, {
   Color? color,
-  double fontSize = 10.5,
+  double fontSize = 13,
   double opacity = 1.0,
 }) {
   return TextStyle(
@@ -1029,7 +1029,7 @@ TextStyle _metricStyle(
 TextStyle _subMetricStyle(ShellColorScheme colors, {double opacity = 1.0}) {
   return TextStyle(
     color: _fade(colors.textSecondary, opacity),
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: FontWeight.w500,
     height: 1,
     decoration: TextDecoration.none,

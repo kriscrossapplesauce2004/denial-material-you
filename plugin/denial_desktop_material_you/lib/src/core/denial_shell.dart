@@ -2,7 +2,6 @@ import 'package:denial_desktop_material_you/src/state/reference_shell_controller
 import 'package:denial_desktop_material_you/src/state/reference_shell_profile.dart';
 
 import 'package:denial_flutter_sdk/plugin_settings.dart';
-import 'package:denial_flutter_sdk/popups.dart';
 import 'package:denial_flutter_sdk/surfaces.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
@@ -15,6 +14,8 @@ import '../desktop/desktop_input_layout_publisher.dart';
 import '../diagnostics/desktop_benchmark_binding.dart';
 import '../desktop/desktop_pet_holds.dart';
 import '../features/mobile/mobile_system_overlay_layer.dart';
+import '../state/desk_link.dart';
+import '../state/desk_session.dart';
 import '../state/phone_desk.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -27,8 +28,10 @@ import '../widgets/fingerprint_mark.dart';
 import '../widgets/google/google_look.dart';
 import '../widgets/input_layout_publisher.dart';
 import '../widgets/mobile_screenshot_flash.dart';
+import '../widgets/mobile_screenshot_preview.dart';
 import '../widgets/mobile_volume_hud.dart';
 import '../widgets/low_battery_notification_binding.dart';
+import '../widgets/part_popup_host.dart';
 import '../widgets/network_sign_in_binding.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -90,6 +93,9 @@ class DenialShell extends ConsumerWidget {
     // (or with the built-in panel reserved as an input deck) run the desktop
     // shell on all of them.
     final split = ref.watch(phoneDeskProvider);
+    // Kept alive through every presentation.
+    ref.listen(deskSessionProvider, (_, _) {});
+    ref.watch(deskLinkProvider);
     final forceDesktop =
         split == null && (displayLayout?.outputs.length ?? 0) > 1;
     final effectiveProfile = forceDesktop
@@ -120,7 +126,12 @@ class DenialShell extends ConsumerWidget {
     final accent = ref.watch(
       shellAccentProvider.select((accent) => accent.color),
     );
-    final light = appearance.transparencyMode == ShellTransparencyMode.glass
+    // One choice of light or dark, wherever it is made. Settings knows only
+    // this one, so glass follows it; its own decides when there is none.
+    final light =
+        appearance.colorSchemePreference ==
+                DesktopColorSchemePreference.noPreference &&
+            appearance.transparencyMode == ShellTransparencyMode.glass
         ? appearance.glass.appearance == ShellGlassAppearance.light
         : appearance.colorSchemePreference.effectiveBrightness ==
               Brightness.light;
@@ -140,7 +151,11 @@ class DenialShell extends ConsumerWidget {
       transparencyMode: appearance.transparencyMode,
       backdropBlurLevel: appearance.backdropBlurLevel,
       backdropBlurOpacityThreshold: appearance.backdropBlurOpacityThreshold,
-      glass: appearance.glass,
+      glass: appearance.glass.copyWith(
+        appearance: light
+            ? ShellGlassAppearance.light
+            : ShellGlassAppearance.dark,
+      ),
       focusedWindowBorderEnabled: appearance.focusedWindowBorderEnabled,
       focusedWindowBorderWidth: appearance.focusedWindowBorderWidth,
       focusedWindowOpacity: opaqueWindows ? 1 : appearance.focusedWindowOpacity,
@@ -250,7 +265,7 @@ class _PhoneDeskScene extends ConsumerWidget {
     final active = ref.read(activeShellPartProvider.notifier);
     Widget part(ShellPart part, Widget child) => Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => active.note(part),
+      onPointerDown: (event) => active.note(part, pointer: event.pointer),
       child: ShellPartScope(part: part, child: child),
     );
     final phoneRect = split?.phoneRect;
@@ -326,7 +341,7 @@ class _ProfileScene extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              ShellPopupHost(
+              PartPopupHost(
                 child: ShellSecureStage(
                   useConfiguredLockAnimation:
                       policyProfile == ReferenceShellProfile.desktop,
@@ -355,6 +370,7 @@ class _ProfileScene extends StatelessWidget {
               const FingerprintMark(),
               // Volume shows over the lock screen too, as on any phone.
               const MobileVolumeHud(),
+              const MobileScreenshotPreview(),
               // Above everything, the lock screen included.
               const MobileScreenshotFlash(),
             ],
@@ -375,7 +391,7 @@ class _ProfileScene extends StatelessWidget {
                 scene: Stack(
                   fit: StackFit.expand,
                   children: [
-                    ShellPopupHost(
+                    PartPopupHost(
                       // Keep desktop feature popups inside the scene's paint plane.
                       // The screenshot selection layer remains above this overlay,
                       // so its frozen texture includes open menus while its controls

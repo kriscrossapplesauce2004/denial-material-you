@@ -89,6 +89,7 @@ final class OmniboxWindowItem {
     required this.windowId,
     required this.appId,
     required this.title,
+    this.appName = '',
     this.workspaceId = 1,
     this.focused = false,
     this.minimized = false,
@@ -97,6 +98,9 @@ final class OmniboxWindowItem {
   final int windowId;
   final String appId;
   final String title;
+
+  /// What people call the app; empty when it isn't in the catalog.
+  final String appName;
   final int workspaceId;
   final bool focused;
   final bool minimized;

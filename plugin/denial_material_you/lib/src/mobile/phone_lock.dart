@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../color/theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'mobile_contracts.dart';
 
 const _kRobotoFlex = 'RobotoFlex';
@@ -323,7 +324,7 @@ class _PhoneLockScreenState extends State<PhoneLockScreen>
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    Icons.notifications_none_rounded,
+                                    Symbols.notifications,
                                     size: 14,
                                     color: scheme.primary,
                                   ),
@@ -362,8 +363,8 @@ class _PhoneLockScreenState extends State<PhoneLockScreen>
                         children: [
                           Icon(
                             widget.media!.playing
-                                ? Icons.equalizer_rounded
-                                : Icons.music_note_rounded,
+                                ? Symbols.equalizer
+                                : Symbols.musicNote,
                             size: 18,
                             color: scheme.primary,
                           ),
@@ -479,7 +480,7 @@ class _PhoneLockScreenState extends State<PhoneLockScreen>
                               ),
                             ),
                             child: Icon(
-                              Icons.fingerprint_rounded,
+                              Symbols.fingerprint,
                               size: 32,
                               color: scheme.primary,
                             ),
@@ -585,12 +586,12 @@ class _PinGlassKeyState extends State<_PinGlassKey> {
                 child: Center(
                   child: switch (widget.keyId) {
                     'back' => Icon(
-                      Icons.backspace_outlined,
+                      Symbols.backspace,
                       size: 22,
                       color: scheme.onSurface,
                     ),
                     'ok' => Icon(
-                      Icons.check_rounded,
+                      Symbols.check,
                       size: 24,
                       color: scheme.primary,
                     ),

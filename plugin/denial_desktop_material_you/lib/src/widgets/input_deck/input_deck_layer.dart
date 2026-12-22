@@ -9,12 +9,12 @@ import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/input_deck.dart';
+import '../symbols.dart';
 import 'input_deck_keyboard.dart';
 import 'input_deck_surface.dart';
 import 'input_deck_touchpad.dart';
@@ -242,11 +242,7 @@ class _UseAsDisplayButtonState extends State<_UseAsDisplayButton> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.desktop_windows_rounded,
-                    size: 17,
-                    color: theme.accent,
-                  ),
+                  Icon(Symbols.desktopWindows, size: 17, color: theme.accent),
                   const SizedBox(width: 9),
                   Text(
                     label,

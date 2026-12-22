@@ -4,22 +4,24 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/popups.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/glass_configuration.dart'
-    show ShellGlassAppearance;
+    show ShellGlassAppearance, ShellGlassConfiguration;
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
 import '../../features/default_shell/panel_composition.dart';
+import '../../state/desk_session.dart';
 import '../../state/mobile_quick_tile_edit.dart';
 import '../../state/mobile_quick_tile_layout.dart';
+import '../../state/notification_memory.dart';
 import '../../state/phone_triggers.dart';
 import '../../state/quick_settings.dart';
 import '../../state/reference_shell_presentation.dart';
@@ -67,6 +69,7 @@ import 'shade_reference_geometry.dart';
 import 'status_bar.dart';
 import 'volume_detail_surface.dart';
 import '../../state/phone_desk.dart';
+import '../symbols.dart';
 
 enum ShadePage { notifications, quickSettings }
 
@@ -78,10 +81,22 @@ WindowBackdropCache? _frostedShadeBackdrop(BuildContext context) =>
     : null;
 
 /// How much of the glass shade is its own colour rather than what is behind.
-const double _glassTint = 0.6;
+/// With less, a warm wallpaper turns the whole shade olive.
+const double _glassTint = 0.86;
 
 /// A light shade needs more of it for dark text over a dark wallpaper.
-const double _lightGlassTint = 0.74;
+const double _lightGlassTint = 0.84;
+
+/// The shade's glass takes its colour from the palette. What is behind gives
+/// it light and depth, and only a trace of its own colours.
+ShellThemeData _calmGlass(ShellThemeData theme) => theme.copyWith(
+  glass: theme.glass.copyWith(
+    saturation: math.max(
+      ShellGlassConfiguration.minimumSaturation,
+      theme.glass.saturation * 0.5,
+    ),
+  ),
+);
 
 final _blurFraction = Animatable<double>.fromCallback(
   ColorOsShadeMotion.blurFraction,
@@ -165,7 +180,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
     final shade = IgnorePointer(
       ignoring: !active,
       child: ShellTheme(
-        data: GoogleLook.glassOf(context),
+        data: _calmGlass(GoogleLook.glassOf(context)),
         child: ShadeBackdropScene(
           progress: contents,
           dimProgress: progress,
@@ -192,20 +207,17 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
                       // above keeps its sliding glyphs out of the tiles'
                       // BackdropGroup frost hash during shade motion.
                       headerAboveChild: page == ShadePage.quickSettings,
-                      // These siblings swap paint order when a swipe settles.
-                      // Keep the pager, its entrance animations and covers.
                       header: ShellTheme(
                         data: solid,
                         child: ShadeHeaderStatusLayer(
-                          key: const ValueKey('shade-header'),
-                          progress: contents,
+                          // It grows out of the bar as the sheet comes down.
+                          progress: progress,
                         ),
                       ),
                       child: ShellTheme(
                         data: solid,
                         child: GoogleOnGlass(
                           child: Focus(
-                            key: const ValueKey('shade-pages'),
                             autofocus: active,
                             canRequestFocus: active,
                             onKeyEvent: (_, event) {
@@ -292,8 +304,9 @@ class _FullScreenShade extends StatefulWidget {
   final Widget child;
   final bool headerAboveChild;
 
-  /// Moves the material and [child] down as one sheet, from above the
-  /// screen at 0 to covering it at 1. The [header] stays in place.
+  /// Moves the material down as a sheet, from above the screen at 0 to
+  /// covering it at 1. It uncovers the [header], which stays in place, and
+  /// the [child].
   final Animation<double>? slide;
 
   @override
@@ -302,7 +315,20 @@ class _FullScreenShade extends StatefulWidget {
 
 class _FullScreenShadeState extends State<_FullScreenShade> {
   final _offset = ValueNotifier(Offset.zero);
+  final _contentOffset = ValueNotifier(Offset.zero);
+  final _pinnedOffset = ValueNotifier(Offset.zero);
+  final _rounded = ValueNotifier(1.0);
   double _height = 0;
+
+  /// How far above their place a sheet's contents come from. Any further,
+  /// and they would run through the growing clock.
+  static const _contentTravel = 68.0;
+
+  // The header and the pages change places in the stack when the page does,
+  // and move to another one when the frosted wallpaper arrives. Built anew,
+  // the pages would run their entrance a second time.
+  final _headerKey = GlobalKey(debugLabel: 'shade-header');
+  final _pagesKey = GlobalKey(debugLabel: 'shade-pages');
 
   @override
   void initState() {
@@ -324,14 +350,21 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
   void dispose() {
     widget.slide?.removeListener(_slid);
     _offset.dispose();
+    _contentOffset.dispose();
+    _pinnedOffset.dispose();
+    _rounded.dispose();
     super.dispose();
   }
 
   void _slid() {
     final slide = widget.slide;
-    _offset.value = slide == null
-        ? Offset.zero
-        : Offset(0, -(1 - unit(slide.value)) * _height);
+    final left = slide == null ? 0.0 : 1 - unit(slide.value);
+    _offset.value = Offset(0, -left * _height);
+    // On the sheet, which is on its way itself.
+    _pinnedOffset.value = Offset(0, left * _height);
+    _contentOffset.value = Offset(0, left * (_height - _contentTravel));
+    // A sheet that covers the screen has no corners of its own.
+    _rounded.value = unit(left / 0.06);
   }
 
   @override
@@ -364,8 +397,8 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
 
   Widget _shade(BuildContext context, ValueListenable<Offset>? offset) {
     final progress = widget.progress;
-    final header = widget.header;
-    final child = widget.child;
+    final header = KeyedSubtree(key: _headerKey, child: widget.header);
+    final child = KeyedSubtree(key: _pagesKey, child: widget.child);
     final theme = ShellTheme.of(context);
     // Denial's own glass or blur, washed in the wallpaper's colour. Without
     // transparency the shade is one solid surface.
@@ -374,7 +407,9 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
       alpha: switch (theme.transparencyMode) {
         ShellTransparencyMode.glass =>
           theme.brightness == Brightness.dark ? _glassTint : _lightGlassTint,
-        ShellTransparencyMode.blur => theme.effectivePanelOpacity,
+        // As see-through as the user set it, down to where the wallpaper's
+        // colours would take over.
+        ShellTransparencyMode.blur => 0.7 + 0.3 * theme.effectivePanelOpacity,
         ShellTransparencyMode.off => 1,
       },
     );
@@ -460,33 +495,52 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
       },
     );
     if (offset != null) {
-      // One sheet: its glass, rounded at the bottom like a panel, the
-      // header and the contents move together over the status row.
-      final radius = BorderRadius.vertical(
-        bottom: Radius.circular(theme.panelRadius),
-      );
+      // One sheet: its glass, rounded at the bottom like a panel, runs down
+      // the screen and uncovers its contents, which only move a little. The
+      // status row stays right where the bar has it.
+      final pinned = _slide(context, _pinnedOffset, header);
       return RepaintBoundary(
         child: _slide(
           context,
           offset,
-          // Its contents come down whole and are seen as the sheet brings
-          // them into view; their liquid moves as they are.
-          LiquidSheet(
-            travel: widget.slide!,
-            extent: _height,
+          AnimatedBuilder(
+            animation: _rounded,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ShadeBackdropRegion(
-                  occludesNotifications: false,
-                  borderRadius: radius,
-                  child: glass(background, radius),
+                if (!widget.headerAboveChild) pinned,
+                _slide(
+                  context,
+                  _contentOffset,
+                  LiquidSheet(
+                    travel: widget.slide!,
+                    extent: _contentTravel,
+                    height: _height,
+                    child: child,
+                  ),
                 ),
-                if (!widget.headerAboveChild) header,
-                child,
-                if (widget.headerAboveChild) header,
+                if (widget.headerAboveChild) pinned,
               ],
             ),
+            builder: (context, contents) {
+              final radius = BorderRadius.vertical(
+                bottom: Radius.circular(theme.panelRadius * _rounded.value),
+              );
+              return ClipRRect(
+                borderRadius: radius,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ShadeBackdropRegion(
+                      occludesNotifications: false,
+                      borderRadius: radius,
+                      child: glass(background, radius),
+                    ),
+                    contents!,
+                  ],
+                ),
+              );
+            },
           ),
         ),
       );
@@ -531,10 +585,10 @@ class _ShadeChrome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final padding = MediaQuery.paddingOf(context);
-    final headerTop = math.max(40.0, padding.top);
-    const statusHeight = 18.0;
-    final contentTop = headerTop + statusHeight + ShadeHeaderClock.statusGap;
+    final scale = ShadeReferenceGeometry.scaleOf(context);
+    final contentTop =
+        ShadeHeaderClock.topFor(MediaQuery.paddingOf(context).top * scale) /
+        scale;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -578,7 +632,6 @@ class _ShadePager extends StatefulWidget {
 class _ShadePagerState extends State<_ShadePager>
     with SingleTickerProviderStateMixin {
   late final AnimationController _settle;
-  Animation<double>? _settleValue;
   double _dragFraction = 0;
   bool _dragging = false;
 
@@ -612,10 +665,13 @@ class _ShadePagerState extends State<_ShadePager>
   @override
   void initState() {
     super.initState();
-    _settle = MotionController(vsync: this, duration: Motion.cardSettle)
+    _settle = AnimationController.unbounded(vsync: this)
       ..addListener(() {
-        final animation = _settleValue;
-        if (animation != null) _setDragFraction(animation.value);
+        if (!_settle.isAnimating) return;
+        final first = _currentIndex == 0;
+        _setDragFraction(
+          _settle.value.clamp(first ? -1.0 : 0.0, first ? 0.0 : 1.0),
+        );
       });
   }
 
@@ -624,7 +680,6 @@ class _ShadePagerState extends State<_ShadePager>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.active && !widget.active) {
       _settle.stop();
-      _settleValue = null;
       _dragFraction = 0;
       _dragging = false;
       return;
@@ -658,7 +713,6 @@ class _ShadePagerState extends State<_ShadePager>
     // A finger that lands while the pages settle catches them where they
     // are; the page they were heading for changes only when one settles.
     _settle.stop();
-    _settleValue = null;
     _dragging = true;
   }
 
@@ -698,24 +752,39 @@ class _ShadePagerState extends State<_ShadePager>
         : index;
     final changing = targetIndex != index;
     final target = changing ? (targetIndex > index ? -1.0 : 1.0) : 0.0;
-    _settleValue = Tween<double>(
-      begin: _dragFraction,
-      end: target,
-    ).animate(CurvedAnimation(parent: _settle, curve: Motion.standard));
-    _settle.duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : Motion.cardSettle;
+    void settled() {
+      if (!mounted) return;
+      if (changing) {
+        widget.onPageChanged?.call(_pageAt(targetIndex, direction));
+      }
+      _setDragFraction(0);
+    }
+
+    if (MediaQuery.disableAnimationsOf(context)) {
+      settled();
+      return;
+    }
+    // The page keeps the finger's speed and does not swing past its place,
+    // where there is nothing to show.
+    _settle.value = _dragFraction;
     _settle
-      ..value = 0
-      ..forward().whenComplete(() {
-        if (!mounted) return;
-        if (changing) {
-          widget.onPageChanged?.call(_pageAt(targetIndex, direction));
-        }
-        _settleValue = null;
-        _setDragFraction(0);
-      });
+        .animateWith(
+          SpringSimulation(
+            _pageSpring,
+            _dragFraction,
+            target,
+            width <= 0 ? 0 : (velocity / width).clamp(-6.0, 6.0),
+            tolerance: const Tolerance(distance: 0.001, velocity: 0.02),
+            snapToEnd: true,
+          ),
+        )
+        .whenComplete(settled);
   }
+
+  static final _pageSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 420,
+  );
 
   /// A landscape shade shows both pages at once, notifications at the start
   /// and the controls at the end, each one and a half phones wide.
@@ -890,9 +959,9 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
             // The status bar draws the grown clock and date in this block.
             SizedBox(
               height:
-                  ShadeHeaderClock.blockHeight *
-                      ShadeReferenceGeometry.inverseScaleOf(context) +
-                  16,
+                  ShadeHeaderClock.blockHeight /
+                      ShadeReferenceGeometry.scaleOf(context) +
+                  8,
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -937,10 +1006,16 @@ class _NotificationCenterPage extends LiveGatedConsumerWidget {
   @override
   Widget buildLive(BuildContext context, WidgetRef ref) {
     final padding = MediaQuery.paddingOf(context);
+    final snoozed = ref.watch(snoozedNotificationsProvider);
     final empty =
         ref.watch(
-          desktopNotificationsProvider.select((state) => state.history.isEmpty),
+          desktopNotificationsProvider.select(
+            (state) => state.history.every(
+              (record) => snoozed.containsKey(record.notification.id),
+            ),
+          ),
         ) &&
+        !ref.watch(recentNotificationsOpenProvider) &&
         !ref.watch(
           mediaPlaybackProvider.select(
             (playback) => playback.value?.available ?? false,
@@ -954,22 +1029,24 @@ class _NotificationCenterPage extends LiveGatedConsumerWidget {
           children: [
             SizedBox(
               height:
-                  ShadeHeaderClock.blockHeight *
-                      ShadeReferenceGeometry.inverseScaleOf(context) +
+                  ShadeHeaderClock.blockHeight /
+                      ShadeReferenceGeometry.scaleOf(context) +
                   16,
             ),
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  MobileNotificationHistory(
-                    progress: progress,
-                    closed: closed,
-                    active: active,
-                    live: live,
-                  ),
-                  if (empty) const _EmptyNotifications(),
-                ],
+              child: ShadeNativeText(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    MobileNotificationHistory(
+                      progress: progress,
+                      closed: closed,
+                      active: active,
+                      live: live,
+                    ),
+                    if (empty) const _EmptyNotifications(),
+                  ],
+                ),
               ),
             ),
             SizedBox(height: math.max(4, padding.bottom)),
@@ -1054,7 +1131,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.wifi,
         span: QuickTileSpan.wide,
-        icon: Icons.wifi_rounded,
+        icon: Symbols.wifi,
         label: l10n.commonWifi,
         child: const _WifiQuickTile(),
       ),
@@ -1063,7 +1140,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.bluetooth,
         span: QuickTileSpan.wide,
-        icon: Icons.bluetooth_rounded,
+        icon: Symbols.bluetooth,
         label: l10n.commonBluetooth,
         child: const _BluetoothQuickTile(),
       ),
@@ -1074,7 +1151,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         id: MobileQuickTileIds.media,
         span: QuickTileSpan.large,
         resizable: false,
-        icon: Icons.play_circle_rounded,
+        icon: Symbols.playCircleFilled,
         label: 'Media',
         child: const QuickSettingsMediaTile(active: true),
       ),
@@ -1089,7 +1166,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.brightness,
         span: QuickTileSpan.full,
-        icon: Icons.brightness_medium_outlined,
+        icon: Symbols.brightness6,
         label: l10n.brightnessTitle,
         child: const _BrightnessRangeBar(active: true),
       ),
@@ -1098,7 +1175,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.volume,
         span: QuickTileSpan.full,
-        icon: Icons.music_note_rounded,
+        icon: Symbols.musicNote,
         label: l10n.volumeTitle,
         child: const _VolumeRangeBar(active: true),
       ),
@@ -1107,7 +1184,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.saturation,
         span: QuickTileSpan.full,
-        icon: Icons.palette_rounded,
+        icon: Symbols.palette,
         label: l10n.quickSettingsColor,
         child: const _SaturationRangeBar(active: true),
       ),
@@ -1116,7 +1193,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.mobileData,
         span: QuickTileSpan.square,
-        icon: Icons.signal_cellular_alt_rounded,
+        icon: Symbols.signalCellularAlt,
         label: l10n.mobileData,
         child: const MobileDataTile(active: true),
       ),
@@ -1126,7 +1203,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         QuickSettingsGridItem(
           id: MobileQuickTileIds.powerProfile,
           span: QuickTileSpan.square,
-          icon: Icons.speed_rounded,
+          icon: Symbols.speed,
           label: 'Power mode',
           child: const _PowerProfileQuickTile(),
         ),
@@ -1136,7 +1213,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.dnd,
         span: QuickTileSpan.square,
-        icon: Icons.do_not_disturb_on_rounded,
+        icon: Symbols.doNotDisturbOn,
         label: 'Do Not Disturb',
         child: const _DndQuickTile(),
       ),
@@ -1144,7 +1221,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
     final triggerItem = QuickSettingsGridItem(
       id: MobileQuickTileIds.triggerPoints,
       span: QuickTileSpan.square,
-      icon: Icons.gamepad_rounded,
+      icon: Symbols.gamepad,
       label: l10n.triggerPointsTile,
       child: const _TriggerPointsQuickTile(),
     );
@@ -1156,7 +1233,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         QuickSettingsGridItem(
           id: MobileQuickTileIds.autoRotate,
           span: QuickTileSpan.square,
-          icon: Icons.screen_rotation_rounded,
+          icon: Symbols.mobileRotate,
           label: l10n.quickSettingsAutoRotate,
           child: const _AutoRotateQuickTile(),
         ),
@@ -1167,7 +1244,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         QuickSettingsGridItem(
           id: MobileQuickTileIds.screenRecording,
           span: QuickTileSpan.square,
-          icon: Icons.radio_button_checked_rounded,
+          icon: Symbols.screenRecord,
           label: l10n.quickSettingsScreenRecording,
           child: const _ScreenRecordingQuickTile(),
         ),
@@ -1178,7 +1255,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         QuickSettingsGridItem(
           id: MobileQuickTileIds.desktopMode,
           span: QuickTileSpan.square,
-          icon: Icons.desktop_windows_rounded,
+          icon: Symbols.desktopWindows,
           label: l10n.shellPresentationDesktop,
           child: const _DesktopModeQuickTile(),
         ),
@@ -1188,7 +1265,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.airplaneMode,
         span: QuickTileSpan.square,
-        icon: Icons.airplanemode_active_rounded,
+        icon: Symbols.airplanemodeActive,
         label: 'Airplane mode',
         child: const _AirplaneModeQuickTile(),
       ),
@@ -1198,7 +1275,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         QuickSettingsGridItem(
           id: MobileQuickTileIds.flashlight,
           span: QuickTileSpan.square,
-          icon: Icons.flashlight_on_rounded,
+          icon: Symbols.flashlightOn,
           label: 'Flashlight',
           child: const _FlashlightQuickTile(),
         ),
@@ -1234,7 +1311,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
           id: pluginCardTileId(card),
           span: QuickTileSpan.large,
           resizable: false,
-          icon: Icons.widgets_rounded,
+          icon: Symbols.widgets,
           label: pluginCardLabel(card.id),
           child: PluginCardTile(
             key: ValueKey(pluginCardTileId(card)),
@@ -1375,7 +1452,7 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
     }
 
     return QuickTile(
-      icon: Icons.wifi_rounded,
+      icon: Symbols.wifi,
       title: l10n.commonWifi,
       subtitle: _wifiStatusLabel(wifi, l10n),
       active: wifi.wirelessEnabled && wifi.wifiDeviceAvailable,
@@ -1436,7 +1513,7 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
     }
 
     return QuickTile(
-      icon: Icons.bluetooth_rounded,
+      icon: Symbols.bluetooth,
       title: l10n.commonBluetooth,
       subtitle: _bluetoothStatusLabel(bluetooth, l10n),
       active: bluetooth.powered && bluetooth.available,
@@ -1492,7 +1569,7 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
     );
     final l10n = context.l10n;
     return QuickTile(
-      icon: Icons.do_not_disturb_on_rounded,
+      icon: Symbols.doNotDisturbOn,
       title: 'Do Not Disturb',
       subtitle: loaded
           ? (doNotDisturb ? l10n.commonOn : l10n.commonOff)
@@ -1522,7 +1599,7 @@ class _TriggerPointsQuickTile extends LiveGatedConsumerWidget {
     }
 
     return QuickTile(
-      icon: Icons.gamepad_rounded,
+      icon: Symbols.gamepad,
       title: context.l10n.triggerPointsTile,
       subtitle: triggerAppTitle,
       active: false,
@@ -1548,8 +1625,8 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
     final l10n = context.l10n;
     return QuickTile(
       icon: rotationLock.locked
-          ? Icons.screen_lock_rotation_rounded
-          : Icons.screen_rotation_rounded,
+          ? Symbols.mobileRotateLock
+          : Symbols.mobileRotate,
       title: l10n.quickSettingsAutoRotate,
       subtitle: rotationLock.hasError
           ? l10n.commonError
@@ -1577,8 +1654,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
     final l10n = context.l10n;
     return QuickTile(
       icon: recording.recording
-          ? Icons.stop_circle_rounded
-          : Icons.radio_button_checked_rounded,
+          ? Symbols.stopCircleFilled
+          : Symbols.screenRecord,
       title: recording.recording
           ? l10n.quickSettingsRecording
           : l10n.quickSettingsScreenRecording,
@@ -1603,8 +1680,31 @@ class _DesktopModeQuickTile extends LiveGatedConsumerWidget {
       ),
     );
     final l10n = context.l10n;
+    final monitor = ref.watch(
+      deskSessionProvider.select((session) => session.monitor),
+    );
+    if (monitor != null) {
+      // The monitor already is the desktop; what the phone can turn into now
+      // is its trackpad.
+      final open = ref.watch(trackpadOpenProvider);
+      return QuickTile(
+        icon: Symbols.touchApp,
+        title: 'Trackpad',
+        subtitle: monitor.name ?? (open ? l10n.commonOn : l10n.commonOff),
+        active: open,
+        wide: true,
+        onDetails: () => QuickTileDetail.desktopMode.show(ref),
+        onLongPress: () => QuickTileDetail.desktopMode.show(ref),
+        onTap: () {
+          final session = ref.read(deskSessionProvider.notifier);
+          if (open) return session.closeTrackpad();
+          ref.read(referenceShellProvider.notifier).closeQuickSettings();
+          session.openTrackpad();
+        },
+      );
+    }
     return QuickTile(
-      icon: Icons.desktop_windows_rounded,
+      icon: Symbols.desktopWindows,
       title: l10n.shellPresentationDesktop,
       subtitle: isDesktop ? l10n.commonOn : l10n.commonOff,
       active: isDesktop,
@@ -1631,7 +1731,7 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
     );
     final l10n = context.l10n;
     return QuickTile(
-      icon: Icons.airplanemode_active_rounded,
+      icon: Symbols.airplanemodeActive,
       title: 'Airplane mode',
       subtitle: airplaneMode.enabled ? l10n.commonOn : l10n.commonOff,
       active: airplaneMode.enabled,
@@ -1662,7 +1762,7 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
     );
     final l10n = context.l10n;
     return QuickTile(
-      icon: Icons.flashlight_on_rounded,
+      icon: Symbols.flashlightOn,
       title: 'Flashlight',
       subtitle: flashlight.on ? '${flashlight.percent}%' : l10n.commonOff,
       active: flashlight.on,
@@ -1805,7 +1905,7 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
         iconAtEnd: true,
         showsLevelWhileHeld: true,
         iconSize: 20 * ShadeReferenceGeometry.inverseScaleOf(context),
-        icon: Icons.brightness_medium_outlined,
+        icon: Symbols.brightness6,
         value: brightness,
         onChanged: (value) {
           if (output != null) controller.setLevel(output, value);
@@ -1875,7 +1975,7 @@ class _DarkThemeButton extends LiveGatedConsumerWidget {
     );
     final dark = context.shellTheme.brightness == Brightness.dark;
     return _LevelButton(
-      icon: dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+      icon: dark ? Symbols.darkMode : Symbols.lightMode,
       label: 'Dark theme',
       toggled: dark,
       onPressed: () {
@@ -1919,7 +2019,7 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
       slider: GoogleSlider(
         iconAtEnd: true,
         iconSize: 20 * ShadeReferenceGeometry.inverseScaleOf(context),
-        icon: silent ? Icons.music_off_rounded : Icons.music_note_rounded,
+        icon: silent ? Symbols.musicOff : Symbols.musicNote,
         value: volume == null
             ? null
             : muted
@@ -1931,7 +2031,7 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
         onChangeEnd: controller.commitDashboardVolume,
       ),
       button: _LevelButton(
-        icon: Icons.tune_rounded,
+        icon: Symbols.tune,
         label: context.l10n.volumeTitle,
         onPressed: () => ref
             .read(shellPopupControllerProvider.notifier)
@@ -1964,7 +2064,7 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
     return GoogleSlider(
       iconAtEnd: true,
       iconSize: 20 * ShadeReferenceGeometry.inverseScaleOf(context),
-      icon: Icons.palette_rounded,
+      icon: Symbols.palette,
       value: grade == null ? null : saturationBarValue(grade),
       valueText: (value) =>
           '${((saturationFromBar(value) + 1) * 100).round()}%',
@@ -1997,9 +2097,7 @@ class _EmptyNotifications extends ConsumerWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                quiet
-                    ? Icons.notifications_off_rounded
-                    : Icons.notifications_none_rounded,
+                quiet ? Symbols.notificationsOff : Symbols.notifications,
                 size: 30 * scale,
                 color: quiet ? scheme.primary : scheme.onSurface,
               ),

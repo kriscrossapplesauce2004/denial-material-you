@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/symbols.dart';
 import 'shelf_components_math.dart';
 
 export 'shelf_components_math.dart';
@@ -49,8 +50,8 @@ final class ShelfComponentMeta {
 
 /// Ordered section definitions matching `QsEditPage`'s grouped section layout.
 const List<({String title, IconData icon})> shelfComponentSections = [
-  (title: 'Navigation', icon: Icons.explore_rounded),
-  (title: 'Controls', icon: Icons.widgets_rounded),
+  (title: 'Navigation', icon: Symbols.explore),
+  (title: 'Controls', icon: Symbols.widgets),
 ];
 
 /// Full catalog of taskbar components in palette display order.
@@ -58,62 +59,62 @@ const List<ShelfComponentMeta> shelfComponentCatalog = <ShelfComponentMeta>[
   ShelfComponentMeta(
     id: 'launcher',
     label: 'Launcher',
-    icon: Icons.apps_rounded,
+    icon: Symbols.apps,
     section: 'Navigation',
   ),
   ShelfComponentMeta(
     id: 'apps',
     label: 'Apps',
-    icon: Icons.view_carousel_rounded,
+    icon: Symbols.viewCarousel,
     section: 'Navigation',
     required: true,
   ),
   ShelfComponentMeta(
     id: 'workspaces',
     label: 'Workspaces',
-    icon: Icons.workspaces_rounded,
+    icon: Symbols.workspaces,
     section: 'Navigation',
   ),
   ShelfComponentMeta(
     id: 'show_desktop',
     label: 'Desktop',
-    icon: Icons.desktop_windows_rounded,
+    icon: Symbols.desktopWindows,
     section: 'Navigation',
   ),
   ShelfComponentMeta(
     id: 'clock',
     label: 'Clock',
-    icon: Icons.schedule_rounded,
+    icon: Symbols.schedule,
     section: 'Controls',
   ),
   ShelfComponentMeta(
     id: 'quick_settings',
     label: 'Quick settings',
-    icon: Icons.tune_rounded,
+    icon: Symbols.tune,
     section: 'Controls',
   ),
   ShelfComponentMeta(
     id: 'notifications',
     label: 'Alerts',
-    icon: Icons.notifications_rounded,
+    icon: Symbols.notifications,
     section: 'Controls',
   ),
   ShelfComponentMeta(
     id: 'media',
     label: 'Now playing',
-    icon: Icons.music_note_rounded,
+    icon: Symbols.musicNote,
     section: 'Controls',
   ),
   ShelfComponentMeta(
     id: 'phone',
     label: 'Phone',
-    icon: Icons.phone_android_rounded,
+    icon: Symbols.mobile,
     section: 'Controls',
   ),
   ShelfComponentMeta(
     id: 'divider',
     label: 'Divider',
-    icon: Icons.more_vert_rounded,
+    icon: Symbols.moreVert,
     section: 'Controls',
     repeatable: true,
   ),
@@ -127,7 +128,7 @@ ShelfComponentMeta shelfComponentMeta(String id) {
   return ShelfComponentMeta(
     id: id,
     label: id,
-    icon: Icons.widgets_rounded,
+    icon: Symbols.widgets,
     section: 'Controls',
   );
 }

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../color/theme.dart';
 import '../widgets/liquid_slider.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'qs_math.dart';
 
 /// Brightness, with the theme button, over volume, with the sound page's.
@@ -69,7 +70,7 @@ class QsHeroSection extends ConsumerWidget {
               ],
               const SizedBox(width: QsLayoutMetrics.gap),
               QsRoundButton(
-                icon: Icons.tune_rounded,
+                icon: Symbols.tune,
                 tooltip: 'Volume',
                 onPressed: onOpenSound,
               ),
@@ -143,7 +144,7 @@ class _ThemeButton extends ConsumerWidget {
         : appearance.colorSchemePreference.effectiveBrightness ==
               Brightness.dark;
     return QsRoundButton(
-      icon: dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+      icon: dark ? Symbols.darkMode : Symbols.lightMode,
       tooltip: dark ? 'Switch to light theme' : 'Switch to dark theme',
       onPressed: () {
         final settings = ref.read(shellSettingsProvider.notifier);
@@ -189,7 +190,7 @@ class _BrightnessBar extends ConsumerWidget {
     final controller = ref.read(displayBrightnessProvider.notifier);
     return LiquidSlider(
       value: level,
-      icon: Icons.brightness_medium_rounded,
+      icon: Symbols.brightness6,
       label: 'Brightness',
       splitTrack: true,
       axis: Axis.horizontal,
@@ -237,7 +238,7 @@ class _QsVolumeBarState extends ConsumerState<QsVolumeBar> {
         behavior: HitTestBehavior.opaque,
         onSecondaryTap: widget.onDevices,
         child: const _UnavailableBar(
-          icon: Icons.volume_off_rounded,
+          icon: Symbols.volumeOffFilled,
           tooltip: 'Audio unavailable',
         ),
       );
@@ -254,7 +255,7 @@ class _QsVolumeBarState extends ConsumerState<QsVolumeBar> {
         children: [
           LiquidSlider(
             value: volume,
-            icon: muted ? Icons.music_off_rounded : Icons.music_note_rounded,
+            icon: muted ? Symbols.musicOff : Symbols.musicNote,
             label: services.strings(context).volumeTitle,
             splitTrack: true,
             axis: Axis.horizontal,

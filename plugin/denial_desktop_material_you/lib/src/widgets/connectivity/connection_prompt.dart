@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -7,12 +6,15 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../google/google_look.dart';
+import '../google/google_motion.dart';
 import '../shade/quick_settings_tiles.dart';
 import '../shade/shade_reference_geometry.dart';
+import '../symbols.dart';
 
 /// Wi-Fi passwords and Bluetooth pairing use the same focused response UI.
 /// In the phone dialog it takes the place of the list until answered.
-class ConnectionPrompt extends StatelessWidget {
+class ConnectionPrompt extends StatefulWidget {
   const ConnectionPrompt({
     required this.title,
     required this.fieldLabel,
@@ -43,7 +45,29 @@ class ConnectionPrompt extends StatelessWidget {
   final VoidCallback? onSubmit;
 
   @override
+  State<ConnectionPrompt> createState() => _ConnectionPromptState();
+}
+
+class _ConnectionPromptState extends State<ConnectionPrompt> {
+  /// A long password typed blind on a phone is typed twice.
+  bool _revealed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final ConnectionPrompt(
+      :title,
+      :message,
+      :fieldLabel,
+      :controller,
+      :focusNode,
+      :keyboardType,
+      :inputFormatters,
+      :error,
+      :cancelLabel,
+      :onCancel,
+      :submitLabel,
+      :onSubmit,
+    ) = widget;
     final theme = context.shellTheme;
     final colors = context.shellColors;
     final grid = QuickTileDialogGrid.maybeOf(context);
@@ -57,7 +81,7 @@ class ConnectionPrompt extends StatelessWidget {
           children: [
             if (message != null || mobile) ...[
               Icon(
-                message == null ? Icons.lock_rounded : Icons.security_rounded,
+                message == null ? Symbols.lock : Symbols.security,
                 size: mobile ? 26 : 19,
                 color: theme.accent,
               ),
@@ -90,12 +114,16 @@ class ConnectionPrompt extends StatelessWidget {
           SizedBox(height: gap),
           Semantics(
             textField: true,
-            obscured: true,
+            obscured: !_revealed,
+            explicitChildNodes: true,
             label: label,
             child: Container(
               constraints: BoxConstraints(minHeight: grid?.capsule ?? 0),
               alignment: AlignmentDirectional.centerStart,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: EdgeInsetsDirectional.only(
+                start: mobile ? 16 : 12,
+                end: 4,
+              ),
               decoration: BoxDecoration(
                 color: theme.cardColor(colors.panelBackground),
                 borderRadius: theme.borderRadius(
@@ -107,26 +135,51 @@ class ConnectionPrompt extends StatelessWidget {
                       : colors.hairline,
                 ),
               ),
-              child: KeyboardOnTap(
-                focusNode: focusNode,
-                child: EditableText(
-                  controller: controller,
-                  focusNode: focusNode,
-                  autofocus: true,
-                  obscureText: true,
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  keyboardType: keyboardType,
-                  inputFormatters: inputFormatters,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => onSubmit?.call(),
-                  style: mobile
-                      ? theme.text.base.copyWith(fontSize: 18)
-                      : theme.text.base,
-                  cursorColor: theme.accent,
-                  backgroundCursorColor: colors.textSecondary,
-                  selectionColor: theme.accentPalette.container,
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: KeyboardOnTap(
+                      focusNode: focusNode,
+                      child: EditableText(
+                        controller: controller,
+                        focusNode: focusNode,
+                        autofocus: true,
+                        obscureText: !_revealed,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        keyboardType: keyboardType,
+                        inputFormatters: inputFormatters,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => onSubmit?.call(),
+                        style: mobile
+                            ? theme.text.base.copyWith(fontSize: 18)
+                            : theme.text.base,
+                        cursorColor: theme.accent,
+                        backgroundCursorColor: colors.textSecondary,
+                        selectionColor: theme.accentPalette.container,
+                      ),
+                    ),
+                  ),
+                  Semantics(
+                    button: true,
+                    toggled: _revealed,
+                    label: 'Show what is typed',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _revealed = !_revealed),
+                      child: SizedBox.square(
+                        dimension: mobile ? 48 : 36,
+                        child: Icon(
+                          _revealed
+                              ? Symbols.visibilityOff
+                              : Symbols.visibility,
+                          size: mobile ? 22 : 18,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -136,7 +189,7 @@ class ConnectionPrompt extends StatelessWidget {
           Text(
             text,
             style: ShellText.base.copyWith(
-              color: colors.performanceBad,
+              color: GoogleLook.of(context).error,
               fontSize: mobile ? 14 : 10.5,
               fontWeight: FontWeight.w600,
             ),
@@ -161,7 +214,9 @@ class ConnectionPrompt extends StatelessWidget {
         ],
       ],
     );
-    if (mobile) return content;
+    if (mobile) {
+      return Padding(padding: const EdgeInsets.all(12), child: content);
+    }
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -193,22 +248,48 @@ class _ResponseButton extends StatefulWidget {
 
 class _ResponseButtonState extends State<_ResponseButton> {
   bool _focused = false;
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     final accent = ShellTheme.of(context).accent;
     final grid = QuickTileDialogGrid.maybeOf(context);
     if (grid != null) {
+      final scheme = GoogleLook.of(context);
       return Expanded(
-        child: SizedBox(
-          height: grid.capsule,
-          child: QuickTile(
-            wide: true,
-            isAction: true,
-            active: widget.emphasized,
-            icon: widget.emphasized ? Icons.check_rounded : Icons.close_rounded,
-            title: widget.label,
+        child: Semantics(
+          button: true,
+          label: widget.label,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapCancel: () => setState(() => _pressed = false),
+            onTapUp: (_) => setState(() => _pressed = false),
             onTap: widget.onPressed,
+            child: ExcludeSemantics(
+              child: GoogleSurface(
+                height: 52,
+                color: widget.emphasized
+                    ? scheme.primary
+                    : scheme.surfaceContainerHighest,
+                radius: _pressed ? 14 : 26,
+                child: Center(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ShellText.base.copyWith(
+                      fontFamily: GoogleLook.fontOf(context),
+                      color: widget.emphasized
+                          ? scheme.onPrimary
+                          : scheme.onSurface,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       );

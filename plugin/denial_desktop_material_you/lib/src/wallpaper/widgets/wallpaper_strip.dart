@@ -5,6 +5,8 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 
+import '../../widgets/symbols.dart';
+
 /// The name announced for [candidate] by the selector's strips and gallery.
 String wallpaperCandidateLabel(
   BuildContext context,
@@ -76,11 +78,11 @@ class _WallpaperStripState extends State<WallpaperStrip>
                       excludeFromSemantics: true,
                       errorBuilder: (context, error, stackTrace) =>
                           const WallpaperTilePlaceholder(
-                            icon: Icons.broken_image_rounded,
+                            icon: Symbols.brokenImage,
                           ),
                     )
                   else
-                    const WallpaperTilePlaceholder(icon: Icons.image_rounded),
+                    const WallpaperTilePlaceholder(icon: Symbols.image),
                   if (widget.downloading)
                     WallpaperDownloadOverlay(progress: widget.downloadProgress),
                 ],

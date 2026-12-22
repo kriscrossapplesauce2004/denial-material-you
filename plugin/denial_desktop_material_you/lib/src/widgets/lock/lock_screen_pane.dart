@@ -582,10 +582,13 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                   !swipePillHidden) ...[
                 _AmbientHidden(
                   opacity: _ambientHidden,
-                  child: _LockSwipePill(
-                    face: _face,
-                    fadeDistance: _dragDistance(size.height) * _unlockThreshold,
-                    area: face.area,
+                  child: _LockLightInk(
+                    child: _LockSwipePill(
+                      face: _face,
+                      fadeDistance:
+                          _dragDistance(size.height) * _unlockThreshold,
+                      area: face.area,
+                    ),
                   ),
                 ),
               ],
@@ -657,15 +660,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                   ],
                 ),
               ),
-              if (widget.authenticationEnabled &&
-                  !simPending &&
-                  (widget.desktop
-                      ? _authenticationVisible ||
-                            authentication.busy ||
-                            authentication.resultMessage != null
-                      : credentialShown && !pinMode))
-                _LockAuthenticationPanel(
-                  desktop: widget.desktop,
+              if (revealed == _LockCredential.password && !widget.desktop)
+                _MobileLockPasswordStage(
+                  key: const ValueKey<String>('mobile-lock-password-stage'),
+                  reveal: _pinStageReveal,
+                  interactive: credentialShown,
                   state: authentication,
                   controller: _responseController,
                   focusNode: _responseFocus,
@@ -674,10 +673,9 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                       .read(authenticationProvider.notifier)
                       .begin(password: _usePassword),
                   onCancel: _cancelAuthentication,
-                  onSwitchCredential: authentication.pinConfigured
-                      ? () => _switchCredential(password: pinMode)
+                  onUsePin: authentication.pinConfigured
+                      ? () => _switchCredential(password: false)
                       : null,
-                  usingPin: pinMode,
                 ),
               if (revealed == _LockCredential.sim)
                 _MobileSimPinStage(
@@ -1018,9 +1016,16 @@ class _LiveLockClockBlock extends ConsumerWidget {
         ? (ref.watch(clockProvider).value ?? DateTime.now())
         : _unusedTime;
     final locale = needsClock ? ref.watch(clockLocaleProvider) : '';
+    // The phone's status bar has the battery's number: beside the clock only
+    // power coming in is news.
     final power = needsStatus
         ? ref.watch(
-            effectivePowerStatusProvider.select(HomePowerStatus.fromShell),
+            effectivePowerStatusProvider.select((status) {
+              final power = HomePowerStatus.fromShell(status);
+              return desktop || power.state != 'discharging'
+                  ? power
+                  : HomePowerStatus.unknown;
+            }),
           )
         : HomePowerStatus.unknown;
     final weather = needsWeather
@@ -1070,28 +1075,50 @@ class _LiveLockStatusIcons extends ConsumerWidget {
       );
     }
     final battery = ref.watch(batteryProvider);
-    return _LockStatusIcons(
-      power: ShellPowerStatus(
-        state: battery.charging
-            ? 'charging'
-            : battery.held
-            ? 'not charging'
-            : 'discharging',
-        capacity: battery.capacity,
-        fastCharge: false,
-        voocCharging: false,
-        ppsCharging: false,
-        pdCharging: false,
-        ppsPower: 0,
-        usbPower: 0,
-        thermalCpuDeciC: null,
-        thermalSvoocDeciC: null,
-        thermalPmicDeciC: null,
-        thermalExp2DeciC: null,
+    // Light, as the clock beside them: the wallpaper is behind them, not the
+    // scheme's surface.
+    return _LockLightInk(
+      child: _LockStatusIcons(
+        power: ShellPowerStatus(
+          state: battery.charging
+              ? 'charging'
+              : battery.held
+              ? 'not charging'
+              : 'discharging',
+          capacity: battery.capacity,
+          fastCharge: false,
+          voocCharging: false,
+          ppsCharging: false,
+          pdCharging: false,
+          ppsPower: 0,
+          usbPower: 0,
+          thermalCpuDeciC: null,
+          thermalSvoocDeciC: null,
+          thermalPmicDeciC: null,
+          thermalExp2DeciC: null,
+        ),
+        cpu: LoadSeries.empty,
+        gpus: const <GpuLoad>[],
+        desktop: false,
       ),
-      cpu: LoadSeries.empty,
-      gpus: const <GpuLoad>[],
-      desktop: false,
+    );
+  }
+}
+
+/// The dark scheme for marks drawn straight on the lock wallpaper, whichever
+/// scheme the phone's surfaces use.
+class _LockLightInk extends StatelessWidget {
+  const _LockLightInk({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShellTheme.of(context);
+    if (theme.brightness == Brightness.dark) return child;
+    return ShellTheme(
+      data: theme.copyWith(colors: ShellColorScheme.dark),
+      child: child,
     );
   }
 }
@@ -1204,7 +1231,7 @@ class _DesktopUnlockPrompt extends StatelessWidget {
                             child: SizedBox.square(
                               dimension: 52,
                               child: Icon(
-                                Icons.person_outline_rounded,
+                                Symbols.person,
                                 color: accent.primary,
                                 size: 26,
                               ),
@@ -1239,7 +1266,7 @@ class _DesktopUnlockPrompt extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    Icons.lock_open_rounded,
+                                    Symbols.lockOpenFilled,
                                     size: 18,
                                     color: accent.onPrimary,
                                   ),

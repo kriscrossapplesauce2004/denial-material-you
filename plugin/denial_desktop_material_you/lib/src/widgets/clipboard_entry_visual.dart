@@ -97,14 +97,14 @@ class _ClipboardImagePreview extends ConsumerWidget {
             filterQuality: FilterQuality.low,
             semanticLabel: context.l10n.clipboardImagePreview,
             errorBuilder: (_, _, _) => _PreviewFallback(
-              icon: Icons.broken_image_outlined,
+              icon: Symbols.brokenImage,
               label: context.l10n.clipboardPreviewUnavailable,
             ),
           ),
           loading: () =>
               const Center(child: CircularProgressIndicator(strokeWidth: 2)),
           error: (_, _) => _PreviewFallback(
-            icon: Icons.broken_image_outlined,
+            icon: Symbols.brokenImage,
             label: context.l10n.clipboardPreviewUnavailable,
           ),
         ),
@@ -171,16 +171,14 @@ class _ClipboardFileTile extends ConsumerWidget {
                 color: accent.subtle,
                 child: thumbnail == null
                     ? Icon(
-                        isFolder
-                            ? Icons.folder_rounded
-                            : Icons.insert_drive_file_rounded,
+                        isFolder ? Symbols.folderFilled : Symbols.draft,
                         size: 24,
                         color: accent.primary,
                       )
                     : thumbnail.when(
                         data: (bytes) => bytes == null
                             ? Icon(
-                                Icons.image_outlined,
+                                Symbols.image,
                                 size: 24,
                                 color: accent.primary,
                               )
@@ -192,7 +190,7 @@ class _ClipboardFileTile extends ConsumerWidget {
                                 semanticLabel:
                                     context.l10n.clipboardImageFileThumbnail,
                                 errorBuilder: (_, _, _) => Icon(
-                                  Icons.broken_image_outlined,
+                                  Symbols.brokenImage,
                                   size: 23,
                                   color: accent.primary,
                                 ),
@@ -204,7 +202,7 @@ class _ClipboardFileTile extends ConsumerWidget {
                           ),
                         ),
                         error: (_, _) => Icon(
-                          Icons.broken_image_outlined,
+                          Symbols.brokenImage,
                           size: 23,
                           color: accent.primary,
                         ),

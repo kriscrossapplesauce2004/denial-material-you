@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'glossy_fill.dart';
 import 'motion.dart';
+import 'symbols.dart';
 
 /// Iconic M3E lavender Play/Pause button seen in `design/converge.html`'s
 /// Quick Settings media card and Music window (`desk-qs.png`, `desk-apps.png`).
@@ -92,7 +93,7 @@ class _ExpressivePlayButtonState extends State<ExpressivePlayButton> {
       },
       child: Center(
         child: Icon(
-          widget.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          widget.playing ? Symbols.pauseFilled : Symbols.playArrowFilled,
           size: glyphSize,
           color: effectiveFg,
         ),

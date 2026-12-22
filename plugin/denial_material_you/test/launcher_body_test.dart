@@ -5,7 +5,9 @@ import 'package:denial_material_you/src/color/theme.dart';
 import 'package:denial_material_you/src/launcher/launcher_body.dart';
 import 'package:denial_material_you/src/launcher/launcher_files.dart';
 import 'package:denial_material_you/src/omnibox/omnibox_controller.dart';
+import 'package:denial_material_you/src/omnibox/omnibox_views.dart';
 import 'package:denial_material_you/src/preferences.dart';
+import 'package:denial_material_you/src/widgets/symbols.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -40,6 +42,9 @@ const _firefox = DesktopApp(
     ),
   ],
 );
+
+OmniboxTopAnswerCard answerCard(WidgetTester t) =>
+    t.widget<OmniboxTopAnswerCard>(find.byType(OmniboxTopAnswerCard));
 
 void main() {
   final names = [
@@ -92,7 +97,7 @@ void main() {
                           ),
                       ],
                       recentIds: recent,
-                      buildIcon: (_, _) => const Icon(Icons.apps),
+                      buildIcon: (_, _) => const Icon(Symbols.apps),
                       onLaunch: launched.add,
                       strings: _Strings(),
                       linkCursor: SystemMouseCursors.click,
@@ -127,6 +132,51 @@ void main() {
       container.read(materialYouPreferencesProvider).pinnedApps,
       contains(desktopApplicationRecentId('firefox')),
     );
+  });
+
+  testWidgets('one result is picked, and Ctrl with its digit opens it', (
+    t,
+  ) async {
+    await pump(t);
+    container.read(omniboxSessionProvider).setQuery('12*4');
+    await t.pumpAndSettle();
+    final card = answerCard(t);
+    expect(card.selected, isTrue);
+    final list = t.widget<OmniboxResultList>(find.byType(OmniboxResultList));
+    // Nothing in the list looks picked while the answer is.
+    expect(list.selectedIndex, -1);
+    // The answer is the first, so the row under it says 2.
+    expect(find.text('Ctrl+1'), findsNothing);
+    expect(find.text('Ctrl+2'), findsOneWidget);
+    await t.showKeyboard(find.byType(EditableText).first);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pumpAndSettle();
+    expect(answerCard(t).selected, isFalse);
+  });
+
+  testWidgets('results fade in once and stay put while typing goes on', (
+    t,
+  ) async {
+    await pump(t);
+    double shown() => t
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byType(OmniboxResultList),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+    final session = container.read(omniboxSessionProvider);
+    session.setQuery('to');
+    await t.pump();
+    expect(shown(), lessThan(0.2));
+    await t.pumpAndSettle();
+    expect(shown(), 1);
+    session.setQuery('tool');
+    await t.pump();
+    expect(shown(), 1);
   });
 
   testWidgets('a full row of recent apps goes on top', (t) async {

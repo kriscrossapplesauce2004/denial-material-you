@@ -1047,22 +1047,29 @@ final class SystemRoles {
     required this.onShelf,
   });
 
-  factory SystemRoles.from(MaterialYouTones t) {
+  /// The roles for [t], worked out once.
+  factory SystemRoles.from(MaterialYouTones t) =>
+      _known[t] ??= SystemRoles._from(t);
+
+  static final _known = Expando<SystemRoles>();
+
+  factory SystemRoles._from(MaterialYouTones t) {
     final dark = t.dark;
+    Color surface(int argb) => Color(calmSurface(argb));
     return SystemRoles(
       dark: dark,
-      panel: Color(dark ? t.accent20 : t.accent88),
+      panel: surface(dark ? t.accent20 : t.accent88),
       onPanel: Color(dark ? 0xFFFFFFFF : t.accent10),
       onPanelVariant: Color(dark ? t.accent80 : t.accent40),
-      control: Color(dark ? t.accent12 : t.accentTint),
+      control: surface(dark ? t.accent12 : t.accentTint),
       controlOn: Color(dark ? t.accent70 : t.accent40),
       onControlOn: Color(dark ? t.accent10 : 0xFFFFFFFF),
-      menu: Color(dark ? t.accent18 : t.accent94),
-      header: Color(dark ? t.accent12 : t.accent92),
-      headerInactive: Color(dark ? t.accent4 : t.accent97),
-      window: Color(dark ? t.accent10 : t.accent97),
-      launcher: Color(dark ? t.secondary30 : t.secondary80),
-      launcherField: Color(dark ? t.secondary20 : t.secondary90),
+      menu: surface(dark ? t.accent18 : t.accent94),
+      header: surface(dark ? t.accent12 : t.accent92),
+      headerInactive: surface(dark ? t.accent4 : t.accent97),
+      window: surface(dark ? t.accent10 : t.accent97),
+      launcher: surface(dark ? t.secondary30 : t.secondary80),
+      launcherField: surface(dark ? t.secondary20 : t.secondary90),
       launcherThumb: Color(dark ? t.accent80 : t.accent40),
       onLauncher: Color(dark ? 0xFFFFFFFF : t.accent10),
       shelf: Color(dark ? t.neutralTone6 : t.neutralTone96),

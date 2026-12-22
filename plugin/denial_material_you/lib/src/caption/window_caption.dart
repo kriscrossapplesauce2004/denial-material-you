@@ -11,6 +11,7 @@ import '../widgets/dismiss_all.dart';
 import '../widgets/expressive_shape.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'caption_context.dart';
 import 'mosaic_tiler_math.dart';
 import 'snap_layout_math.dart';
@@ -419,7 +420,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
                                     _CaptionControlButton(
                                       key: _snapKey,
                                       icon: const Icon(
-                                        Icons.grid_view_rounded,
+                                        Symbols.gridView,
                                         size: 14.5,
                                       ),
                                       ink: subtleInk,
@@ -444,7 +445,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
                                     onSecondaryTap: _c.onMinimizeOthers,
                                     child: _CaptionControlButton(
                                       icon: const Icon(
-                                        Icons.remove_rounded,
+                                        Symbols.remove,
                                         size: 16,
                                       ),
                                       ink: ink,
@@ -484,8 +485,8 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
                                           key: _maximizeKey,
                                           icon: Icon(
                                             _c.maximized
-                                                ? Icons.filter_none_rounded
-                                                : Icons.crop_square_rounded,
+                                                ? Symbols.filterNone
+                                                : Symbols.cropSquare,
                                             size: _c.maximized ? 13.5 : 14.5,
                                           ),
                                           ink: ink,
@@ -566,16 +567,14 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
     return shellMenu('material_you_window_menu', <Widget>[
       if (showSiblings) ...<Widget>[
         SubmenuButton(
-          leadingIcon: const Icon(Icons.layers_outlined, size: 18),
+          leadingIcon: const Icon(Symbols.layers, size: 18),
           menuChildren: <Widget>[
             for (final sibling in _c.siblingWindows)
               MenuItemButton(
                 leadingIcon: sibling.current
-                    ? const Icon(Icons.check_rounded, size: 16)
+                    ? const Icon(Symbols.check, size: 16)
                     : Icon(
-                        sibling.minimized
-                            ? Icons.minimize_rounded
-                            : Icons.web_asset_rounded,
+                        sibling.minimized ? Symbols.minimize : Symbols.webAsset,
                         size: 16,
                       ),
                 onPressed: sibling.current
@@ -596,46 +595,37 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
       ],
       if (_c.onNewWindow != null)
         MenuItemButton(
-          leadingIcon: const Icon(Icons.add_box_outlined, size: 18),
+          leadingIcon: const Icon(Symbols.addBox, size: 18),
           onPressed: _c.onNewWindow,
           child: const Text('New window'),
         ),
       if (showSiblings || _c.onNewWindow != null) const Divider(height: 8),
       if (onSnapZone != null) ...<Widget>[
         MenuItemButton(
-          leadingIcon: const Icon(
-            Icons.align_horizontal_left_rounded,
-            size: 18,
-          ),
+          leadingIcon: const Icon(Symbols.alignHorizontalLeft, size: 18),
           onPressed: () => onSnapZone(const Rect.fromLTWH(0, 0, 0.5, 1)),
           child: const Text('Snap left'),
         ),
         MenuItemButton(
-          leadingIcon: const Icon(
-            Icons.align_horizontal_right_rounded,
-            size: 18,
-          ),
+          leadingIcon: const Icon(Symbols.alignHorizontalRight, size: 18),
           onPressed: () => onSnapZone(const Rect.fromLTWH(0.5, 0, 0.5, 1)),
           child: const Text('Snap right'),
         ),
         if (_c.onCenterWindow != null)
           MenuItemButton(
-            leadingIcon: const Icon(
-              Icons.center_focus_strong_rounded,
-              size: 18,
-            ),
+            leadingIcon: const Icon(Symbols.centerFocusStrong, size: 18),
             onPressed: _c.onCenterWindow,
             child: const Text('Center window'),
           ),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.grid_view_rounded, size: 18),
+          leadingIcon: const Icon(Symbols.gridView, size: 18),
           onPressed: _showSnapPopup,
           child: const Text('Snap layouts…'),
         ),
       ],
       if (onTileWorkspace != null)
         SubmenuButton(
-          leadingIcon: const Icon(Icons.dashboard_rounded, size: 18),
+          leadingIcon: const Icon(Symbols.dashboard, size: 18),
           menuChildren: <Widget>[
             MenuItemButton(
               onPressed: () => onTileWorkspace(MosaicLayout.smartMosaic),
@@ -654,9 +644,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
         ),
       MenuItemButton(
         leadingIcon: Icon(
-          _c.maximized
-              ? Icons.close_fullscreen_rounded
-              : Icons.open_in_full_rounded,
+          _c.maximized ? Symbols.closeFullscreen : Symbols.openInFull,
           size: 18,
         ),
         onPressed: _c.onToggleMaximize,
@@ -665,9 +653,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
       if (_c.onToggleFullscreen != null)
         MenuItemButton(
           leadingIcon: Icon(
-            _c.fullscreen
-                ? Icons.fullscreen_exit_rounded
-                : Icons.fullscreen_rounded,
+            _c.fullscreen ? Symbols.fullscreenExit : Symbols.fullscreen,
             size: 18,
           ),
           trailingIcon: Text(
@@ -681,16 +667,14 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
         ),
       if (_c.onMinimizeOthers != null)
         MenuItemButton(
-          leadingIcon: const Icon(Icons.filter_center_focus_rounded, size: 18),
+          leadingIcon: const Icon(Symbols.filterCenterFocus, size: 18),
           onPressed: _c.onMinimizeOthers,
           child: const Text('Focus only this window'),
         ),
       if (onToggleAlwaysOnTop != null)
         MenuItemButton(
           leadingIcon: Icon(
-            _c.alwaysOnTop == true
-                ? Icons.push_pin_rounded
-                : Icons.push_pin_outlined,
+            _c.alwaysOnTop == true ? Symbols.pushPinFilled : Symbols.pushPin,
             size: 18,
           ),
           onPressed: onToggleAlwaysOnTop,
@@ -702,12 +686,12 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
         const Divider(height: 8),
         if (showWorkspaces)
           SubmenuButton(
-            leadingIcon: const Icon(Icons.workspaces_outline, size: 18),
+            leadingIcon: const Icon(Symbols.workspaces, size: 18),
             menuChildren: <Widget>[
               for (var i = 1; i <= _c.workspaceCount; i++)
                 MenuItemButton(
                   leadingIcon: i == _c.workspaceId
-                      ? const Icon(Icons.check_rounded, size: 16)
+                      ? const Icon(Symbols.check, size: 16)
                       : const SizedBox(width: 16),
                   onPressed: i == _c.workspaceId
                       ? null
@@ -720,10 +704,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
                 for (var i = 1; i <= _c.workspaceCount; i++)
                   if (i != _c.workspaceId)
                     MenuItemButton(
-                      leadingIcon: const Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 16,
-                      ),
+                      leadingIcon: const Icon(Symbols.arrowForward, size: 16),
                       onPressed: () => onMoveToWorkspace(i),
                       child: Text('Move & switch to $i'),
                     ),
@@ -733,12 +714,12 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
           ),
         if (showOutputs)
           SubmenuButton(
-            leadingIcon: const Icon(Icons.monitor_rounded, size: 18),
+            leadingIcon: const Icon(Symbols.monitor, size: 18),
             menuChildren: <Widget>[
               for (final out in _c.outputs)
                 MenuItemButton(
                   leadingIcon: out.current
-                      ? const Icon(Icons.check_rounded, size: 16)
+                      ? const Icon(Symbols.check, size: 16)
                       : const SizedBox(width: 16),
                   onPressed: out.current
                       ? null
@@ -752,23 +733,23 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
       const Divider(height: 8),
       if (_c.onNavigateBack != null)
         MenuItemButton(
-          leadingIcon: const Icon(Icons.arrow_back_rounded, size: 18),
+          leadingIcon: const Icon(Symbols.arrowBack, size: 18),
           onPressed: _c.onNavigateBack,
           child: const Text('Back'),
         ),
       MenuItemButton(
-        leadingIcon: const Icon(Icons.content_copy_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.contentCopy, size: 18),
         onPressed: () =>
             unawaited(Clipboard.setData(ClipboardData(text: _fullTitle))),
         child: const Text('Copy title'),
       ),
       MenuItemButton(
-        leadingIcon: const Icon(Icons.remove_rounded, size: 18),
+        leadingIcon: const Icon(Symbols.remove, size: 18),
         onPressed: _c.onMinimize,
         child: const Text('Minimize'),
       ),
       MenuItemButton(
-        leadingIcon: Icon(Icons.close_rounded, size: 18, color: scheme.error),
+        leadingIcon: Icon(Symbols.close, size: 18, color: scheme.error),
         trailingIcon: Text(
           'Alt F4',
           style: theme.textTheme.labelSmall?.copyWith(
@@ -814,11 +795,7 @@ class _CaptionAppPill extends StatelessWidget {
             size: iconSize,
             color: sys.control,
             child: Center(
-              child: Icon(
-                Icons.web_asset_rounded,
-                size: 11,
-                color: sys.onPanel,
-              ),
+              child: Icon(Symbols.webAsset, size: 11, color: sys.onPanel),
             ),
           );
     final restPillFill = sys.onPanel.withValues(
@@ -907,7 +884,7 @@ class _CaptionAppPill extends StatelessWidget {
                       Transform.rotate(
                         angle: k * math.pi,
                         child: Icon(
-                          Icons.keyboard_arrow_down_rounded,
+                          Symbols.keyboardArrowDown,
                           size: 15,
                           color: caretColor,
                         ),
@@ -1114,11 +1091,7 @@ class _CaptionCloseButtonState extends State<_CaptionCloseButton> {
                           child: Center(
                             child: Transform.rotate(
                               angle: t * (math.pi / 2),
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: 15.5,
-                                color: fg,
-                              ),
+                              child: Icon(Symbols.close, size: 15.5, color: fg),
                             ),
                           ),
                         ),

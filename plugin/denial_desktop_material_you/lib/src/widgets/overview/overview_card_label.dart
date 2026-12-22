@@ -4,15 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
 import '../../launcher/home_icon_locator.dart' show launcherAppIdentity;
+import '../../launcher/widgets/launcher_icon.dart';
 
-/// The application identity shown above a recents card.
-typedef _CardApplication = ({String? name, String? iconPath, IconData? icon});
+/// What an app is called and looks like, for a window of it.
+typedef WindowApplication = ({String? name, String? iconPath, IconData? icon});
 
-final _cardApplication = Provider.autoDispose.family<_CardApplication, String>((
+final windowApplicationProvider = Provider.autoDispose.family<WindowApplication, String>((
   ref,
   appId,
 ) {
@@ -55,7 +55,7 @@ class OverviewCardLabel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final application = ref.watch(_cardApplication(window.appId));
+    final application = ref.watch(windowApplicationProvider(window.appId));
     final colors = context.shellColors;
     final icon = application.icon;
     return SizedBox(
@@ -64,9 +64,7 @@ class OverviewCardLabel extends ConsumerWidget {
         children: [
           SizedBox.square(
             dimension: iconSize,
-            child: icon != null
-                ? FittedBox(child: Icon(icon, color: colors.textPrimary))
-                : AppIconImage(iconPath: application.iconPath),
+            child: LauncherIcon(iconPath: application.iconPath, icon: icon),
           ),
           const SizedBox(width: 12),
           Flexible(

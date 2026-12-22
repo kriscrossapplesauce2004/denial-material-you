@@ -20,6 +20,8 @@ import '../desktop/settings_application.dart';
 import '../state/phone_desk.dart';
 import '../state/reference_shell_controller.dart';
 import '../state/reference_shell_metrics.dart';
+import 'home_back.dart';
+import '../widgets/notification_open.dart';
 import 'home_drag_controller.dart';
 import 'home_grid_geometry.dart';
 import 'home_icon_locator.dart';
@@ -124,8 +126,34 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     duration: Motion.scaled(const Duration(milliseconds: 320)),
   );
 
+  /// 1 while the drawer shows; it fades to 0 in place when an app is carried
+  /// out of it, instead of sliding away from under the finger.
+  final _drawerFade = MotionController(
+    vsync: const _UnmutedTickers(),
+    duration: Motion.scaled(const Duration(milliseconds: 180)),
+    value: 1,
+  );
+
+  /// How far home stands back behind the drawer. Not behind one that fades:
+  /// home then has to be in place for the app it takes.
+  late final _homeBehind = _BehindDrawer(_drawer, _drawerFade);
+  late final Animation<double> _homeScale = _homeBehind.drive(
+    Tween(begin: 1, end: 0.94),
+  );
+  late final Animation<double> _homeFade = _homeBehind.drive(
+    Tween<double>(
+      begin: 1,
+      end: 0,
+    ).chain(CurveTween(curve: const Interval(0, 0.5))),
+  );
+
+  /// An app opens from the drawer, which stays under it until it covers it.
+  bool _launchingFromDrawer = false;
+
   /// A swipe up on home moves the drawer.
   bool _drawerDragging = false;
+  bool _drawerCovers = false;
+  late final HomeDrawerCoversController _covers;
 
   /// Where a vertical drag on home began, until its first move says which
   /// way it goes. Down pulls the shade even when starting over an icon.
@@ -135,18 +163,23 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   /// Opening or closing faster than this decides on release.
   static const double _drawerFlick = 600;
 
-  late final HomeWidgetRegionsNotifier _widgetRegionsNotifier = ref.read(
-    homeWidgetRegionsProvider.notifier,
-  );
+  // Read while mounted: dispose still needs it.
+  late final HomeWidgetRegionsNotifier _widgetRegionsNotifier;
+  late final HomeBackController _back;
 
   @override
   void initState() {
     super.initState();
+    _widgetRegionsNotifier = ref.read(homeWidgetRegionsProvider.notifier);
+    _back = ref.read(homeBackProvider.notifier);
+    _covers = ref.read(homeDrawerCoversProvider.notifier);
     _locator.attach(_iconFor);
     drag.drag.addListener(_scheduleWidgetSync);
     resize.target.addListener(_scheduleWidgetSync);
     folders.open.addListener(_scheduleWidgetSync);
     _drawer.addStatusListener(_drawerStatusChanged);
+    _drawer.addListener(_syncDrawerCovers);
+    _drawerFade.addListener(_syncDrawerCovers);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref
@@ -165,6 +198,8 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       ref.read(homeGridControllerProvider.notifier).setLauncherActive(visible);
     }
     if (wasVisible && !visible) _cancelInteraction();
+    if (!wasVisible && visible) _launchingFromDrawer = false;
+    if (oldWidget.active && !widget.active) _resetDrawer();
     if (oldWidget.active != widget.active ||
         oldWidget.interactive != widget.interactive) {
       _scheduleWidgetSync();
@@ -175,12 +210,15 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   void dispose() {
     _locator.detach(_iconFor);
     Future.microtask(_widgetRegionsNotifier.clear);
+    Future.microtask(() => _back.set(null));
     drag.drag.removeListener(_scheduleWidgetSync);
     resize.target.removeListener(_scheduleWidgetSync);
     folders.open.removeListener(_scheduleWidgetSync);
     _drawer.removeStatusListener(_drawerStatusChanged);
+    if (_drawerCovers) Future.microtask(() => _covers.set(false));
     _backgroundHold?.dispose();
     _drawer.dispose();
+    _drawerFade.dispose();
     drag.dispose();
     resize.dispose();
     folders.dispose();
@@ -189,6 +227,17 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   }
 
   void _drawerStatusChanged(AnimationStatus _) => _scheduleWidgetSync();
+
+  void _syncDrawerCovers() {
+    final covers = _drawer.value > .98 && _drawerFade.value > .5;
+    if (covers == _drawerCovers) return;
+    _drawerCovers = covers;
+    // The drawer also resets while the shell builds, where no provider may
+    // change.
+    Future.microtask(() {
+      if (mounted) _covers.set(_drawerCovers);
+    });
+  }
 
   void _cancelInteraction() {
     _pointer = null;
@@ -201,10 +250,13 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     _backgroundHold = null;
     _drawerDragging = false;
     // Still on screen, as under the recents gesture: the drawer slides away.
-    if (widget.active) {
-      _animateDrawer(0);
-    } else {
-      _drawer.value = 0;
+    // Under an app opening from it, it waits to be covered. Under the shade
+    // it stays, to be there again when the shade closes.
+    if (!widget.active) {
+      _resetDrawer();
+    } else if (!_launchingFromDrawer) {
+      final shade = ref.read(referenceShellProvider).quickSettingsEngaged;
+      _animateDrawer(shade && _drawer.value > .5 ? 1 : 0);
     }
     if (_editing || _pickerOpen) {
       setState(() {
@@ -215,6 +267,45 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     resize.exit();
     drag.abandon();
     _scheduleWidgetSync();
+  }
+
+  void _resetDrawer() {
+    _launchingFromDrawer = false;
+    _drawer.value = 0;
+    _drawerFade.value = 1;
+  }
+
+  /// Tells the shell whether Back has something of home's to close.
+  void _syncBack() {
+    final open =
+        widget.active &&
+        widget.interactive &&
+        (_editing ||
+            _pickerOpen ||
+            drag.held ||
+            resize.active ||
+            folders.open.value != null ||
+            _drawer.value > 0 && _drawerFade.value == 1);
+    if (open != (ref.read(homeBackProvider) != null)) {
+      _back.set(open ? _goBack : null);
+    }
+  }
+
+  void _goBack() {
+    if (!mounted) return;
+    if (_pickerOpen) {
+      _closeWidgetPicker();
+    } else if (_editing) {
+      _closeEditor();
+    } else if (drag.held) {
+      drag.end(cancelled: true);
+    } else if (resize.active) {
+      resize.exit();
+    } else if (folders.open.value != null) {
+      folders.close();
+    } else {
+      _animateDrawer(0);
+    }
   }
 
   // HomeGridHost -------------------------------------------------------------
@@ -387,6 +478,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _widgetSyncScheduled = false;
       if (!mounted) return;
+      _syncBack();
       _syncWidgetsNow();
     });
   }
@@ -560,8 +652,25 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   }
 
   void _launchFromDrawer(HomeGridItem app, Rect iconRect) {
+    if (_swallowTap || drag.active) return;
+    // The app grows out of the drawer's own icon, and one that fails to
+    // open goes back into it.
+    _launchingFromDrawer = true;
     launch(app, iconRect);
-    _drawer.value = 0;
+  }
+
+  void _launchActionFromDrawer(
+    HomeGridItem app,
+    DesktopAppAction action,
+    Rect iconRect,
+  ) {
+    _launchingFromDrawer = true;
+    unawaited(launchHomeAppAction(ref, app, action, iconRect));
+  }
+
+  void _openSettingsFromDrawer(String page, Rect iconRect) {
+    _launchingFromDrawer = true;
+    unawaited(launchDenialSettingsFrom(ref, page: page, from: iconRect));
   }
 
   /// A hold on an app in the drawer: the drawer goes, and the finger
@@ -586,8 +695,16 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     }
     ref.read(hapticsServiceProvider).tick();
     _drawerDragging = false;
-    _drawer.stop();
-    _drawer.value = 0;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _resetDrawer();
+    } else {
+      _drawer.stop();
+      unawaited(
+        _drawerFade.animateTo(0).then((_) {
+          if (mounted && _drawerFade.value == 0) _resetDrawer();
+        }),
+      );
+    }
     drag.start(
       item: app,
       source: source,
@@ -611,6 +728,18 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     final icon = HomeDragController.visualRectFor(current!, current.anchor);
     drag.abandon();
     unawaited(launchHomeAppAction(ref, app, action, icon));
+  }
+
+  @override
+  void openNotificationOf(HomeGridItem app, int id) {
+    final current = _heldUnderMenu(app);
+    if (current == null) return;
+    final icon = HomeDragController.visualRectFor(current, current.anchor);
+    drag.abandon();
+    // One its app has withdrawn meanwhile still leads to the app.
+    if (!openNotification(ref, id)) {
+      unawaited(launchHomeApp(context, ref, app, icon));
+    }
   }
 
   @override
@@ -1039,19 +1168,28 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
         : downVelocity > _drawerFlick
         ? false
         : _drawer.value > 0.4;
-    _animateDrawer(open ? 1 : 0);
+    final height = context.size?.height ?? 0;
+    _animateDrawer(
+      open ? 1 : 0,
+      velocity: height <= 0 ? 0 : -downVelocity / height,
+    );
   }
 
-  void _animateDrawer(double target) {
-    if (_drawer.value == target) return;
-    unawaited(
-      _drawer.animateTo(
-        target,
-        curve: Curves.easeOutCubic,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : _drawer.duration,
-      ),
+  /// Settles the drawer at the pace it was let go with, [velocity] in
+  /// drawers per second.
+  void _animateDrawer(double target, {double velocity = 0}) {
+    if (_drawer.value == target && !_drawer.isAnimating) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _drawer.value = target;
+      return;
+    }
+    springTo(
+      _drawer,
+      target,
+      velocity: velocity,
+      // About a pixel: home takes touches again as soon as it looks done.
+      tolerance: const Tolerance(distance: 0.0008, velocity: 0.02),
+      telemetryLabel: 'home-drawer',
     );
   }
 
@@ -1322,6 +1460,33 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       onVerticalDragCancel: _verticalDragCancel,
       child: shown,
     );
+    final recents = contents.drawer
+        ? ref.watch(applicationRecentsProvider)
+        : const <String>[];
+    // Recents opened over an app still opening from the drawer.
+    ref.listen(
+      referenceShellProvider.select((state) => state.overviewVisible),
+      (_, overview) {
+        if (overview && _launchingFromDrawer) {
+          _launchingFromDrawer = false;
+          _animateDrawer(0);
+        }
+      },
+    );
+    Widget drawer() => HomeAppDrawer(
+      openness: _drawer,
+      slots: contents.slots!,
+      offHome: contents.offHome,
+      columns: _geometry!.columns,
+      recents: recents,
+      hiddenItems: hiddenItems,
+      onLaunch: _launchFromDrawer,
+      onLaunchAction: _launchActionFromDrawer,
+      onOpenSettings: _openSettingsFromDrawer,
+      onHold: _holdFromDrawer,
+      onDrag: _moveDrawer,
+      onDragEnd: _settleDrawer,
+    );
     return Offstage(
       offstage: !widget.active,
       child: TickerMode(
@@ -1339,11 +1504,12 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
               fit: StackFit.expand,
               children: [
                 CustomPaint(painter: HomeBackdropPainter(opacity: opacity)),
-                if (opacity == null)
-                  content
-                else
-                  FadeSnapshot(
-                    opacity: opacity,
+                ScaleTransition(
+                  scale: _homeScale,
+                  child: FadeSnapshot(
+                    opacity: opacity == null
+                        ? _homeFade
+                        : _Both(opacity, _homeFade),
                     snapshotEnabled:
                         !(contents.slots?.any(
                               (item) => item != null && item.isWidget,
@@ -1351,21 +1517,29 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
                             false),
                     child: content,
                   ),
+                ),
                 if (contents.drawer &&
                     contents.slots != null &&
                     _geometry != null)
-                  HomeAppDrawer(
-                    openness: _drawer,
-                    slots: contents.slots!,
-                    offHome: contents.offHome,
-                    columns: _geometry!.columns,
-                    onLaunch: _launchFromDrawer,
-                    onHold: _holdFromDrawer,
-                    onDrag: _moveDrawer,
-                    onDragEnd: _settleDrawer,
+                  FadeSnapshot(
+                    opacity: opacity == null
+                        ? _drawerFade
+                        : _Both(opacity, _drawerFade),
+                    child: drawer(),
                   ),
                 AnimatedSwitcher(
                   duration: Motion.scaled(const Duration(milliseconds: 220)),
+                  switchInCurve: Curves.easeOutCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                      scale: Tween<double>(
+                        begin: 1.06,
+                        end: 1,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
                   child: _editing
                       ? HomeInteractionScope(
                           key: const ValueKey('home-page-editor'),
@@ -1388,6 +1562,32 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       ),
     );
   }
+}
+
+/// Home's place behind the drawer: as far back as the drawer is open, and in
+/// front as soon as the drawer fades.
+class _BehindDrawer extends CompoundAnimation<double> {
+  _BehindDrawer(Animation<double> drawer, Animation<double> fade)
+    : super(first: drawer, next: fade);
+
+  @override
+  double get value => next.value < 1 ? 0 : first.value;
+}
+
+/// Two opacities at once.
+class _Both extends CompoundAnimation<double> {
+  _Both(Animation<double> first, Animation<double> next)
+    : super(first: first, next: next);
+
+  @override
+  double get value => first.value * next.value;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Both && other.first == first && other.next == next;
+
+  @override
+  int get hashCode => Object.hash(first, next);
 }
 
 /// Tickers that run whatever [TickerMode] says.

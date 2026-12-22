@@ -32,6 +32,14 @@ flutter:
   # Google Sans Flex (SIL OFL 1.1, see assets/fonts/OFL.txt). Variable:
   # wght, wdth, opsz, GRAD, ROND, slnt.
   fonts:
+    # Material Symbols Rounded (Apache 2.0, see
+    # assets/fonts/MaterialSymbols-LICENSE.txt), outlined and filled.
+    - family: MaterialSymbolsRounded
+      fonts:
+        - asset: assets/fonts/MaterialSymbolsRounded.ttf
+    - family: MaterialSymbolsRoundedFilled
+      fonts:
+        - asset: assets/fonts/MaterialSymbolsRoundedFilled.ttf
     - family: GoogleSansFlex
       fonts:
         - asset: assets/fonts/GoogleSansFlex.ttf

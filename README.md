@@ -42,6 +42,8 @@ After installing, these are worth trying:
 - **Open quick settings.** On a wide tile the icon switches it, and the rest
   opens a page with its settings. Right-click or hold a small tile for the same
   page.
+- **Point at an app on the taskbar** to see its windows live. Point at one to look at it,
+  click it to go there, or close it from there.
 - **Use the right-click menus.** The desktop, its icons, the taskbar and the clock all
   have menus.
 - **Change your wallpaper.** Everything takes its color from it.
@@ -107,6 +109,29 @@ What you get:
   login code
 - Googlebook-style volume and brightness popups, power menu, app drawer and
   lock PIN
+- notifications you can snooze, and a list of the last ones you cleared
+- a drawer with recently used apps on top, whose search also finds settings and
+  app shortcuts, forgives a typo and does sums and conversions
+- one icon shape for all apps, dots for unread notifications, and Close all in
+  recents
+- a keyboard laid out like Gboard: Android's symbol pages, held keys for digits
+  and accents, emoji with search, clipboard, text editing keys, a number pad,
+  one-handed mode and a choice of height. Slide on the space bar to move the
+  cursor and from Backspace to delete words
+- autocorrect of its own: it reads the words before the one you type, suggests
+  the next one, sends a touch between two letters to the likelier letter and
+  learns the words you use, on the phone only. Its strength and the rest are
+  under Tools > Autocorrect on the keyboard
+- a preview of the screenshot you just took
+
+### With a monitor
+
+Plug one in and the phone offers to act as its trackpad and keyboard: tap, two
+fingers to scroll and right-click, three to switch workspaces. Apps move between
+phone and monitor from recents, the trackpad and the taskbar's phone button, and
+the last one comes back when you unplug. The Desktop tile's page has the
+monitor's size and a switch to turn it off. Notifications stay on the screen
+they arrived on.
 
 ## Live pills
 

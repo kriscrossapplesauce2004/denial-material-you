@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart' show IconData, Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,6 +19,12 @@ import 'google/google_level_popup.dart';
 import 'google/google_look.dart';
 import 'google/google_slider.dart';
 import 'shade/volume_detail_surface.dart';
+import 'symbols.dart';
+
+final _hudPartProvider = Provider<ShellPart>((ref) {
+  ref.watch(systemLevelHudProvider.select((hud) => hud != null));
+  return ref.read(activeShellPartProvider);
+});
 
 class SystemLevelHudLayer extends ConsumerWidget {
   const SystemLevelHudLayer({super.key});
@@ -40,7 +45,7 @@ class SystemLevelHudLayer extends ConsumerWidget {
     if (placement == const ShellOverlaySettings().systemHud) {
       return _popups(context, ref, layout);
     }
-    if (hud == null || output == null || !showsTransientOverlay(context, ref)) {
+    if (hud == null || output == null || !_mine(context, ref)) {
       return const SizedBox.shrink();
     }
 
@@ -76,9 +81,9 @@ class SystemLevelHudLayer extends ConsumerWidget {
                 .read(systemLevelHudProvider.notifier)
                 .completeDismissal(hud.revision),
             icon: isBrightness
-                ? Icons.brightness_6_rounded
+                ? Symbols.brightness6
                 : call
-                ? Icons.call_rounded
+                ? Symbols.callFilled
                 : _volumeIcon(hud.level, hud.muted),
             // The icon says what the level is; words only tell screens or a
             // call apart.
@@ -96,6 +101,12 @@ class SystemLevelHudLayer extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Beside a desk, the popup stays with the screen in use when it came up.
+  bool _mine(BuildContext context, WidgetRef ref) {
+    final part = ShellPart.of(context);
+    return part == ShellPart.whole || ref.watch(_hudPartProvider) == part;
   }
 
   Widget _popups(BuildContext context, WidgetRef ref, DisplayLayout? layout) {
@@ -149,12 +160,12 @@ class SystemLevelHudLayer extends ConsumerWidget {
 
   IconData _volumeIcon(double level, bool muted) {
     if (muted || level <= 0.01) {
-      return Icons.volume_off_rounded;
+      return Symbols.volumeOffFilled;
     }
     if (level < 0.5) {
-      return Icons.volume_down_rounded;
+      return Symbols.volumeDownFilled;
     }
-    return Icons.volume_up_rounded;
+    return Symbols.volumeUpFilled;
   }
 }
 

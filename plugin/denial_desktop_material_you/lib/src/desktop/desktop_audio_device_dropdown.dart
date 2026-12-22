@@ -9,6 +9,8 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 
+import '../widgets/symbols.dart';
+
 const dashboardAudioDeviceDropdownButtonKey = ValueKey<String>(
   'dashboard-audio-device-dropdown-button',
 );
@@ -139,7 +141,7 @@ class _DashboardAudioDeviceDropdownState
                 child: Row(
                   children: <Widget>[
                     Icon(
-                      Icons.speaker_rounded,
+                      Symbols.speaker,
                       size: 18,
                       color: enabled
                           ? accent.primary
@@ -173,7 +175,7 @@ class _DashboardAudioDeviceDropdownState
                         turns: _expanded ? 0.5 : 0,
                         duration: Motion.tile,
                         child: Icon(
-                          Icons.expand_more_rounded,
+                          Symbols.expandMore,
                           size: 19,
                           color: enabled
                               ? accent.primary
@@ -318,7 +320,7 @@ class _AudioDeviceOptionState extends State<_AudioDeviceOption> {
             child: Row(
               children: <Widget>[
                 Icon(
-                  available ? Icons.speaker_rounded : Icons.link_off_rounded,
+                  available ? Symbols.speaker : Symbols.linkOff,
                   size: 18,
                   color: widget.device.active
                       ? accent.onContainer
@@ -344,10 +346,10 @@ class _AudioDeviceOptionState extends State<_AudioDeviceOption> {
                 const SizedBox(width: 8),
                 Icon(
                   widget.device.active
-                      ? Icons.check_rounded
+                      ? Symbols.check
                       : available
-                      ? Icons.circle_outlined
-                      : Icons.block_rounded,
+                      ? Symbols.circle
+                      : Symbols.block,
                   size: 18,
                   color: widget.device.active
                       ? accent.onContainer

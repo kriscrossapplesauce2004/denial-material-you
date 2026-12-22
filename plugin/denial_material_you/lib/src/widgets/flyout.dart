@@ -7,6 +7,7 @@ import 'package:denial_flutter_sdk/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../bar/bar_math.dart' show ShelfMetrics;
 import '../color/scheme.dart' show GlassTier;
 import 'bead_body.dart';
 import 'dismiss_all.dart';
@@ -236,7 +237,11 @@ class _BarFlyoutState extends State<BarFlyout>
     final output = (widget.monitorBounds ?? screen).intersect(screen);
     final width = math.min(widget.size.width, output.width - 2 * _edge);
     final top = anchor.bottom + _gap;
-    final maxHeight = math.min(widget.size.height, output.bottom - top - _edge);
+    // Clear of the taskbar where there is room to spare.
+    final bottom = output.height < 480
+        ? output.bottom
+        : output.bottom - ShelfMetrics.height;
+    final maxHeight = math.min(widget.size.height, bottom - top - _edge);
     if (width < 120 || maxHeight < 120) return const SizedBox.shrink();
     final preferredLeft = switch (widget.align.x) {
       < 0 => anchor.left,

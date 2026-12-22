@@ -318,7 +318,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
                 ),
                 const Spacer(),
                 const Icon(
-                  Icons.dialpad_rounded,
+                  Symbols.dialpad,
                   size: 56,
                   color: ShellMediaColors.lightForeground,
                 ),
@@ -331,13 +331,13 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
                 ),
                 const Spacer(),
                 _LockEditorButton(
-                  icon: Icons.swap_horiz_rounded,
+                  icon: Symbols.swapHoriz,
                   label: l10n.lockEditorSwapSides,
                   onPressed: _swapSides,
                 ),
                 const SizedBox(height: 10),
                 _LockEditorButton(
-                  icon: Icons.restart_alt_rounded,
+                  icon: Symbols.restartAlt,
                   label: l10n.lockEditorReset,
                   onPressed: _reset,
                 ),
@@ -346,7 +346,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
                   children: [
                     Expanded(
                       child: _LockEditorButton(
-                        icon: Icons.close_rounded,
+                        icon: Symbols.close,
                         label: l10n.lockEditorCancel,
                         onPressed: _close,
                       ),
@@ -354,7 +354,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _LockEditorButton(
-                        icon: Icons.check_rounded,
+                        icon: Symbols.check,
                         label: l10n.lockEditorDone,
                         onPressed: _save,
                         primary: true,
@@ -378,7 +378,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
-              Icons.screen_rotation_rounded,
+              Symbols.mobileRotate,
               size: 48,
               color: ShellMediaColors.lightForeground,
             ),
@@ -392,7 +392,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
             ),
             const SizedBox(height: 24),
             _LockEditorButton(
-              icon: Icons.close_rounded,
+              icon: Symbols.close,
               label: context.l10n.lockEditorCancel,
               onPressed: _close,
             ),
@@ -418,10 +418,8 @@ class _LockEditorButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
-    final foreground = primary
-        ? accent.onContainer
-        : context.shellColors.textPrimary;
+    final tones = GoogleLook.of(context);
+    final foreground = primary ? tones.onPrimary : tones.onSurface;
     return Semantics(
       excludeSemantics: true,
       button: true,
@@ -430,17 +428,12 @@ class _LockEditorButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onPressed,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: primary
-                ? accent.container
-                : context.shellColors.surfaceContainerHigh,
-            borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-            border: Border.all(
-              color: primary ? accent.primary : context.shellColors.hairline,
-            ),
+          decoration: ShapeDecoration(
+            color: primary ? tones.primary : tones.surfaceContainerHighest,
+            shape: const StadiumBorder(),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,

@@ -6,6 +6,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state/clipboard_tray.dart';
+import '../widgets/symbols.dart';
 
 class DashboardBluetoothDeviceList extends StatelessWidget {
   const DashboardBluetoothDeviceList({
@@ -34,21 +35,19 @@ class DashboardBluetoothDeviceList extends StatelessWidget {
     }
     if (!state.available) {
       return _DashboardEmptyState(
-        icon: Icons.bluetooth_disabled_rounded,
+        icon: Symbols.bluetoothDisabled,
         label: l10n.settingsBluetoothUnavailable,
       );
     }
     if (!state.powered) {
       return _DashboardEmptyState(
-        icon: Icons.bluetooth_disabled_rounded,
+        icon: Symbols.bluetoothDisabled,
         label: l10n.desktopEnableBluetoothForDevices,
       );
     }
     if (state.devices.isEmpty) {
       return _DashboardEmptyState(
-        icon: state.scanning
-            ? Icons.bluetooth_searching_rounded
-            : Icons.bluetooth_rounded,
+        icon: state.scanning ? Symbols.bluetoothSearching : Symbols.bluetooth,
         label: state.scanning
             ? l10n.desktopScanningBluetoothDevices
             : l10n.settingsNoBluetoothDevices,
@@ -197,7 +196,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                   )
                 else
                   Icon(
-                    device.connected ? Icons.link_off_rounded : Icons.link,
+                    device.connected ? Symbols.linkOff : Symbols.link,
                     size: 20,
                     color: device.connected
                         ? accent.onContainer
@@ -215,22 +214,22 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
 IconData _bluetoothIcon(String icon) {
   final normalized = icon.toLowerCase();
   if (normalized.contains('head') || normalized.contains('audio')) {
-    return Icons.headphones_rounded;
+    return Symbols.headphones;
   }
   if (normalized.contains('gaming')) {
-    return Icons.sports_esports_rounded;
+    return Symbols.sportsEsports;
   }
   if (normalized.contains('keyboard')) {
-    return Icons.keyboard_rounded;
+    return Symbols.keyboard;
   }
   if (normalized.contains('mouse')) {
-    return Icons.mouse_rounded;
+    return Symbols.mouse;
   }
   if (normalized.contains('phone')) {
-    return Icons.smartphone_rounded;
+    return Symbols.mobile;
   }
   if (normalized.contains('computer')) {
-    return Icons.computer_rounded;
+    return Symbols.computer;
   }
-  return Icons.bluetooth_rounded;
+  return Symbols.bluetooth;
 }

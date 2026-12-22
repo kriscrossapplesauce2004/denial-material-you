@@ -8,6 +8,7 @@ import '../color/theme.dart' show MaterialYouScope;
 import '../preferences.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'ai_assistant.dart';
 import 'ai_client.dart';
 import 'ai_credentials.dart';
@@ -27,10 +28,10 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
   bool _setup = false;
 
   static const _examples = [
-    (Icons.do_not_disturb_on_rounded, 'Turn on Do not disturb'),
-    (Icons.notifications_rounded, 'What did I miss?'),
-    (Icons.view_quilt_rounded, 'Tile my windows'),
-    (Icons.dark_mode_rounded, 'Make it dark and dim the screen'),
+    (Symbols.doNotDisturbOn, 'Turn on Do not disturb'),
+    (Symbols.notifications, 'What did I miss?'),
+    (Symbols.viewQuilt, 'Tile my windows'),
+    (Symbols.darkMode, 'Make it dark and dim the screen'),
   ];
 
   @override
@@ -63,7 +64,7 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.auto_awesome_rounded,
+                          Symbols.autoAwesomeFilled,
                           size: 36,
                           color: sys.controlOn,
                         ),
@@ -126,19 +127,19 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
             children: [
               if (chat.busy)
                 _Pill(
-                  icon: Icons.stop_rounded,
+                  icon: Symbols.stopFilled,
                   label: 'Stop',
                   onTap: assistant.stop,
                 )
               else if (entries.isNotEmpty)
                 _Pill(
-                  icon: Icons.add_rounded,
+                  icon: Symbols.add,
                   label: 'New chat',
                   onTap: assistant.clear,
                 ),
               const Spacer(),
               _Pill(
-                icon: Icons.tune_rounded,
+                icon: Symbols.tune,
                 label: 'Set up',
                 onTap: () => setState(() => _setup = true),
               ),
@@ -230,7 +231,7 @@ class _QuestionBubble extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    Icons.attach_file_rounded,
+                    Symbols.attachFile,
                     size: 14,
                     color: sys.onLauncher.withValues(alpha: 0.78),
                   ),
@@ -270,7 +271,7 @@ class _AnswerText extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Icon(
-            Icons.auto_awesome_rounded,
+            Symbols.autoAwesomeFilled,
             size: 20,
             color: sys.controlOn,
           ),
@@ -287,7 +288,7 @@ class _AnswerText extends StatelessWidget {
           tooltip: 'Copy',
           visualDensity: VisualDensity.compact,
           icon: Icon(
-            Icons.content_copy_rounded,
+            Symbols.contentCopy,
             size: 16,
             color: sys.onLauncher.withValues(alpha: 0.7),
           ),
@@ -344,11 +345,11 @@ class _StepRow extends StatelessWidget {
           child: Center(
             child: Icon(
               switch (step.state) {
-                AiStepState.asking => Icons.help_outline_rounded,
-                AiStepState.running => Icons.more_horiz_rounded,
-                AiStepState.done => Icons.check_rounded,
-                AiStepState.failed => Icons.error_outline_rounded,
-                AiStepState.declined => Icons.block_rounded,
+                AiStepState.asking => Symbols.help,
+                AiStepState.running => Symbols.moreHoriz,
+                AiStepState.done => Symbols.check,
+                AiStepState.failed => Symbols.error,
+                AiStepState.declined => Symbols.block,
               },
               size: 18,
               color: step.state == AiStepState.failed
@@ -387,7 +388,7 @@ class _ProblemRow extends StatelessWidget {
     return Row(
       children: [
         Icon(
-          Icons.info_outline_rounded,
+          Symbols.info,
           size: 20,
           color: sys.onLauncher.withValues(alpha: 0.78),
         ),
@@ -444,7 +445,7 @@ class _ThinkingState extends State<_Thinking>
         child: FadeTransition(
           opacity: Tween(begin: 0.3, end: 1.0).animate(_pulse),
           child: Icon(
-            Icons.auto_awesome_rounded,
+            Symbols.autoAwesomeFilled,
             size: 20,
             color: MaterialYouScope.of(context).sys.controlOn,
           ),
@@ -512,13 +513,18 @@ class AiSetupView extends ConsumerStatefulWidget {
 }
 
 class _AiSetupViewState extends ConsumerState<AiSetupView> {
-  late final MaterialYouPreferences _at = ref.read(
-    materialYouPreferencesProvider,
-  );
   final _key = TextEditingController();
-  late final _model = TextEditingController(text: _at.assistantModel);
-  late final _url = TextEditingController(text: _at.assistantUrl);
+  final _model = TextEditingController();
+  final _url = TextEditingController();
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final at = ref.read(materialYouPreferencesProvider);
+    _model.text = at.assistantModel;
+    _url.text = at.assistantUrl;
+  }
 
   @override
   void dispose() {
@@ -588,16 +594,16 @@ class _AiSetupViewState extends ConsumerState<AiSetupView> {
         ),
         const SizedBox(height: 16),
         for (final (id, icon, title, subtitle) in const [
-          ('off', Icons.block_rounded, 'Off', 'No assistant in the launcher'),
+          ('off', Symbols.block, 'Off', 'No assistant in the launcher'),
           (
             'claude',
-            Icons.auto_awesome_rounded,
+            Symbols.autoAwesomeFilled,
             'Claude',
             'Answers over the internet, billed to your Anthropic account',
           ),
           (
             'local',
-            Icons.memory_rounded,
+            Symbols.memory,
             'On this computer',
             'Ollama, llama.cpp or LM Studio',
           ),

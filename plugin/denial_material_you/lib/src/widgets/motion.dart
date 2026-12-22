@@ -468,7 +468,7 @@ class _RenderSpringHeight extends RenderProxyBox {
     _inLayout = true;
     try {
       child.layout(
-        constraints.copyWith(minHeight: 0, maxHeight: double.infinity),
+        constraints.copyWith(minHeight: 0),
         parentUsesSize: true,
       );
       final natural = child.size.height;

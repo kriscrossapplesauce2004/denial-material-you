@@ -27,21 +27,21 @@ class _BluetoothDeviceList extends StatelessWidget {
     if (state.initializing) return connectionLoading(context);
     if (!state.serviceAvailable) {
       return ConnectionEmpty(
-        icon: Icons.bluetooth_disabled_rounded,
+        icon: Symbols.bluetoothDisabled,
         title: l10n.bluetoothServiceUnavailable,
         body: l10n.bluetoothServiceUnavailableDescription,
       );
     }
     if (!state.available) {
       return ConnectionEmpty(
-        icon: Icons.bluetooth_disabled_rounded,
+        icon: Symbols.bluetoothDisabled,
         title: l10n.bluetoothNoAdapter,
         body: l10n.bluetoothNoAdapterDescription,
       );
     }
     if (!state.powered) {
       return ConnectionEmpty(
-        icon: Icons.bluetooth_disabled_rounded,
+        icon: Symbols.bluetoothDisabled,
         title: l10n.bluetoothOff,
         body: l10n.bluetoothOffDescription,
       );
@@ -63,8 +63,8 @@ class _BluetoothDeviceList extends StatelessWidget {
         scan: scan,
         child: ConnectionEmpty(
           icon: state.discovering
-              ? Icons.bluetooth_searching_rounded
-              : Icons.bluetooth_rounded,
+              ? Symbols.bluetoothSearching
+              : Symbols.bluetooth,
           title: state.discovering
               ? l10n.commonScanning
               : l10n.bluetoothNoDevices,
@@ -223,15 +223,13 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
         actions: [
           if (!device.paired && enabled)
             (
-              icon: Icons.link_rounded,
+              icon: Symbols.link,
               label: l10n.bluetoothPairDevice(device.name),
               onTap: widget.onPair,
             ),
           if (device.paired && enabled)
             (
-              icon: device.trusted
-                  ? Icons.verified_rounded
-                  : Icons.verified_outlined,
+              icon: device.trusted ? Symbols.verifiedFilled : Symbols.verified,
               label: device.trusted
                   ? l10n.bluetoothStopTrustingDevice(device.name)
                   : l10n.bluetoothTrustDevice(device.name),
@@ -239,7 +237,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
             ),
           if (device.paired)
             (
-              icon: Icons.delete_outline_rounded,
+              icon: Symbols.delete,
               label: l10n.bluetoothRemoveDevice(device.name),
               onTap: widget.onRemove,
             ),
@@ -341,7 +339,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                 if (!device.paired)
                   _BluetoothInlineButton(
                     label: l10n.bluetoothPairDevice(device.name),
-                    icon: Icons.link_rounded,
+                    icon: Symbols.link,
                     enabled: enabled,
                     onPressed: widget.onPair,
                   ),
@@ -351,14 +349,14 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                         ? l10n.bluetoothStopTrustingDevice(device.name)
                         : l10n.bluetoothTrustDevice(device.name),
                     icon: device.trusted
-                        ? Icons.verified_rounded
-                        : Icons.verified_outlined,
+                        ? Symbols.verifiedFilled
+                        : Symbols.verified,
                     enabled: enabled,
                     onPressed: widget.onToggleTrust,
                   ),
                   _BluetoothInlineButton(
                     label: l10n.bluetoothRemoveDevice(device.name),
-                    icon: Icons.delete_outline_rounded,
+                    icon: Symbols.delete,
                     enabled: enabled,
                     onPressed: widget.onRemove,
                   ),
@@ -374,9 +372,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                   )
                 else
                   Icon(
-                    device.connected
-                        ? Icons.link_off_rounded
-                        : Icons.chevron_right_rounded,
+                    device.connected ? Symbols.linkOff : Symbols.chevronRight,
                     size: 20,
                     color: device.connected
                         ? context.shellTheme.accentPalette.onContainer

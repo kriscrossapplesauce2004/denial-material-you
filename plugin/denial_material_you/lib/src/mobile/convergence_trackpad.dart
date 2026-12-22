@@ -5,6 +5,7 @@ import '../color/theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'mobile_contracts.dart';
 
 const _kRobotoFlex = 'RobotoFlex';
@@ -60,7 +61,7 @@ class DisplayConnectedGlassSheet extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
-                    Icons.monitor_rounded,
+                    Symbols.monitor,
                     color: scheme.onPrimaryContainer,
                   ),
                 ),
@@ -96,7 +97,7 @@ class DisplayConnectedGlassSheet extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: onDismiss,
-                  icon: const Icon(Icons.close_rounded, size: 18),
+                  icon: const Icon(Symbols.close, size: 18),
                   color: scheme.onSurfaceVariant,
                   splashColor: Colors.transparent,
                   highlightColor: Colors.transparent,
@@ -119,7 +120,7 @@ class DisplayConnectedGlassSheet extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          Icons.touch_app_rounded,
+                          Symbols.touchApp,
                           size: 18,
                           color: scheme.onSecondaryContainer,
                         ),
@@ -181,7 +182,7 @@ class MoveAppToDisplayPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.open_in_new_rounded, size: 16, color: scheme.primary),
+              Icon(Symbols.openInNew, size: 16, color: scheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Move $appLabel to Display',
@@ -360,14 +361,14 @@ class _GlassHapticTrackpadState extends State<GlassHapticTrackpad> {
               child: Row(
                 children: [
                   _TrackpadActionChip(
-                    icon: Icons.search_rounded,
+                    icon: Symbols.search,
                     label: 'Omnibox',
                     active: _remoteKeyboardOpen,
                     onTap: _toggleRemoteOmnibox,
                   ),
                   const SizedBox(width: 8),
                   _TrackpadActionChip(
-                    icon: Icons.desktop_windows_rounded,
+                    icon: Symbols.desktopWindows,
                     label: 'Desktop',
                     onTap: () {
                       HapticFeedback.selectionClick();
@@ -376,7 +377,7 @@ class _GlassHapticTrackpadState extends State<GlassHapticTrackpad> {
                   ),
                   const SizedBox(width: 8),
                   _TrackpadActionChip(
-                    icon: Icons.call_received_rounded,
+                    icon: Symbols.callReceived,
                     label: 'Pull Back',
                     onTap: () {
                       HapticFeedback.lightImpact();
@@ -385,7 +386,7 @@ class _GlassHapticTrackpadState extends State<GlassHapticTrackpad> {
                   ),
                   const Spacer(),
                   _TrackpadActionChip(
-                    icon: Icons.close_rounded,
+                    icon: Symbols.close,
                     label: 'Exit',
                     onTap: widget.onExit,
                   ),
@@ -515,7 +516,7 @@ class _TrackpadActionChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: fg),
+          Icon(Symbols.when(icon, on: active), size: 15, color: fg),
           const SizedBox(width: 5),
           Text(
             label,

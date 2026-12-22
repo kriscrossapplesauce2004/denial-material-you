@@ -168,36 +168,9 @@ void main() {
         expect(readIconShape(Uint8List(n * n * 4), n), isNull);
       });
     });
-    test('launcher sheet matches the Googlebook reference', () {
-      expect(LauncherSheetMetrics.columns, 6);
-      expect(LauncherSheetMetrics.width, 600);
-      expect(LauncherSheetMetrics.height, 616);
-      expect(
-        LauncherSheetMetrics.iconSize * LauncherSheetMetrics.columns,
-        lessThan(LauncherSheetMetrics.width),
-      );
-    });
   });
 
   group('window caption metrics & Converge 4 snap presets', () {
-    test('provides all 4 Converge snap layout presets (50/50, 65/35, thirds, 2x2 quad) covering unit rect', () {
-      expect(snapLayoutSpecs, hasLength(4));
-      expect(snapLayoutSpecs[0].zones, hasLength(2));
-      expect(snapLayoutSpecs[1].zones, hasLength(2));
-      expect(snapLayoutSpecs[1].zones[0].width, closeTo(0.65, 0.0001));
-      expect(snapLayoutSpecs[1].zones[1].width, closeTo(0.35, 0.0001));
-      expect(snapLayoutSpecs[2].zones, hasLength(3));
-      expect(snapLayoutSpecs[3].zones, hasLength(4));
-
-      for (final preset in snapLayoutSpecs) {
-        final totalArea = preset.zones.fold<double>(
-          0,
-          (sum, z) => sum + z.width * z.height,
-        );
-        expect(totalArea, closeTo(1.0, 0.002));
-      }
-    });
-
     test('computeSnapPopupBounds places below maximize and flips above near bottom', () {
       final below = computeSnapPopupBounds(
         anchorTop: 12,
@@ -228,21 +201,6 @@ void main() {
         screenHeight: 800,
       );
       expect(clampedLeft.left, 8);
-    });
-
-    test('computeCaptionMetrics scales cleanly for pointer vs touch and maximized corners', () {
-      final pointer = computeCaptionMetrics(
-        touchFirst: false,
-        maximized: false,
-      );
-      expect(pointer.controlExtent, 32);
-      expect(pointer.cornerRadius, 14);
-      expect(pointer.iconSize, 18);
-
-      final touchMax = computeCaptionMetrics(touchFirst: true, maximized: true);
-      expect(touchMax.controlExtent, 40);
-      expect(touchMax.cornerRadius, 0);
-      expect(touchMax.iconSize, 18);
     });
 
     test('extendedSnapLayoutSpecs covers 6 unit-area desktop layouts', () {

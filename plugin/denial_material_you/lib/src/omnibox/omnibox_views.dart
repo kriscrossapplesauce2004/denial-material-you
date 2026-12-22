@@ -18,9 +18,11 @@ import 'package:flutter/material.dart';
 
 import '../color/scheme.dart' show GlassTier;
 import '../color/theme.dart';
+import '../widgets/app_icon_disc.dart';
 import '../widgets/glass.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'omnibox_models.dart';
 
 /// Top Answer Card rendered directly beneath the Omnibox search bar whenever
@@ -41,7 +43,7 @@ class OmniboxTopAnswerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
+    final sys = MaterialYouScope.of(context).sys;
     final swatch = answer.argbColor == null ? null : Color(answer.argbColor!);
 
     return Squash(
@@ -49,8 +51,11 @@ class OmniboxTopAnswerCard extends StatelessWidget {
       scaleY: 0.04,
       child: Material(
         color: selected
-            ? scheme.primaryContainer.withValues(alpha: dark ? 0.42 : 0.60)
-            : scheme.onSurface.withValues(alpha: dark ? 0.08 : 0.06),
+            ? sys.launcherField
+            : Color.alphaBlend(
+                scheme.onSurface.withValues(alpha: 0.06),
+                sys.launcher,
+              ),
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -145,7 +150,7 @@ class OmniboxTopAnswerCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    'Enter ↵',
+                    'Enter',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -160,11 +165,11 @@ class OmniboxTopAnswerCard extends StatelessWidget {
   }
 
   IconData _categoryIcon(String category) => switch (category) {
-    'Calculator' => Icons.calculate_rounded,
-    'Unit Conversion' || 'Temperature' => Icons.straighten_rounded,
-    'Currency' => Icons.currency_exchange_rounded,
-    'Time Zone' || 'Unix Time' => Icons.schedule_rounded,
-    _ => Icons.auto_awesome_rounded,
+    'Calculator' => Symbols.calculate,
+    'Unit Conversion' || 'Temperature' => Symbols.straighten,
+    'Currency' => Symbols.currencyExchange,
+    'Time Zone' || 'Unix Time' => Symbols.schedule,
+    _ => Symbols.autoAwesomeFilled,
   };
 }
 
@@ -180,6 +185,7 @@ class OmniboxResultList extends StatelessWidget {
     required this.onActivate,
     required this.onSecondaryAction,
     required this.buildAppIcon,
+    this.firstShortcut = 1,
     this.menuFor,
     this.scrollController,
     super.key,
@@ -187,8 +193,12 @@ class OmniboxResultList extends StatelessWidget {
 
   final List<OmniboxResult> results;
 
+  /// The digit that, with Ctrl, opens the first of [results].
+  final int firstShortcut;
+
   /// What a right click on a result offers; empty for no menu.
   final List<Widget> Function(OmniboxResult result)? menuFor;
+  /// Out of range for none.
   final int selectedIndex;
   final bool secondaryMenuOpen;
   final ValueChanged<int> onSelect;
@@ -257,8 +267,9 @@ class OmniboxResultList extends StatelessWidget {
       );
     }
 
-    final clampedIdx = selectedIndex.clamp(0, results.length - 1);
-    final selectedResult = results[clampedIdx];
+    final selectedResult = selectedIndex >= 0 && selectedIndex < results.length
+        ? results[selectedIndex]
+        : null;
 
     return Stack(
       children: <Widget>[
@@ -268,13 +279,13 @@ class OmniboxResultList extends StatelessWidget {
           itemCount: results.length,
           itemBuilder: (context, index) {
             final item = results[index];
-            final isSelected = index == clampedIdx;
-            final shortcutNum = index < 9 ? index + 1 : null;
+            final isSelected = index == selectedIndex;
+            final digit = index + firstShortcut;
 
             Widget row = _OmniboxResultRow(
               item: item,
               selected: isSelected,
-              shortcutNumber: shortcutNum,
+              shortcutNumber: digit < 10 ? digit : null,
               buildAppIcon: buildAppIcon,
               onHover: () => onSelect(index),
               onTap: () => onActivate(item),
@@ -300,8 +311,8 @@ class OmniboxResultList extends StatelessWidget {
                       children: <Widget>[
                         Icon(
                           file.isDirectory
-                              ? Icons.folder_rounded
-                              : Icons.insert_drive_file_rounded,
+                              ? Symbols.folderFilled
+                              : Symbols.draft,
                           size: 16,
                           color: scheme.primary,
                         ),
@@ -363,7 +374,9 @@ class OmniboxResultList extends StatelessWidget {
             );
           },
         ),
-        if (secondaryMenuOpen && selectedResult.secondaryActions.isNotEmpty)
+        if (secondaryMenuOpen &&
+            selectedResult != null &&
+            selectedResult.secondaryActions.isNotEmpty)
           Positioned(
             right: 8,
             bottom: 10,
@@ -462,19 +475,22 @@ class _OmniboxResultRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
+    final sys = MaterialYouScope.of(context).sys;
 
     return SpringValue(
       value: selected ? 1.0 : 0.0,
       spring: LiquidSprings.slide,
       builder: (context, t, child) {
-        final fillAlpha = (t.clamp(0.0, 1.0) * (dark ? 0.14 : 0.11));
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: MouseRegion(
             onEnter: (_) => onHover(),
             child: Material(
-              color: scheme.primary.withValues(alpha: fillAlpha),
+              color: Color.lerp(
+                sys.launcher,
+                sys.launcherField,
+                t.clamp(0.0, 1.0),
+              ),
               borderRadius: BorderRadius.circular(14),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -498,19 +514,20 @@ class _OmniboxResultRow extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: scheme.onSurface,
-                                fontVariations: <FontVariation>[
-                                  FontVariation('wght', selected ? 600 : 500),
+                                fontVariations: const <FontVariation>[
+                                  FontVariation('wght', 540),
                                 ],
                               ),
                             ),
-                            Text(
-                              item.subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                            if (item.subtitle.isNotEmpty)
+                              Text(
+                                item.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -539,7 +556,7 @@ class _OmniboxResultRow extends StatelessWidget {
                       if (shortcutNumber != null) ...<Widget>[
                         const SizedBox(width: 6),
                         Text(
-                          '^$shortcutNumber',
+                          'Ctrl+$shortcutNumber',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: scheme.onSurfaceVariant.withValues(
                               alpha: 0.72,
@@ -568,16 +585,12 @@ class _OmniboxResultRow extends StatelessWidget {
         child: FittedBox(child: buildAppIcon(context, item.id)),
       );
     }
-    if (item.app != null) {
-      return SizedBox.square(
-        dimension: 32,
-        child: buildAppIcon(context, item.app!.id),
-      );
-    }
-    if (item.window != null && item.window!.appId.isNotEmpty) {
-      return SizedBox.square(
-        dimension: 32,
-        child: buildAppIcon(context, item.window!.appId),
+    final appId = item.app?.id ?? item.window?.appId ?? '';
+    if (appId.isNotEmpty) {
+      return AppIconDisc(
+        id: appId,
+        size: 32,
+        icon: buildAppIcon(context, appId),
       );
     }
     if (item.calcAnswer?.argbColor != null) {
@@ -595,20 +608,20 @@ class _OmniboxResultRow extends StatelessWidget {
       );
     }
     final icon = switch (item.kind) {
-      OmniboxResultKind.topAnswer => Icons.calculate_rounded,
-      OmniboxResultKind.window => Icons.web_asset_rounded,
+      OmniboxResultKind.topAnswer => Symbols.calculate,
+      OmniboxResultKind.window => Symbols.webAsset,
       OmniboxResultKind.application ||
-      OmniboxResultKind.shortcut => Icons.apps_rounded,
-      OmniboxResultKind.plugin => Icons.extension_rounded,
-      OmniboxResultKind.command => Icons.terminal_rounded,
+      OmniboxResultKind.shortcut => Symbols.apps,
+      OmniboxResultKind.plugin => Symbols.extension,
+      OmniboxResultKind.command => Symbols.terminal,
       OmniboxResultKind.file =>
         item.file?.isDirectory == true
-            ? Icons.folder_rounded
-            : Icons.insert_drive_file_rounded,
-      OmniboxResultKind.clipboard => Icons.content_paste_rounded,
-      OmniboxResultKind.emoji => Icons.emoji_emotions_rounded,
-      OmniboxResultKind.assistant => Icons.auto_awesome_rounded,
-      OmniboxResultKind.web => Icons.travel_explore_rounded,
+            ? Symbols.folderFilled
+            : Symbols.draft,
+      OmniboxResultKind.clipboard => Symbols.contentPaste,
+      OmniboxResultKind.emoji => Symbols.emojiEmotions,
+      OmniboxResultKind.assistant => Symbols.autoAwesomeFilled,
+      OmniboxResultKind.web => Symbols.travelExplore,
     };
     return Container(
       width: 32,
@@ -674,7 +687,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              Icons.content_paste_off_rounded,
+              Symbols.contentPasteOff,
               size: 28,
               color: scheme.onSurfaceVariant,
             ),
@@ -783,7 +796,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                           ),
                           if (clip?.pinned == true)
                             Icon(
-                              Icons.push_pin_rounded,
+                              Symbols.pushPinFilled,
                               size: 13,
                               color: scheme.primary,
                             ),
@@ -828,25 +841,25 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                         children: <Widget>[
                           _ClipActionChip(
                             label: 'Copy',
-                            icon: Icons.content_copy_rounded,
+                            icon: Symbols.contentCopy,
                             primary: true,
                             onTap: () => onPaste(activeClip),
                           ),
                           _ClipActionChip(
                             label: activeClip.pinned ? 'Unpin' : 'Pin',
                             icon: activeClip.pinned
-                                ? Icons.push_pin_rounded
-                                : Icons.push_pin_outlined,
+                                ? Symbols.pushPinFilled
+                                : Symbols.pushPin,
                             onTap: () => onTogglePin(activeClip),
                           ),
                           _ClipActionChip(
                             label: 'Delete',
-                            icon: Icons.delete_outline_rounded,
+                            icon: Symbols.delete,
                             onTap: () => onDelete(activeClip),
                           ),
                           _ClipActionChip(
                             label: 'Clear all',
-                            icon: Icons.cleaning_services_rounded,
+                            icon: Symbols.cleaningServices,
                             destructive: true,
                             onTap: onWipe,
                           ),
@@ -855,7 +868,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                             for (final (label, request) in _requests)
                               _ClipActionChip(
                                 label: label,
-                                icon: Icons.auto_awesome_rounded,
+                                icon: Symbols.autoAwesomeFilled,
                                 onTap: () => ask(activeClip, request),
                               ),
                         ],
@@ -896,7 +909,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
-                Icons.image_outlined,
+                Symbols.image,
                 size: 32,
                 color: scheme.onSurfaceVariant,
               ),
@@ -942,11 +955,11 @@ class OmniboxClipboardVaultView extends StatelessWidget {
   }
 
   IconData _clipIcon(OmniboxClipKind kind) => switch (kind) {
-    OmniboxClipKind.text => Icons.notes_rounded,
-    OmniboxClipKind.code => Icons.code_rounded,
-    OmniboxClipKind.url => Icons.link_rounded,
-    OmniboxClipKind.color => Icons.palette_outlined,
-    OmniboxClipKind.image => Icons.image_outlined,
+    OmniboxClipKind.text => Symbols.notes,
+    OmniboxClipKind.code => Symbols.code,
+    OmniboxClipKind.url => Symbols.link,
+    OmniboxClipKind.color => Symbols.palette,
+    OmniboxClipKind.image => Symbols.image,
   };
 }
 

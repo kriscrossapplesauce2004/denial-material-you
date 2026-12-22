@@ -19,12 +19,14 @@ import '../denial_settings.dart';
 import '../launcher/launcher.dart' show showHostLauncher;
 import '../omnibox/omnibox_controller.dart' show pendingOmniboxMode;
 import '../omnibox/omnibox_models.dart' show OmniboxMode;
-import '../overlays/toast_overlay.dart' show notificationReplyHookProvider;
 import '../widgets/app_icon_disc.dart';
+import '../widgets/exit_slide.dart';
 import '../widgets/expressive_shape.dart';
 import '../widgets/flyout.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/page_switch.dart';
+import '../widgets/symbols.dart';
 import 'clock_math.dart';
 
 /// Session-scoped notification history populated whenever the user dismisses
@@ -100,15 +102,14 @@ class ClockPanel extends ConsumerStatefulWidget {
 
 class _ClockPanelState extends ConsumerState<ClockPanel> {
   var _page = _NotifPage.main;
-  var _slideDirection = 1.0;
+
+  /// The cards that have made their entrance. Coming back from another page
+  /// must not play it again.
+  final _entered = <String>{};
   var _markReadScheduled = false;
 
   void _go(_NotifPage next) {
-    if (next == _page) return;
-    setState(() {
-      _slideDirection = next == _NotifPage.main ? -1.0 : 1.0;
-      _page = next;
-    });
+    if (next != _page) setState(() => _page = next);
   }
 
   @override
@@ -130,6 +131,7 @@ class _ClockPanelState extends ConsumerState<ClockPanel> {
     final Widget page = switch (_page) {
       _NotifPage.main => _NotificationsMainView(
         handle: widget.handle,
+        entered: _entered,
         onOpenHistory: () => _go(_NotifPage.history),
         onOpenSettings: () => _go(_NotifPage.settings),
       ),
@@ -154,48 +156,13 @@ class _ClockPanelState extends ConsumerState<ClockPanel> {
         spring: LiquidSprings.layout,
         animateOn: _page,
         child: ClipRect(
-          child: _SlideSubpage(
-            key: ValueKey(_page),
-            fromOffsetX: _page == _NotifPage.main
-                ? 0.0
-                : _slideDirection * 40.0,
+          child: PageSwitch(
+            page: _page,
+            depth: _page == _NotifPage.main ? 0 : 1,
             child: page,
           ),
         ),
       ),
-    );
-  }
-}
-
-class _SlideSubpage extends StatelessWidget {
-  const _SlideSubpage({
-    required this.fromOffsetX,
-    required this.child,
-    super.key,
-  });
-
-  final double fromOffsetX;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (fromOffsetX == 0) return child;
-    return SpringValue(
-      from: 1.0,
-      value: 0.0,
-      spring: LiquidSprings.slide,
-      builder: (context, t, content) {
-        final dx = fromOffsetX * t;
-        final scale = (1.0 - 0.04 * t.clamp(0.0, 1.0)).clamp(0.92, 1.02);
-        return Transform(
-          alignment: Alignment.center,
-          transform: Matrix4.identity()
-            ..translateByDouble(dx, 0.0, 0.0, 1.0)
-            ..scaleByDouble(scale, scale, 1.0, 1.0),
-          child: content,
-        );
-      },
-      child: child,
     );
   }
 }
@@ -232,19 +199,59 @@ enum _StackSlot {
 // ---------------------------------------------------------------------------
 // Main notifications view
 
-class _NotificationsMainView extends ConsumerWidget {
+class _NotificationsMainView extends ConsumerStatefulWidget {
   const _NotificationsMainView({
     required this.handle,
+    required this.entered,
     required this.onOpenHistory,
     required this.onOpenSettings,
   });
 
   final FlyoutHandle handle;
+
+  /// Keys of the cards that need no entrance any more.
+  final Set<String> entered;
   final VoidCallback onOpenHistory;
   final VoidCallback onOpenSettings;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_NotificationsMainView> createState() =>
+      _NotificationsMainViewState();
+}
+
+class _NotificationsMainViewState
+    extends ConsumerState<_NotificationsMainView> {
+  /// The cards on their way out, with what clears each for good.
+  final _leaving = <String, VoidCallback>{};
+
+  /// Whether everything goes at once, one card after another.
+  var _clearing = false;
+
+  void _finish([String? key]) {
+    final gone = key == null
+        ? _leaving.values.toList()
+        : [?_leaving[key]];
+    setState(() {
+      key == null ? _leaving.clear() : _leaving.remove(key);
+      _clearing = false;
+    });
+    for (final clear in gone) {
+      clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    // The panel closed first: what was cleared is still cleared.
+    _leaving.values.forEach(scheduleMicrotask);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final handle = widget.handle;
+    final onOpenHistory = widget.onOpenHistory;
+    final onOpenSettings = widget.onOpenSettings;
     final services = ShellServicesScope.of(context);
     final sys = MaterialYouScope.of(context).sys;
     final now = ref.watch(services.clock).value ?? DateTime.now();
@@ -275,11 +282,24 @@ class _NotificationsMainView extends ConsumerWidget {
     }
 
     final clearable = state.groups.any((g) => g.clearable);
+    widget.entered.retainWhere((key) => state.groups.any((g) => g.key == key));
+    _leaving.removeWhere((key, _) => !state.groups.any((g) => g.key == key));
     final empty = alerting.isEmpty && silent.isEmpty;
 
-    void dismissGroup(DesktopNotificationGroup group) {
+    // Only what is on screen now: something that arrives while the cards slide
+    // out was never seen.
+    VoidCallback clearing(DesktopNotificationGroup group) => () {
       historyController.recordGroups([group], now);
-      controller.dismissGroupFromHistory(group.key);
+      for (final record in group.records) {
+        if (record.notification.clearable) {
+          controller.dismissFromHistory(record.notification.id);
+        }
+      }
+    };
+
+    void dismissGroup(DesktopNotificationGroup group, {bool slide = true}) {
+      if (!slide) return clearing(group)();
+      setState(() => _leaving[group.key] = clearing(group));
     }
 
     void dismissMember(DesktopNotificationRecord record) {
@@ -287,10 +307,12 @@ class _NotificationsMainView extends ConsumerWidget {
       controller.dismissFromHistory(record.notification.id);
     }
 
-    void clearAll() {
-      historyController.recordGroups(state.groups, now);
-      controller.clearAll();
-    }
+    void clearAll() => setState(() {
+      _clearing = true;
+      for (final group in [...alerting, ...silent]) {
+        if (group.clearable) _leaving[group.key] = clearing(group);
+      }
+    });
 
     Widget buildSection(
       List<DesktopNotificationGroup> items, {
@@ -299,49 +321,64 @@ class _NotificationsMainView extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(height: PanelShellMetrics.cardJointGap),
-          SpringValue(
-            key: ValueKey('enter-${items[i].key}'),
-            from: 1.0,
-            value: 0.0,
-            spring: LiquidSprings.layout,
-            builder: (context, t, card) {
-              final dy = (8.0 + math.min(i, 4) * 5.0) * t;
-              final scale = (1.0 - 0.025 * t.clamp(0.0, 1.0)).clamp(0.95, 1.02);
-              return Transform(
-                alignment: Alignment.topCenter,
-                transform: Matrix4.identity()
-                  ..translateByDouble(0.0, dy, 0.0, 1.0)
-                  ..scaleByDouble(scale, scale, 1.0, 1.0),
-                child: card,
-              );
+        for (final (i, group) in items.indexed)
+          ExitSlide(
+            key: ValueKey('card-${group.key}'),
+            leaving: _leaving.containsKey(group.key),
+            keepRoom: _clearing,
+            delay: _clearing
+                ? Duration(
+                    milliseconds:
+                        28 *
+                        math.min(
+                          7,
+                          _leaving.keys.toList().indexOf(group.key),
+                        ),
+                  )
+                : Duration.zero,
+            onGone: () {
+              if (!_clearing) return _finish(group.key);
+              if (_leaving.keys.lastOrNull == group.key) _finish();
             },
-            child: _NotificationCard(
-              key: ValueKey(items[i].key),
-              group: items[i],
-              now: now,
-              slot: _StackSlot.of(i, items.length),
-              initiallyExpanded:
-                  (expandLead && i == 0) ||
-                  items[i].newest.notification.urgency ==
-                      DesktopNotificationUrgency.critical ||
-                  items[i].newest.notification.incomingCall,
-              onOpen: (id) {
-                controller.invokeDefaultAction(id);
-                handle.close();
-              },
-              onAction: (id, key) {
-                controller.invokeAction(id, key);
-                handle.close();
-              },
-              onDismiss: items[i].clearable
-                  ? () => dismissGroup(items[i])
-                  : null,
-              onDismissMember: dismissMember,
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: i > 0 ? PanelShellMetrics.cardJointGap : 0,
+              ),
+              child: SpringValue(
+                from: widget.entered.add(group.key) ? 1.0 : 0.0,
+                value: 0.0,
+                spring: LiquidSprings.layout,
+                builder: (context, t, card) => Transform.translate(
+                  offset: Offset(0, (8.0 + math.min(i, 4) * 5.0) * t),
+                  child: card,
+                ),
+                child: _NotificationCard(
+                  key: ValueKey(group.key),
+                  group: group,
+                  now: now,
+                  slot: _StackSlot.of(i, items.length),
+                  initiallyExpanded:
+                      (expandLead && i == 0) ||
+                      group.newest.notification.urgency ==
+                          DesktopNotificationUrgency.critical ||
+                      group.newest.notification.incomingCall,
+                  onOpen: (id) {
+                    controller.invokeDefaultAction(id);
+                    handle.close();
+                  },
+                  onAction: (id, key) {
+                    controller.invokeAction(id, key);
+                    handle.close();
+                  },
+                  onDismiss: group.clearable
+                      ? () => dismissGroup(group)
+                      : null,
+                  onSwiped: () => dismissGroup(group, slide: false),
+                  onDismissMember: dismissMember,
+                ),
+              ),
             ),
           ),
-        ],
       ],
     );
 
@@ -360,8 +397,7 @@ class _NotificationsMainView extends ConsumerWidget {
               spring: LiquidSprings.layout,
               child: empty
                   ? _EmptyNotificationsCard(dnd: state.doNotDisturb)
-                  : SingleChildScrollView(
-                      padding: EdgeInsets.zero,
+                  : _RoundedScroll(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -444,6 +480,19 @@ class _NotificationsMainView extends ConsumerWidget {
   }
 }
 
+/// A list whose cut-off cards keep the cards' round corners.
+class _RoundedScroll extends StatelessWidget {
+  const _RoundedScroll({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(PanelShellMetrics.cardOuterRadius),
+    child: SingleChildScrollView(child: child),
+  );
+}
+
 class _DndBanner extends StatelessWidget {
   const _DndBanner({required this.onTurnOff});
 
@@ -461,7 +510,7 @@ class _DndBanner extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.do_not_disturb_on_rounded,
+              Symbols.doNotDisturbOnFilled,
               size: 18,
               color: sys.controlOn,
             ),
@@ -508,8 +557,8 @@ class _EmptyNotificationsCard extends StatelessWidget {
               child: Center(
                 child: Icon(
                   dnd
-                      ? Icons.notifications_off_outlined
-                      : Icons.notifications_none_rounded,
+                      ? Symbols.notificationsOff
+                      : Symbols.notifications,
                   size: 19,
                   color: dnd ? sys.controlOn : sys.onPanelVariant,
                 ),
@@ -554,6 +603,7 @@ class _NotificationCard extends ConsumerStatefulWidget {
     required this.onOpen,
     required this.onAction,
     required this.onDismiss,
+    required this.onSwiped,
     required this.onDismissMember,
     super.key,
   });
@@ -565,6 +615,9 @@ class _NotificationCard extends ConsumerStatefulWidget {
   final ValueChanged<int> onOpen;
   final void Function(int id, String key) onAction;
   final VoidCallback? onDismiss;
+
+  /// The card has already left under a finger.
+  final VoidCallback onSwiped;
   final ValueChanged<DesktopNotificationRecord> onDismissMember;
 
   @override
@@ -572,28 +625,16 @@ class _NotificationCard extends ConsumerStatefulWidget {
 }
 
 class _NotificationCardState extends ConsumerState<_NotificationCard> {
-  final _replyController = TextEditingController();
   final _contextMenu = MenuController();
   late bool _expanded = widget.initiallyExpanded;
   var _hover = false;
-  var _replyOpen = false;
   var _copiedCode = false;
   Timer? _copiedResetTimer;
 
   @override
   void dispose() {
     _copiedResetTimer?.cancel();
-    _replyController.dispose();
     super.dispose();
-  }
-
-  void _sendReply(int id) {
-    final value = _replyController.text.trim();
-    if (value.isEmpty) return;
-    ref.read(notificationReplyHookProvider)?.call(id, value);
-    widget.onAction(id, 'inline-reply');
-    _replyController.clear();
-    setState(() => _replyOpen = false);
   }
 
   void _copyToClipboard(String text, {bool markCodeCopied = false}) {
@@ -628,6 +669,16 @@ class _NotificationCardState extends ConsumerState<_NotificationCard> {
         if (a.key != 'default') a,
     ].take(3).toList(growable: false);
     final otpCode = extractVerificationCode(title, body);
+    final copyCode = otpCode == null
+        ? null
+        : _TextActionPill(
+            icon: _copiedCode
+                ? Symbols.check
+                : Symbols.contentCopy,
+            label: _copiedCode ? 'Copied $otpCode' : 'Copy $otpCode',
+            filled: true,
+            onPressed: () => _copyToClipboard(otpCode, markCodeCopied: true),
+          );
     final hasThumbnail =
         n.imageData != null || _validLocalImagePath(n.imagePath) != null;
     final isUrgent =
@@ -643,32 +694,32 @@ class _NotificationCardState extends ConsumerState<_NotificationCard> {
         menuChildren: [
           if (n.opensApp)
             MenuItemButton(
-              leadingIcon: const Icon(Icons.open_in_new_rounded),
+              leadingIcon: const Icon(Symbols.openInNew),
               onPressed: () => widget.onOpen(n.id),
               child: Text('Open $app'),
             ),
           MenuItemButton(
             leadingIcon: Icon(
-              _expanded ? Icons.unfold_less_rounded : Icons.unfold_more_rounded,
+              _expanded ? Symbols.unfoldLess : Symbols.unfoldMore,
             ),
             onPressed: () => setState(() => _expanded = !_expanded),
             child: Text(_expanded ? 'Collapse' : 'Expand'),
           ),
           if (otpCode != null)
             MenuItemButton(
-              leadingIcon: const Icon(Icons.pin_outlined),
+              leadingIcon: const Icon(Symbols.pin),
               onPressed: () => _copyToClipboard(otpCode, markCodeCopied: true),
               child: Text('Copy code $otpCode'),
             ),
           MenuItemButton(
-            leadingIcon: const Icon(Icons.content_copy_rounded),
+            leadingIcon: const Icon(Symbols.contentCopy),
             onPressed: () => _copyToClipboard(copyableText),
             child: const Text('Copy text'),
           ),
           if (widget.onDismiss != null) ...[
             const Divider(),
             MenuItemButton(
-              leadingIcon: const Icon(Icons.close_rounded),
+              leadingIcon: const Icon(Symbols.close),
               onPressed: widget.onDismiss,
               child: Text(group.stacked ? 'Dismiss group' : 'Dismiss'),
             ),
@@ -803,7 +854,7 @@ class _NotificationCardState extends ConsumerState<_NotificationCard> {
                                   tooltip: 'Dismiss',
                                   onPressed: widget.onDismiss!,
                                   child: Icon(
-                                    Icons.close_rounded,
+                                    Symbols.close,
                                     size: 15.5,
                                     color: sys.onPanel,
                                   ),
@@ -887,18 +938,7 @@ class _NotificationCardState extends ConsumerState<_NotificationCard> {
                                       runSpacing: 4,
                                       children: [
                                         if (otpCode != null)
-                                          _TextActionPill(
-                                            icon: _copiedCode
-                                                ? Icons.check_rounded
-                                                : Icons.content_copy_rounded,
-                                            label: _copiedCode
-                                                ? 'Copied $otpCode'
-                                                : 'Copy $otpCode',
-                                            onPressed: () => _copyToClipboard(
-                                              otpCode,
-                                              markCodeCopied: true,
-                                            ),
-                                          ),
+                                          copyCode!,
                                         for (final action in actions)
                                           _TextActionPill(
                                             label: action.label,
@@ -906,40 +946,26 @@ class _NotificationCardState extends ConsumerState<_NotificationCard> {
                                               action.key,
                                               action.label,
                                             ),
-                                            onPressed: () {
-                                              if (isReplyActionKey(
-                                                action.key,
-                                                action.label,
-                                              )) {
-                                                setState(
-                                                  () =>
-                                                      _replyOpen = !_replyOpen,
-                                                );
-                                              } else {
-                                                widget.onAction(
-                                                  n.id,
-                                                  action.key,
-                                                );
-                                              }
-                                            },
+                                            onPressed: () => widget.onAction(
+                                              n.id,
+                                              action.key,
+                                            ),
                                           ),
                                       ],
                                     ),
                                   ),
-                                if (_replyOpen)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      50,
-                                      10,
-                                      4,
-                                      2,
-                                    ),
-                                    child: _InlineReplyField(
-                                      controller: _replyController,
-                                      onSend: () => _sendReply(n.id),
-                                    ),
-                                  ),
                               ],
+                            )
+                          : otpCode != null || n.hasProgress
+                          ? Padding(
+                              padding: const EdgeInsets.only(left: 50, top: 7),
+                              child: otpCode != null
+                                  ? Align(
+                                      alignment: Alignment.centerLeft,
+                                      heightFactor: 1,
+                                      child: copyCode,
+                                    )
+                                  : _ProgressLine(progress: n.progress),
                             )
                           : const SizedBox.shrink(),
                     ),
@@ -964,7 +990,7 @@ class _NotificationCardState extends ConsumerState<_NotificationCard> {
         radius: widget.slot.radius,
         alignment: Alignment.centerRight,
       ),
-      onDismissed: (_) => widget.onDismiss?.call(),
+      onDismissed: (_) => widget.onSwiped(),
       child: cardSurface,
     );
   }
@@ -1148,17 +1174,33 @@ class _NotificationCardState extends ConsumerState<_NotificationCard> {
         ],
         if (n.hasProgress) ...[
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: (n.progress / 100.0).clamp(0.0, 1.0),
-              minHeight: 5,
-              color: sys.controlOn,
-              backgroundColor: sys.panel,
-            ),
-          ),
+          _ProgressLine(progress: n.progress),
         ],
       ],
+    );
+  }
+}
+
+class _ProgressLine extends StatelessWidget {
+  const _ProgressLine({required this.progress});
+
+  final int progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final sys = MaterialYouScope.of(context).sys;
+    return SpringValue(
+      value: (progress / 100.0).clamp(0.0, 1.0),
+      spring: LiquidSprings.level,
+      builder: (context, value, _) => ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: LinearProgressIndicator(
+          value: value.clamp(0.0, 1.0),
+          minHeight: 5,
+          color: sys.controlOn,
+          backgroundColor: sys.panel,
+        ),
+      ),
     );
   }
 }
@@ -1174,13 +1216,13 @@ class _SwipeDismissPlate extends StatelessWidget {
     final sys = MaterialYouScope.of(context).sys;
     return Container(
       decoration: BoxDecoration(
-        color: sys.control.withValues(alpha: 0.55),
+        color: Color.lerp(sys.panel, sys.control, 0.5),
         borderRadius: radius,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20),
       alignment: alignment,
       child: Icon(
-        Icons.delete_outline_rounded,
+        Symbols.delete,
         size: 20,
         color: sys.onPanelVariant,
       ),
@@ -1206,7 +1248,7 @@ class _ExpandChevronButton extends StatelessWidget {
         builder: (context, turns, icon) =>
             Transform.rotate(angle: turns * 2 * math.pi, child: icon),
         child: Icon(
-          Icons.keyboard_arrow_down_rounded,
+          Symbols.keyboardArrowDown,
           size: 17,
           color: sys.onPanel,
         ),
@@ -1298,7 +1340,7 @@ class _StackedMemberRowState extends State<_StackedMemberRow> {
                   tooltip: 'Dismiss',
                   onPressed: widget.onDismiss!,
                   child: Icon(
-                    Icons.close_rounded,
+                    Symbols.close,
                     size: 14,
                     color: sys.onPanel,
                   ),
@@ -1343,7 +1385,7 @@ class _CardCircleButton extends StatelessWidget {
           scaleX: 0.06,
           scaleY: 0.06,
           child: Material(
-            color: sys.panel.withValues(alpha: sys.dark ? 0.85 : 0.72),
+            color: sys.panel,
             shape: const CircleBorder(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -1368,6 +1410,7 @@ class _TextActionPill extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.subtle = false,
+    this.filled = false,
   });
 
   final String label;
@@ -1375,12 +1418,20 @@ class _TextActionPill extends StatelessWidget {
   final IconData? icon;
   final bool subtle;
 
+  /// The one thing most people want from the card.
+  final bool filled;
+
   @override
   Widget build(BuildContext context) {
     final sys = MaterialYouScope.of(context).sys;
-    final color = subtle ? sys.onPanelVariant : sys.controlOn;
+    final color = filled
+        ? sys.onPanel
+        : subtle
+        ? sys.onPanelVariant
+        : sys.controlOn;
     return Material(
-      type: MaterialType.transparency,
+      type: filled ? MaterialType.canvas : MaterialType.transparency,
+      color: filled ? sys.panel : null,
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1409,70 +1460,6 @@ class _TextActionPill extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _InlineReplyField extends StatelessWidget {
-  const _InlineReplyField({required this.controller, required this.onSend});
-
-  final TextEditingController controller;
-  final VoidCallback onSend;
-
-  @override
-  Widget build(BuildContext context) {
-    final sys = MaterialYouScope.of(context).sys;
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            contextMenuBuilder: shellTextMenu,
-            controller: controller,
-            autofocus: true,
-            onSubmitted: (_) => onSend(),
-            style: TextStyle(fontSize: 13.5, color: sys.onPanel),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Reply…',
-              hintStyle: TextStyle(color: sys.onPanelVariant),
-              filled: true,
-              fillColor: sys.panel,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 10,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(20),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Squash(
-          scaleX: 0.06,
-          scaleY: 0.06,
-          child: Material(
-            color: sys.controlOn,
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onSend,
-              splashFactory: NoSplash.splashFactory,
-              child: SizedBox.square(
-                dimension: 34,
-                child: Center(
-                  child: Icon(
-                    Icons.send_rounded,
-                    size: 16,
-                    color: sys.onControlOn,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -1658,7 +1645,7 @@ class _NotificationsFooterBar extends StatelessWidget {
                   builder: (context, turns, icon) =>
                       Transform.rotate(angle: turns * 2 * math.pi, child: icon),
                   child: Icon(
-                    Icons.history_rounded,
+                    Symbols.history,
                     size: 20,
                     color: sys.onPanel,
                   ),
@@ -1694,7 +1681,7 @@ class _NotificationsFooterBar extends StatelessWidget {
               label: 'Summarize notifications',
               onPressed: summarize,
               builder: (context, _) => Icon(
-                Icons.auto_awesome_rounded,
+                Symbols.autoAwesomeFilled,
                 size: 20,
                 color: sys.onPanel,
               ),
@@ -1832,7 +1819,7 @@ class _BellSettingsIcon extends StatelessWidget {
           Positioned(
             left: 0,
             bottom: 0,
-            child: Icon(Icons.notifications_rounded, size: 18, color: resolved),
+            child: Icon(Symbols.notifications, size: 18, color: resolved),
           ),
           Positioned(
             right: 0,
@@ -1842,7 +1829,7 @@ class _BellSettingsIcon extends StatelessWidget {
               spring: LiquidSprings.stretch,
               builder: (context, turns, icon) =>
                   Transform.rotate(angle: turns * 2 * math.pi, child: icon),
-              child: Icon(Icons.settings_rounded, size: 10.5, color: resolved),
+              child: Icon(Symbols.settings, size: 10.5, color: resolved),
             ),
           ),
         ],
@@ -1872,9 +1859,9 @@ class _SubpageHeader extends StatelessWidget {
     final sys = MaterialYouScope.of(context).sys;
     return SizedBox(
       height: 42,
-      child: Row(
-        children: [
-          Tooltip(
+      child: NavigationToolbar(
+        middleSpacing: 6,
+        leading: Tooltip(
             message: 'Back',
             child: Material(
               type: MaterialType.transparency,
@@ -1888,7 +1875,7 @@ class _SubpageHeader extends StatelessWidget {
                   dimension: 38,
                   child: Center(
                     child: Icon(
-                      Icons.arrow_back_rounded,
+                      Symbols.arrowBack,
                       size: 20,
                       color: sys.onPanel,
                     ),
@@ -1897,21 +1884,19 @@ class _SubpageHeader extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
+        middle: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 18,
                     height: 1.15,
                     color: sys.onPanel,
-                    fontVariations: const [FontVariation('wght', 600)],
+                    fontVariations: const [FontVariation('wght', 560)],
                   ),
                 ),
                 if (subtitle != null)
@@ -1927,9 +1912,7 @@ class _SubpageHeader extends StatelessWidget {
                   ),
               ],
             ),
-          ),
-          ?action,
-        ],
+        trailing: action,
       ),
     );
   }
@@ -2048,10 +2031,10 @@ class _NotificationsHistoryPageState
               style: TextStyle(fontSize: 13.5, color: sys.onPanel),
               decoration: InputDecoration(
                 isDense: true,
-                hintText: 'Filter history…',
+                hintText: 'Search history',
                 hintStyle: TextStyle(color: sys.onPanelVariant),
                 prefixIcon: Icon(
-                  Icons.search_rounded,
+                  Symbols.search,
                   size: 18,
                   color: sys.onPanelVariant,
                 ),
@@ -2063,7 +2046,7 @@ class _NotificationsHistoryPageState
                           setState(() => _query = '');
                         },
                         icon: Icon(
-                          Icons.close_rounded,
+                          Symbols.close,
                           size: 16,
                           color: sys.onPanelVariant,
                         ),
@@ -2095,7 +2078,7 @@ class _NotificationsHistoryPageState
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      Icons.history_rounded,
+                      Symbols.history,
                       size: 20,
                       color: sys.onPanelVariant,
                     ),
@@ -2118,7 +2101,11 @@ class _NotificationsHistoryPageState
             Flexible(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 420),
-                child: ListView.separated(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(
+                    PanelShellMetrics.cardOuterRadius,
+                  ),
+                  child: ListView.separated(
                   shrinkWrap: true,
                   padding: EdgeInsets.zero,
                   itemCount: entries.length,
@@ -2154,6 +2141,7 @@ class _NotificationsHistoryPageState
                           .remove(entry.id, entry.timestampMs),
                     );
                   },
+                ),
                 ),
               ),
             ),
@@ -2270,7 +2258,7 @@ class _HistoryEntryCardState extends State<_HistoryEntryCard> {
                       tooltip: 'Open ${entry.appName}',
                       onPressed: widget.onOpenApp!,
                       child: Icon(
-                        Icons.open_in_new_rounded,
+                        Symbols.openInNew,
                         size: 13.5,
                         color: sys.onPanel,
                       ),
@@ -2281,7 +2269,7 @@ class _HistoryEntryCardState extends State<_HistoryEntryCard> {
                     tooltip: 'Remove from history',
                     onPressed: widget.onRemove,
                     child: Icon(
-                      Icons.close_rounded,
+                      Symbols.close,
                       size: 14.5,
                       color: sys.onPanel,
                     ),
@@ -2379,8 +2367,8 @@ class _NotificationsSettingsPage extends ConsumerWidget {
                     children: [
                       Icon(
                         state.doNotDisturb
-                            ? Icons.do_not_disturb_on_rounded
-                            : Icons.do_not_disturb_off_outlined,
+                            ? Symbols.doNotDisturbOnFilled
+                            : Symbols.doNotDisturbOff,
                         size: 20,
                         color: state.doNotDisturb
                             ? sys.controlOn
@@ -2442,8 +2430,8 @@ class _NotificationsSettingsPage extends ConsumerWidget {
                     children: [
                       Icon(
                         showOnLock
-                            ? Icons.lock_open_rounded
-                            : Icons.lock_outline_rounded,
+                            ? Symbols.lockOpen
+                            : Symbols.lock,
                         size: 20,
                         color: sys.onPanelVariant,
                       ),
@@ -2507,7 +2495,7 @@ class _NotificationsSettingsPage extends ConsumerWidget {
                   child: Row(
                     children: [
                       Icon(
-                        Icons.settings_rounded,
+                        Symbols.settings,
                         size: 20,
                         color: sys.onPanelVariant,
                       ),
@@ -2523,7 +2511,7 @@ class _NotificationsSettingsPage extends ConsumerWidget {
                         ),
                       ),
                       Icon(
-                        Icons.chevron_right_rounded,
+                        Symbols.chevronRight,
                         size: 20,
                         color: sys.onPanelVariant,
                       ),

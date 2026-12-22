@@ -13,9 +13,14 @@ import 'phone_desk.dart';
 /// routes by one snapshot in scene coordinates. The phone paints above the
 /// desks, so its regions come first.
 class PhoneDeskInputComposer {
-  PhoneDeskInputComposer(this._bridge);
+  PhoneDeskInputComposer(this._bridge, {this._trackpad});
 
   final DenialBridge _bridge;
+
+  /// Where the phone is a trackpad. The compositor hands touches there
+  /// straight to the shell, as it does the keyboard's: they neither close the
+  /// editor on the desk nor count as the phone's own gestures.
+  final Rect? Function()? _trackpad;
   InputLayoutSnapshot? _phone;
   Offset _phoneOrigin = Offset.zero;
   InputLayoutSnapshot? _desk;
@@ -74,6 +79,7 @@ class PhoneDeskInputComposer {
       ],
       softwareKeyboardRegions: <Rect>[
         for (final rect in phone.softwareKeyboardRegions) rect.shift(origin),
+        ?_trackpad?.call()?.shift(origin),
       ],
       edgeSwipeRegions: <InputEdgeSwipeRegion>[
         for (final region in phone.edgeSwipeRegions)
@@ -123,8 +129,24 @@ class PhoneDeskInputComposer {
   );
 }
 
+/// The touch surface of the phone's trackpad while it shows, in the phone's
+/// own coordinates.
+final trackpadRegionProvider = NotifierProvider<TrackpadRegion, Rect?>(
+  TrackpadRegion.new,
+);
+
+class TrackpadRegion extends Notifier<Rect?> {
+  @override
+  Rect? build() => null;
+
+  void set(Rect? rect) => state = rect;
+}
+
 final phoneDeskInputComposerProvider = Provider<PhoneDeskInputComposer>((ref) {
-  final composer = PhoneDeskInputComposer(ref.read(denialBridgeProvider));
+  final composer = PhoneDeskInputComposer(
+    ref.read(denialBridgeProvider),
+    trackpad: () => ref.read(trackpadRegionProvider),
+  );
   ref.listen(phoneDeskProvider, (_, _) => composer.reset());
   return composer;
 });

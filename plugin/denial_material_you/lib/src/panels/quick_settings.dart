@@ -7,8 +7,10 @@ import '../color/theme.dart';
 import '../denial_settings.dart';
 import '../widgets/flyout.dart';
 import '../widgets/motion.dart';
+import '../widgets/page_switch.dart';
 import '../widgets/water_reveal.dart';
 import '../preferences_model.dart' show DenialQuickTiles;
+import '../widgets/symbols.dart';
 import 'qs_details.dart';
 import 'qs_page.dart';
 import 'qs_power_page.dart';
@@ -43,14 +45,9 @@ class _QuickSettingsPanelState extends ConsumerState<QuickSettingsPanel> {
 
   /// Whose settings [_QsPage.tile] shows.
   var _tile = '';
-  var _slideDirection = 1.0;
 
   void _go(_QsPage next) {
-    if (next == _page) return;
-    setState(() {
-      _slideDirection = next == _QsPage.main ? -1.0 : 1.0;
-      _page = next;
-    });
+    if (next != _page) setState(() => _page = next);
   }
 
   void _openSettings() {
@@ -105,39 +102,13 @@ class _QuickSettingsPanelState extends ConsumerState<QuickSettingsPanel> {
         spring: LiquidSprings.layout,
         animateOn: _page,
         child: ClipRect(
-          child: _QsSlidePage(
-            key: ValueKey(_page),
-            fromOffsetX: _page == _QsPage.main ? 0.0 : _slideDirection * 44.0,
+          child: PageSwitch(
+            page: _page,
+            depth: _page == _QsPage.main ? 0 : 1,
             child: QsPageScope(openSettings: _openSettings, child: page),
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Slides a newly pushed detail page horizontally into place on a real spring
-/// (zero opacity fades, zero duration curves).
-class _QsSlidePage extends StatelessWidget {
-  const _QsSlidePage({
-    required this.fromOffsetX,
-    required this.child,
-    super.key,
-  });
-
-  final double fromOffsetX;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (fromOffsetX == 0) return child;
-    return SpringValue(
-      from: fromOffsetX,
-      value: 0,
-      spring: LiquidSprings.layout,
-      builder: (context, dx, content) =>
-          Transform.translate(offset: Offset(dx, 0), child: content),
-      child: child,
     );
   }
 }
@@ -225,13 +196,13 @@ class _QsToolbar extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           _BareIconButton(
-            icon: const Icon(Icons.settings_rounded, size: 22),
+            icon: const Icon(Symbols.settings, size: 22),
             tooltip: 'Settings',
             onPressed: onSettings,
           ),
           const Spacer(),
           _BareIconButton(
-            icon: const Icon(Icons.power_settings_new_rounded, size: 22),
+            icon: const Icon(Symbols.powerSettingsNew, size: 22),
             tooltip: 'Power',
             onPressed: onPower,
           ),

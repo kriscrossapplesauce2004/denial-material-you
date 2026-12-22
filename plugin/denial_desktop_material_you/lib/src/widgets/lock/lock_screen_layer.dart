@@ -16,7 +16,7 @@ import 'dart:ui' as ui;
 import 'dart:ui' show ImageFilter, TileMode;
 
 import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, ColorScheme, Colors, Icons;
+    show CircularProgressIndicator, ColorScheme, Colors;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart'
     show GestureDisposition, PointerEvent, PointerUpEvent, TapGestureRecognizer;
@@ -48,6 +48,7 @@ import 'package:denial_flutter_sdk/system_services.dart'
         mobileNetworkProvider,
         mobileNetworkServiceProvider;
 import 'package:denial_flutter_sdk/motion.dart';
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart'
@@ -60,14 +61,15 @@ import 'package:denial_flutter_sdk/wallpaper.dart'
         wallpaperDepthDirectory,
         wallpaperDepthProvider;
 
+import '../../state/notification_memory.dart';
 import '../../state/notification_groups.dart';
 import '../edge_panel_layer.dart';
 import '../fingerprint_mark.dart';
 import '../google/google_look.dart';
+import '../google/google_motion.dart';
 import '../mobile_ui_metrics.dart';
 import '../notification_banner.dart';
 
-import 'package:denial_flutter_sdk/effects.dart' show ShellBackdropBlur;
 import 'package:denial_flutter_sdk/rendering.dart';
 
 import '../shade/plugin_status_marks.dart';
@@ -77,6 +79,7 @@ import 'sim_pin_lock.dart';
 import '../../features/mobile/mobile_wallpaper_client.dart';
 import '../../state/phone_desk.dart';
 import '../../state/reference_shell_controller.dart';
+import '../symbols.dart';
 
 part 'lock_ambient_picture.dart';
 part 'lock_authentication_panels.dart';
@@ -125,7 +128,12 @@ class LockScreenLayer extends ConsumerStatefulWidget {
     required this.unlockProgress,
     this.animateDesktopEntrance = true,
     this.ambientOnly = false,
+    this.dissolve = false,
   });
+
+  /// The lock clears in place as [unlockProgress] runs, over a scene that
+  /// stays where it is.
+  final bool dissolve;
 
   /// Transition progress is intentionally a listenable rather than a scalar.
   /// Gesture handlers need its current value, but the lock-screen subtree does
@@ -161,6 +169,17 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
     duration: Motion.scaled(const Duration(milliseconds: 420)),
     value: widget.ambientOnly ? 0.0 : 1.0,
   )..addStatusListener(_revealStatusChanged);
+
+  /// [_reveal], cleared by a [LockScreenLayer.dissolve] unlock.
+  late final Animation<double> _shown = _LockVisibility(
+    _reveal,
+    ReverseAnimation(
+      CurvedAnimation(
+        parent: widget.unlockProgress,
+        curve: const Interval(0, 0.55, curve: Curves.easeOut),
+      ),
+    ),
+  );
 
   /// Whether this layer has been on screen. Until then a request for the
   /// always-on picture is the phone turning off as it locks: the lock
@@ -504,7 +523,15 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
             );
           }
           if (!desktop) {
-            return FadeSnapshot(opacity: _reveal, child: scene);
+            return FadeSnapshot(
+              opacity: widget.dissolve ? _shown : _reveal,
+              // A snapshot cannot hold a client's moving wallpaper.
+              snapshotEnabled: ref.watch(mobileWallpaperClientProvider) == null,
+              child: scene,
+            );
+          }
+          if (widget.dissolve) {
+            return FadeTransition(opacity: _shown, child: scene);
           }
           if (!widget.animateDesktopEntrance ||
               !desktop ||
@@ -517,6 +544,15 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
       ),
     );
   }
+}
+
+/// Shows only as much as both of its parts allow.
+class _LockVisibility extends CompoundAnimation<double> {
+  _LockVisibility(Animation<double> reveal, Animation<double> unlock)
+    : super(first: reveal, next: unlock);
+
+  @override
+  double get value => first.value * next.value;
 }
 
 /// How far the scene stays lit around the subject in the always-on picture.

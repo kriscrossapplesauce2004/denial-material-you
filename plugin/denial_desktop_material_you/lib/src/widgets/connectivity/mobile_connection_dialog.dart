@@ -1,6 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
-import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Icons;
+import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/motion.dart';
@@ -12,6 +11,7 @@ import '../google/google_look.dart';
 import '../shade/quick_settings_tiles.dart';
 import '../shade/shade_page.dart';
 import '../shade/shade_reference_geometry.dart';
+import '../symbols.dart';
 
 /// The title and Settings shortcut stay put while discovery updates the list.
 class MobileConnectionDialog extends StatelessWidget {
@@ -50,9 +50,33 @@ class MobileConnectionDialog extends StatelessWidget {
     );
     return QuickTileDialogGrid(
       geometry: grid,
-      child: prompt != null
-          ? SingleChildScrollView(child: prompt)
-          : _controls(context, grid, constraints.maxHeight),
+      // A question rises over the list, and the list comes back after it.
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : Motion.tile,
+        switchInCurve: const Interval(0.3, 1, curve: Curves.easeOutCubic),
+        switchOutCurve: const Interval(0.7, 1),
+        transitionBuilder: (child, motion) => FadeTransition(
+          opacity: motion,
+          child: SlideTransition(
+            position: motion.drive(
+              Tween(begin: const Offset(0, 0.06), end: Offset.zero),
+            ),
+            child: child,
+          ),
+        ),
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        child: KeyedSubtree(
+          key: ValueKey(prompt != null),
+          child: prompt != null
+              ? SingleChildScrollView(child: prompt)
+              : _controls(context, grid, constraints.maxHeight),
+        ),
+      ),
     );
   }
 
@@ -204,7 +228,7 @@ class ConnectionScan extends StatelessWidget {
               ),
             )
           : Icon(
-              stop ? Icons.stop_rounded : Icons.refresh_rounded,
+              stop ? Symbols.stopFilled : Symbols.refresh,
               size: 20,
               color: stop
                   ? context.shellTheme.accent
@@ -456,29 +480,66 @@ class _MobileConnectionTileState extends State<MobileConnectionTile> {
             detailsExpanded: _expanded,
           ),
         ),
-        if (_expanded && canManage)
-          for (final action in widget.actions)
-            Padding(
-              padding: EdgeInsetsDirectional.only(
-                start: grid.gutter,
-                top: grid.gutter / 2,
-              ),
-              child: SizedBox(
-                height: grid.capsule,
-                child: QuickTile(
-                  wide: true,
-                  isAction: true,
-                  icon: action.icon,
-                  title: action.label,
-                  active: false,
-                  onTap: () {
-                    setState(() => _expanded = false);
-                    action.onTap();
-                  },
+        _Unfold(
+          open: _expanded && canManage,
+          children: [
+            for (final action in widget.actions)
+              Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: grid.gutter,
+                  top: grid.gutter / 2,
+                ),
+                child: SizedBox(
+                  height: grid.capsule,
+                  child: QuickTile(
+                    wide: true,
+                    isAction: true,
+                    icon: action.icon,
+                    title: action.label,
+                    active: false,
+                    onTap: () {
+                      setState(() => _expanded = false);
+                      action.onTap();
+                    },
+                  ),
                 ),
               ),
-            ),
+          ],
+        ),
       ],
+    );
+  }
+}
+
+/// A row's actions, which open below it and push the rest down.
+class _Unfold extends StatelessWidget {
+  const _Unfold({required this.open, required this.children});
+
+  final bool open;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Motion.tile;
+    return AnimatedSize(
+      duration: duration,
+      curve: Motion.md3EmphasizedDecelerate,
+      alignment: Alignment.topCenter,
+      child: !open
+          ? const SizedBox(width: double.infinity)
+          : TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              builder: (context, shown, child) =>
+                  Opacity(opacity: shown, child: child),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
     );
   }
 }

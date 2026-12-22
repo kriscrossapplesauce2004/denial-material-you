@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import '../widgets/symbols.dart';
+
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({this.path, this.bytes, this.size = 34, super.key});
 
@@ -15,7 +17,7 @@ class ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = ShellTheme.of(context).accentPalette;
     final fallback = Icon(
-      Icons.person_rounded,
+      Symbols.personFilled,
       size: size * .65,
       color: accent.onContainer,
     );

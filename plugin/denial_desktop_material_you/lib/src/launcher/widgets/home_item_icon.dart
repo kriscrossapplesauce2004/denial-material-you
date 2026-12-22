@@ -1,9 +1,10 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
 
 import '../../widgets/google/google_look.dart';
-import '../home_grid_geometry.dart';
+import '../home_preferences.dart';
 import 'launcher_icon.dart';
 
 /// The icon of an app or folder on home, filling its parent's square.
@@ -21,34 +22,35 @@ class HomeItemIcon extends StatelessWidget {
   }
 }
 
-/// A folder's plate, showing its first nine apps in a 3 x 3 grid.
-class HomeFolderIcon extends StatelessWidget {
+/// A folder's plate, showing its first apps: four in a circle, where a
+/// third row would be specks, else nine.
+class HomeFolderIcon extends ConsumerWidget {
   const HomeFolderIcon({super.key, required this.apps});
 
   final List<HomeGridItem> apps;
 
-  static const int _side = 3;
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final circle = ref.watch(homeIconShapeProvider) == HomeIconShape.circle;
+    final side = circle ? 2 : 3;
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest.shortestSide;
-        final padding = size * 0.13;
+        final padding = size * (circle ? 0.185 : 0.13);
         final gap = size * 0.05;
-        final mini = (size - padding * 2 - gap * (_side - 1)) / _side;
+        final mini = (size - padding * 2 - gap * (side - 1)) / side;
         return HomeFolderPlate(
           child: Padding(
             padding: EdgeInsets.all(padding),
             child: Stack(
               children: [
-                for (var index = 0; index < apps.length && index < 9; index++)
+                for (final (index, app) in apps.take(side * side).indexed)
                   Positioned(
-                    left: (index % _side) * (mini + gap),
-                    top: (index ~/ _side) * (mini + gap),
+                    left: (index % side) * (mini + gap),
+                    top: (index ~/ side) * (mini + gap),
                     width: mini,
                     height: mini,
-                    child: LauncherIcon.of(apps[index]),
+                    child: LauncherIcon.of(app),
                   ),
               ],
             ),
@@ -59,22 +61,22 @@ class HomeFolderIcon extends StatelessWidget {
   }
 }
 
-/// The solid rounded square behind a folder's apps. A merge target
+/// The solid plate behind a folder's apps, in the icons' shape. A merge target
 /// grows one behind its icon before it becomes a folder.
-class HomeFolderPlate extends StatelessWidget {
+class HomeFolderPlate extends ConsumerWidget {
   const HomeFolderPlate({super.key, this.child});
 
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final radius = ref.watch(homeIconShapeProvider).radiusFraction;
     return LayoutBuilder(
       builder: (context, constraints) => DecoratedBox(
         decoration: BoxDecoration(
           color: GoogleLook.of(context).surfaceContainer,
           borderRadius: BorderRadius.circular(
-            constraints.biggest.shortestSide *
-                HomeTileMetrics.iconRadiusFraction,
+            constraints.biggest.shortestSide * radius,
           ),
         ),
         child: child,

@@ -7,7 +7,7 @@ import 'package:flutter/gestures.dart'
         PointerDeviceKind,
         TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, ColorScheme, Icons, IconData;
+    show CircularProgressIndicator, ColorScheme, IconData;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -22,6 +22,7 @@ import '../../state/mobile_quick_tile_layout.dart';
 import '../google/google_look.dart';
 import '../google/google_motion.dart';
 import '../liquid/water_reveal.dart';
+import '../symbols.dart';
 import 'quick_settings_pages.dart';
 import 'shade_reference_geometry.dart';
 
@@ -946,7 +947,14 @@ class _QuickTileState extends State<QuickTile> {
             color: color,
           ),
         )
-      : Icon(widget.icon, color: color, size: size);
+      : Icon(
+          Symbols.when(
+            widget.icon,
+            on: widget.active && !QuickTileEditScope.of(context),
+          ),
+          color: color,
+          size: size,
+        );
 
   Widget _buildWide(double height) =>
       _wideSurface(height, child: _wideContent(height));
@@ -1007,10 +1015,9 @@ class _QuickTileState extends State<QuickTile> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                QuickTileLabel(
                   widget.title,
                   maxLines: widget.subtitle == null || editing ? 2 : 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: foreground,
                     fontSize: 15,
@@ -1027,10 +1034,9 @@ class _QuickTileState extends State<QuickTile> {
                 ),
                 if (widget.subtitle != null && !editing) ...[
                   const SizedBox(height: 2),
-                  Text(
+                  QuickTileLabel(
                     widget.subtitle!,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: secondary,
                       fontSize: 13,
@@ -1050,7 +1056,7 @@ class _QuickTileState extends State<QuickTile> {
               onPressed: widget.onDetails!,
             )
           else if (active && _onPage)
-            Icon(Icons.check_rounded, size: 22, color: foreground),
+            Icon(Symbols.check, size: 22, color: foreground),
         ],
       ),
     );
@@ -1159,9 +1165,9 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
               dimension: widget.expanded == null ? 24 : 44,
               child: Icon(
                 switch (widget.expanded) {
-                  null => Icons.chevron_right_rounded,
-                  true => Icons.expand_less_rounded,
-                  false => Icons.expand_more_rounded,
+                  null => Symbols.chevronRight,
+                  true => Symbols.expandLess,
+                  false => Symbols.expandMore,
                 },
                 size: 17 * ShadeReferenceGeometry.tileIconScaleOf(context),
                 color: widget.foreground,
@@ -1195,20 +1201,20 @@ class QuickSettingsHeader extends StatelessWidget {
       children: [
         QuickSettingsIconButton(
           label: 'Edit tiles',
-          icon: Icons.dashboard_customize_rounded,
+          icon: Symbols.dashboardCustomize,
           glyph: _EditTilesPainter.new,
           onPressed: onEdit,
         ),
         QuickSettingsIconButton(
           label: l10n.settingsShortcutActionOpenSettings,
-          icon: Icons.settings_rounded,
+          icon: Symbols.settings,
           onPressed: onOpenSettings,
         ),
         const Spacer(),
         QuickSettingsIconButton(
           label: l10n.desktopOpenPowerControls,
-          icon: Icons.power_settings_new_rounded,
-          trailing: Icons.expand_more_rounded,
+          icon: Symbols.powerSettingsNew,
+          trailing: Symbols.expandMore,
           onPressed: onOpenPower,
         ),
       ],
@@ -1383,9 +1389,9 @@ class _EditTilesPainter extends CustomPainter {
 }
 
 IconData quickSettingsProfileIcon(String profile) => switch (profile) {
-  PowerProfile.powerSave => Icons.energy_savings_leaf_rounded,
-  PowerProfile.performance => Icons.speed_rounded,
-  _ => Icons.balance_rounded,
+  PowerProfile.powerSave => Symbols.energySavingsLeaf,
+  PowerProfile.performance => Symbols.speed,
+  _ => Symbols.balance,
 };
 
 String quickSettingsProfileLabel(String profile, AppLocalizations l10n) =>
@@ -1394,3 +1400,59 @@ String quickSettingsProfileLabel(String profile, AppLocalizations l10n) =>
       PowerProfile.performance => l10n.quickSettingsHighPerformance,
       _ => l10n.quickSettingsBalanced,
     };
+
+/// A tile's text. What does not fit is set smaller before it is cut: tiles
+/// keep their size when the user's text grows.
+class QuickTileLabel extends StatelessWidget {
+  const QuickTileLabel(
+    this.text, {
+    required this.style,
+    this.maxLines = 1,
+    super.key,
+  });
+
+  final String text;
+  final TextStyle style;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final full = MediaQuery.textScalerOf(context).scale(1);
+      final floor = math.min(
+        full,
+        math.max(
+          full * 0.7,
+          ShadeReferenceGeometry.inverseScaleOf(context) * 0.85,
+        ),
+      );
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        maxLines: maxLines,
+      );
+      bool fits(double scale) {
+        painter
+          ..textScaler = TextScaler.linear(scale)
+          ..layout(maxWidth: constraints.maxWidth);
+        return !painter.didExceedMaxLines;
+      }
+
+      var scale = full;
+      while (scale > floor && !fits(scale)) {
+        scale = math.max(floor, scale - full * 0.05);
+      }
+      painter.dispose();
+      return Text(
+        text,
+        textScaler: TextScaler.linear(scale),
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    },
+  );
+}

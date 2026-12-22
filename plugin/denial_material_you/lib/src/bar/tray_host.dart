@@ -2,6 +2,7 @@ import 'package:denial_flutter_sdk/services.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'bar.dart';
 import 'bar_button.dart';
 
@@ -46,9 +47,7 @@ class _CollapsibleTrayHostState extends State<CollapsibleTrayHost> {
           tooltip: _expanded ? 'Hide extra tray icons' : 'Show all tray icons',
           onPressed: () => setState(() => _expanded = !_expanded),
           child: Icon(
-            _expanded
-                ? Icons.chevron_right_rounded
-                : Icons.chevron_left_rounded,
+            _expanded ? Symbols.chevronRight : Symbols.chevronLeft,
             size: 16,
             color: foreground,
             shadows: widget.onScrim ? barScrimShadows : null,

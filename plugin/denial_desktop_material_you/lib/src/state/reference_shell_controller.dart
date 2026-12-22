@@ -10,6 +10,7 @@ import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/lifecycle.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/motion.dart' show ShellSprings;
+import 'package:denial_flutter_sdk/popups.dart' show shellPopupControllerProvider;
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
@@ -18,10 +19,13 @@ import 'app_deck.dart';
 import 'reference_shell_state.dart';
 import 'input_deck.dart';
 import 'left_app.dart';
+import 'osk_fit.dart';
 import 'osk_split.dart';
 import 'over_lock_window.dart';
+import 'desk_session.dart' show trackpadOpenProvider;
 import 'phone_desk.dart';
 import 'phone_desk_input.dart';
+import 'popup_parts.dart' show isShadePage;
 import 'reference_shell_metrics.dart';
 import 'reference_shell_profile.dart';
 import 'reference_input_layout_coordinator.dart';
@@ -875,6 +879,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   /// [completeHomeTransition]. A launch still in progress shrinks back into
   /// its icon instead.
   void goHome({double releaseVelocity = 0}) {
+    ref.read(trackpadOpenProvider.notifier).close();
     if (state.homeTransitionActive) {
       resetGestureDrag(releaseVelocity: releaseVelocity);
       return;
@@ -964,7 +969,8 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   bool navigateBack() {
     switch (state.backTarget) {
       case MobileBackTarget.none:
-        return false;
+        if (!ref.read(trackpadOpenProvider)) return false;
+        ref.read(trackpadOpenProvider.notifier).close();
       case MobileBackTarget.keyboard:
         // A user dismissal, as when the keyboard is dragged closed: the
         // application learns its editor's panel was dismissed.
@@ -972,10 +978,24 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       case MobileBackTarget.systemOverlay:
         return dismissSystemOverlay();
       case MobileBackTarget.shade:
+        // From a page back to the tiles, and only then out of the shade.
+        final page = ref
+            .read(shellPopupControllerProvider)
+            .where((surface) => isShadePage(surface) && !surface.closing)
+            .lastOrNull;
+        if (page != null) {
+          ref.read(shellPopupControllerProvider.notifier).close(page.id);
+          return true;
+        }
         closeQuickSettings();
       case MobileBackTarget.overview:
         closeOverview();
       case MobileBackTarget.app:
+        // The trackpad lies over the app.
+        if (ref.read(trackpadOpenProvider)) {
+          ref.read(trackpadOpenProvider.notifier).close();
+          return true;
+        }
         final window = state.primaryWindow;
         if (window == null) return false;
         _platform.navigateBack(window);
@@ -1879,6 +1899,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       appsMoving: _deck.presenting.value,
       resizeApps: ref.read(shellSettingsProvider).osk.resizeApps,
       splitKeyboard: ref.read(oskSplitProvider),
+      keyboardFit: ref.read(oskFitProvider),
       overLockWindow: ref.read(overLockWindowProvider),
       homeWidgetRegions: ref.read(homeWidgetRegionsProvider),
       sceneOrigin: split?.phoneRect.topLeft ?? Offset.zero,

@@ -11,7 +11,8 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
-import '../home_grid_geometry.dart';
+import '../home_preferences.dart';
+import '../home_icon_locator.dart';
 import '../home_interactions.dart';
 import '../../widgets/google/google_look.dart';
 import 'home_app_tile.dart';
@@ -53,17 +54,19 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
   /// The name above the panel appears once the panel has mostly grown, and
   /// leaves before it shrinks back.
   late final _content = _open.drive(
-    CurveTween(curve: const Interval(0.45, 1, curve: Curves.easeOut)),
+    CurveTween(curve: const Interval(0.8, 1, curve: Curves.easeOut)),
   );
 
-  /// The apps grow with the panel from the folder's icon, inside its glass,
-  /// so they show as soon as it starts and never outside it.
+  /// The apps grow with the panel from the folder's icon and show once it is
+  /// large enough to hold them.
   late final _apps = _open.drive(
-    CurveTween(curve: const Interval(0, 0.3, curve: Curves.easeOut)),
+    CurveTween(curve: const Interval(0.15, 0.6, curve: Curves.easeOut)),
   );
   late HomeFolderController _folders;
   bool _attached = false;
   HomeOpenFolder? _shown;
+  late final HomeIconLocator _icons = ref.read(homeIconLocatorProvider);
+  String? _hidden;
 
   final _name = TextEditingController();
   final _nameFocus = FocusNode();
@@ -79,6 +82,7 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
     super.initState();
     _open.addStatusListener((status) {
       if (status == AnimationStatus.dismissed && _folders.open.value == null) {
+        _showIcon();
         setState(() => _shown = null);
       }
     });
@@ -101,6 +105,11 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
 
   @override
   void dispose() {
+    if (_hidden case final hidden?) {
+      // Tiles cannot rebuild while the tree is coming down.
+      final icons = _icons;
+      Future.microtask(() => icons.reveal(hidden));
+    }
     _folders.open.removeListener(_openChanged);
     if (identical(_folders.layout, this)) _folders.layout = null;
     _open.dispose();
@@ -114,6 +123,7 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
     if (open != null) {
       _folders.layout = this;
       _editing = false;
+      _hideIcon(open.id);
       setState(() => _shown = open);
       springTo(
         _open,
@@ -127,6 +137,20 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
       setState(() => _editing = false);
       _open.reverse();
     }
+  }
+
+  /// The panel is the folder's icon grown: the icon is not in two places.
+  void _hideIcon(String id) {
+    if (_hidden == id) return;
+    _showIcon();
+    _hidden = id;
+    _icons.hide(id);
+  }
+
+  void _showIcon() {
+    final hidden = _hidden;
+    _hidden = null;
+    if (hidden != null) _icons.reveal(hidden);
   }
 
   ({int index, HomeGridItem folder})? _folderIn(List<HomeGridItem?>? slots) {
@@ -252,6 +276,7 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
       return const SizedBox.shrink();
     }
     final folder = found.folder;
+    final iconRadius = ref.watch(homeIconShapeProvider).radiusFraction;
     final apps = folder.folderApps;
     // Closing, the panel lets home take touches at once.
     return IgnorePointer(
@@ -273,8 +298,7 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                 begin: shown.origin,
                 beginIsGlobal: true,
                 end: _card,
-                beginRadius:
-                    shown.origin.width * HomeTileMetrics.iconRadiusFraction,
+                beginRadius: shown.origin.width * iconRadius,
                 endRadius: context.shellTheme.scaledRadius(_radius),
                 transformChild: false,
                 child: ColoredBox(
@@ -317,8 +341,7 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                   begin: shown.origin,
                   beginIsGlobal: true,
                   end: Offset.zero & _card.size,
-                  beginRadius:
-                      shown.origin.width * HomeTileMetrics.iconRadiusFraction,
+                  beginRadius: shown.origin.width * iconRadius,
                   endRadius: context.shellTheme.scaledRadius(_radius),
                   cover: true,
                   child: FadeSnapshot(

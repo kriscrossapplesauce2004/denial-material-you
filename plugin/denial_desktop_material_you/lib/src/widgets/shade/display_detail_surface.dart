@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,6 +13,7 @@ import '../../state/mobile_quick_tile_layout.dart';
 import '../../state/phone_desk.dart';
 import '../connectivity/mobile_connection_dialog.dart';
 import '../google/google_slider.dart';
+import '../symbols.dart';
 import 'quick_settings_tiles.dart';
 import 'shade_page.dart';
 import 'shade_reference_geometry.dart';
@@ -119,9 +119,7 @@ class _DisplayControls extends ConsumerWidget {
         bar: GoogleSlider(
           axis: Axis.vertical,
           iconSize: 24 * iconScale,
-          icon: automatic
-              ? Icons.brightness_auto_rounded
-              : Icons.brightness_6_rounded,
+          icon: automatic ? Symbols.brightnessAuto : Symbols.brightness6,
           value: brightness,
           onChanged: (value) {
             if (output != null) brightnessController.setLevel(output, value);
@@ -136,7 +134,7 @@ class _DisplayControls extends ConsumerWidget {
         bar: GoogleSlider(
           axis: Axis.vertical,
           iconSize: 24 * iconScale,
-          icon: Icons.palette_rounded,
+          icon: Symbols.palette,
           value: grade == null ? null : colorBarValue(grade),
           valueText: percent,
           onChanged: (value) => saturation.setSaturation(
@@ -156,7 +154,7 @@ class _DisplayControls extends ConsumerWidget {
           bar: GoogleSlider(
             axis: Axis.vertical,
             iconSize: 24 * iconScale,
-            icon: Icons.dark_mode_rounded,
+            icon: Symbols.darkMode,
             value: switch (dimming.level) {
               final level? => _extraDimBarValue(level),
               null => null,
@@ -205,7 +203,7 @@ class _DisplayControls extends ConsumerWidget {
         if (lightSensor) ...[
           SizedBox(height: grid.gutter),
           ShadePageRow(
-            icon: Icons.brightness_auto_rounded,
+            icon: Symbols.brightnessAuto,
             title: l10n.quickSettingsAutomaticBrightness,
             value: automatic,
             onTap: () => ref

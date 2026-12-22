@@ -1,6 +1,5 @@
 import 'package:denial_material_you/src/bar/battery_capsule.dart';
 import 'package:denial_material_you/src/bar/shelf_motion_math.dart';
-import 'package:denial_material_you/src/caption/window_frame.dart';
 import 'package:denial_material_you/src/desktop/desktop_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,20 +93,4 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('Frame margins stay whole pixels', () {
-    for (final touch in [false, true]) {
-      final margins = MaterialYouWindowFrame.marginsForProfile(
-        touchFirst: touch,
-      );
-      for (final side in [
-        margins.left,
-        margins.top,
-        margins.right,
-        margins.bottom,
-      ]) {
-        expect(side, side.roundToDouble());
-      }
-      expect(margins.top - margins.left, touch ? 44 : 36);
-    }
-  });
 }

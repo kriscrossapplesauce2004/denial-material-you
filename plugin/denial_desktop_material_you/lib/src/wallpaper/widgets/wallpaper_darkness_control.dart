@@ -10,6 +10,8 @@ import 'package:denial_flutter_sdk/controls.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
 
+import '../../widgets/symbols.dart';
+
 class WallpaperDarknessControl extends StatefulWidget {
   const WallpaperDarknessControl({
     super.key,
@@ -98,7 +100,7 @@ class _WallpaperDarknessControlState extends State<WallpaperDarknessControl> {
           ),
           child: Row(
             children: [
-              Icon(Icons.dark_mode_rounded, size: 20, color: accent.primary),
+              Icon(Symbols.darkMode, size: 20, color: accent.primary),
               const SizedBox(width: 8),
               Text(l10n.wallpaperDarknessShort, style: ShellText.cardTitle),
               const SizedBox(width: 8),
@@ -115,7 +117,7 @@ class _WallpaperDarknessControlState extends State<WallpaperDarknessControl> {
               const SizedBox(width: 10),
               Expanded(
                 child: RangeBar(
-                  icon: Icons.dark_mode_rounded,
+                  icon: Symbols.darkMode,
                   value: value,
                   activeColor: accent.primary,
                   inactiveColor: context.shellColors.wallpaperEffectTrack,

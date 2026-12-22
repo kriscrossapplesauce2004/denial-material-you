@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../../state/reference_shell_metrics.dart';
+
 // The reference device renders its 1220 px-wide panel at Android's configured
 // 480 dpi density, which is exactly 406 2/3 dp.
 const double colorOsReferenceShortSide = 1220 / 3;
@@ -28,9 +30,20 @@ class ShadeReferenceGeometry extends InheritedWidget {
     super.key,
     required this.scale,
     required super.child,
+    this.growth = 1,
   });
 
   final double scale;
+
+  /// How much larger than elsewhere text and glyphs are.
+  final double growth;
+
+  /// On a large phone the tiles grow with the screen. Text at its native
+  /// size looks lost on them, so it grows about half as much.
+  static double growthFor(Size viewport, double scale) =>
+      viewport.width > viewport.height
+      ? 1
+      : (1 + (scale - 1) / 2).clamp(1.0, 1.25);
 
   /// A landscape shade's columns and tiles against a phone's.
   static const double landscapeGrowth = 1.5;
@@ -45,14 +58,42 @@ class ShadeReferenceGeometry extends InheritedWidget {
           ?.scale ??
       1;
 
-  static double inverseScaleOf(BuildContext context) => 1 / scaleOf(context);
+  static double inverseScaleOf(BuildContext context) {
+    final geometry = context
+        .dependOnInheritedWidgetOfExactType<ShadeReferenceGeometry>();
+    return geometry == null ? 1 : geometry.growth / geometry.scale;
+  }
 
   static double tileIconScaleOf(BuildContext context) =>
       1.25 * inverseScaleOf(context);
 
   @override
   bool updateShouldNotify(ShadeReferenceGeometry oldWidget) =>
-      scale != oldWidget.scale;
+      scale != oldWidget.scale || growth != oldWidget.growth;
+}
+
+/// Undoes [ShadeReferenceGeometry.growth]: notification cards look the same
+/// in the shade as anywhere else.
+class ShadeNativeText extends StatelessWidget {
+  const ShadeNativeText({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final geometry = context
+        .dependOnInheritedWidgetOfExactType<ShadeReferenceGeometry>();
+    if (geometry == null) return child;
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        textScaler: TextScaler.linear(
+          media.textScaler.scale(1) / geometry.growth,
+        ),
+      ),
+      child: ShadeReferenceGeometry(scale: geometry.scale, child: child),
+    );
+  }
 }
 
 /// The status-bar clock grows into the open shade's header and carries the
@@ -73,8 +114,14 @@ abstract final class ShadeHeaderClock {
   /// lines up with the quick-settings tiles.
   static const double inset = 28;
 
-  /// Reference-unit gap between the status row and the header block.
-  static const double statusGap = 12;
+  /// The closed bar's row under the screen's top inset. The open shade keeps
+  /// the status icons in it, right where they were.
+  static const double rowTop = 10;
+  static const double rowHeight = ReferenceShellMetrics.statusBarHeight - 18;
+
+  /// The clock's top, in logical pixels, under a screen inset of [topPadding].
+  static double topFor(double topPadding) =>
+      topPadding + rowTop + rowHeight + 6;
 }
 
 EdgeInsets _divideInsets(EdgeInsets insets, double divisor) => EdgeInsets.only(
@@ -101,11 +148,14 @@ class ShadeReferenceViewport extends StatelessWidget {
           viewport.width / scale,
           viewport.height / scale,
         );
+        final growth = ShadeReferenceGeometry.growthFor(viewport, scale);
         final media = MediaQuery.of(context);
         final referenceMedia = media.copyWith(
           size: referenceSize,
           devicePixelRatio: media.devicePixelRatio * scale,
-          textScaler: TextScaler.linear(media.textScaler.scale(1) / scale),
+          textScaler: TextScaler.linear(
+            media.textScaler.scale(1) * growth / scale,
+          ),
           padding: _divideInsets(media.padding, scale),
           viewPadding: _divideInsets(media.viewPadding, scale),
           viewInsets: _divideInsets(media.viewInsets, scale),
@@ -121,7 +171,11 @@ class ShadeReferenceViewport extends StatelessWidget {
                 size: referenceSize,
                 child: MediaQuery(
                   data: referenceMedia,
-                  child: ShadeReferenceGeometry(scale: scale, child: child),
+                  child: ShadeReferenceGeometry(
+                    scale: scale,
+                    growth: growth,
+                    child: child,
+                  ),
                 ),
               ),
             ),

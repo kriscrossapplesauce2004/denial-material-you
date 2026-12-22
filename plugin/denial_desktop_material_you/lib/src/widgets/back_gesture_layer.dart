@@ -1,7 +1,10 @@
+import 'package:denial_desktop_material_you/src/state/osk_fit.dart';
 import 'package:denial_desktop_material_you/src/state/osk_split.dart';
 import 'package:denial_desktop_material_you/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop_material_you/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop_material_you/src/state/reference_shell_state.dart';
+
+import '../launcher/home_back.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -81,6 +84,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
         ),
       ),
     );
+    final homeBack = ref.watch(homeBackProvider) != null;
     final split = ref.watch(oskSplitProvider);
     final size = MediaQuery.sizeOf(context);
     final strips = ReferenceShellMetrics.backGestureRects(
@@ -91,6 +95,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
                   size,
                   shortcuts: shell.shortcuts,
                   split: split,
+                  fit: ref.watch(oskFitProvider),
                 )
           : null,
     );
@@ -102,7 +107,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
         // Disabling keeps a gesture in flight alive; its release then finds
         // nothing to go back from.
         IgnorePointer(
-          ignoring: !shell.enabled && widget.onBack == null,
+          ignoring: !shell.enabled && !homeBack && widget.onBack == null,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -220,8 +225,9 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
       final onBack = widget.onBack;
       if (onBack != null) {
         onBack();
-      } else {
-        ref.read(referenceShellProvider.notifier).navigateBack();
+      } else if (!ref.read(referenceShellProvider.notifier).navigateBack()) {
+        // Nothing of the shell's: home may have its drawer or a folder open.
+        ref.read(homeBackProvider)?.call();
       }
     } else {
       _arm.reverse();

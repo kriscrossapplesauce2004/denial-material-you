@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
+import '../state/phone_desk.dart';
 import '../state/over_lock_window.dart';
 import '../widgets/lock/sim_pin_lock.dart';
 
@@ -60,6 +61,9 @@ class ShellSecureStage extends ConsumerWidget {
       locked: lock.locked,
       lockLayerVisible: lock.visible,
       animateLock: animateLock,
+      dissolve:
+          ref.watch(effectiveShellPresentationProvider) ==
+          ReferenceShellProfile.mobile,
       onUnlockComplete: ref
           .read(referenceShellProvider.notifier)
           .completeUnlockTransition,
@@ -101,7 +105,13 @@ class UnlockTransitionHost extends StatefulWidget {
     this.lockFrameToken = 0,
     this.onLockFrameLaidOut,
     this.overLock,
+    this.dissolve = false,
   });
+
+  /// A phone's lock clears in place while the scene settles to its size
+  /// beneath it. Otherwise both slide up, which on a phone shows the same
+  /// wallpaper passing twice.
+  final bool dissolve;
 
   /// The lock comes as the phone turns off: its dark picture fades in over
   /// the scene as it was, which stays in place beneath it for that fade.
@@ -207,6 +217,7 @@ class _UnlockTransitionHostState extends State<UnlockTransitionHost>
                 unlockProgress: _controller,
                 animateDesktopEntrance:
                     !_preparedLockFrame && !widget.animateLock,
+                dissolve: widget.dissolve,
               )
         : null;
     return AnimatedBuilder(
@@ -224,6 +235,7 @@ class _UnlockTransitionHostState extends State<UnlockTransitionHost>
           overLock: widget.overLock,
           locked: widget.locked,
           lockingDark: _darkLock != null && widget.lockLayerVisible,
+          dissolve: widget.dissolve,
         );
       },
     );
@@ -324,7 +336,11 @@ class _UnlockVerticalStack extends StatelessWidget {
     required this.overLock,
     required this.locked,
     this.lockingDark = false,
+    this.dissolve = false,
   });
+
+  /// How much larger the scene starts under a lock that clears in place.
+  static const double _settleScale = 0.07;
 
   final double progress;
 
@@ -333,6 +349,9 @@ class _UnlockVerticalStack extends StatelessWidget {
 
   /// [UnlockTransitionHost.lockingDark]: the stage stays where it was.
   final bool lockingDark;
+
+  /// [UnlockTransitionHost.dissolve].
+  final bool dissolve;
   final Widget backdrop;
   final Widget scene;
   final Widget chrome;
@@ -346,6 +365,10 @@ class _UnlockVerticalStack extends StatelessWidget {
         final slide = Motion.sessionTransitionCurve.transform(unit(progress));
         final currentLockLayer = lockLayer;
         final offstage = currentLockLayer != null && slide <= 0 && !lockingDark;
+        final still = lockingDark || dissolve;
+        final settle = dissolve && currentLockLayer != null && !lockingDark
+            ? 1 - Motion.md3Emphasized.transform(unit(progress))
+            : 0.0;
         return ClipRect(
           child: Stack(
             fit: StackFit.expand,
@@ -353,7 +376,7 @@ class _UnlockVerticalStack extends StatelessWidget {
             children: [
               OutputRelativeTranslation(
                 key: const ValueKey<String>('unlock-desktop-stage'),
-                offsetFactor: lockingDark ? Offset.zero : Offset(0, 1 - slide),
+                offsetFactor: still ? Offset.zero : Offset(0, 1 - slide),
                 fallbackSize: constraints.biggest,
                 child: IgnorePointer(
                   ignoring: currentLockLayer != null,
@@ -370,13 +393,16 @@ class _UnlockVerticalStack extends StatelessWidget {
                       offstage: offstage,
                       child: TickerMode(
                         enabled: !offstage,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (currentLockLayer != null) backdrop,
-                            scene,
-                            chrome,
-                          ],
+                        child: Transform.scale(
+                          scale: 1 + _settleScale * settle,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (currentLockLayer != null) backdrop,
+                              scene,
+                              chrome,
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -386,7 +412,7 @@ class _UnlockVerticalStack extends StatelessWidget {
               if (currentLockLayer != null)
                 OutputRelativeTranslation(
                   key: const ValueKey<String>('unlock-lock-stage'),
-                  offsetFactor: Offset(0, -slide),
+                  offsetFactor: dissolve ? Offset.zero : Offset(0, -slide),
                   fallbackSize: constraints.biggest,
                   // Its own scope, so the prompt's autofocus applies even
                   // when the desktop scope already holds a focused node.

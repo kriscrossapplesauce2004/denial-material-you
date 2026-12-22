@@ -3,6 +3,7 @@ import 'package:denial_material_you/src/color/theme.dart';
 import 'package:denial_material_you/src/panels/qs_math.dart';
 import 'package:denial_material_you/src/panels/qs_tiles.dart';
 import 'package:denial_material_you/src/widgets/liquid_slider.dart';
+import 'package:denial_material_you/src/widgets/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,7 +42,7 @@ void main() {
   testWidgets('a tile is round while off and squarer while on', (tester) async {
     Widget tile(bool on) => _host(
       QsWideTile(
-        icon: Icons.wifi_rounded,
+        icon: Symbols.wifi,
         title: 'Wi-Fi',
         subtitle: '',
         on: on,
@@ -66,7 +67,7 @@ void main() {
         StatefulBuilder(
           builder: (context, setState) => LiquidSlider(
             value: level,
-            icon: Icons.music_note_rounded,
+            icon: Symbols.musicNote,
             label: 'Volume',
             splitTrack: true,
             axis: Axis.horizontal,

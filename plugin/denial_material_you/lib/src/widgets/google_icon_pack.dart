@@ -11,6 +11,7 @@ library;
 import 'package:flutter/material.dart';
 
 import 'google_icon_pack_math.dart';
+import 'symbols.dart';
 
 export 'google_icon_pack_math.dart';
 
@@ -156,55 +157,55 @@ Widget? buildGooglePackIcon({
     child: switch (role) {
       GoogleIconRole.notes => const _MaterialPlateIcon(
         background: _G.yellow,
-        glyph: Icons.lightbulb_rounded,
+        glyph: Symbols.lightbulbFilled,
         color: _G.white,
         scale: 0.58,
       ),
       GoogleIconRole.docs => const _MaterialPlateIcon(
         background: _G.blue,
-        glyph: Icons.description_rounded,
+        glyph: Symbols.descriptionFilled,
         color: _G.white,
         scale: 0.56,
       ),
       GoogleIconRole.sheets => const _MaterialPlateIcon(
         background: _G.green,
-        glyph: Icons.table_chart_rounded,
+        glyph: Symbols.tableChartFilled,
         color: _G.white,
         scale: 0.56,
       ),
       GoogleIconRole.slides => const _MaterialPlateIcon(
         background: _G.amberDeep,
-        glyph: Icons.slideshow_rounded,
+        glyph: Symbols.slideshowFilled,
         color: _G.white,
         scale: 0.56,
       ),
       GoogleIconRole.audioMixer => const _MaterialPlateIcon(
         background: Color(0xFF4F46E5),
-        glyph: Icons.graphic_eq_rounded,
+        glyph: Symbols.graphicEq,
         color: _G.white,
         scale: 0.58,
       ),
       GoogleIconRole.phone => const _MaterialPlateIcon(
         background: _G.blueDeep,
-        glyph: Icons.call_rounded,
+        glyph: Symbols.callFilled,
         color: _G.white,
         scale: 0.56,
       ),
       GoogleIconRole.archive => const _MaterialPlateIcon(
         background: _G.amberDeep,
-        glyph: Icons.folder_zip_rounded,
+        glyph: Symbols.folderZipFilled,
         color: _G.white,
         scale: 0.56,
       ),
       GoogleIconRole.security => const _MaterialPlateIcon(
         background: _G.greenDeep,
-        glyph: Icons.verified_user_rounded,
+        glyph: Symbols.verifiedUserFilled,
         color: _G.white,
         scale: 0.56,
       ),
       GoogleIconRole.games => const _MaterialPlateIcon(
         background: _G.white,
-        glyph: Icons.sports_esports_rounded,
+        glyph: Symbols.sportsEsportsFilled,
         color: _G.green,
         scale: 0.62,
       ),

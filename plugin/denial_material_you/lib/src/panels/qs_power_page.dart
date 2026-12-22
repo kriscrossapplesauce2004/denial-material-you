@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/theme.dart';
+import '../widgets/symbols.dart';
 import 'qs_math.dart';
 import 'qs_page.dart';
 
@@ -46,13 +47,13 @@ class _QsPowerPageState extends ConsumerState<QsPowerPage> {
   };
 
   static IconData _icon(QsPowerChoice choice) => switch (choice) {
-    QsPowerChoice.lock => Icons.lock_outline_rounded,
-    QsPowerChoice.suspend => Icons.bedtime_outlined,
-    QsPowerChoice.hibernate => Icons.ac_unit_rounded,
-    QsPowerChoice.logout => Icons.logout_rounded,
-    QsPowerChoice.restartDenial => Icons.refresh_rounded,
-    QsPowerChoice.reboot => Icons.restart_alt_rounded,
-    QsPowerChoice.powerOff => Icons.power_settings_new_rounded,
+    QsPowerChoice.lock => Symbols.lock,
+    QsPowerChoice.suspend => Symbols.bedtime,
+    QsPowerChoice.hibernate => Symbols.acUnit,
+    QsPowerChoice.logout => Symbols.logout,
+    QsPowerChoice.restartDenial => Symbols.refresh,
+    QsPowerChoice.reboot => Symbols.restartAlt,
+    QsPowerChoice.powerOff => Symbols.powerSettingsNew,
   };
 
   void _choose(QsPowerChoice choice) {

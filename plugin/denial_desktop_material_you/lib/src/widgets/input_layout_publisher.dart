@@ -7,11 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/applications.dart'
     show homeWidgetRegionsProvider;
-import 'package:denial_flutter_sdk/input.dart';
 
+import '../state/osk_fit.dart';
 import '../state/osk_split.dart';
 import '../state/over_lock_window.dart';
 import '../state/phone_desk.dart';
+import '../state/phone_desk_input.dart';
+import '../state/popup_parts.dart';
 
 class InputLayoutPublisher extends ConsumerStatefulWidget {
   const InputLayoutPublisher({super.key, required this.child});
@@ -26,6 +28,7 @@ class InputLayoutPublisher extends ConsumerStatefulWidget {
 class _InputLayoutPublisherState extends ConsumerState<InputLayoutPublisher> {
   bool _scheduled = false;
   bool _forcePublish = true;
+  ShellPart _part = ShellPart.whole;
   Size _viewSize = Size.zero;
   late final ValueListenable<bool> _appsMoving = ref
       .read(referenceShellProvider.notifier)
@@ -73,10 +76,12 @@ class _InputLayoutPublisherState extends ConsumerState<InputLayoutPublisher> {
       ),
     );
     ref.watch(oskSplitProvider);
-    ref.watch(shellInteractionRegistryProvider);
+    ref.watch(oskFitProvider);
+    ref.watch(partInteractionsProvider(_part = ShellPart.of(context)));
     ref.watch(overLockWindowProvider);
     ref.watch(homeWidgetRegionsProvider);
     ref.watch(mobilePresentationTopInsetProvider);
+    ref.watch(trackpadRegionProvider);
     // Beside a desk the phone's regions move into the scene.
     ref.watch(phoneDeskProvider);
     _viewSize = MediaQuery.sizeOf(context);
@@ -99,7 +104,7 @@ class _InputLayoutPublisherState extends ConsumerState<InputLayoutPublisher> {
           .read(referenceShellProvider.notifier)
           .publishInputLayout(
             viewSize,
-            ref.read(shellInteractionRegistryProvider),
+            ref.read(partInteractionsProvider(_part)),
             topInset: ref.read(mobilePresentationTopInsetProvider),
             force: _forcePublish,
           );

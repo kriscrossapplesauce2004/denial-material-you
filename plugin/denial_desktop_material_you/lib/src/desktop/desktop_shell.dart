@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/shell_plugin_services.dart';
 import '../features/default_shell/panel_composition.dart';
 import '../state/clipboard_tray.dart';
+import '../state/desk_session.dart' show DeskCommand, deskCommandsProvider;
 import '../state/desktop_visibility.dart';
 import '../state/desktop_window_switcher.dart';
 import '../state/quick_settings.dart';
@@ -64,6 +65,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   );
   late final StreamSubscription<DenialShellActionEvent>
   _shellActionSubscription;
+  late final StreamSubscription<DeskCommand> _deskCommandSubscription;
   List<ShellAction>? _desktopActionsSource;
   VoidCallback? _colorTuningToggle;
   List<ShellAction>? _cachedActions;
@@ -138,6 +140,10 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       }
     });
     _shellActionSubscription = bridge.shellActions.listen(_handleShellAction);
+    _deskCommandSubscription = ref
+        .read(deskCommandsProvider)
+        .stream
+        .listen(_handleDeskCommand);
   }
 
   /// The window frame whose margins the metrics hold.
@@ -212,6 +218,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     _workspaceTransitionTimers.clear();
     _pendingWorkspaceRequestTimer?.cancel();
     unawaited(_shellActionSubscription.cancel());
+    unawaited(_deskCommandSubscription.cancel());
     _applicationSearchFocusNode.dispose();
     super.dispose();
   }
@@ -277,6 +284,34 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         if (monitorId != null && workspaceId != null) {
           _workspaceChanged(monitorId, workspaceId);
         }
+    }
+  }
+
+  /// Asked for from the phone beside this desk.
+  void _handleDeskCommand(DeskCommand command) {
+    if (ref.read(phoneDeskProvider) == null) return;
+    switch (command) {
+      case DeskCommand.overview:
+        _cancelWindowSwitcher();
+        _toggleOverview(null);
+      case DeskCommand.showDesktop:
+        if (ref.read(desktopWorkspaceProvider).overviewActive) {
+          _dismissOverview();
+        } else {
+          ref.read(desktopVisibleProvider.notifier).toggle();
+        }
+      case DeskCommand.nextWindow:
+        _cycleWindowSwitcher(
+          null,
+          direction: DesktopWindowSwitcherDirection.next,
+        );
+      case DeskCommand.previousWindow:
+        _cycleWindowSwitcher(
+          null,
+          direction: DesktopWindowSwitcherDirection.previous,
+        );
+      case DeskCommand.settle:
+        _finishWindowSwitcher();
     }
   }
 

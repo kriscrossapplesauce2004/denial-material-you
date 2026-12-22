@@ -15,6 +15,7 @@ class MobileNotificationCard extends StatefulWidget {
     this.onExpandGroup,
     this.onDefaultAction,
     this.onAction,
+    this.onSnooze,
     this.fade,
   });
 
@@ -34,6 +35,9 @@ class MobileNotificationCard extends StatefulWidget {
 
   final VoidCallback? onDefaultAction;
   final ValueChanged<String>? onAction;
+
+  /// Puts the notification off for a while; offered on the opened card.
+  final ValueChanged<Duration>? onSnooze;
 
   /// The card's own fade, glass included: [NotificationCard.fade].
   final Animation<double>? fade;
@@ -68,6 +72,7 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
       fade: widget.fade,
       onDefaultAction: canOpen ? widget.onDefaultAction : null,
       onAction: widget.interactive ? widget.onAction : null,
+      onSnooze: _expanded && widget.interactive ? widget.onSnooze : null,
       // As on Android, the pill in the corner says that there is more.
       cornerControl:
           widget.interactive &&
@@ -198,7 +203,7 @@ class _MobileNotificationDetailsButton extends StatelessWidget {
                         ? Duration.zero
                         : Motion.pill,
                     child: Icon(
-                      Icons.expand_more_rounded,
+                      Symbols.expandMore,
                       color: scheme.onSurface,
                       size: metrics.visual(20),
                     ),

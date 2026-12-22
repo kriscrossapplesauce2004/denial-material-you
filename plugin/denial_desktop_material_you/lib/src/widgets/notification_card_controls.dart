@@ -81,6 +81,7 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
   @override
   Widget build(BuildContext context) {
     final scheme = GoogleLook.of(context);
+    final tonal = GoogleLook.tonalOf(context);
     final radius = BorderRadius.circular(
       MobileNotificationMetrics.actionHeight * widget.visualScale / 2,
     );
@@ -92,31 +93,40 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
       constraints: BoxConstraints(
         minWidth:
             MobileNotificationMetrics.actionMinimumWidth * widget.visualScale,
+        minHeight: widget.mobile
+            ? MobileNotificationMetrics.actionHeight * widget.visualScale
+            : 34,
       ),
       padding: EdgeInsets.symmetric(
+        vertical: 6 * widget.visualScale,
         horizontal:
             MobileNotificationMetrics.actionHorizontalInset *
             widget.visualScale,
       ),
-      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: _hovered || _focused
             ? Color.alphaBlend(
                 scheme.onSecondaryContainer.withValues(alpha: 0.1),
-                scheme.secondaryContainer,
+                tonal,
               )
-            : scheme.secondaryContainer,
+            : tonal,
         borderRadius: radius,
         border: _focused ? Border.all(color: scheme.primary) : null,
       ),
-      child: TrimmedEllipsisText(
-        widget.label,
-        maxLines: 1,
-        style: ShellText.cardTitle.copyWith(
-          fontFamily: GoogleLook.fontOf(context),
-          fontSize: widget.fontSize,
-          color: scheme.onSecondaryContainer,
-          fontWeight: FontWeight.w500,
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          widget.label,
+          // A long label breaks between words rather than being cut.
+          maxLines: 8,
+          overflow: TextOverflow.ellipsis,
+          style: ShellText.cardTitle.copyWith(
+            fontFamily: GoogleLook.fontOf(context),
+            fontSize: widget.fontSize,
+            color: scheme.onSecondaryContainer,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
     );

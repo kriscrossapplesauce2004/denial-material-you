@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../desktop/desktop_items.dart';
 import '../launcher/launcher_math.dart' show togglePinnedAppIds;
 import '../preferences.dart';
+import '../widgets/symbols.dart';
 import 'app_catalog.dart';
+import 'recent_files.dart';
 
 /// One line of a right-click menu.
 class MenuEntry extends StatelessWidget {
@@ -82,19 +84,19 @@ class MenuHeading extends StatelessWidget {
 IconData appShortcutIcon(DesktopAppAction action) {
   final text = '${action.id} ${action.name}'.toLowerCase();
   bool has(String pattern) => RegExp(pattern).hasMatch(text);
-  if (has('private|incognito|inprivate')) return Icons.visibility_off_outlined;
-  if (has(r'\btab\b')) return Icons.tab_rounded;
-  if (has('compose|new.?(message|mail)|write')) return Icons.edit_outlined;
-  if (has('screenshot|capture')) return Icons.screenshot_monitor_rounded;
-  if (has('play|pause')) return Icons.play_arrow_rounded;
-  if (has(r'\bnext\b')) return Icons.skip_next_rounded;
-  if (has('previous')) return Icons.skip_previous_rounded;
-  if (has('setting|preference|profile')) return Icons.tune_rounded;
-  if (has('trash')) return Icons.delete_outline_rounded;
-  if (has('folder|home|computer')) return Icons.folder_outlined;
-  if (has('quit|exit|close')) return Icons.close_rounded;
-  if (has('new|window|open')) return Icons.add_box_outlined;
-  return Icons.arrow_outward_rounded;
+  if (has('private|incognito|inprivate')) return Symbols.visibilityOff;
+  if (has(r'\btab\b')) return Symbols.tab;
+  if (has('compose|new.?(message|mail)|write')) return Symbols.edit;
+  if (has('screenshot|capture')) return Symbols.screenshotMonitor;
+  if (has('play|pause')) return Symbols.playArrowFilled;
+  if (has(r'\bnext\b')) return Symbols.skipNextFilled;
+  if (has('previous')) return Symbols.skipPreviousFilled;
+  if (has('setting|preference|profile')) return Symbols.tune;
+  if (has('trash')) return Symbols.delete;
+  if (has('folder|home|computer')) return Symbols.folder;
+  if (has('quit|exit|close')) return Symbols.close;
+  if (has('new|window|open')) return Symbols.addBox;
+  return Symbols.arrowOutward;
 }
 
 /// The shortcuts an app lists in its desktop entry, such as New window and
@@ -132,6 +134,53 @@ class AppShortcutItems extends ConsumerWidget {
         for (final action in app.actions.take(_most))
           MenuEntry(action.name, appShortcutIcon(action), () {
             runAppShortcut(read, app, action);
+            onRun?.call();
+          }),
+        if (divider) const Divider(),
+      ],
+    );
+  }
+}
+
+/// The last files opened in an app, one click from open again. Draws nothing
+/// for an app that keeps no such list.
+class AppRecentItems extends ConsumerWidget {
+  const AppRecentItems({
+    required this.id,
+    this.onRun,
+    this.divider = true,
+    super.key,
+  });
+
+  /// A launch ID or a window's app ID.
+  final String id;
+  final VoidCallback? onRun;
+
+  /// Sets the files off from what follows.
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final read = ProviderScope.containerOf(context).read;
+    final app = findDesktopApp(
+      ref.watch(desktopAppsProvider),
+      ref.watch(appLauncherProvider).expectedWindowAppIds,
+      id,
+    );
+    if (app == null) return const SizedBox.shrink();
+    final files = recentFilesOf(
+      app,
+      ref.watch(recentFilesProvider).value ?? const [],
+    );
+    if (files.isEmpty) return const SizedBox.shrink();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const MenuHeading('Recent files'),
+        for (final file in files)
+          MenuEntry(file.name, Symbols.history, () {
+            openFileWith(read, app, file.path);
             onRun?.call();
           }),
         if (divider) const Divider(),
@@ -192,14 +241,15 @@ class AppMenuItems extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MenuEntry('Open', Icons.open_in_new_rounded, onOpen),
+        MenuEntry('Open', Symbols.openInNew, onOpen),
         AppShortcutItems(id: id, onRun: onRun, divider: false),
         const Divider(),
+        AppRecentItems(id: id, onRun: onRun),
         if (windows.isNotEmpty) ...[
           for (final window in windows.take(6))
             MenuEntry(
               window.title.trim().isEmpty ? name : window.title,
-              Icons.web_asset_rounded,
+              Symbols.webAsset,
               () {
                 read(shellControllerProvider.notifier).focusWindow(window);
                 onRun?.call();
@@ -209,7 +259,7 @@ class AppMenuItems extends ConsumerWidget {
         ],
         MenuEntry(
           pinned ? 'Unpin from taskbar' : 'Pin to taskbar',
-          pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+          pinned ? Symbols.pushPinFilled : Symbols.pushPin,
           () {
             final now = read(materialYouPreferencesProvider);
             read(materialYouPreferencesProvider.notifier).update(
@@ -220,16 +270,16 @@ class AppMenuItems extends ConsumerWidget {
         if (!onDesktop)
           MenuEntry(
             'Add to Home screen',
-            Icons.add_to_home_screen_rounded,
+            Symbols.addToHomeScreen,
             () => read(desktopItemsProvider.notifier).addApp(id),
           ),
         if (onRemove case final remove?)
-          MenuEntry(removeLabel, Icons.remove_circle_outline_rounded, remove),
+          MenuEntry(removeLabel, Symbols.removeCircle, remove),
         if (app != null && windows.isNotEmpty) ...[
           const Divider(),
           MenuEntry(
             windows.length > 1 ? 'Close ${windows.length} windows' : 'Close',
-            Icons.close_rounded,
+            Symbols.close,
             () => quitApp(read, app),
             destructive: true,
           ),
@@ -252,10 +302,10 @@ class OpenWithItem extends ConsumerWidget {
     final apps = ref.watch(fileOpenersProvider(path)).value ?? const [];
     if (apps.isEmpty) return const SizedBox.shrink();
     return SubmenuButton(
-      leadingIcon: const Icon(Icons.apps_rounded, size: 18),
+      leadingIcon: const Icon(Symbols.apps, size: 18),
       menuChildren: [
         for (final app in apps.take(12))
-          MenuEntry(app.name, Icons.arrow_outward_rounded, () {
+          MenuEntry(app.name, Symbols.arrowOutward, () {
             openFileWith(read, app, path);
             onRun?.call();
           }),

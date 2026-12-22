@@ -36,6 +36,8 @@ cp plugins/denial_clock/ui/lib/*.dart "$plugin/lib/src/clock_ui/"
 find "$plugin/lib" -name '*.dart' -exec sed -i -E \
   -e "s#package:denial_clock_ui/#package:$name/src/clock_ui/#g" \
   -e "s#package:denial_desktop/#package:$name/#g" {} +
+# The symbols' fonts go by the package that ships them.
+sed -i "s/^const _package = .*/const _package = '$name';/" "$plugin/lib/src/widgets/symbols.dart"
 mv "$plugin/lib/denial_desktop.dart" "$plugin/lib/$name.dart"
 
 # The setting and action names in the code stay Denial's, so a tile layout
@@ -50,6 +52,33 @@ sed -i -E \
 if grep -nE 'path:|denial_clock_ui' "$plugin/pubspec.yaml" ||
   grep -rnE 'package:(denial_desktop|denial_clock_ui)/' "$plugin/lib"; then
   echo 'Something still points into Denial'"'"'s own tree.' >&2
+  exit 1
+fi
+
+# Google Sans comes along, so the phone has it whether or not the Material You
+# bar is on. A font chosen in the settings still wins.
+mkdir -p "$plugin/assets/fonts"
+cp "$here"/plugin/denial_material_you/assets/fonts/{GoogleSansFlex.ttf,OFL.txt} "$plugin/assets/fonts/"
+find "$plugin/lib" -name '*.dart' -exec sed -i -E \
+  -e "s#packages/denial_material_you/GoogleSansFlex#packages/$name/GoogleSansFlex#g" \
+  -e "s#^(const String _kLockFontPackage = )'denial_material_you'#\1'$name'#" {} +
+sed -i '/^  fonts:$/a\
+    - family: GoogleSansFlex\
+      fonts:\
+        - asset: assets/fonts/GoogleSansFlex.ttf' "$plugin/pubspec.yaml"
+# The words the keyboard corrects and predicts with.
+mkdir -p "$plugin/assets/keyboard"
+cp "$here"/tools/keyboard/{en.model.gz,README.md} "$plugin/assets/keyboard/"
+sed -i '/^  uses-material-design: true$/a\
+  assets:\
+    - assets/keyboard/en.model.gz' "$plugin/pubspec.yaml"
+if ! grep -q 'assets/keyboard/en.model.gz' "$plugin/pubspec.yaml"; then
+  echo 'The keyboard is left without its words.' >&2
+  exit 1
+fi
+if grep -rn 'denial_material_you/GoogleSans' "$plugin/lib" ||
+  ! grep -q 'family: GoogleSansFlex' "$plugin/pubspec.yaml"; then
+  echo 'The font still depends on the other plugin.' >&2
   exit 1
 fi
 

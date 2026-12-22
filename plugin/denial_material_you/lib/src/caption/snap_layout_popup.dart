@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../color/theme.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'snap_layout_math.dart';
 
 export 'snap_layout_math.dart'
@@ -264,8 +265,7 @@ class _SnapLayoutPopupState extends State<SnapLayoutPopup> {
                                     if (widget.onCenterWindow != null)
                                       Expanded(
                                         child: _SnapQuickActionPill(
-                                          icon:
-                                              Icons.center_focus_strong_rounded,
+                                          icon: Symbols.centerFocusStrong,
                                           label: 'Center',
                                           onPressed: () {
                                             widget.onCenterWindow!();
@@ -278,8 +278,8 @@ class _SnapLayoutPopupState extends State<SnapLayoutPopup> {
                                       Expanded(
                                         child: _SnapQuickActionPill(
                                           icon: widget.maximized
-                                              ? Icons.close_fullscreen_rounded
-                                              : Icons.open_in_full_rounded,
+                                              ? Symbols.closeFullscreen
+                                              : Symbols.openInFull,
                                           label: widget.maximized
                                               ? 'Restore'
                                               : 'Full',
@@ -294,8 +294,8 @@ class _SnapLayoutPopupState extends State<SnapLayoutPopup> {
                                       const SizedBox(width: 6),
                                       _SnapQuickIconPill(
                                         icon: widget.fullscreen
-                                            ? Icons.fullscreen_exit_rounded
-                                            : Icons.fullscreen_rounded,
+                                            ? Symbols.fullscreenExit
+                                            : Symbols.fullscreen,
                                         tooltip: widget.fullscreen
                                             ? 'Exit fullscreen'
                                             : 'Fullscreen',
@@ -308,7 +308,7 @@ class _SnapLayoutPopupState extends State<SnapLayoutPopup> {
                                     if (widget.onTileAll != null) ...[
                                       const SizedBox(width: 6),
                                       _SnapQuickIconPill(
-                                        icon: Icons.dashboard_rounded,
+                                        icon: Symbols.dashboard,
                                         tooltip: 'Tile all windows',
                                         onPressed: () {
                                           widget.onTileAll!();

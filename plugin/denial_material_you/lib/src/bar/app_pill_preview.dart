@@ -1,39 +1,19 @@
-import 'dart:typed_data';
-
 import 'package:denial_flutter_sdk/services.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../color/scheme.dart' show GlassTier;
 import '../color/theme.dart';
-import '../widgets/glass.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 
-/// Pluggable live window preview builder (e.g. Track B `ShellWindowPreview`
-/// zero-copy texture or `dmy-daemon` screencopy thumbnail). When null, the
-/// hover card renders a clean glass thumbnail placeholder with the app icon.
-typedef WindowPreviewWidgetBuilder = Widget Function(
-  BuildContext context,
-  int windowId,
-);
-
-final windowPreviewBuilderProvider = Provider<WindowPreviewWidgetBuilder?>(
-  (_) => null,
-);
-
-/// Optional screencopy PNG/JPEG thumbnail bytes indexed by `windowId`,
-/// populated by `dmy-daemon` (`capture.rs`) when connected.
-final windowThumbnailBytesProvider = Provider<Map<int, Uint8List>>(
-  (_) => const {},
-);
-
-/// Compact glass hover preview card that sprouts beneath an `AppPill` after
-/// `380 ms` of hover, listing each window in the app group with live thumbnail,
-/// title, `Close (×)` button, click-to-focus/minimize, and hover-to-peek.
-class AppPillPreviewCard extends ConsumerWidget {
+/// The windows of one app, live, over its place on the taskbar: point at one
+/// to look at it on the desktop, click to go there, or close it from here.
+class AppPillPreviewCard extends StatelessWidget {
   const AppPillPreviewCard({
     required this.windows,
     required this.appName,
+    required this.reveal,
+    required this.maxWidth,
+    required this.originX,
     required this.onActivate,
     required this.onMinimize,
     required this.onCloseWindow,
@@ -45,6 +25,16 @@ class AppPillPreviewCard extends ConsumerWidget {
 
   final List<ApplicationWindow> windows;
   final String appName;
+
+  /// 0 hidden, 1 open.
+  final Animation<double> reveal;
+
+  /// More windows than fit in this scroll sideways.
+  final double maxWidth;
+
+  /// Where on the card's width, -1 to 1, the app's icon is: it grows from
+  /// there.
+  final double originX;
   final ValueChanged<ApplicationWindow> onActivate;
   final ValueChanged<ApplicationWindow> onMinimize;
   final ValueChanged<ApplicationWindow> onCloseWindow;
@@ -52,62 +42,73 @@ class AppPillPreviewCard extends ConsumerWidget {
   final VoidCallback onEnterCard;
   final VoidCallback onExitCard;
 
-  static const double tileWidth = 196.0;
-  static const double thumbnailHeight = 110.0;
+  static const double tileWidth = 208;
+  static const double thumbnailHeight = 118;
+  static const double gap = 6;
+  static const double padding = 8;
+  static const double radius = 24;
+
+  /// The card's width with [count] windows, before it has to scroll.
+  static double widthOf(int count) =>
+      count * tileWidth + (count - 1) * gap + 2 * padding;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final previewBuilder = ref.watch(windowPreviewBuilderProvider);
-    final thumbnails = ref.watch(windowThumbnailBytesProvider);
-    final shown = windows.take(4).toList(growable: false);
-
+  Widget build(BuildContext context) {
+    final sys = MaterialYouScope.of(context).sys;
     return MouseRegion(
       onEnter: (_) => onEnterCard(),
       onExit: (_) {
         onPeekWindow(null);
         onExitCard();
       },
-      child: SpringValue(
-        from: 0.86,
-        value: 1.0,
-        spring: LiquidSprings.growIn,
-        builder: (context, scale, child) => Transform.scale(
-          scale: scale.clamp(0.75, 1.08),
-          alignment: Alignment.topCenter,
-          child: child,
-        ),
-        child: GlassBox(
-          tier: GlassTier.panel,
-          solidFill: MaterialYouScope.of(context).sys.panel,
-          radius: 22,
-          shadow: true,
-          padding: const EdgeInsets.all(10),
-          child: Material(
-            type: MaterialType.transparency,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < shown.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  _WindowPreviewTile(
-                    window: shown[i],
-                    appName: appName,
-                    previewBuilder: previewBuilder,
-                    thumbnailBytes: thumbnails[shown[i].id],
-                    onTap: () {
-                      if (shown[i].active && !shown[i].minimized) {
-                        onMinimize(shown[i]);
-                      } else {
-                        onActivate(shown[i]);
-                      }
-                    },
-                    onClose: () => onCloseWindow(shown[i]),
-                    onHoverChanged: (hover) =>
-                        onPeekWindow(hover ? shown[i] : null),
-                  ),
+      child: AnimatedBuilder(
+        animation: reveal,
+        builder: (context, child) {
+          final t = reveal.value;
+          return Opacity(
+            opacity: (t * 1.6).clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset(0, 10 * (1 - t)),
+              child: Transform.scale(
+                scale: 0.9 + 0.1 * t,
+                alignment: Alignment(originX, 1),
+                child: child,
+              ),
+            ),
+          );
+        },
+        child: Material(
+          color: sys.panel,
+          elevation: 6,
+          shadowColor: Colors.black.withValues(alpha: 0.5),
+          surfaceTintColor: Colors.transparent,
+          borderRadius: BorderRadius.circular(radius),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.all(padding),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, window) in windows.indexed)
+                    Padding(
+                      key: ValueKey(window.id),
+                      padding: EdgeInsets.only(left: i > 0 ? gap : 0),
+                      child: _WindowPreviewTile(
+                        window: window,
+                        appName: appName,
+                        onTap: () => window.active && !window.minimized
+                            ? onMinimize(window)
+                            : onActivate(window),
+                        onClose: () => onCloseWindow(window),
+                        onHoverChanged: (hover) =>
+                            onPeekWindow(hover ? window : null),
+                      ),
+                    ),
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -120,8 +121,6 @@ class _WindowPreviewTile extends StatefulWidget {
   const _WindowPreviewTile({
     required this.window,
     required this.appName,
-    required this.previewBuilder,
-    required this.thumbnailBytes,
     required this.onTap,
     required this.onClose,
     required this.onHoverChanged,
@@ -129,8 +128,6 @@ class _WindowPreviewTile extends StatefulWidget {
 
   final ApplicationWindow window;
   final String appName;
-  final WindowPreviewWidgetBuilder? previewBuilder;
-  final Uint8List? thumbnailBytes;
   final VoidCallback onTap;
   final VoidCallback onClose;
   final ValueChanged<bool> onHoverChanged;
@@ -142,128 +139,124 @@ class _WindowPreviewTile extends StatefulWidget {
 class _WindowPreviewTileState extends State<_WindowPreviewTile> {
   var _hover = false;
 
+  void _hovered(bool hover) {
+    setState(() => _hover = hover);
+    widget.onHoverChanged(hover);
+  }
+
   @override
   Widget build(BuildContext context) {
     final services = ShellServicesScope.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final dark = scheme.brightness == Brightness.dark;
-    final w = widget.window;
-    final title = w.title.trim().isEmpty ? widget.appName : w.title.trim();
-
-    Widget preview;
-    if (widget.previewBuilder case final builder?) {
-      preview = builder(context, w.id);
-    } else if (widget.thumbnailBytes case final bytes?) {
-      preview = Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
-    } else {
-      preview = DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              scheme.onSurface.withValues(alpha: dark ? 0.12 : 0.08),
-              scheme.primary.withValues(alpha: dark ? 0.10 : 0.07),
-            ],
-          ),
-        ),
-        child: Center(
-          child: SizedBox.square(
-            dimension: 36,
-            child: services.buildApplicationIcon(context, w.appId),
-          ),
-        ),
-      );
-    }
+    final sys = MaterialYouScope.of(context).sys;
+    final window = widget.window;
+    final title = window.title.trim().isEmpty
+        ? widget.appName
+        : window.title.trim();
+    final corners = BorderRadius.circular(
+      AppPillPreviewCard.radius - AppPillPreviewCard.padding,
+    );
 
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) {
-        setState(() => _hover = true);
-        widget.onHoverChanged(true);
-      },
-      onExit: (_) {
-        setState(() => _hover = false);
-        widget.onHoverChanged(false);
-      },
-      child: Squash(
-        scaleX: 0.025,
-        scaleY: 0.035,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: Container(
-            width: AppPillPreviewCard.tileWidth,
-            decoration: BoxDecoration(
-              color: scheme.onSurface.withValues(
-                alpha: _hover ? (dark ? 0.14 : 0.11) : (dark ? 0.08 : 0.06),
-              ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: w.active
-                    ? scheme.primary.withValues(alpha: 0.55)
-                    : scheme.onSurface.withValues(alpha: 0.10),
-                width: w.active ? 1.2 : 0.75,
-              ),
+      cursor: services.linkCursor,
+      onEnter: (_) => _hovered(true),
+      onExit: (_) => _hovered(false),
+      child: Semantics(
+        button: true,
+        selected: window.active,
+        label: window.minimized ? '$title, minimized' : title,
+        child: SpringValue(
+          value: _hover ? 1 : 0,
+          builder: (context, t, child) => Material(
+            color: Color.alphaBlend(
+              sys.onPanel.withValues(alpha: 0.1 * t.clamp(0.0, 1.0)),
+              sys.control,
             ),
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    SizedBox.square(
-                      dimension: 16,
-                      child: services.buildApplicationIcon(context, w.appId),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.labelMedium?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: w.active
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+            shape: RoundedRectangleBorder(
+              borderRadius: corners,
+              side: window.active && !window.minimized
+                  ? BorderSide(color: sys.controlOn, width: 1.5)
+                  : BorderSide.none,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
+          child: InkWell(
+            splashFactory: NoSplash.splashFactory,
+            hoverColor: Colors.transparent,
+            onTap: widget.onTap,
+            child: SizedBox(
+              width: AppPillPreviewCard.tileWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+                    child: Row(
+                      children: [
+                        SizedBox.square(
+                          dimension: 16,
+                          child: services.buildApplicationIcon(
+                            context,
+                            window.appId,
+                          ),
                         ),
-                      ),
-                    ),
-                    if (_hover)
-                      InkWell(
-                        onTap: widget.onClose,
-                        splashFactory: NoSplash.splashFactory,
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            color: scheme.errorContainer.withValues(
-                              alpha: 0.85,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ExcludeSemantics(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.2,
+                                color: sys.onPanel,
+                                fontVariations: [
+                                  FontVariation(
+                                    'wght',
+                                    window.active ? 620 : 500,
+                                  ),
+                                ],
+                              ),
                             ),
-                            shape: BoxShape.circle,
                           ),
-                          child: Icon(
-                            Icons.close_rounded,
-                            size: 13,
-                            color: scheme.onErrorContainer,
+                        ),
+                        IconButton(
+                          tooltip: 'Close window',
+                          onPressed: widget.onClose,
+                          style: IconButton.styleFrom(
+                            fixedSize: const Size.square(28),
+                            minimumSize: const Size.square(28),
+                            padding: EdgeInsets.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            foregroundColor: sys.onPanel,
+                          ),
+                          icon: const Icon(Symbols.close, size: 16),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: SizedBox(
+                        height: AppPillPreviewCard.thumbnailHeight,
+                        child: Opacity(
+                          opacity: window.minimized ? 0.6 : 1,
+                          child: IgnorePointer(
+                            child: services.buildWindowPreview(
+                              context,
+                              window.id,
+                            ),
                           ),
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: SizedBox(
-                    height: AppPillPreviewCard.thumbnailHeight,
-                    child: preview,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -1,8 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:denial_desktop_material_you/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop_material_you/src/state/reference_shell_state.dart';
 import 'package:denial_desktop_material_you/src/state/reference_shell_metrics.dart';
-
-import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +16,9 @@ import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../launcher/home_back.dart';
 import '../google/google_look.dart';
+import '../sampled_ink.dart';
 import '../burn_in_shift.dart';
 import 'shade_expansion_motion.dart';
 import 'shade_live_scope.dart';
@@ -36,21 +38,12 @@ class _StatusGeometry {
 
   static const double collapsedHorizontalInset = 20;
 
-  double get collapsedTop => topPadding + 10;
-  static const collapsedHeight = ReferenceShellMetrics.statusBarHeight - 18;
-  double get expandedTop => math.max(40 * referenceScale, topPadding);
-  double get expandedHeight => 18 * referenceScale;
-
-  double get collapsedCenterY => collapsedTop + collapsedHeight / 2;
-  double get expandedCenterY => expandedTop + expandedHeight / 2;
-  double get expandedClusterInset => 35 * referenceScale;
+  double get collapsedTop => topPadding + ShadeHeaderClock.rowTop;
+  static const collapsedHeight = ShadeHeaderClock.rowHeight;
 
   double get clockStartTop =>
       collapsedTop + (collapsedHeight - ShadeHeaderClock.fontSize) / 2;
-  double get clockEndTop =>
-      expandedTop +
-      expandedHeight +
-      ShadeHeaderClock.statusGap * referenceScale;
+  double get clockEndTop => ShadeHeaderClock.topFor(topPadding);
   double get expandedClockInset => ShadeHeaderClock.inset * referenceScale;
 
   double get dateStartTop =>
@@ -60,19 +53,8 @@ class _StatusGeometry {
       ShadeHeaderClock.expandedFontSize +
       ShadeHeaderClock.dateGap;
 
-  /// The closed bar's strip; the open shade's header row reaches lower.
-  double get closedHitHeight =>
-      topPadding + ReferenceShellMetrics.statusBarHeight;
-  double get openHitHeight =>
-      math.max(closedHitHeight, expandedTop + expandedHeight);
-
-  Offset clusterTranslation(double fraction, TextDirection direction) {
-    final sign = direction == TextDirection.ltr ? 1.0 : -1.0;
-    return Offset(
-      -sign * (expandedClusterInset - collapsedHorizontalInset) * fraction,
-      (expandedCenterY - collapsedCenterY) * fraction,
-    );
-  }
+  /// The bar's strip, over the closed and the open shade alike.
+  double get hitHeight => topPadding + ReferenceShellMetrics.statusBarHeight;
 
   Offset clockTranslation(double fraction, TextDirection direction) {
     final sign = direction == TextDirection.ltr ? 1.0 : -1.0;
@@ -121,25 +103,110 @@ class _StatusGeometry {
   int get hashCode => Object.hash(topPadding, referenceScale);
 }
 
-/// The status foreground over the current app, or white over a dark scene.
-Color _statusForeground(BuildContext context, WidgetRef ref) {
-  final statusColorArgb = ref.watch(
+/// What lies behind the closed status bar.
+enum _StatusBackdrop {
+  /// An app that says which color it has there.
+  app,
+
+  /// The wallpaper, or an app that says nothing: its ink is sampled.
+  scene,
+
+  /// The drawer or recents, in the theme's own colors.
+  panel,
+}
+
+_StatusBackdrop _statusBackdrop(WidgetRef ref) {
+  final (:recents, :moving, :app, :color) = ref.watch(
     referenceShellProvider.select(
-      (state) => state.foregroundWindow?.statusColorArgb,
+      (state) => (
+        recents: state.overviewVisible,
+        moving:
+            state.launchTransitionActive ||
+            state.gesture == GestureDragPhase.up ||
+            state.homeTransitionActive,
+        app: state.foregroundWindow != null,
+        color: state.foregroundWindow?.statusColorArgb != null,
+      ),
     ),
   );
-  final forceWhiteForeground = ref.watch(
-    referenceShellProvider.select(
-      (state) =>
-          state.overviewVisible ||
-          state.launchTransitionActive ||
-          state.gesture == GestureDragPhase.up ||
-          state.homeTransitionActive,
-    ),
-  );
-  return forceWhiteForeground
-      ? ShellMediaColors.contrastLight
-      : _statusForegroundFor(context.shellColors, statusColorArgb);
+  if (recents || !app && ref.watch(homeDrawerCoversProvider)) {
+    return _StatusBackdrop.panel;
+  }
+  return moving || !color ? _StatusBackdrop.scene : _StatusBackdrop.app;
+}
+
+/// The ink last sampled for the bar, where the shade's header starts from.
+final _sceneInkProvider = Provider((ref) => _SceneInk());
+
+class _SceneInk {
+  Color color = SampledInk.light;
+}
+
+/// The closed status row's ink, before a sample where one is needed.
+Color _statusForeground(BuildContext context, WidgetRef ref) =>
+    switch (_statusBackdrop(ref)) {
+      _StatusBackdrop.panel => context.shellColors.textPrimary,
+      _StatusBackdrop.scene => ref.read(_sceneInkProvider).color,
+      _StatusBackdrop.app => _statusForegroundFor(
+        context.shellColors,
+        ref.watch(
+          referenceShellProvider.select(
+            (state) => state.foregroundWindow?.statusColorArgb,
+          ),
+        ),
+      ),
+    };
+
+/// The closed status row in ink that reads over what is behind it. Light ink
+/// over a picture gets a soft shade from the screen's edge.
+class _StatusRow extends ConsumerWidget {
+  const _StatusRow(this.geometry);
+
+  final _StatusGeometry geometry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final backdrop = _statusBackdrop(ref);
+    Widget row(Color ink) => Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: geometry.collapsedForeground(ink),
+    );
+    Widget shaded(Color ink) => DecoratedBox(
+      decoration: ink.computeLuminance() > 0.5
+          ? const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x59000000),
+                  Color(0x33000000),
+                  Color(0x00000000),
+                ],
+                stops: [0, 0.6, 1],
+              ),
+            )
+          : const BoxDecoration(),
+      child: row(ink),
+    );
+    final foreground = _statusForeground(context, ref);
+    return switch (backdrop) {
+      _StatusBackdrop.app => row(foreground),
+      // The dark scrim of recents lets a bright wallpaper through.
+      _StatusBackdrop.panel =>
+        ref.watch(homeDrawerCoversProvider)
+            ? row(foreground)
+            : shaded(foreground),
+      _StatusBackdrop.scene => SampledInk(
+        columns: 8,
+        fallback: SampledInk.light,
+        builder: (context, ink, _) {
+          ref.read(_sceneInkProvider).color = ink;
+          return shaded(ink);
+        },
+      ),
+    };
+  }
 }
 
 /// The status color blends into the panel text as the shade opens.
@@ -180,13 +247,13 @@ class ShadeStatusBar extends ConsumerStatefulWidget {
 
 class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
   double _screenHeight = 0;
-  double _closedHitHeight = 0;
+  double _hitHeight = 0;
   bool _covered = false;
 
   bool _isCovered() {
     final progress = widget.shadeProgress?.value ?? 0;
     return widget.underSheet
-        ? _closedHitHeight > 0 && progress * _screenHeight >= _closedHitHeight
+        ? _hitHeight > 0 && progress * _screenHeight >= _hitHeight
         : progress > 0;
   }
 
@@ -219,24 +286,19 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
   @override
   Widget build(BuildContext context) {
     final controller = ref.read(referenceShellProvider.notifier);
-    final foreground = _statusForeground(context, ref);
     final geometry = _StatusGeometry.of(context);
     _screenHeight = MediaQuery.sizeOf(context).height;
-    _closedHitHeight = geometry.closedHitHeight;
+    _hitHeight = geometry.hitHeight;
     _covered = _isCovered();
     final hidden = ref.watch(
       referenceShellProvider.select((state) => state.statusBarHidden),
-    );
-    // A closed shade's strip ends with the bar, above home's first row.
-    final open = ref.watch(
-      referenceShellProvider.select((state) => state.quickSettingsEngaged),
     );
 
     return Positioned(
       left: 0,
       right: 0,
       top: 0,
-      height: open ? geometry.openHitHeight : geometry.closedHitHeight,
+      height: geometry.hitHeight,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onVerticalDragStart: (details) {
@@ -265,16 +327,12 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
         // to the home pill.
         child: _StatusBarSlide(
           hidden: hidden,
-          distance: geometry.closedHitHeight,
+          distance: geometry.hitHeight,
           builder: (context, gone) => BurnInShift(
             child: RepaintBoundary(
               child: gone || _covered
                   ? const SizedBox.expand()
-                  : Stack(
-                      fit: StackFit.expand,
-                      clipBehavior: Clip.none,
-                      children: geometry.collapsedForeground(foreground),
-                    ),
+                  : _StatusRow(geometry),
             ),
           ),
         ),
@@ -368,7 +426,6 @@ class ShadeHeaderStatusLayer extends ConsumerStatefulWidget {
 
 class _ShadeHeaderStatusLayerState
     extends ConsumerState<ShadeHeaderStatusLayer> {
-  final _clusterOffset = ValueNotifier<Offset>(Offset.zero);
   final _clockOffset = ValueNotifier<Offset>(Offset.zero);
   final _dateOffset = ValueNotifier<Offset>(Offset.zero);
   late final _dateOpacity = ValueNotifier<double>(_dateAlpha());
@@ -392,7 +449,6 @@ class _ShadeHeaderStatusLayerState
     final fraction = ColorOsShadeMotion.translationFraction(
       widget.progress.value,
     );
-    _clusterOffset.value = geometry.clusterTranslation(fraction, direction);
     _clockOffset.value = geometry.clockTranslation(fraction, direction);
     _dateOffset.value = geometry.dateTranslation(fraction, direction);
   }
@@ -429,7 +485,6 @@ class _ShadeHeaderStatusLayerState
   @override
   void dispose() {
     widget.progress.removeListener(_onProgress);
-    _clusterOffset.dispose();
     _clockOffset.dispose();
     _dateOffset.dispose();
     _dateOpacity.dispose();
@@ -464,8 +519,7 @@ class _ShadeHeaderStatusLayerState
                     left: _StatusGeometry.collapsedHorizontalInset,
                     right: _StatusGeometry.collapsedHorizontalInset,
                     height: _StatusGeometry.collapsedHeight,
-                    child: CompositedTranslation(
-                      translation: _clusterOffset,
+                    child: BurnInShift(
                       child: Row(
                         children: [
                           const Spacer(),
@@ -497,14 +551,19 @@ class _ShadeHeaderStatusLayerState
                           ),
                         ),
                         builder: (context, child) {
+                          // It is large already: larger text leaves it so,
+                          // or it would run into the date.
+                          final text = MediaQuery.textScalerOf(context)
+                              .scale(1);
+                          final expandedScale =
+                              ShadeHeaderClock.expandedScale /
+                              math.max(1, text);
                           final fraction =
                               ColorOsShadeMotion.translationFraction(
                                 widget.progress.value,
                               );
                           return Transform.scale(
-                            scale:
-                                1 +
-                                (ShadeHeaderClock.expandedScale - 1) * fraction,
+                            scale: 1 + (expandedScale - 1) * fraction,
                             alignment: AlignmentDirectional.topStart,
                             child: child,
                           );
@@ -848,6 +907,8 @@ class _StatusDateState extends ConsumerState<_StatusDate> {
     }
     return _frozen = Text(
       _cachedDate!,
+      // As much as the gap to the page below allows.
+      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
       maxLines: 1,
       style: ShellText.base.copyWith(
         color: widget.color,

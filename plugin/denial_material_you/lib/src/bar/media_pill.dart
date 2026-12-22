@@ -17,6 +17,7 @@ import '../preferences.dart';
 import '../widgets/flyout.dart';
 import '../widgets/media_art.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import '../widgets/wavy_progress.dart';
 import 'bar.dart';
 import 'bar_button.dart';
@@ -114,7 +115,7 @@ class _MediaPillState extends ConsumerState<MediaPill> {
                             ),
                           ),
                           child: Icon(
-                            Icons.music_note_rounded,
+                            Symbols.musicNote,
                             size: artSize * 0.62,
                             color: scheme.onPrimaryContainer,
                           ),
@@ -171,13 +172,13 @@ class _MediaPillState extends ConsumerState<MediaPill> {
                               : strings.mediaPlay,
                           onPressed: () => unawaited(commands.playPause()),
                           icon: Icon(
-                            Icons.play_arrow_rounded,
+                            Symbols.playArrowFilled,
                             color: open
                                 ? scheme.onSecondaryContainer
                                 : scheme.onSurface,
                           ),
                           selectedIcon: Icon(
-                            Icons.pause_rounded,
+                            Symbols.pauseFilled,
                             color: open
                                 ? scheme.onSecondaryContainer
                                 : scheme.onSurface,
@@ -340,7 +341,7 @@ class _MediaPanel extends ConsumerWidget {
                             ),
                           ),
                           child: Icon(
-                            Icons.music_note_rounded,
+                            Symbols.musicNote,
                             color: scheme.onPrimaryContainer,
                             size: 28,
                           ),
@@ -417,7 +418,7 @@ class _MediaPanel extends ConsumerWidget {
                   onPressed: playback.canGoPrevious
                       ? () => unawaited(commands.previous())
                       : null,
-                  icon: const Icon(Icons.skip_previous_rounded),
+                  icon: const Icon(Symbols.skipPreviousFilled),
                 ),
               ),
               const SizedBox(width: 12),
@@ -434,8 +435,8 @@ class _MediaPanel extends ConsumerWidget {
                       ? strings.mediaPause
                       : strings.mediaPlay,
                   onPressed: () => unawaited(commands.playPause()),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  selectedIcon: const Icon(Icons.pause_rounded),
+                  icon: const Icon(Symbols.playArrowFilled),
+                  selectedIcon: const Icon(Symbols.pauseFilled),
                 ),
               ),
               const SizedBox(width: 12),
@@ -447,7 +448,7 @@ class _MediaPanel extends ConsumerWidget {
                   onPressed: playback.canGoNext
                       ? () => unawaited(commands.next())
                       : null,
-                  icon: const Icon(Icons.skip_next_rounded),
+                  icon: const Icon(Symbols.skipNextFilled),
                 ),
               ),
             ],

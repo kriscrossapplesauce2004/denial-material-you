@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:denial_flutter_sdk/applications.dart' show appLauncherProvider;
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/models.dart';
@@ -184,6 +185,8 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
           w.appId.toLowerCase(),
     };
 
+    final desktopApps = ref.watch(desktopAppsProvider);
+    final windowIdsOf = ref.watch(appLauncherProvider).expectedWindowAppIds;
     final omniboxWindows = <OmniboxWindowItem>[
       for (final w in windows)
         if (w.appId.isNotEmpty || w.title.isNotEmpty)
@@ -191,13 +194,14 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
             windowId: w.windowId,
             appId: w.appId,
             title: w.title,
+            appName:
+                findDesktopApp(desktopApps, windowIdsOf, w.appId)?.name ?? '',
             workspaceId: w.workspaceId,
             focused: w.windowId == foregroundId,
             minimized: w.minimized,
           ),
     ];
 
-    final desktopApps = ref.watch(desktopAppsProvider);
     final data = LauncherData.of(
       widget.launcher,
       runningAppIds: runningIds,

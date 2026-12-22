@@ -13,6 +13,7 @@ import '../widgets/expressive_shape.dart';
 import '../widgets/flyout.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'clock_math.dart';
 
 String? _xdgDataRoot() {
@@ -547,7 +548,7 @@ class _AddEventFabPillState extends State<_AddEventFabPill> {
                   ),
                 );
               },
-              child: Icon(Icons.add_rounded, size: 20, color: sys.onControlOn),
+              child: Icon(Symbols.add, size: 20, color: sys.onControlOn),
             ),
           ),
         ),
@@ -674,7 +675,7 @@ class _MonthGridCard extends StatelessWidget {
                                     child: icon,
                                   ),
                               child: Icon(
-                                Icons.arrow_drop_down_rounded,
+                                Symbols.arrowDropDown,
                                 size: 20,
                                 color: sys.onPanelVariant,
                               ),
@@ -686,14 +687,14 @@ class _MonthGridCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   _MonthNavButton(
-                    icon: Icons.chevron_left_rounded,
+                    icon: Symbols.chevronLeft,
                     tooltip: pickerOpen ? 'Previous year' : 'Previous month',
                     onPressed: () =>
                         pickerOpen ? onShiftPickerYear(-1) : onShiftMonth(-1),
                   ),
                   const SizedBox(width: 2),
                   _MonthNavButton(
-                    icon: Icons.chevron_right_rounded,
+                    icon: Symbols.chevronRight,
                     tooltip: pickerOpen ? 'Next year' : 'Next month',
                     onPressed: () =>
                         pickerOpen ? onShiftPickerYear(1) : onShiftMonth(1),
@@ -1306,7 +1307,7 @@ class _EmptyAgendaState extends StatelessWidget {
             hoverTilt: true,
             child: Center(
               child: Icon(
-                Icons.event_available_rounded,
+                Symbols.eventAvailable,
                 size: 20,
                 color: sys.controlOn,
               ),
@@ -1528,7 +1529,7 @@ class _AgendaEventRowState extends State<_AgendaEventRow> {
                         child: icon,
                       ),
                       child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
+                        Symbols.keyboardArrowDown,
                         size: 16,
                         color: sys.onPanelVariant,
                       ),
@@ -1580,8 +1581,8 @@ class _AgendaEventRowState extends State<_AgendaEventRow> {
                                   const Spacer(),
                                   _SmallActionChip(
                                     icon: _copied
-                                        ? Icons.check_rounded
-                                        : Icons.content_copy_rounded,
+                                        ? Symbols.check
+                                        : Symbols.contentCopy,
                                     label: _copied ? 'Copied' : 'Copy',
                                     color: sys.controlOn,
                                     onPressed: _copyEvent,
@@ -1590,7 +1591,7 @@ class _AgendaEventRowState extends State<_AgendaEventRow> {
                                       widget.onDelete != null) ...[
                                     const SizedBox(width: 4),
                                     _SmallActionChip(
-                                      icon: Icons.delete_outline_rounded,
+                                      icon: Symbols.delete,
                                       label: 'Delete',
                                       color: scheme.error,
                                       onPressed: widget.onDelete!,
@@ -1828,7 +1829,7 @@ class _AddEventPageState extends State<_AddEventPage> {
                         dimension: 38,
                         child: Center(
                           child: Icon(
-                            Icons.arrow_back_rounded,
+                            Symbols.arrowBack,
                             size: 20,
                             color: sys.onPanel,
                           ),
@@ -1947,7 +1948,7 @@ class _AddEventPageState extends State<_AddEventPage> {
                       hintText: 'Location (optional)',
                       hintStyle: TextStyle(color: sys.onPanelVariant),
                       prefixIcon: Icon(
-                        Icons.place_outlined,
+                        Symbols.locationOn,
                         size: 18,
                         color: sys.onPanelVariant,
                       ),
@@ -1983,7 +1984,7 @@ class _AddEventPageState extends State<_AddEventPage> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             _TimeStepButton(
-                              icon: Icons.remove_rounded,
+                              icon: Symbols.remove,
                               onTap: () => setState(
                                 () => _startMinutes = (_startMinutes - 15)
                                     .clamp(0, 23 * 60 + 45),
@@ -2009,7 +2010,7 @@ class _AddEventPageState extends State<_AddEventPage> {
                               ),
                             ),
                             _TimeStepButton(
-                              icon: Icons.add_rounded,
+                              icon: Symbols.add,
                               onTap: () => setState(
                                 () => _startMinutes = (_startMinutes + 15)
                                     .clamp(0, 23 * 60 + 45),

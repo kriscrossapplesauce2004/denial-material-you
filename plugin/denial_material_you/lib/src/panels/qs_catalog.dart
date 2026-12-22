@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../preferences_model.dart';
+import '../widgets/symbols.dart';
 import 'qs_plugin_cards.dart';
 
 /// Tiles other plugins add to Denial's quick settings. Denial injects them
@@ -91,7 +92,7 @@ List<QsTileView> watchQsTiles(
   return [
     QsTileView(
       id: DenialQuickTiles.wifi,
-      icon: wifiOn ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+      icon: wifiOn ? Symbols.wifi : Symbols.wifiOff,
       label: l10n.commonWifi,
       subtitle: worthSaying(qsWifiStatus(wifi, l10n)),
       on: wifiOn,
@@ -102,9 +103,7 @@ List<QsTileView> watchQsTiles(
     ),
     QsTileView(
       id: DenialQuickTiles.bluetooth,
-      icon: bluetoothOn
-          ? Icons.bluetooth_rounded
-          : Icons.bluetooth_disabled_rounded,
+      icon: bluetoothOn ? Symbols.bluetooth : Symbols.bluetoothDisabled,
       label: l10n.commonBluetooth,
       subtitle: worthSaying(qsBluetoothStatus(bluetooth, l10n)),
       on: bluetoothOn,
@@ -115,7 +114,7 @@ List<QsTileView> watchQsTiles(
     if (mobile.modemPath != null)
       QsTileView(
         id: DenialQuickTiles.mobileData,
-        icon: Icons.network_cell_rounded,
+        icon: Symbols.networkCell,
         label: l10n.mobileData,
         subtitle: mobileSwitch.failed
             ? l10n.mobileChangeFailed
@@ -149,7 +148,7 @@ List<QsTileView> watchQsTiles(
       ),
     QsTileView(
       id: DenialQuickTiles.dnd,
-      icon: Icons.do_not_disturb_on_rounded,
+      icon: Symbols.doNotDisturbOn,
       label: 'Do not disturb',
       subtitle: settingsReady ? onOff(dnd) : l10n.commonLoading,
       on: dnd,
@@ -160,9 +159,7 @@ List<QsTileView> watchQsTiles(
     if (rotation.supported)
       QsTileView(
         id: DenialQuickTiles.autoRotate,
-        icon: rotation.locked
-            ? Icons.screen_lock_rotation_rounded
-            : Icons.screen_rotation_rounded,
+        icon: rotation.locked ? Symbols.mobileRotateLock : Symbols.mobileRotate,
         label: l10n.quickSettingsAutoRotate,
         subtitle: rotation.error != null
             ? l10n.commonError
@@ -175,8 +172,8 @@ List<QsTileView> watchQsTiles(
       QsTileView(
         id: DenialQuickTiles.screenRecording,
         icon: recording.recording
-            ? Icons.stop_circle_rounded
-            : Icons.radio_button_checked_rounded,
+            ? Symbols.stopCircleFilled
+            : Symbols.screenRecord,
         label: recording.recording
             ? l10n.quickSettingsRecording
             : l10n.quickSettingsScreenRecording,
@@ -186,7 +183,7 @@ List<QsTileView> watchQsTiles(
       ),
     QsTileView(
       id: DenialQuickTiles.airplaneMode,
-      icon: Icons.airplanemode_active_rounded,
+      icon: Symbols.airplanemodeActive,
       label: 'Airplane mode',
       subtitle: onOff(airplane.enabled),
       on: airplane.enabled,
@@ -196,7 +193,7 @@ List<QsTileView> watchQsTiles(
     if (flashlight.available)
       QsTileView(
         id: DenialQuickTiles.flashlight,
-        icon: Icons.flashlight_on_rounded,
+        icon: Symbols.flashlightOn,
         label: 'Flashlight',
         subtitle: flashlight.on
             ? '${(flashlight.level * 100).round().clamp(1, 100)}%'
@@ -208,8 +205,8 @@ List<QsTileView> watchQsTiles(
       QsTileView(
         id: DenialQuickTiles.media,
         icon: song?.playing ?? false
-            ? Icons.pause_rounded
-            : Icons.play_arrow_rounded,
+            ? Symbols.pauseFilled
+            : Symbols.playArrowFilled,
         label: song == null
             ? 'Media'
             : song.title.isEmpty
@@ -236,7 +233,7 @@ List<QsTileView> watchQsTiles(
     for (final card in shellDashboardCards)
       QsTileView(
         id: qsCardTileId(card),
-        icon: Icons.widgets_rounded,
+        icon: Symbols.widgets,
         label: qsCardLabel(card.id),
         onTap: () {},
         card: card,
@@ -314,9 +311,9 @@ bool qsBluetoothCanToggle(BluetoothState state) =>
 IconData qsPowerIcon(String profile, {required bool hasBattery}) =>
     switch (profile) {
       PowerProfile.powerSave =>
-        hasBattery ? Icons.battery_saver_rounded : Icons.eco_rounded,
-      PowerProfile.performance => Icons.speed_rounded,
-      _ => Icons.balance_rounded,
+        hasBattery ? Symbols.batteryAndroidPlus : Symbols.eco,
+      PowerProfile.performance => Symbols.speed,
+      _ => Symbols.balance,
     };
 
 String qsPowerLabel(
@@ -426,10 +423,10 @@ String qsBatteryNote(UPowerBattery battery) {
 }
 
 IconData qsWifiSignalIcon(int strength) => switch (strength) {
-  >= 75 => Icons.signal_wifi_4_bar_rounded,
-  >= 50 => Icons.network_wifi_3_bar_rounded,
-  >= 25 => Icons.network_wifi_2_bar_rounded,
-  _ => Icons.network_wifi_1_bar_rounded,
+  >= 75 => Symbols.signalWifi4Bar,
+  >= 50 => Symbols.networkWifi3Bar,
+  >= 25 => Symbols.networkWifi2Bar,
+  _ => Symbols.networkWifi1Bar,
 };
 
 /// The networks around, one per name: the connected one, then the saved
@@ -459,11 +456,11 @@ bool qsWifiNeedsPassword(WifiNetwork network) =>
 
 IconData qsBluetoothDeviceIcon(String kind) => switch (kind) {
   final k when k.contains('audio') || k.contains('headset') =>
-    Icons.headphones_rounded,
-  final k when k.contains('phone') => Icons.smartphone_rounded,
-  final k when k.contains('keyboard') => Icons.keyboard_rounded,
-  final k when k.contains('mouse') => Icons.mouse_rounded,
-  final k when k.contains('computer') => Icons.computer_rounded,
-  final k when k.contains('game') => Icons.sports_esports_rounded,
-  _ => Icons.bluetooth_rounded,
+    Symbols.headphones,
+  final k when k.contains('phone') => Symbols.mobile,
+  final k when k.contains('keyboard') => Symbols.keyboard,
+  final k when k.contains('mouse') => Symbols.mouse,
+  final k when k.contains('computer') => Symbols.computer,
+  final k when k.contains('game') => Symbols.sportsEsports,
+  _ => Symbols.bluetooth,
 };

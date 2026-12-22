@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:denial_flutter_sdk/motion.dart' show unit;
 import 'package:denial_flutter_sdk/shell_theme.dart' show liquidMotionReducedOf;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'liquid.dart';
@@ -281,27 +282,36 @@ Widget liquidPanelReveal(
     ? WaterReveal(progress: progress, start: start, span: span, child: child)
     : SheetReveal(child: child);
 
-/// A sheet that slides its contents down over the screen: [travel] 0 holds
-/// it a full [extent] above the screen, 1 brings it down to cover it. Wraps
-/// the sheet's body inside the motion, so the body's own coordinates are
-/// where its contents rest when the sheet is down.
+/// A sheet that comes down over the screen as [travel] goes from 0 to 1. Its
+/// lower edge runs down the whole [height] while its contents, slower, come
+/// from [extent] above their place. Wraps the sheet's body inside the motion,
+/// so the body's own coordinates are where its contents rest when the sheet
+/// is down.
 class LiquidSheet extends InheritedWidget {
   const LiquidSheet({
     super.key,
     required this.travel,
     required this.extent,
+    required this.height,
     required super.child,
   });
 
   final Animation<double> travel;
   final double extent;
+  final double height;
+
+  /// How far the sheet under [context] is down, or null on none.
+  static Animation<double>? travelOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LiquidSheet>()?.travel;
 
   static InheritedElement? _of(BuildContext context) =>
       context.getElementForInheritedWidgetOfExactType<LiquidSheet>();
 
   @override
   bool updateShouldNotify(LiquidSheet oldWidget) =>
-      travel != oldWidget.travel || extent != oldWidget.extent;
+      travel != oldWidget.travel ||
+      extent != oldWidget.extent ||
+      height != oldWidget.height;
 }
 
 /// A node carried whole by its [LiquidSheet]. The liquid inside it follows
@@ -309,7 +319,9 @@ class LiquidSheet extends InheritedWidget {
 /// node is still above the screen to 1 once all of it has come down: it
 /// arrives as the node is seen, however far down the sheet the node sits
 /// and however fast the sheet moves, and leaves the same way when the
-/// sheet goes back up. Nothing runs on a clock and nothing is clipped.
+/// sheet goes back up. The node also falls in behind the sheet a little as
+/// it comes, so rows arrive one after another under the finger. Nothing runs
+/// on a clock and nothing is clipped.
 class SheetReveal extends StatefulWidget {
   const SheetReveal({super.key, required this.child});
 
@@ -324,6 +336,10 @@ class _SheetRevealState extends State<SheetReveal> {
   Animation<double>? _travel;
   final _inView = ValueNotifier<double>(0);
   final _shown = ValueNotifier<bool>(false);
+
+  /// How far the node has caught up with the sheet, over [_catchUp] pixels.
+  final _arrived = ValueNotifier<double>(1);
+  static const _catchUp = 200.0;
 
   @override
   void didChangeDependencies() {
@@ -349,10 +365,12 @@ class _SheetRevealState extends State<SheetReveal> {
     _travel?.removeListener(_measure);
     _inView.dispose();
     _shown.dispose();
+    _arrived.dispose();
     super.dispose();
   }
 
-  void _set(double amount) {
+  void _set(double amount, [double? arrived]) {
+    _arrived.value = arrived ?? amount;
     _inView.value = amount;
     _shown.value = amount > 0;
   }
@@ -382,7 +400,15 @@ class _SheetRevealState extends State<SheetReveal> {
     ).dy;
     final height = bottom - top;
     if (height <= 0) return;
-    _set(unit((bottom - (1 - travel) * sheet.extent) / height));
+    final lift = (1 - travel) * sheet.extent;
+    // Either end of it can still be hidden: above the screen, or beyond the
+    // sheet's lower edge.
+    double seen(double way) => math.min(
+      (bottom - lift) / math.max(1, math.min(way, bottom)),
+      (sheet.height * travel - top + lift) /
+          math.max(1, math.min(way, sheet.height - top)),
+    );
+    _set(unit(seen(height)), unit(seen(_catchUp)));
   }
 
   @override
@@ -396,10 +422,100 @@ class _SheetRevealState extends State<SheetReveal> {
         maintainState: true,
         maintainAnimation: true,
         maintainSize: true,
-        child: child!,
+        child: liquidMotionReducedOf(context)
+            ? child!
+            : _FallIn(arrived: _arrived, child: child),
       ),
     );
   }
+}
+
+/// Paints its child a little above its place, smaller and fainter, until it
+/// has [arrived]. It never lays anything out again.
+class _FallIn extends SingleChildRenderObjectWidget {
+  const _FallIn({required this.arrived, required super.child});
+
+  final ValueListenable<double> arrived;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFallIn(arrived);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFallIn renderObject) =>
+      renderObject.arrived = arrived;
+}
+
+class _RenderFallIn extends RenderProxyBox {
+  _RenderFallIn(this._arrived);
+
+  static const _lag = 18.0;
+
+  ValueListenable<double> _arrived;
+  set arrived(ValueListenable<double> value) {
+    if (value == _arrived) return;
+    if (attached) {
+      _arrived.removeListener(markNeedsPaint);
+      value.addListener(markNeedsPaint);
+    }
+    _arrived = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _arrived.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _arrived.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  double get _amount => Curves.easeOutCubic.transform(unit(_arrived.value));
+
+  Matrix4 get _transform {
+    final left = 1 - _amount;
+    final scale = 1 - 0.05 * left;
+    return Matrix4.translationValues(
+      size.width / 2 * (1 - scale),
+      -_lag * left,
+      0,
+    )..scaleByDouble(scale, scale, 1, 1);
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    if (_amount < 1) transform.multiply(_transform);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    final amount = _amount;
+    if (amount >= 1) {
+      layer = null;
+      super.paint(context, offset);
+      return;
+    }
+    if (amount <= 0) return;
+    layer = context.pushOpacity(
+      offset,
+      (255 * amount).round(),
+      (context, offset) => context.pushTransform(
+        needsCompositing,
+        offset,
+        _transform,
+        super.paint,
+      ),
+      oldLayer: layer as OpacityLayer?,
+    );
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => true;
 }
 
 /// The water reveal a node is in, for descendants that pour their own

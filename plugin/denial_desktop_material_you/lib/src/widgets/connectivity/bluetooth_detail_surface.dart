@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
-import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Icons;
+import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +18,7 @@ import '../../state/phone_desk.dart';
 import '../../state/reference_shell_profile.dart';
 import '../../desktop/settings_application.dart';
 import '../shade/quick_settings_tiles.dart';
+import '../symbols.dart';
 import 'connection_prompt.dart';
 import 'mobile_connection_dialog.dart';
 
@@ -234,7 +234,7 @@ class _BluetoothDetailSurfaceState
                       Row(
                         children: [
                           Icon(
-                            Icons.bluetooth_rounded,
+                            Symbols.bluetooth,
                             size: 23,
                             color: theme.accent,
                           ),
@@ -267,7 +267,7 @@ class _BluetoothDetailSurfaceState
                             label: state.powered
                                 ? l10n.desktopTurnBluetoothOff
                                 : l10n.desktopTurnBluetoothOn,
-                            icon: Icons.power_settings_new_rounded,
+                            icon: Symbols.powerSettingsNew,
                             active: state.powered,
                             busy: state.powerChanging,
                             enabled: powerEnabled,
@@ -279,8 +279,8 @@ class _BluetoothDetailSurfaceState
                                 ? l10n.bluetoothStopScanning
                                 : l10n.desktopScanBluetooth,
                             icon: state.scanning
-                                ? Icons.stop_rounded
-                                : Icons.bluetooth_searching_rounded,
+                                ? Symbols.stopFilled
+                                : Symbols.bluetoothSearching,
                             active: state.scanning || state.discovering,
                             busy: state.scanning,
                             enabled: state.scanning || scanEnabled,
@@ -291,7 +291,7 @@ class _BluetoothDetailSurfaceState
                           const SizedBox(width: 7),
                           _BluetoothIconButton(
                             label: l10n.bluetoothCloseDetails,
-                            icon: Icons.close_rounded,
+                            icon: Symbols.close,
                             onPressed: _close,
                           ),
                         ],

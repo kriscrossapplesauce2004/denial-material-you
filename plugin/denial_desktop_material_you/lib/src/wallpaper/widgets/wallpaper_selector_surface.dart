@@ -20,6 +20,7 @@ import 'wallpaper_span_controls.dart';
 import 'wallpaper_strip.dart';
 import 'wallpaper_target_selector.dart';
 import '../../state/phone_desk.dart';
+import '../../widgets/symbols.dart';
 
 class WallpaperSelectorOverlay extends StatelessWidget {
   const WallpaperSelectorOverlay({
@@ -535,13 +536,13 @@ class _WallpaperSelectorSurfaceState
                     ],
                     if (state.error != null) ...[
                       WallpaperStatusChip(
-                        icon: Icons.cloud_off_rounded,
+                        icon: Symbols.cloudOff,
                         label: l10n.wallpaperServiceUnavailable,
                       ),
                       const SizedBox(height: 10),
                     ] else if (state.loading) ...[
                       WallpaperStatusChip(
-                        icon: Icons.travel_explore_rounded,
+                        icon: Symbols.travelExplore,
                         label: l10n.wallpaperFinding,
                       ),
                       const SizedBox(height: 10),

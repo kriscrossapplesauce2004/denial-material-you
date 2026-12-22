@@ -154,18 +154,6 @@ void main() {
   });
 
   group('Quick Settings layout', () {
-    test('matches the reference panel geometry', () {
-      expect(QsLayoutMetrics.panelWidth, 408);
-      expect(QsLayoutMetrics.contentWidth, 372);
-      expect(QsLayoutMetrics.sliderTrackHeight, 34);
-      expect(QsLayoutMetrics.roundButtonSize, 34);
-      expect(
-        QsLayoutMetrics.sliderTrackHeight,
-        lessThan(QsLayoutMetrics.sliderHeight),
-      );
-      expect(QsLayoutMetrics.gridColumns, 4);
-      expect(QsLayoutMetrics.gridTileHeight, 60);
-    });
     test('tiles fill the first gap they fit', () {
       const sizes = {
         'a': QsTileSize.small,

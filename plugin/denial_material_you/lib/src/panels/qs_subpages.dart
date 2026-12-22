@@ -11,6 +11,7 @@ import '../preferences.dart';
 import '../widgets/liquid_slider.dart';
 import '../widgets/menu.dart';
 import '../widgets/motion.dart';
+import '../widgets/symbols.dart';
 import 'qs_ddc.dart';
 import 'qs_math.dart';
 
@@ -216,7 +217,7 @@ class _QsAppearancePageState extends ConsumerState<QsAppearancePage> {
                 height: 40,
                 child: LiquidSlider(
                   value: (prefs.tintStrength / 0.25).clamp(0.0, 1.0),
-                  icon: Icons.opacity_rounded,
+                  icon: Symbols.opacity,
                   label: 'Tint ${(prefs.tintStrength * 100).round()}%',
                   axis: Axis.horizontal,
                   radius: 16,
@@ -233,7 +234,7 @@ class _QsAppearancePageState extends ConsumerState<QsAppearancePage> {
                 height: 40,
                 child: LiquidSlider(
                   value: (prefs.refractionScale / 1.5).clamp(0.0, 1.0),
-                  icon: Icons.blur_on_rounded,
+                  icon: Symbols.blurOn,
                   label: 'Refraction ${(prefs.refractionScale * 100).round()}%',
                   axis: Axis.horizontal,
                   radius: 16,
@@ -345,7 +346,7 @@ class QsNightLightPage extends ConsumerWidget {
       ),
       children: [
         _SubpageCard(
-          title: 'Colour temperature',
+          title: 'Color temperature',
           trailing: Text(
             '${prefs.nightLightTempK} K',
             style: text.labelMedium?.copyWith(
@@ -360,7 +361,7 @@ class QsNightLightPage extends ConsumerWidget {
                 height: 44,
                 child: LiquidSlider(
                   value: normalized,
-                  icon: Icons.wb_twilight_rounded,
+                  icon: Symbols.wbTwilight,
                   label: 'Temperature ${prefs.nightLightTempK} K',
                   axis: Axis.horizontal,
                   radius: 18,
@@ -457,8 +458,8 @@ class QsPipeWireMixerSection extends ConsumerWidget {
                       child: LiquidSlider(
                         value: streams[i].volume.clamp(0.0, 1.0),
                         icon: streams[i].muted
-                            ? Icons.volume_off_rounded
-                            : Icons.volume_up_rounded,
+                            ? Symbols.volumeOffFilled
+                            : Symbols.volumeUpFilled,
                         label: streams[i].appName,
                         axis: Axis.horizontal,
                         radius: 14,
@@ -508,7 +509,7 @@ class _SubpageFrame extends StatelessWidget {
                     tooltip: 'Back',
                     size: IconButtonM3ESize.sm,
                     onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back_rounded),
+                    icon: const Icon(Symbols.arrowBack),
                   ),
                 ),
                 const SizedBox(width: 4),

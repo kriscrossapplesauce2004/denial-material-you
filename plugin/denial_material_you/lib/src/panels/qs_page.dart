@@ -117,14 +117,15 @@ class QsPage extends StatelessWidget {
   }
 }
 
-/// Rows have no fill of their own: the chosen one is marked by its colour.
+/// Rows have no fill of their own but the chosen one, or what is connected
+/// reads as switched off.
 ListTileThemeData _rowTheme(SystemRoles sys) => ListTileThemeData(
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
   tileColor: Colors.transparent,
-  selectedTileColor: Colors.transparent,
+  selectedTileColor: sys.control,
   textColor: sys.onPanel,
   iconColor: sys.onPanel,
-  selectedColor: sys.onPanelVariant,
+  selectedColor: sys.onPanel,
   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
   horizontalTitleGap: 16,
   minTileHeight: 52,

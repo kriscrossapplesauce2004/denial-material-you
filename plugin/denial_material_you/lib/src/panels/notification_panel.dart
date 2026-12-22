@@ -1858,9 +1858,9 @@ class _SubpageHeader extends StatelessWidget {
     final sys = MaterialYouScope.of(context).sys;
     return SizedBox(
       height: 42,
-      child: Row(
-        children: [
-          Tooltip(
+      child: NavigationToolbar(
+        middleSpacing: 6,
+        leading: Tooltip(
             message: 'Back',
             child: Material(
               type: MaterialType.transparency,
@@ -1883,21 +1883,19 @@ class _SubpageHeader extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
+        middle: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 18,
                     height: 1.15,
                     color: sys.onPanel,
-                    fontVariations: const [FontVariation('wght', 600)],
+                    fontVariations: const [FontVariation('wght', 560)],
                   ),
                 ),
                 if (subtitle != null)
@@ -1913,9 +1911,7 @@ class _SubpageHeader extends StatelessWidget {
                   ),
               ],
             ),
-          ),
-          ?action,
-        ],
+        trailing: action,
       ),
     );
   }
@@ -2034,7 +2030,7 @@ class _NotificationsHistoryPageState
               style: TextStyle(fontSize: 13.5, color: sys.onPanel),
               decoration: InputDecoration(
                 isDense: true,
-                hintText: 'Filter history…',
+                hintText: 'Search history',
                 hintStyle: TextStyle(color: sys.onPanelVariant),
                 prefixIcon: Icon(
                   Icons.search_rounded,
@@ -2104,7 +2100,11 @@ class _NotificationsHistoryPageState
             Flexible(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 420),
-                child: ListView.separated(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(
+                    PanelShellMetrics.cardOuterRadius,
+                  ),
+                  child: ListView.separated(
                   shrinkWrap: true,
                   padding: EdgeInsets.zero,
                   itemCount: entries.length,
@@ -2140,6 +2140,7 @@ class _NotificationsHistoryPageState
                           .remove(entry.id, entry.timestampMs),
                     );
                   },
+                ),
                 ),
               ),
             ),

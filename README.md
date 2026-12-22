@@ -42,6 +42,8 @@ After installing, these are worth trying:
 - **Open quick settings.** On a wide tile the icon switches it, and the rest
   opens a page with its settings. Right-click or hold a small tile for the same
   page.
+- **Point at an app on the taskbar** to see its windows live. Point at one to look at it,
+  click it to go there, or close it from there.
 - **Use the right-click menus.** The desktop, its icons, the taskbar and the clock all
   have menus.
 - **Change your wallpaper.** Everything takes its color from it.

@@ -94,12 +94,18 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
   String? _renaming;
   String? _open;
 
+  /// The open folder is shrinking back into its icon.
+  var _shutting = false;
+  Timer? _shut;
+  final _folderSheet = GlobalKey();
+
   DesktopItemsController get _controller =>
       ref.read(desktopItemsProvider.notifier);
 
   @override
   void dispose() {
     _barLeaves?.cancel();
+    _shut?.cancel();
     super.dispose();
   }
 
@@ -110,6 +116,8 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       _selected.clear();
       _bar = null;
       _open = null;
+      _shutting = false;
+      _shut?.cancel();
       _renaming = null;
       _dragged = null;
       _bandFrom = _bandTo = null;
@@ -145,7 +153,11 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       case DesktopAppIcon():
         _launch(item.appId);
       case DesktopAppFolder():
-        setState(() => _open = item.id);
+        _shut?.cancel();
+        setState(() {
+          _shutting = false;
+          _open = item.id;
+        });
     }
   }
 
@@ -300,7 +312,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
   // The wiggle bar.
 
   void _hover(PointerHoverEvent event) {
-    if (_open != null || _renaming != null || _menu.isOpen) return;
+    if ((_open != null && !_shutting) || _renaming != null || _menu.isOpen) return;
     if (_onBar || !_wiggle.add(event.localPosition.dx, event.timeStamp)) {
       return;
     }
@@ -1050,6 +1062,21 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
     );
   }
 
+  void _closeFolder() {
+    if (_open == null || _shutting) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() => _open = null);
+      return;
+    }
+    setState(() => _shutting = true);
+    _shut = Timer(const Duration(milliseconds: 260), () {
+      setState(() {
+        _shutting = false;
+        _open = null;
+      });
+    });
+  }
+
   Widget _folder(DesktopAppFolder folder, Size area) {
     final sys = MaterialYouScope.of(context).sys;
     final cell = _cells[folder.id];
@@ -1058,34 +1085,29 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
         : _grid.rectOf(cell).center;
     const width = 344.0;
     final rows = (folder.apps.length / 3).ceil();
-    final height = math.min(area.height, 76 + rows * 112.0);
+    // Off the screen's edges, like the panels.
+    const edge = 8.0;
+    final height = math.min(area.height - 2 * edge, 76 + rows * 112.0);
     final left = math.max(
-      0.0,
-      math.min((from.dx - width / 2), area.width - width),
+      edge,
+      math.min(from.dx - width / 2, area.width - width - edge),
     );
     final top = math.max(
-      0.0,
-      math.min((from.dy - height / 2), area.height - height),
+      edge,
+      math.min(from.dy - height / 2, area.height - height - edge),
     );
-    return Positioned.fill(
-      child: ShellInputRegion(
-        debugLabel: 'Desktop folder',
-        pointerPolicy: ShellPointerPolicy.fullScene,
-        keyboardPolicy: ShellKeyboardPolicy.capture,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _open = null),
-          child: Stack(
-            children: [
-              Positioned(
+    final sheet = Positioned(
                 left: left,
                 top: top,
                 width: width,
                 height: height,
                 child: SpringValue(
+                  key: _folderSheet,
                   from: MediaQuery.disableAnimationsOf(context) ? 1 : 0,
-                  value: 1,
-                  spring: LiquidSprings.layout,
+                  value: _shutting ? 0 : 1,
+                  spring: _shutting
+                      ? LiquidSprings.growOut
+                      : LiquidSprings.layout,
                   builder: (context, t, child) => Opacity(
                     // Solid well before it is done growing.
                     opacity: (t * 3).clamp(0.0, 1.0),
@@ -1129,9 +1151,22 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              );
+    // On its way out it lets the pointer through.
+    if (_shutting) {
+      return Positioned.fill(
+        child: IgnorePointer(child: Stack(children: [sheet])),
+      );
+    }
+    return Positioned.fill(
+      child: ShellInputRegion(
+        debugLabel: 'Desktop folder',
+        pointerPolicy: ShellPointerPolicy.fullScene,
+        keyboardPolicy: ShellKeyboardPolicy.capture,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _closeFolder,
+          child: Stack(children: [sheet]),
         ),
       ),
     );
@@ -1146,7 +1181,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
           id: appId,
           name: name,
           onOpen: () {
-            setState(() => _open = null);
+            _closeFolder();
             _launch(appId);
           },
           onRemove: () => _controller.removeApp(appId),
@@ -1160,7 +1195,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       builder: (context, menu, _) => InkWell(
         borderRadius: BorderRadius.circular(24),
         onTap: () {
-          setState(() => _open = null);
+          _closeFolder();
           _launch(appId);
         },
         onLongPress: menu.open,

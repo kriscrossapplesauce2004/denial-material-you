@@ -24,6 +24,42 @@ Google Drive):
 curl -fsSL https://raw.githubusercontent.com/kriscrossapplesauce2004/denial-material-you/master/install.sh | bash -s -- --all
 ```
 
+If you run the plugin from a folder of your own, the installer stops and says so
+instead of installing over it. Add `--replace` to switch to the published
+version.
+
+## Try it out
+
+Once the desktop is back, a quick tour:
+
+- **Download something big.** A ring in the top bar fills up as it goes and ends
+  in a tick. Click it for the details.
+- **Type `timer 1m tea` in the launcher.** It counts down in the top bar.
+- **Open quick settings.** On a wide tile the icon switches it, and the rest
+  opens a page with its settings. Right-click or hold a small tile for the same
+  page.
+- **Right-click things.** The desktop, its icons, the taskbar and the clock all
+  have menus.
+- **Change your wallpaper.** Everything takes its color from it.
+- **Ask the launcher's assistant.** It is off until you set it up, with Claude
+  or with a model on your own computer, such as one from Ollama.
+
+Your choices are kept in `~/.config/denial/material-you.toml`.
+
+## If something goes wrong
+
+See why a build failed:
+
+```bash
+denial-plugins status
+```
+
+Go back to the plugins you had before:
+
+```bash
+denial-plugins undo
+```
+
 To go back to Denial's own bar:
 
 ```bash
@@ -36,7 +72,38 @@ curl -fsSL https://raw.githubusercontent.com/kriscrossapplesauce2004/denial-mate
 
 The phone's shade, tiles, notifications and popups are part of Denial itself,
 which a plugin can't replace. They are patches for a Denial you build yourself:
-see [patches](patches/README.md). The installer doesn't touch them.
+see [patches](patches/README.md) for what each one does. The installer doesn't
+touch them.
+
+To apply the phone patch, from the root of your Denial checkout:
+
+```bash
+git apply /path/to/denial-material-you/patches/denial-desktop-googlebook-phone.patch
+```
+
+Then rebuild Denial. To update later, take the old patch out **before** you pull
+this repository, because the file changes with it:
+
+```bash
+git apply -R /path/to/denial-material-you/patches/denial-desktop-googlebook-phone.patch
+```
+
+```bash
+git -C /path/to/denial-material-you pull
+```
+
+Then apply the new one with the first command and rebuild. Keep a Denial build
+that works until the new one has started on your phone.
+
+What you get:
+
+- a shade on Denial's own glass, tinted by the wallpaper, with pages of tiles
+  that include the ones from your plugins
+- tiles that look and behave like Android 16's, on, off and unavailable
+- notifications grouped by app, silent ones apart, and a button that copies a
+  login code
+- Googlebook-style volume and brightness popups, power menu, app drawer and
+  lock PIN
 
 ## Live pills
 

@@ -643,6 +643,7 @@ class OmniboxRouter {
     final hits = <OmniboxResult>[];
     for (final w in windows) {
       if (wsFilter != null && w.workspaceId != wsFilter) continue;
+      final appName = w.appName.isNotEmpty ? w.appName : w.appId;
       double score;
       if (textQ.isEmpty) {
         score =
@@ -650,7 +651,9 @@ class OmniboxRouter {
             frecency.boostFor('win:${w.appId}', now: now);
       } else {
         final sTitle = fzyScore(textQ, w.title);
-        final sApp = fzyScore(textQ, w.appId);
+        final sId = fzyScore(textQ, w.appId);
+        final sName = fzyScore(textQ, w.appName);
+        final sApp = sName > sId ? sName : sId;
         final best = sTitle > sApp ? sTitle : sApp;
         if (!best.isFinite) continue;
         score = best + lift + frecency.boostFor('win:${w.appId}', now: now);
@@ -659,8 +662,8 @@ class OmniboxRouter {
         OmniboxResult(
           id: 'window:${w.windowId}',
           kind: OmniboxResultKind.window,
-          title: w.title.isNotEmpty ? w.title : w.appId,
-          subtitle: w.appId.isNotEmpty ? w.appId : 'Open window',
+          title: w.title.isNotEmpty ? w.title : appName,
+          subtitle: w.title == appName ? '' : appName,
           score: score,
           badge: 'Workspace ${w.workspaceId}',
           window: w,
@@ -721,7 +724,7 @@ class OmniboxRouter {
           id: 'app:${app.id}',
           kind: OmniboxResultKind.application,
           title: app.name,
-          subtitle: app.running ? 'Open' : 'App',
+          subtitle: '',
           score: best + boost,
           badge: app.running ? 'Open' : null,
           app: app,

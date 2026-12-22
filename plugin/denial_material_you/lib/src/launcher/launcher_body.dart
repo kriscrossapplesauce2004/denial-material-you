@@ -166,6 +166,11 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
 
   bool _snapToggleRight = false;
 
+  /// Which of the apps, the results and the modes is up. The first one comes
+  /// with the sheet; each after it fades in.
+  Object? _view;
+  var _views = 0;
+
   /// What other plugins found, and for what.
   ({String query, List<LauncherApplication> results}) _found = (
     query: '',
@@ -775,6 +780,12 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
     }
     _listed = response?.results ?? const [];
 
+    final view = response?.mode ?? 'apps';
+    if (view != _view) {
+      if (_view != null) _views++;
+      _view = view;
+    }
+
     final sortedApps = List<LauncherApplication>.of(widget.data.applications)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final suggested = suggestedApps(
@@ -815,7 +826,9 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
             ),
             const SizedBox(height: LauncherSheetMetrics.searchGap),
             Expanded(
-              child: omniboxActive && response != null
+              child: _Arrival(
+                view: _views,
+                child: omniboxActive && response != null
                   ? Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: LauncherSheetMetrics.padding,
@@ -838,6 +851,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
                             onLaunch: _launchApp,
                             onDismissed: widget.onDismissed,
                           )),
+              ),
             ),
           ],
         ),
@@ -1032,11 +1046,10 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
           child: OmniboxResultList(
             results: listResults,
             selectedIndex: topAnswer != null
-                ? (session.state.selectedIndex - 1).clamp(
-                    0,
-                    listResults.isEmpty ? 0 : listResults.length - 1,
-                  )
+                ? session.state.selectedIndex - 1
                 : session.state.selectedIndex,
+            // Ctrl+1 is the answer when there is one.
+            firstShortcut: topAnswer != null ? 2 : 1,
             secondaryMenuOpen: session.state.secondaryMenuOpen,
             onSelect: (i) => session.setSelectedIndex(
               topAnswer != null ? i + 1 : i,
@@ -1135,6 +1148,28 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
       ),
     );
   }
+}
+
+/// Fades [child] in with a small rise each time [view] changes; results
+/// updating within a view stay put.
+class _Arrival extends StatelessWidget {
+  const _Arrival({required this.view, required this.child});
+
+  final int view;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SpringValue(
+    key: ValueKey(view),
+    from: view == 0 ? 1 : 0,
+    value: 1,
+    spring: LiquidSprings.layout,
+    builder: (context, t, child) => Opacity(
+      opacity: (t * 1.5).clamp(0.0, 1.0),
+      child: Transform.translate(offset: Offset(0, 12 * (1 - t)), child: child),
+    ),
+    child: child,
+  );
 }
 
 /// The ▾ at the end of the search pill: what to search.

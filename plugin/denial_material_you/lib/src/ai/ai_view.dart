@@ -512,13 +512,18 @@ class AiSetupView extends ConsumerStatefulWidget {
 }
 
 class _AiSetupViewState extends ConsumerState<AiSetupView> {
-  late final MaterialYouPreferences _at = ref.read(
-    materialYouPreferencesProvider,
-  );
   final _key = TextEditingController();
-  late final _model = TextEditingController(text: _at.assistantModel);
-  late final _url = TextEditingController(text: _at.assistantUrl);
+  final _model = TextEditingController();
+  final _url = TextEditingController();
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final at = ref.read(materialYouPreferencesProvider);
+    _model.text = at.assistantModel;
+    _url.text = at.assistantUrl;
+  }
 
   @override
   void dispose() {

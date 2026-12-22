@@ -53,6 +53,22 @@ void main() {
       expect(results[1].kind, OmniboxResultKind.window);
     });
 
+    test('finds a window by the name of its app', () {
+      final hit = ask(
+        'files',
+        windows: const [
+          OmniboxWindowItem(
+            windowId: 1,
+            appId: 'org.gnome.Nautilus',
+            appName: 'Files',
+            title: 'Holiday',
+          ),
+        ],
+      ).firstWhere((r) => r.kind == OmniboxResultKind.window);
+      expect(hit.title, 'Holiday');
+      expect(hit.subtitle, 'Files');
+    });
+
     test('a window named better comes first', () {
       final results = ask(
         'fireplace',

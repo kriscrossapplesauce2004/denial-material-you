@@ -26,7 +26,13 @@ final class QsTileView {
     this.on = false,
     this.enabled = true,
     this.busy = false,
+    this.level,
+    this.onLevel,
   });
+
+  /// For a tile that is also a slider: how far it is up, and how to set it.
+  final double? level;
+  final ValueChanged<double>? onLevel;
 
   final String id;
   final IconData icon;
@@ -41,7 +47,14 @@ final class QsTileView {
 /// Denial's own quick settings that work on this computer, then the tiles
 /// plugins add, in Denial's order. Conditions, state and actions are those of
 /// the stock shade; a tile whose hardware or service is absent is left out.
-List<QsTileView> watchQsTiles(BuildContext context, WidgetRef ref) {
+///
+/// The player is only there while one is open; [editing] keeps it, so it can
+/// be placed at any time.
+List<QsTileView> watchQsTiles(
+  BuildContext context,
+  WidgetRef ref, {
+  bool editing = false,
+}) {
   final l10n = context.l10n;
   String onOff(bool on) => on ? l10n.commonOn : l10n.commonOff;
 
@@ -57,9 +70,10 @@ List<QsTileView> watchQsTiles(BuildContext context, WidgetRef ref) {
       (s) => s.phase == ShellSettingsSyncPhase.ready,
     ),
   );
-  final hasBattery = ref.watch(
-    batteryProvider.select((battery) => battery.capacity != null),
+  final charge = ref.watch(
+    batteryProvider.select((battery) => battery.capacity),
   );
+  final hasBattery = charge != null;
   final rotation = ref.watch(rotationLockProvider);
   final recording = ref.watch(screenRecordingProvider);
   final airplane = ref.watch(airplaneModeProvider);
@@ -68,6 +82,8 @@ List<QsTileView> watchQsTiles(BuildContext context, WidgetRef ref) {
   final bluetooth = ref.watch(bluetoothProvider);
   final wifiOn =
       wifi.snapshot.wifiDeviceAvailable && wifi.snapshot.wirelessEnabled;
+  final playback = ref.watch(mediaPlaybackProvider).value;
+  final song = playback != null && playback.available ? playback : null;
   final bluetoothOn = bluetooth.available && bluetooth.powered;
   // Only say something the name and the icon don't already.
   String worthSaying(String status) =>
@@ -127,6 +143,7 @@ List<QsTileView> watchQsTiles(BuildContext context, WidgetRef ref) {
         id: DenialQuickTiles.powerProfile,
         icon: qsPowerIcon(power.active, hasBattery: hasBattery),
         label: qsPowerLabel(power.active, l10n, hasBattery: hasBattery),
+        subtitle: hasBattery ? '$charge% battery' : '',
         on: power.active != PowerProfile.balanced,
         onTap: () =>
             unawaited(ref.read(qsPowerProfileProvider.notifier).cycle()),
@@ -186,7 +203,26 @@ List<QsTileView> watchQsTiles(BuildContext context, WidgetRef ref) {
             ? '${(flashlight.level * 100).round().clamp(1, 100)}%'
             : l10n.commonOff,
         on: flashlight.on,
+        level: flashlight.level,
+        onLevel: ref.read(flashlightProvider.notifier).setLevel,
         onTap: () => ref.read(flashlightProvider.notifier).toggle(),
+      ),
+    if (song != null || editing)
+      QsTileView(
+        id: DenialQuickTiles.media,
+        icon: song?.playing ?? false
+            ? Icons.pause_rounded
+            : Icons.play_arrow_rounded,
+        label: song == null
+            ? 'Media'
+            : song.title.isEmpty
+            ? song.identity
+            : song.title,
+        subtitle: song?.artistLabel ?? '',
+        on: song?.playing ?? false,
+        enabled: song != null && (song.canPlay || song.canPause),
+        onTap: () =>
+            unawaited(ref.read(mediaPlayerServiceProvider).playPause()),
       ),
     for (final tile in shellQuickTiles)
       if (tile.watch(context, ref) case final state?)

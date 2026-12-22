@@ -56,3 +56,7 @@ denial_plugin:
       label: Quick settings tiles
       min: 0
       max: null
+    - contract: package:denial_flutter_sdk/dashboard.dart#ShellDashboardCard
+      label: Quick settings widgets
+      min: 0
+      max: null

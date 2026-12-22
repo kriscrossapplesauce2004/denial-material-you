@@ -61,6 +61,7 @@ abstract final class DenialQuickTiles {
   static const screenRecording = 'builtin:screen_recording';
   static const airplaneMode = 'builtin:airplane_mode';
   static const flashlight = 'builtin:flashlight';
+  static const media = 'builtin:media';
 
   /// The tiles of the grid, in stock order.
   static const grid = [
@@ -73,18 +74,18 @@ abstract final class DenialQuickTiles {
     screenRecording,
     airplaneMode,
     flashlight,
+    media,
   ];
 
   /// Always in the panel, above the grid.
   static const fixed = {'builtin:brightness', 'builtin:volume'};
 
   /// Not offered. Desktop view, trigger points and saturation use state only
-  /// the stock shell can reach; media has its own place in the bar.
+  /// the stock shell can reach.
   static const notOffered = {
     'builtin:desktop_mode',
     'builtin:trigger_points',
     'builtin:saturation',
-    'builtin:media',
   };
 }
 
@@ -1308,13 +1309,25 @@ bool? _boolOrNull(Object? value) => value is bool ? value : null;
 const shelfAlignments = <String>['center', 'start', 'end'];
 
 /// Allowed `[bar] shelf_icon_size` values; the first is the default.
-const shelfIconSizes = <String>['default', 'compact', 'small', 'large', 'xlarge'];
+const shelfIconSizes = <String>[
+  'default',
+  'compact',
+  'small',
+  'large',
+  'xlarge',
+];
 
 /// Allowed `[bar] shelf_icon_spacing` values; the first is the default.
 const shelfIconSpacings = <String>['normal', 'tight', 'relaxed', 'airy'];
 
 /// Allowed `[bar] shelf_icon_shape` values; the first is the default.
-const shelfIconShapes = <String>['circle', 'squircle', 'rounded', 'bare', 'tinted'];
+const shelfIconShapes = <String>[
+  'circle',
+  'squircle',
+  'rounded',
+  'bare',
+  'tinted',
+];
 
 /// Allowed `[bar] shelf_indicator_style` values; the first is the default.
 const shelfIndicatorStyles = <String>['dash', 'dot', 'pill', 'halo', 'none'];
@@ -1326,7 +1339,14 @@ const shelfLauncherStyles = <String>['pill', 'circle', 'icon'];
 const shelfAutoHideModes = <String>['never', 'auto', 'intellihide'];
 
 /// Allowed `[bar] shelf_hover_effect` values; the first is the default.
-const shelfHoverEffects = <String>['scale', 'magnify', 'lift', 'glow', 'tilt', 'none'];
+const shelfHoverEffects = <String>[
+  'scale',
+  'magnify',
+  'lift',
+  'glow',
+  'tilt',
+  'none',
+];
 
 /// Allowed `[bar] shelf_launch_animation` values; the first is the default.
 const shelfLaunchAnimations = <String>['bounce', 'pulse', 'wiggle', 'none'];

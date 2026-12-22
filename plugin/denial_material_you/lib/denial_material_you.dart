@@ -25,15 +25,22 @@ import 'src/launcher/launcher.dart';
 import 'src/omnibox/omnibox_controller.dart';
 import 'src/omnibox/omnibox_models.dart';
 import 'src/panels/qs_catalog.dart';
+import 'src/panels/qs_plugin_cards.dart';
 import 'src/widgets/flyout.dart';
 
 /// The top bar, on every output the bar settings choose.
 @Provides(ShellSurface)
 final class MaterialYouBarSurface implements ShellSurface {
-  const MaterialYouBarSurface({this.quickTiles = const []});
+  const MaterialYouBarSurface({
+    this.quickTiles = const [],
+    this.dashboardCards = const [],
+  });
 
   /// The quick settings tiles of every plugin, injected by Denial.
   final List<ShellQuickTile> quickTiles;
+
+  /// The dashboard cards of every plugin, injected by Denial.
+  final List<ShellDashboardCard> dashboardCards;
 
   @override
   String get id => 'denial_material_you.bar';
@@ -70,6 +77,7 @@ final class MaterialYouBarSurface implements ShellSurface {
     final services = surface.services;
     showHostLauncher = services.toggleLauncher;
     shellQuickTiles = quickTiles;
+    shellDashboardCards = dashboardCards;
     return Consumer(
       builder: (context, ref, child) {
         // The bar is always up, so it keeps the cursor in the scheme's

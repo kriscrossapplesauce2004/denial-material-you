@@ -10,7 +10,9 @@ import '../preferences.dart';
 import '../widgets/motion.dart';
 import 'qs_catalog.dart';
 import 'qs_math.dart';
+import 'qs_media_tile.dart';
 import 'qs_mini.dart';
+import 'qs_plugin_cards.dart';
 
 /// The 4-column grid under the Wi-Fi and Bluetooth tiles: Denial's own quick
 /// settings and the ones plugins add, in the user's order.
@@ -74,7 +76,10 @@ class _QsToggleGridSectionState extends ConsumerState<QsToggleGridSection> {
                   child: QsPillTile(
                     tile: tiles[place.key]!,
                     size: place.size,
-                    onOpen: widget.onOpen == null
+                    // The player has all it can do on the tile.
+                    onOpen:
+                        widget.onOpen == null ||
+                            place.key == DenialQuickTiles.media
                         ? null
                         : () => widget.onOpen!(place.key),
                   ),
@@ -110,6 +115,9 @@ class QsPillTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final QsTileView(:icon, :label, :subtitle, :on, :busy, :onTap) = tile;
     final enabled = tile.enabled && !busy;
+    if (size != QsTileSize.small && tile.id == DenialQuickTiles.media) {
+      return QsMediaTile(size: size);
+    }
     if (size != QsTileSize.small) {
       return QsWideTile(
         icon: icon,
@@ -118,6 +126,8 @@ class QsPillTile extends StatelessWidget {
         on: on,
         onToggle: enabled ? onTap : null,
         onOpen: onOpen,
+        level: size == QsTileSize.wide && on ? tile.level : null,
+        onLevel: tile.onLevel,
         below: size == QsTileSize.large
             ? QsMiniWidget(tile: tile, onOpen: onOpen)
             : null,
@@ -194,8 +204,16 @@ class QsWideTile extends StatelessWidget {
     required this.onToggle,
     this.onOpen,
     this.below,
+    this.level,
+    this.onLevel,
     super.key,
   });
+
+  /// How far the tile is filled, for one that is also a slider.
+  final double? level;
+
+  /// Dragging along the tile sets the level.
+  final ValueChanged<double>? onLevel;
 
   final IconData icon;
   final String title;
@@ -299,7 +317,12 @@ class QsWideTile extends StatelessWidget {
             ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))
             : _tileShape(QsLayoutMetrics.gridTileHeight, t.clamp(0.0, 1.0)),
         clipBehavior: Clip.antiAlias,
-        child: content,
+        child: _LevelFill(
+          level: level,
+          onLevel: onLevel,
+          color: sys.controlOn.withValues(alpha: 0.32),
+          child: content!,
+        ),
       ),
       // Over the whole tile, so its highlight fills the pill. The icon
       // sits on top and takes its own presses.
@@ -322,6 +345,52 @@ class QsWideTile extends StatelessWidget {
                   ),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+/// Fills a tile up to [level], and lets a drag along it change the level.
+class _LevelFill extends StatelessWidget {
+  const _LevelFill({
+    required this.level,
+    required this.onLevel,
+    required this.color,
+    required this.child,
+  });
+
+  final double? level;
+  final ValueChanged<double>? onLevel;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final level = this.level;
+    if (level == null) return child;
+    return LayoutBuilder(
+      builder: (context, box) => GestureDetector(
+        onHorizontalDragUpdate: onLevel == null
+            ? null
+            : (d) => onLevel!(
+                (d.localPosition.dx / box.maxWidth).clamp(0.01, 1.0),
+              ),
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Positioned.fill(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FractionallySizedBox(
+                  widthFactor: level.clamp(0.0, 1.0),
+                  heightFactor: 1,
+                  child: ColoredBox(color: color),
+                ),
+              ),
+            ),
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -577,7 +646,9 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
     final sys = MaterialYouScope.of(context).sys;
     final text = Theme.of(context).textTheme;
     ref.watch(materialYouPreferencesProvider);
-    final tiles = {for (final t in watchQsTiles(context, ref)) t.id: t};
+    final tiles = {
+      for (final t in watchQsTiles(context, ref, editing: true)) t.id: t,
+    };
     _available = tiles.keys.toList();
     final layout = _layout;
     final order = [
@@ -834,6 +905,56 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
               );
             },
           ),
+          if (shellDashboardCards.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: _CardSwitches(sys: sys, labelStyle: labelStyle),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A switch for the widget of each plugin.
+class _CardSwitches extends ConsumerWidget {
+  const _CardSwitches({required this.sys, required this.labelStyle});
+
+  final SystemRoles sys;
+  final TextStyle labelStyle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(materialYouPreferencesProvider);
+    return Material(
+      color: Color.lerp(sys.panel, sys.control, 0.55),
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (final card in shellDashboardCards)
+            SwitchListTile(
+              title: Text(
+                qsCardLabel(card.id),
+                style: labelStyle.copyWith(fontSize: 15),
+              ),
+              subtitle: Text(
+                'Widget from a plugin',
+                style: labelStyle.copyWith(color: sys.onPanelVariant),
+              ),
+              value: !prefs.hiddenTiles.contains(card.id),
+              onChanged: (shown) => ref
+                  .read(materialYouPreferencesProvider.notifier)
+                  .update(
+                    prefs.copyWith(
+                      hiddenTiles: [
+                        for (final id in prefs.hiddenTiles)
+                          if (id != card.id) id,
+                        if (!shown) card.id,
+                      ],
+                    ),
+                  ),
+            ),
         ],
       ),
     );

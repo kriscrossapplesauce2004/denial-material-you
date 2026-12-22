@@ -1480,9 +1480,18 @@ index 26002f9..5148a9f 100644
    }
  }
 diff --git a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
-index b1a609d..40a844a 100644
+index b1a609d..bd6433c 100644
 --- a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
 +++ b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
+@@ -41,7 +41,7 @@ abstract final class MobileQuickTileIds {
+ 
+   /// Built-in tiles that start disabled (below the edit divider) until the
+   /// user moves them into the visible section.
+-  static const Set<String> defaultHidden = <String>{media, saturation};
++  static const Set<String> defaultHidden = <String>{saturation};
+ }
+ 
+ /// Grid footprint of a quick-settings tile in the 4-column mobile shade.
 @@ -49,7 +49,8 @@ enum QuickTileSpan {
    square(columns: 1, rows: 1),
    wide(columns: 2, rows: 1),
@@ -5157,14 +5166,14 @@ index 3c7e9f9..09ca441 100644
        ),
      );
 diff --git a/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart b/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
-index 69f6392..d8d401c 100644
+index 69f6392..4915f52 100644
 --- a/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
-@@ -5,20 +5,23 @@ import 'package:material_ui/material_ui.dart'
- import 'package:flutter/widgets.dart';
+@@ -6,20 +6,25 @@ import 'package:flutter/widgets.dart';
  import 'package:flutter_riverpod/flutter_riverpod.dart';
  
--import 'package:denial_flutter_sdk/effects.dart';
+ import 'package:denial_flutter_sdk/effects.dart';
++import 'package:denial_flutter_sdk/glass_configuration.dart';
  import 'package:denial_flutter_sdk/input.dart';
  import 'package:denial_flutter_sdk/localization.dart';
  import 'package:denial_flutter_sdk/motion.dart';
@@ -5179,26 +5188,29 @@ index 69f6392..d8d401c 100644
 -/// The phone's power menu: lock, restart Denial, restart and power off as
 -/// round buttons on one glass island. All but lock ask for a second tap on
 -/// the same button, which lights up and says so. Restarting Denial is left
+-/// out while locked: Denial starts unlocked.
 +import '../google/google_look.dart';
 +import '../google/google_motion.dart';
-+import '../shade/quick_tile_detail_surface.dart' show quickBatteryNote;
 +
-+/// The phone's power menu: the battery, then lock, restart Denial, restart and
-+/// power off as circles of one size. All but lock ask for a second tap on the same button, which lights up and says what will close. Restarting Denial is left
- /// out while locked: Denial starts unlocked.
++/// The phone's power menu: lock, restart Denial, restart and power off as four
++/// large circles in a card, two by two. All but lock ask for a second tap on
++/// the same button, which lights up and says what will close. Restarting
++/// Denial is left out while locked: Denial starts unlocked.
  void showMobilePowerMenu(WidgetRef ref) {
    final controller = ref.read(sessionPowerProvider.notifier);
-@@ -49,7 +52,8 @@ class _MobilePowerMenu extends ConsumerWidget {
+   // A confirmation left from a menu closed while it asked starts over.
+@@ -49,7 +54,9 @@ class _MobilePowerMenu extends ConsumerWidget {
      SessionPowerAction.powerOff,
    ];
  
 -  static const double _radius = 40;
 +  static const double _radius = 36;
-+  static const double _width = 332;
++  static const double _gap = 24;
++  static const double _width = _MobilePowerButton.width * 2 + 4;
  
    void _press(WidgetRef ref, SessionPowerAction action) {
      final state = ref.read(sessionPowerProvider);
-@@ -74,7 +78,6 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -74,7 +81,6 @@ class _MobilePowerMenu extends ConsumerWidget {
      final actions = locked
          ? _actions.where((action) => action != SessionPowerAction.restartDenial)
          : _actions;
@@ -5206,18 +5218,21 @@ index 69f6392..d8d401c 100644
      final l10n = context.l10n;
      final armed = state.confirmationAction;
      final note = switch (armed) {
-@@ -86,6 +89,10 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -86,6 +92,13 @@ class _MobilePowerMenu extends ConsumerWidget {
          l10n.powerSessionUnavailable,
        _ => null,
      };
 +    // How much is open is nobody's business on the lock screen.
 +    final open = locked ? 0 : ref.watch(userAppWindowsProvider).length;
-+    final battery = ref.watch(upowerProvider).snapshot?.batteries.firstOrNull;
-+    final charge = battery?.percentage;
++    final scheme = GoogleLook.of(context);
++    // Only the card itself is glass; what lies on it is solid, as elsewhere.
++    final solid = ShellTheme.of(context);
++    final material = GoogleLook.glassOf(context);
++    final glass = material.transparencyMode != ShellTransparencyMode.off;
      final radius = BorderRadius.circular(_radius);
      return SafeArea(
        minimum: const EdgeInsets.all(16),
-@@ -98,36 +105,38 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -98,61 +111,74 @@ class _MobilePowerMenu extends ConsumerWidget {
              container: true,
              explicitChildNodes: true,
              label: l10n.mobilePowerMenuSemantics,
@@ -5233,27 +5248,12 @@ index 69f6392..d8d401c 100644
 -                ),
 -                child: Padding(
 -                  padding: const EdgeInsets.fromLTRB(28, 30, 28, 26),
-+            child: DecoratedBox(
-+              decoration: BoxDecoration(
-+                color: GoogleLook.of(context).surfaceContainer,
-+                borderRadius: radius,
-+              ),
-+              child: Padding(
-+                padding: const EdgeInsets.all(16),
-+                child: SizedBox(
-+                  width: _width,
-                   child: Column(
-                     mainAxisSize: MainAxisSize.min,
-                     children: [
-+                      if (battery != null && charge != null)
-+                        _Battery(
-+                          charge: charge / 100,
-+                          note: quickBatteryNote(battery),
-+                        ),
-                       Row(
+-                  child: Column(
+-                    mainAxisSize: MainAxisSize.min,
+-                    children: [
+-                      Row(
 -                        mainAxisSize: MainAxisSize.min,
-+                        crossAxisAlignment: CrossAxisAlignment.start,
-                         children: [
+-                        children: [
 -                          for (final (index, action) in actions.indexed) ...[
 -                            if (index > 0) const SizedBox(width: 22),
 -                            _MobilePowerButton(
@@ -5264,140 +5264,126 @@ index 69f6392..d8d401c 100644
 -                              armed: armed == action,
 -                              busy: state.busyAction == action,
 -                              onPressed: () => _press(ref, action),
-+                          for (final action in actions)
-+                            Expanded(
-+                              child: _MobilePowerButton(
-+                                action: action,
-+                                enabled:
-+                                    !state.busy &&
-+                                    state.availabilityFor(action).enabled,
-+                                armed: armed == action,
-+                                busy: state.busyAction == action,
-+                                onPressed: () => _press(ref, action),
-+                              ),
++            child: ShellTheme(
++              data: material,
++              child: ShellBackdropBlur(
++                blur: glass,
++                borderRadius: radius,
++                child: ShellTheme(
++                  data: solid,
++                  child: DecoratedBox(
++                    decoration: BoxDecoration(
++                      color: glass
++                          ? scheme.surfaceContainer.withValues(alpha: 0.7)
++                          : scheme.surfaceContainer,
++                      borderRadius: radius,
++                    ),
++                    child: Padding(
++                      padding: const EdgeInsets.fromLTRB(14, _gap, 14, _gap),
++                      child: SizedBox(
++                        width: _width,
++                        child: Column(
++                          mainAxisSize: MainAxisSize.min,
++                          children: [
++                            Wrap(
++                              alignment: WrapAlignment.center,
++                              spacing: 4,
++                              runSpacing: 20,
++                              children: [
++                                for (final action in actions)
++                                  _MobilePowerButton(
++                                    action: action,
++                                    enabled:
++                                        !state.busy &&
++                                        state.availabilityFor(action).enabled,
++                                    armed: armed == action,
++                                    busy: state.busyAction == action,
++                                    onPressed: () => _press(ref, action),
++                                  ),
++                              ],
++                            ),
++                            AnimatedSize(
++                              duration: MediaQuery.disableAnimationsOf(context)
++                                  ? Duration.zero
++                                  : Motion.cardSettle,
++                              curve: Motion.md3EmphasizedDecelerate,
++                              child: note == null
++                                  ? const SizedBox.shrink()
++                                  : Padding(
++                                      padding: const EdgeInsets.only(top: 18),
++                                      child: Text(
++                                        armed == null || open == 0
++                                            ? note
++                                            : '$note\n${open == 1 ? '1 open app closes' : '$open open apps close'}',
++                                        textAlign: TextAlign.center,
++                                        style: ShellText.base.copyWith(
++                                          color: armed == null
++                                              ? context
++                                                    .shellColors
++                                                    .textSecondary
++                                              : context.shellColors.panelText,
++                                          fontSize: 14,
++                                          fontWeight: FontWeight.w500,
++                                        ),
++                                      ),
++                                    ),
                              ),
--                          ],
-                         ],
-                       ),
-                       AnimatedSize(
-@@ -138,16 +147,18 @@ class _MobilePowerMenu extends ConsumerWidget {
-                         child: note == null
-                             ? const SizedBox.shrink()
-                             : Padding(
+                           ],
+-                        ],
+-                      ),
+-                      AnimatedSize(
+-                        duration: MediaQuery.disableAnimationsOf(context)
+-                            ? Duration.zero
+-                            : Motion.cardSettle,
+-                        curve: Motion.md3EmphasizedDecelerate,
+-                        child: note == null
+-                            ? const SizedBox.shrink()
+-                            : Padding(
 -                                padding: const EdgeInsets.only(top: 20),
-+                                padding: const EdgeInsets.fromLTRB(8, 16, 8, 4),
-                                 child: Text(
+-                                child: Text(
 -                                  note,
-+                                  armed == null || open == 0
-+                                      ? note
-+                                      : '$note\n${open == 1 ? '1 open app closes' : '$open open apps close'}',
-                                   textAlign: TextAlign.center,
-                                   style: ShellText.base.copyWith(
-                                     color: armed == null
-                                         ? context.shellColors.textSecondary
-                                         : context.shellColors.panelText,
-                                     fontSize: 14,
+-                                  textAlign: TextAlign.center,
+-                                  style: ShellText.base.copyWith(
+-                                    color: armed == null
+-                                        ? context.shellColors.textSecondary
+-                                        : context.shellColors.panelText,
+-                                    fontSize: 14,
 -                                    fontWeight: FontWeight.w600,
-+                                    fontWeight: FontWeight.w500,
-                                   ),
-                                 ),
-                               ),
-@@ -164,6 +175,76 @@ class _MobilePowerMenu extends ConsumerWidget {
-   }
- }
- 
-+/// What is left of the battery, which is often why the phone goes off.
-+class _Battery extends StatelessWidget {
-+  const _Battery({required this.charge, required this.note});
-+
-+  final double charge;
-+  final String note;
-+
-+  @override
-+  Widget build(BuildContext context) {
-+    final scheme = GoogleLook.of(context);
-+    final low = charge <= 0.15;
-+    return Padding(
-+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 18),
-+      child: Column(
-+        crossAxisAlignment: CrossAxisAlignment.start,
-+        children: [
-+          Row(
-+            crossAxisAlignment: CrossAxisAlignment.baseline,
-+            textBaseline: TextBaseline.alphabetic,
-+            spacing: 10,
-+            children: [
-+              Text(
-+                '${(charge * 100).round()}%',
-+                style: ShellText.base.copyWith(
-+                  color: scheme.onSurface,
-+                  fontSize: 32,
-+                  height: 1.1,
-+                  fontWeight: FontWeight.w500,
-+                ),
-+              ),
-+              Expanded(
-+                child: Text(
-+                  note,
-+                  maxLines: 1,
-+                  overflow: TextOverflow.ellipsis,
-+                  textAlign: TextAlign.end,
-+                  style: ShellText.base.copyWith(
-+                    color: scheme.onSurfaceVariant,
-+                    fontSize: 14,
-+                  ),
-+                ),
-+              ),
-+            ],
-+          ),
-+          const SizedBox(height: 10),
-+          ClipRRect(
-+            borderRadius: BorderRadius.circular(5),
-+            child: ColoredBox(
-+              color: scheme.surfaceContainerHighest,
-+              child: SizedBox(
-+                width: double.infinity,
-+                child: FractionallySizedBox(
-+                  alignment: AlignmentDirectional.centerStart,
-+                  widthFactor: charge.clamp(0.0, 1.0),
-+                  child: ColoredBox(
-+                    color: low
-+                        ? context.shellColors.performanceBad
-+                        : scheme.primary,
-+                    child: const SizedBox(height: 10),
-+                  ),
-+                ),
-+              ),
-+            ),
-+          ),
-+        ],
-+      ),
-+    );
-+  }
-+}
-+
- class _MobilePowerButton extends StatefulWidget {
-   const _MobilePowerButton({
-     required this.action,
-@@ -174,6 +255,7 @@ class _MobilePowerButton extends StatefulWidget {
+-                                  ),
+-                                ),
+-                              ),
++                        ),
+                       ),
+-                    ],
++                    ),
+                   ),
+                 ),
+               ),
+@@ -173,7 +199,13 @@ class _MobilePowerButton extends StatefulWidget {
+     required this.onPressed,
    });
  
++  static const double size = 96;
++
++  /// Room for a name longer than the circle is wide.
++  static const double width = size + 20;
++
    final SessionPowerAction action;
 +
    final bool enabled;
  
    /// Tapped once: the next tap does it.
-@@ -186,7 +268,8 @@ class _MobilePowerButton extends StatefulWidget {
+@@ -186,7 +218,8 @@ class _MobilePowerButton extends StatefulWidget {
  }
  
  class _MobilePowerButtonState extends State<_MobilePowerButton> {
 -  static const double _size = 76;
-+  static const double _size = 68;
-+  static const double _iconSize = 28;
++  static const double _size = _MobilePowerButton.size;
++  static const double _iconSize = 32;
  
    bool _pressed = false;
  
-@@ -197,22 +280,23 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
+@@ -197,22 +230,20 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
    @override
    Widget build(BuildContext context) {
      final colors = context.shellColors;
@@ -5405,7 +5391,8 @@ index 69f6392..d8d401c 100644
 +    final scheme = GoogleLook.of(context);
      final l10n = context.l10n;
      final powerOff = widget.action == SessionPowerAction.powerOff;
-     // Power off is red; an armed button fills with its colour.
+-    // Power off is red; an armed button fills with its colour.
++    // They look alike until one is armed, which fills it with its colour.
      final (Color fill, Color foreground) = !widget.enabled
 -        ? (colors.tileOff, colors.textTertiary)
 +        ? (
@@ -5423,14 +5410,11 @@ index 69f6392..d8d401c 100644
 -        ? Duration.zero
 -        : Motion.tile;
 +              : (scheme.primary, scheme.onPrimary)
-+        : (
-+            scheme.surfaceContainerHighest,
-+            powerOff ? colors.performanceBad : scheme.onSurface,
-+          );
++        : (scheme.surfaceContainerHighest, scheme.onSurface);
      final label = switch (widget.action) {
        SessionPowerAction.lock => l10n.powerActionLock,
        SessionPowerAction.restartDenial => l10n.powerActionRestartDenial,
-@@ -229,41 +313,53 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
+@@ -229,41 +260,56 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
          onTapCancel: () => _setPressed(false),
          onTapUp: (_) => _setPressed(false),
          onTap: widget.enabled ? widget.onPressed : null,
@@ -5447,15 +5431,8 @@ index 69f6392..d8d401c 100644
 -              curve: Motion.md3EmphasizedDecelerate,
 -              child: AnimatedContainer(
 -                duration: duration,
-+        child: GoogleSpring(
-+          value: _pressed ? 0.95 : 1,
-+          builder: (context, scale, child) =>
-+              Transform.scale(scale: scale, child: child),
-+          child: Column(
-+            children: [
-+              GoogleSurface(
-                 width: _size,
-                 height: _size,
+-                width: _size,
+-                height: _size,
 -                decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
 -                child: widget.busy
 -                    ? Padding(
@@ -5466,51 +5443,64 @@ index 69f6392..d8d401c 100644
 -                        ),
 -                      )
 -                    : Icon(_icon(widget.action), size: 32, color: foreground),
-+                color: fill,
-+                radius: _size / 2,
-+                child: Center(
-+                  child: SizedBox.square(
-+                    dimension: _iconSize,
-+                    child: widget.busy
-+                        ? Padding(
-+                            padding: const EdgeInsets.all(3),
-+                            child: CircularProgressIndicator(
-+                              strokeWidth: 2.5,
-+                              color: foreground,
-+                            ),
-+                          )
-+                        : Icon(
-+                            _icon(widget.action),
-+                            size: _iconSize,
-+                            color: foreground,
-+                          ),
-+                  ),
-+                ),
-               ),
+-              ),
 -            ),
 -            const SizedBox(height: 12),
 -            Text(
 -              label,
 -              style: ShellText.cardTitle.copyWith(
 -                color: widget.enabled ? colors.panelText : colors.textTertiary,
-+              const SizedBox(height: 8),
-+              Text(
-+                label,
-+                maxLines: 2,
-+                textAlign: TextAlign.center,
-+                overflow: TextOverflow.ellipsis,
-+                style: ShellText.base.copyWith(
-+                  color: scheme.onSurface.withValues(
-+                    alpha: widget.enabled ? 1 : 0.4,
+-              ),
++        child: GoogleSpring(
++          value: _pressed ? 0.95 : 1,
++          builder: (context, scale, child) =>
++              Transform.scale(scale: scale, child: child),
++          child: SizedBox(
++            width: _MobilePowerButton.width,
++            child: Column(
++              children: [
++                GoogleSurface(
++                  width: _size,
++                  height: _size,
++                  color: fill,
++                  radius: _size / 2,
++                  child: Center(
++                    child: SizedBox.square(
++                      dimension: _iconSize,
++                      child: widget.busy
++                          ? Padding(
++                              padding: const EdgeInsets.all(3),
++                              child: CircularProgressIndicator(
++                                strokeWidth: 2.5,
++                                color: foreground,
++                              ),
++                            )
++                          : Icon(
++                              _icon(widget.action),
++                              size: _iconSize,
++                              color: foreground,
++                            ),
++                    ),
 +                  ),
-+                  fontSize: 14,
-+                  height: 1.2,
-+                  fontWeight: FontWeight.w500,
 +                ),
-               ),
--            ),
++                const SizedBox(height: 10),
++                Text(
++                  label,
++                  maxLines: 2,
++                  textAlign: TextAlign.center,
++                  overflow: TextOverflow.ellipsis,
++                  style: ShellText.base.copyWith(
++                    color: scheme.onSurface.withValues(
++                      alpha: widget.enabled ? 1 : 0.4,
++                    ),
++                    fontSize: 15,
++                    height: 1.2,
++                    fontWeight: FontWeight.w500,
++                  ),
++                ),
++              ],
+             ),
 -          ],
-+            ],
 +          ),
          ),
        ),
@@ -7021,8 +7011,440 @@ index 0000000..de1277c
 +    ),
 +  );
 +}
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_media_tile.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_media_tile.dart
+index 0618b92..0eb55bf 100644
+--- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_media_tile.dart
++++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_media_tile.dart
+@@ -16,7 +16,7 @@ import 'shade_reference_geometry.dart';
+ 
+ import 'package:denial_flutter_sdk/motion.dart';
+ 
+-/// A square 2x2 MPRIS media control tile for the mobile quick-settings grid.
++/// The media player in the mobile quick-settings grid, at any tile size.
+ ///
+ /// Shows full-bleed album artwork with a directional slide transition between
+ /// songs, track title and artist, and previous / play-pause / next controls.
+@@ -95,6 +95,84 @@ class _QuickSettingsMediaTileState
+         hasMedia && (playback.playing ? playback.canPause : playback.canPlay);
+     final nextEnabled = hasMedia && playback.canGoNext;
+ 
++    // One row high: the song beside its controls, or only play when square.
++    Widget oneRow(double width) {
++      Widget button(
++        String label,
++        IconData icon,
++        bool enabled,
++        void Function(MediaPlayerService service) press, {
++        double width = 44,
++        bool prominent = false,
++      }) => SizedBox(
++        width: width,
++        child: _MediaTransportButton(
++          label: label,
++          icon: icon,
++          enabled: enabled,
++          overArtwork: hasMedia,
++          prominent: prominent,
++          visualScale: 0.8,
++          onTap: enabled ? () => press(service) : null,
++        ),
++      );
++      final play = button(
++        playback.playing ? l10n.mediaPause : l10n.mediaPlay,
++        playback.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
++        playEnabled,
++        _playPause,
++        prominent: true,
++      );
++      if (width < 100) return Center(child: play);
++      TextStyle line(double size, FontWeight weight, double alpha) => TextStyle(
++        color: (hasMedia ? const Color(0xFFFFFFFF) : colors.textSecondary)
++            .withValues(alpha: alpha),
++        fontSize: size,
++        height: 1.2,
++        fontWeight: weight,
++        decoration: TextDecoration.none,
++        shadows: [
++          if (hasMedia) const Shadow(color: Color(0x70000000), blurRadius: 6),
++        ],
++      );
++      return Padding(
++        padding: const EdgeInsets.only(left: 16, right: 6),
++        child: Row(
++          children: [
++            Expanded(
++              child: Column(
++                mainAxisAlignment: MainAxisAlignment.center,
++                crossAxisAlignment: CrossAxisAlignment.start,
++                children: [
++                  Text(
++                    hasMedia ? title : 'Silence...',
++                    maxLines: 1,
++                    overflow: TextOverflow.ellipsis,
++                    style: line(15, FontWeight.w600, 1),
++                  ),
++                  if (hasMedia && subtitle.isNotEmpty)
++                    Text(
++                      subtitle,
++                      maxLines: 1,
++                      overflow: TextOverflow.ellipsis,
++                      style: line(13, FontWeight.w400, 0.8),
++                    ),
++                ],
++              ),
++            ),
++            play,
++            button(
++              l10n.mediaNext,
++              Icons.skip_next_rounded,
++              nextEnabled,
++              _next,
++              width: 38,
++            ),
++          ],
++        ),
++      );
++    }
++
+     return _frozen = Semantics(
+       container: true,
+       explicitChildNodes: true,
+@@ -135,150 +213,172 @@ class _QuickSettingsMediaTileState
+                         ),
+                       ),
+                     ),
+-                  Padding(
+-                    padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
+-                    child: Column(
+-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+-                      children: [
+-                        Expanded(
+-                          child: AnimatedSwitcher(
+-                            duration: duration,
+-                            switchInCurve: Curves.easeOutCubic,
+-                            switchOutCurve: Curves.easeInCubic,
+-                            child: hasMedia
+-                                ? Align(
+-                                    key: ValueKey(track),
+-                                    alignment: Alignment.topLeft,
+-                                    child: Column(
+-                                      mainAxisSize: MainAxisSize.min,
+-                                      crossAxisAlignment:
+-                                          CrossAxisAlignment.start,
+-                                      children: [
+-                                        Text(
+-                                          title,
+-                                          maxLines: 1,
+-                                          overflow: TextOverflow.ellipsis,
+-                                          style: TextStyle(
+-                                            color: const Color(0xFFFFFFFF),
+-                                            fontSize: 17,
+-                                            height: 1.15,
+-                                            fontWeight: FontWeight.w600,
+-                                            letterSpacing: -0.1,
+-                                            decoration: TextDecoration.none,
+-                                            shadows: const [
+-                                              Shadow(
+-                                                color: Color(0x70000000),
+-                                                blurRadius: 6,
+-                                                offset: Offset(0, 1),
+-                                              ),
+-                                            ],
+-                                          ),
+-                                        ),
+-                                        if (subtitle.isNotEmpty) ...[
+-                                          const SizedBox(height: 2),
+-                                          Text(
+-                                            subtitle,
+-                                            maxLines: 1,
+-                                            overflow: TextOverflow.ellipsis,
+-                                            style: TextStyle(
+-                                              color: const Color(0xCCFFFFFF),
+-                                              fontSize: 14,
+-                                              height: 1.15,
+-                                              fontWeight: FontWeight.w400,
+-                                              decoration: TextDecoration.none,
+-                                              shadows: const [
+-                                                Shadow(
+-                                                  color: Color(0x66000000),
+-                                                  blurRadius: 4,
+-                                                  offset: Offset(0, 1),
++                  LayoutBuilder(
++                    builder: (context, box) => box.maxHeight > 100
++                        ? Padding(
++                            padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
++                            child: Column(
++                              crossAxisAlignment: CrossAxisAlignment.stretch,
++                              children: [
++                                Expanded(
++                                  child: AnimatedSwitcher(
++                                    duration: duration,
++                                    switchInCurve: Curves.easeOutCubic,
++                                    switchOutCurve: Curves.easeInCubic,
++                                    child: hasMedia
++                                        ? Align(
++                                            key: ValueKey(track),
++                                            alignment: Alignment.topLeft,
++                                            child: Column(
++                                              mainAxisSize: MainAxisSize.min,
++                                              crossAxisAlignment:
++                                                  CrossAxisAlignment.start,
++                                              children: [
++                                                Text(
++                                                  title,
++                                                  maxLines: 1,
++                                                  overflow:
++                                                      TextOverflow.ellipsis,
++                                                  style: TextStyle(
++                                                    color: const Color(
++                                                      0xFFFFFFFF,
++                                                    ),
++                                                    fontSize: 17,
++                                                    height: 1.15,
++                                                    fontWeight: FontWeight.w600,
++                                                    letterSpacing: -0.1,
++                                                    decoration:
++                                                        TextDecoration.none,
++                                                    shadows: const [
++                                                      Shadow(
++                                                        color: Color(
++                                                          0x70000000,
++                                                        ),
++                                                        blurRadius: 6,
++                                                        offset: Offset(0, 1),
++                                                      ),
++                                                    ],
++                                                  ),
++                                                ),
++                                                if (subtitle.isNotEmpty) ...[
++                                                  const SizedBox(height: 2),
++                                                  Text(
++                                                    subtitle,
++                                                    maxLines: 1,
++                                                    overflow:
++                                                        TextOverflow.ellipsis,
++                                                    style: TextStyle(
++                                                      color: const Color(
++                                                        0xCCFFFFFF,
++                                                      ),
++                                                      fontSize: 14,
++                                                      height: 1.15,
++                                                      fontWeight:
++                                                          FontWeight.w400,
++                                                      decoration:
++                                                          TextDecoration.none,
++                                                      shadows: const [
++                                                        Shadow(
++                                                          color: Color(
++                                                            0x66000000,
++                                                          ),
++                                                          blurRadius: 4,
++                                                          offset: Offset(0, 1),
++                                                        ),
++                                                      ],
++                                                    ),
++                                                  ),
++                                                ],
++                                              ],
++                                            ),
++                                          )
++                                        : Center(
++                                            key: const ValueKey<String>(
++                                              'meta-silence',
++                                            ),
++                                            child: Column(
++                                              mainAxisSize: MainAxisSize.min,
++                                              children: [
++                                                Icon(
++                                                  Icons.music_note_rounded,
++                                                  size: 25 * visualScale,
++                                                  color: colors.textTertiary
++                                                      .withValues(alpha: 0.55),
++                                                ),
++                                                const SizedBox(height: 5),
++                                                Text(
++                                                  'Silence...',
++                                                  maxLines: 1,
++                                                  overflow:
++                                                      TextOverflow.ellipsis,
++                                                  style: TextStyle(
++                                                    color: colors.textSecondary
++                                                        .withValues(
++                                                          alpha: 0.85,
++                                                        ),
++                                                    fontSize: 17,
++                                                    height: 1.1,
++                                                    fontWeight: FontWeight.w400,
++                                                    fontStyle: FontStyle.italic,
++                                                    letterSpacing: 0.4,
++                                                    decoration:
++                                                        TextDecoration.none,
++                                                  ),
+                                                 ),
+                                               ],
+                                             ),
+                                           ),
+-                                        ],
+-                                      ],
++                                  ),
++                                ),
++                                Row(
++                                  children: [
++                                    Expanded(
++                                      child: _MediaTransportButton(
++                                        label: l10n.mediaPrevious,
++                                        icon: Icons.skip_previous_rounded,
++                                        enabled: prevEnabled,
++                                        overArtwork: hasMedia,
++                                        visualScale: visualScale,
++                                        onTap: prevEnabled
++                                            ? () => _previous(service)
++                                            : null,
++                                      ),
+                                     ),
+-                                  )
+-                                : Center(
+-                                    key: const ValueKey<String>('meta-silence'),
+-                                    child: Column(
+-                                      mainAxisSize: MainAxisSize.min,
+-                                      children: [
+-                                        Icon(
+-                                          Icons.music_note_rounded,
+-                                          size: 25 * visualScale,
+-                                          color: colors.textTertiary.withValues(
+-                                            alpha: 0.55,
+-                                          ),
+-                                        ),
+-                                        const SizedBox(height: 5),
+-                                        Text(
+-                                          'Silence...',
+-                                          maxLines: 1,
+-                                          overflow: TextOverflow.ellipsis,
+-                                          style: TextStyle(
+-                                            color: colors.textSecondary
+-                                                .withValues(alpha: 0.85),
+-                                            fontSize: 17,
+-                                            height: 1.1,
+-                                            fontWeight: FontWeight.w400,
+-                                            fontStyle: FontStyle.italic,
+-                                            letterSpacing: 0.4,
+-                                            decoration: TextDecoration.none,
+-                                          ),
+-                                        ),
+-                                      ],
++                                    Expanded(
++                                      child: _MediaTransportButton(
++                                        label: playback.playing
++                                            ? l10n.mediaPause
++                                            : l10n.mediaPlay,
++                                        icon: playback.playing
++                                            ? Icons.pause_rounded
++                                            : Icons.play_arrow_rounded,
++                                        enabled: playEnabled,
++                                        overArtwork: hasMedia,
++                                        prominent: true,
++                                        visualScale: visualScale,
++                                        onTap: playEnabled
++                                            ? () => _playPause(service)
++                                            : null,
++                                      ),
+                                     ),
+-                                  ),
+-                          ),
+-                        ),
+-                        Row(
+-                          children: [
+-                            Expanded(
+-                              child: _MediaTransportButton(
+-                                label: l10n.mediaPrevious,
+-                                icon: Icons.skip_previous_rounded,
+-                                enabled: prevEnabled,
+-                                overArtwork: hasMedia,
+-                                visualScale: visualScale,
+-                                onTap: prevEnabled
+-                                    ? () => _previous(service)
+-                                    : null,
+-                              ),
+-                            ),
+-                            Expanded(
+-                              child: _MediaTransportButton(
+-                                label: playback.playing
+-                                    ? l10n.mediaPause
+-                                    : l10n.mediaPlay,
+-                                icon: playback.playing
+-                                    ? Icons.pause_rounded
+-                                    : Icons.play_arrow_rounded,
+-                                enabled: playEnabled,
+-                                overArtwork: hasMedia,
+-                                prominent: true,
+-                                visualScale: visualScale,
+-                                onTap: playEnabled
+-                                    ? () => _playPause(service)
+-                                    : null,
+-                              ),
+-                            ),
+-                            Expanded(
+-                              child: _MediaTransportButton(
+-                                label: l10n.mediaNext,
+-                                icon: Icons.skip_next_rounded,
+-                                enabled: nextEnabled,
+-                                overArtwork: hasMedia,
+-                                visualScale: visualScale,
+-                                onTap: nextEnabled
+-                                    ? () => _next(service)
+-                                    : null,
+-                              ),
++                                    Expanded(
++                                      child: _MediaTransportButton(
++                                        label: l10n.mediaNext,
++                                        icon: Icons.skip_next_rounded,
++                                        enabled: nextEnabled,
++                                        overArtwork: hasMedia,
++                                        visualScale: visualScale,
++                                        onTap: nextEnabled
++                                            ? () => _next(service)
++                                            : null,
++                                      ),
++                                    ),
++                                  ],
++                                ),
++                              ],
+                             ),
+-                          ],
+-                        ),
+-                      ],
+-                    ),
++                          )
++                        : oneRow(box.maxWidth),
+                   ),
+                 ],
+               ),
+@@ -375,12 +475,17 @@ class _MediaTileBackdropState extends State<_MediaTileBackdrop>
+           colors: [accent.withValues(alpha: 0.38), const Color(0xFF141821)],
+         ),
+       ),
+-      child: Center(
+-        child: Icon(
+-          Icons.music_note_rounded,
+-          color: const Color(0x40FFFFFF),
+-          size: 42 * widget.visualScale,
+-        ),
++      // One row high, the song's name is where the note would be.
++      child: LayoutBuilder(
++        builder: (context, box) => box.maxHeight < 100
++            ? const SizedBox.shrink()
++            : Center(
++                child: Icon(
++                  Icons.music_note_rounded,
++                  color: const Color(0x40FFFFFF),
++                  size: 42 * widget.visualScale,
++                ),
++              ),
+       ),
+     );
+ 
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
-index e4dfeb3..2f64999 100644
+index e4dfeb3..627dede 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 @@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
@@ -7649,20 +8071,26 @@ index e4dfeb3..2f64999 100644
              ),
            ),
          );
-@@ -1219,54 +1214,97 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1219,54 +1214,102 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
        addItem(triggerItem, normalVisible: hasTriggerApp, editVisible: true);
      }
      addItem(
 -      const QuickSettingsGridItem(
 +      QuickSettingsGridItem(
          id: MobileQuickTileIds.media,
-         span: QuickTileSpan.large,
+-        span: QuickTileSpan.large,
 -        child: QuickSettingsMediaTile(active: true),
++        span: QuickTileSpan.wide,
 +        icon: Icons.play_circle_rounded,
 +        label: 'Media',
-+        resizable: false,
 +        child: const QuickSettingsMediaTile(active: true),
        ),
++      normalVisible: ref.watch(
++        mediaPlaybackProvider.select(
++          (playback) => playback.value?.available ?? false,
++        ),
++      ),
++      editVisible: true,
      );
  
 -    onTilesCataloged(editDefaultOrder, registeredIds);
@@ -7785,7 +8213,7 @@ index e4dfeb3..2f64999 100644
      );
    }
  }
-@@ -1301,6 +1339,18 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
+@@ -1301,6 +1344,18 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
          wifi.wirelessHardwareEnabled &&
          wifi.radioPermission != NetworkPermission.denied &&
          !wifi.radioChanging;
@@ -7804,7 +8232,7 @@ index e4dfeb3..2f64999 100644
      return QuickTile(
        icon: Icons.wifi_rounded,
        title: l10n.commonWifi,
-@@ -1310,16 +1360,8 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
+@@ -1310,16 +1365,8 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
        busy: wifi.radioChanging,
        onTap: networkController.toggleWireless,
        onLongPress: () => ConnectionSettingsPage.wifi.open(ref),
@@ -7823,7 +8251,7 @@ index e4dfeb3..2f64999 100644
        wide: true,
      );
    }
-@@ -1359,6 +1401,18 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
+@@ -1359,6 +1406,18 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
          bluetooth.serviceAvailable &&
          bluetooth.available &&
          !bluetooth.powerChanging;
@@ -7842,7 +8270,7 @@ index e4dfeb3..2f64999 100644
      return QuickTile(
        icon: Icons.bluetooth_rounded,
        title: l10n.commonBluetooth,
-@@ -1368,16 +1422,8 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
+@@ -1368,16 +1427,8 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
        busy: bluetooth.powerChanging,
        onTap: bluetoothController.togglePower,
        onLongPress: () => ConnectionSettingsPage.bluetooth.open(ref),
@@ -7861,7 +8289,7 @@ index e4dfeb3..2f64999 100644
        wide: true,
      );
    }
-@@ -1401,6 +1447,9 @@ class _PowerProfileQuickTile extends LiveGatedConsumerWidget {
+@@ -1401,6 +1452,9 @@ class _PowerProfileQuickTile extends LiveGatedConsumerWidget {
        title: quickSettingsProfileLabel(profile, l10n),
        active: profile != PowerProfile.balanced,
        onTap: quickSettingsController.cycleProfile,
@@ -7871,7 +8299,7 @@ index e4dfeb3..2f64999 100644
      );
    }
  }
-@@ -1423,14 +1472,17 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
+@@ -1423,14 +1477,17 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
      );
      final l10n = context.l10n;
      return QuickTile(
@@ -7892,7 +8320,7 @@ index e4dfeb3..2f64999 100644
      );
    }
  }
-@@ -1443,17 +1495,20 @@ class _TriggerPointsQuickTile extends LiveGatedConsumerWidget {
+@@ -1443,17 +1500,20 @@ class _TriggerPointsQuickTile extends LiveGatedConsumerWidget {
      final triggerAppTitle = ref.watch(
        referenceShellProvider.select((state) => state.foregroundWindow?.title),
      );
@@ -7919,7 +8347,7 @@ index e4dfeb3..2f64999 100644
      );
    }
  }
-@@ -1485,6 +1540,9 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
+@@ -1485,6 +1545,9 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
        enabled: !rotationLock.busy,
        busy: rotationLock.busy,
        onTap: () => ref.read(rotationLockProvider.notifier).toggle(),
@@ -7929,7 +8357,7 @@ index e4dfeb3..2f64999 100644
      );
    }
  }
-@@ -1511,6 +1569,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
+@@ -1511,6 +1574,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
        enabled: !recording.busy,
        busy: recording.busy,
        onTap: () => ref.read(screenRecordingProvider.notifier).toggle(),
@@ -7938,7 +8366,7 @@ index e4dfeb3..2f64999 100644
      );
    }
  }
-@@ -1532,6 +1592,8 @@ class _DesktopModeQuickTile extends LiveGatedConsumerWidget {
+@@ -1532,6 +1597,8 @@ class _DesktopModeQuickTile extends LiveGatedConsumerWidget {
        subtitle: isDesktop ? l10n.commonOn : l10n.commonOff,
        active: isDesktop,
        wide: true,
@@ -7947,7 +8375,7 @@ index e4dfeb3..2f64999 100644
        onTap: () {
          ref.read(referenceShellProvider.notifier).closeQuickSettings();
          ref.read(referenceShellPresentationProvider.notifier).toggle();
-@@ -1562,6 +1624,9 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
+@@ -1562,6 +1629,9 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
          ref.read(hapticsServiceProvider).pulse();
          unawaited(ref.read(airplaneModeProvider.notifier).toggle());
        },
@@ -7957,7 +8385,7 @@ index e4dfeb3..2f64999 100644
      );
    }
  }
-@@ -1589,15 +1654,11 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
+@@ -1589,15 +1659,11 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
          ref.read(hapticsServiceProvider).pulse();
          ref.read(flashlightProvider.notifier).toggle();
        },
@@ -7976,7 +8404,7 @@ index e4dfeb3..2f64999 100644
        },
      );
    }
-@@ -1711,27 +1772,114 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
+@@ -1711,27 +1777,114 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
        ),
      );
      final controller = ref.read(displayBrightnessProvider.notifier);
@@ -8112,7 +8540,7 @@ index e4dfeb3..2f64999 100644
        },
      );
    }
-@@ -1747,25 +1895,45 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
+@@ -1747,25 +1900,45 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
  
    @override
    Widget buildLive(BuildContext context, WidgetRef ref) {
@@ -8171,7 +8599,7 @@ index e4dfeb3..2f64999 100644
  class _SaturationRangeBar extends LiveGatedConsumerWidget {
    const _SaturationRangeBar({this.active = true});
  
-@@ -1778,11 +1946,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1778,11 +1951,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    Widget buildLive(BuildContext context, WidgetRef ref) {
      final grade = ref.watch(desktopSaturationProvider);
      final controller = ref.read(desktopSaturationProvider.notifier);
@@ -8187,7 +8615,7 @@ index e4dfeb3..2f64999 100644
        valueText: (value) =>
            '${((saturationFromBar(value) + 1) * 100).round()}%',
        onChanged: (value) => controller.set(value, save: false),
-@@ -1791,32 +1959,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1791,32 +1964,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    }
  }
  
@@ -13625,7 +14053,7 @@ index 7dbfd7b..2bb081d 100644
          ),
        ),
 diff --git a/plugins/denial_desktop/test/mobile_quick_tile_layout_test.dart b/plugins/denial_desktop/test/mobile_quick_tile_layout_test.dart
-index ff8294e..15e07c4 100644
+index ff8294e..5eb800c 100644
 --- a/plugins/denial_desktop/test/mobile_quick_tile_layout_test.dart
 +++ b/plugins/denial_desktop/test/mobile_quick_tile_layout_test.dart
 @@ -10,8 +10,10 @@ void main() {
@@ -13641,6 +14069,33 @@ index ff8294e..15e07c4 100644
        }
      });
  
+@@ -58,7 +60,7 @@ void main() {
+       final resolved = MobileQuickTileLayout.resolve(
+         saved: null,
+         availableIds: available,
+-        defaultHiddenIds: MobileQuickTileIds.defaultHidden,
++        defaultHiddenIds: const {MobileQuickTileIds.media},
+       );
+       expect(resolved.visible, <String>[
+         MobileQuickTileIds.wifi,
+@@ -81,7 +83,7 @@ void main() {
+           MobileQuickTileIds.media,
+           MobileQuickTileIds.airplaneMode,
+         ],
+-        defaultHiddenIds: MobileQuickTileIds.defaultHidden,
++        defaultHiddenIds: const {MobileQuickTileIds.media},
+       );
+       expect(resolved.visible, <String>[
+         MobileQuickTileIds.wifi,
+@@ -103,7 +105,7 @@ void main() {
+           MobileQuickTileIds.bluetooth,
+           MobileQuickTileIds.media,
+         ],
+-        defaultHiddenIds: MobileQuickTileIds.defaultHidden,
++        defaultHiddenIds: const {MobileQuickTileIds.media},
+       );
+       expect(resolvedEnabled.visible, <String>[
+         MobileQuickTileIds.media,
 @@ -510,4 +512,39 @@ void main() {
        expect(target, const QuickTileDropTarget(visible: true, index: 1));
      });

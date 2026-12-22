@@ -352,14 +352,15 @@ const qsTileSections = <(String, List<String>)>[
       DenialQuickTiles.screenRecording,
       DenialQuickTiles.flashlight,
       DenialQuickTiles.autoRotate,
+      DenialQuickTiles.media,
     ],
   ),
 ];
 
 /// The user's tiles completed with the [available] ones they have not placed
 /// or hidden yet. Saved tiles that are unavailable now keep their place in
-/// [order]. New tiles start small at the end, except the connections: they
-/// are wide, as in Denial, and Wi-Fi and Bluetooth come first.
+/// [order]. New tiles start small at the end, except the connections and the
+/// player: they are wide, and Wi-Fi and Bluetooth come first.
 ({List<String> order, Map<String, QsTileSize> sizes}) resolveQsTiles({
   required List<String> saved,
   required List<String> compact,
@@ -387,7 +388,8 @@ const qsTileSections = <(String, List<String>)>[
             : compact.contains(id) ||
                   added.contains(id) &&
                       !leading.contains(id) &&
-                      id != DenialQuickTiles.mobileData
+                      id != DenialQuickTiles.mobileData &&
+                      id != DenialQuickTiles.media
             ? QsTileSize.small
             : QsTileSize.wide,
     },

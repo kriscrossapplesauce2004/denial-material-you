@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/settings.dart';
@@ -8,6 +9,7 @@ import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 import 'package:denial_material_you/src/color/theme.dart';
 import 'package:denial_material_you/src/panels/qs_catalog.dart';
+import 'package:denial_material_you/src/panels/qs_plugin_cards.dart';
 import 'package:denial_material_you/src/panels/qs_power_page.dart';
 import 'package:denial_material_you/src/panels/qs_tiles.dart';
 import 'package:denial_material_you/src/preferences.dart';
@@ -24,6 +26,42 @@ class _Preferences extends MaterialYouPreferencesController {
   @override
   void update(MaterialYouPreferences next) => state = next;
 }
+
+class _Player implements MediaPlayerService {
+  static final asked = <String>[];
+  @override
+  Future<void> playPause() async => asked.add('playPause');
+  @override
+  Future<void> next() async => asked.add('next');
+  @override
+  Future<void> previous() async => asked.add('previous');
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Steps implements ShellDashboardCard {
+  @override
+  String get id => 'org.example.stepsToday';
+  @override
+  Widget build(BuildContext context) => const Text('6204 steps');
+}
+
+final _song = MprisPlaybackState(
+  serviceName: 'x',
+  identity: 'Player',
+  title: 'Midnight City',
+  artists: const ['M83'],
+  album: '',
+  artUrl: '',
+  length: const Duration(minutes: 4),
+  position: const Duration(minutes: 1),
+  observedAt: DateTime(2026),
+  status: MprisPlaybackStatus.paused,
+  canGoNext: true,
+  canGoPrevious: true,
+  canPlay: true,
+  canPause: true,
+);
 
 class _Settings extends ShellSettingsController {
   @override
@@ -149,7 +187,9 @@ void main() {
     WidgetTester tester,
     Widget child, {
     MaterialYouPreferences preferences = const MaterialYouPreferences(),
+    MprisPlaybackState? song,
   }) async {
+    final playback = song ?? MprisPlaybackState.unavailable();
     tester.view
       ..physicalSize = const Size(500, 1400)
       ..devicePixelRatio = 1;
@@ -170,6 +210,8 @@ void main() {
         mobileNetworkProvider.overrideWithValue(
           const AsyncData(MobileNetworkSnapshot()),
         ),
+        mediaPlaybackProvider.overrideWithValue(AsyncData(playback)),
+        mediaPlayerServiceProvider.overrideWithValue(_Player()),
         bluetoothProvider.overrideWith(_Bluetooth.new),
         userAppWindowsProvider.overrideWithValue(const []),
         shellAccentProvider.overrideWithValue(
@@ -258,6 +300,44 @@ void main() {
     expect(large(), [DenialQuickTiles.wifi]);
   });
 
+  testWidgets('the player is a wide tile while one is open', (tester) async {
+    _Player.asked.clear();
+    await pump(tester, const QsToggleGridSection());
+    expect(find.byKey(const ValueKey(DenialQuickTiles.media)), findsNothing);
+
+    await pump(tester, const QsToggleGridSection(), song: _song);
+    final tile = find.byKey(const ValueKey(DenialQuickTiles.media));
+    expect(tester.getSize(tile), const Size((372 - 9) / 2, 60));
+    expect(find.text('Midnight City'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Play'));
+    await tester.tap(find.bySemanticsLabel('Next track'));
+    expect(_Player.asked, ['playPause', 'next']);
+  });
+
+  testWidgets('the widget of a plugin can be turned off', (tester) async {
+    shellDashboardCards = [_Steps()];
+    addTearDown(() => shellDashboardCards = const []);
+    expect(qsCardLabel('org.example.stepsToday'), 'Steps today');
+    await pump(
+      tester,
+      Column(
+        children: [
+          const QsPluginCards(),
+          Expanded(child: QsEditPage(onBack: () {})),
+        ],
+      ),
+    );
+    expect(find.text('6204 steps'), findsOneWidget);
+    await tester.ensureVisible(find.text('Steps today'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Steps today'));
+    await tester.pumpAndSettle();
+    expect(find.text('6204 steps'), findsNothing);
+    await tester.tap(find.text('Steps today'));
+    await tester.pumpAndSettle();
+    expect(find.text('6204 steps'), findsOneWidget);
+  });
+
   testWidgets('the power page asks before it ends the session', (tester) async {
     var closed = 0;
     _Session.asked.clear();
@@ -274,6 +354,7 @@ void main() {
         Icons.lock_outline_rounded,
         Icons.bedtime_outlined,
         Icons.logout_rounded,
+        Icons.refresh_rounded,
         Icons.restart_alt_rounded,
         Icons.power_settings_new_rounded,
       ])
@@ -281,7 +362,7 @@ void main() {
           find.ancestor(of: find.byIcon(icon), matching: find.byType(InkWell)),
         ),
     ];
-    expect(circles.toSet(), {const Size(60, 60)});
+    expect(circles.toSet(), {const Size(88, 88)});
 
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:denial_flutter_sdk/shell.dart' show userAppWindowsProvider;
 import 'package:denial_flutter_sdk/state.dart';
@@ -7,12 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../color/theme.dart';
-import 'qs_catalog.dart' show qsBatteryNote;
 import 'qs_math.dart';
 import 'qs_page.dart';
 
-/// The power page: the battery, then lock, sleep and what ends the session.
-/// Those last ones turn the page into a question that shows what is open.
+/// The power page: lock, sleep and what ends the session as large circles, all
+/// alike. What ends the session turns the page into a question that shows what is open.
 class QsPowerPage extends ConsumerStatefulWidget {
   const QsPowerPage({
     required this.onBack,
@@ -36,20 +34,6 @@ class QsPowerPage extends ConsumerStatefulWidget {
 class _QsPowerPageState extends ConsumerState<QsPowerPage> {
   /// What the page asks about.
   QsPowerChoice? _asking;
-
-  /// Read once: it only says roughly how long.
-  final String? _uptime = _readUptime();
-
-  static String? _readUptime() {
-    try {
-      final text = File('/proc/uptime').readAsStringSync();
-      return qsUptimeLabel(
-        Duration(seconds: double.parse(text.split(' ').first).floor()),
-      );
-    } on Object {
-      return null;
-    }
-  }
 
   static SessionPowerAction _action(QsPowerChoice choice) => switch (choice) {
     QsPowerChoice.lock => SessionPowerAction.lock,
@@ -109,61 +93,36 @@ class _QsPowerPageState extends ConsumerState<QsPowerPage> {
   }
 
   List<Widget> _choices(SessionPowerState state) {
-    final battery = ref.watch(upowerProvider).snapshot?.batteries.firstOrNull;
-    final charge = battery?.percentage;
-    final uptime = _uptime;
     SessionActionAvailability of(QsPowerChoice choice) =>
         state.availabilityFor(_action(choice));
     VoidCallback? tap(QsPowerChoice choice) =>
         !state.busy && of(choice).enabled ? () => _choose(choice) : null;
-    Widget button(QsPowerChoice choice) => Expanded(
-      child: _PowerCircle(
-        icon: _icon(choice),
-        label: choice.label,
-        destructive: choice == QsPowerChoice.powerOff,
-        why: of(choice).enabled ? null : of(choice).unavailableReason,
-        onTap: tap(choice),
-      ),
-    );
     return [
-      if (battery != null && charge != null) ...[
-        QsPageHero(
-          value: '${charge.round()}%',
-          note: [
-            qsBatteryNote(battery),
-            if (uptime != null) 'on for $uptime',
-          ].join(' · '),
-        ),
-        QsPageLevel(level: charge / 100),
-      ] else if (uptime != null)
-        QsPageHero(value: uptime, note: 'Since this computer was started'),
       Padding(
-        padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 24,
+          runSpacing: 20,
           children: [
-            button(QsPowerChoice.lock),
-            button(QsPowerChoice.suspend),
-            button(QsPowerChoice.logout),
-            button(QsPowerChoice.reboot),
-            button(QsPowerChoice.powerOff),
+            for (final choice in [
+              QsPowerChoice.lock,
+              QsPowerChoice.suspend,
+              // Most computers are not set up for it.
+              if (of(QsPowerChoice.hibernate).enabled) QsPowerChoice.hibernate,
+              QsPowerChoice.logout,
+              QsPowerChoice.restartDenial,
+              QsPowerChoice.reboot,
+              QsPowerChoice.powerOff,
+            ])
+              _PowerCircle(
+                icon: _icon(choice),
+                label: choice.label,
+                why: of(choice).enabled ? null : of(choice).unavailableReason,
+                onTap: tap(choice),
+              ),
           ],
         ),
-      ),
-      const QsPageSection('More'),
-      // Most computers are not set up for it.
-      if (of(QsPowerChoice.hibernate).enabled)
-        QsPageRow(
-          icon: _icon(QsPowerChoice.hibernate),
-          title: QsPowerChoice.hibernate.label,
-          subtitle: 'Uses no power and keeps apps open',
-          onTap: tap(QsPowerChoice.hibernate),
-        ),
-      QsPageRow(
-        icon: _icon(QsPowerChoice.restartDenial),
-        title: QsPowerChoice.restartDenial.label,
-        subtitle: 'Starts only the desktop again',
-        onTap: tap(QsPowerChoice.restartDenial),
       ),
     ];
   }
@@ -264,16 +223,14 @@ class _PowerCircle extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.destructive = false,
     this.why,
   });
 
-  static const double size = 60;
+  static const double size = 88;
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
-  final bool destructive;
 
   /// Why it can't be used now.
   final String? why;
@@ -281,12 +238,8 @@ class _PowerCircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sys = MaterialYouScope.of(context).sys;
-    final scheme = Theme.of(context).colorScheme;
-    final red = destructive && onTap != null;
     final alpha = onTap == null ? 0.38 : 1.0;
-    final ink = (red ? scheme.onErrorContainer : sys.onPanel).withValues(
-      alpha: alpha,
-    );
+    final ink = sys.onPanel.withValues(alpha: alpha);
     final button = Semantics(
       button: true,
       enabled: onTap != null,
@@ -296,33 +249,41 @@ class _PowerCircle extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Column(
-          children: [
-            Material(
-              color: red ? scheme.errorContainer : sys.control,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                hoverColor: ink.withValues(alpha: 0.08),
-                focusColor: ink.withValues(alpha: 0.12),
-                child: SizedBox.square(
-                  dimension: size,
-                  child: Icon(icon, size: 26, color: ink),
+        child: SizedBox(
+          width: size,
+          child: Column(
+            children: [
+              Material(
+                color: sys.control,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onTap,
+                  hoverColor: ink.withValues(alpha: 0.08),
+                  focusColor: ink.withValues(alpha: 0.12),
+                  child: SizedBox.square(
+                    dimension: size,
+                    child: Icon(icon, size: 30, color: ink),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 13.5,
-                color: sys.onPanel.withValues(alpha: alpha),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 14.5,
+                  color: sys.onPanel.withValues(alpha: alpha),
+                  fontVariations: [
+                    const FontVariation('wght', 480),
+                    // A longer name narrows before it is cut.
+                    if (label.length > 11) const FontVariation('wdth', 78),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

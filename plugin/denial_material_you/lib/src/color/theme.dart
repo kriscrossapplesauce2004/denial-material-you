@@ -1054,7 +1054,7 @@ final class SystemRoles {
       panel: Color(dark ? t.accent20 : t.accent88),
       onPanel: Color(dark ? 0xFFFFFFFF : t.accent10),
       onPanelVariant: Color(dark ? t.accent80 : t.accent40),
-      control: Color(dark ? t.accent12 : t.accent97),
+      control: Color(dark ? t.accent12 : t.accentTint),
       controlOn: Color(dark ? t.accent70 : t.accent40),
       onControlOn: Color(dark ? t.accent10 : 0xFFFFFFFF),
       menu: Color(dark ? t.accent18 : t.accent94),

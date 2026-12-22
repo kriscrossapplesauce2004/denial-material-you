@@ -181,7 +181,18 @@ final class MaterialYouTones {
       accent88 = s.primaryPalette.get(88),
       accent92 = s.primaryPalette.get(92),
       accent94 = s.primaryPalette.get(94),
-      accent97 = s.primaryPalette.get(97);
+      accent97 = s.primaryPalette.get(97),
+      accentTint = _tint(s.primaryPalette);
+
+  /// The lightest tone from 97 down to 94 that still shows its colour. Green
+  /// does at 97, where red and blue are all but white.
+  static int _tint(TonalPalette palette) {
+    for (var tone = 97; tone > 94; tone--) {
+      final color = palette.get(tone);
+      if (Hct.fromInt(color).chroma >= 14) return color;
+    }
+    return palette.get(94);
+  }
 
   /// Builds the scheme for a wallpaper seed. [contrast] runs from -1 to 1;
   /// 0 is Material's standard contrast.
@@ -275,6 +286,9 @@ final class MaterialYouTones {
   /// The launcher sheet's tint: the primary hue at its most colourful tone.
   final int secondary20, secondary30, secondary80, secondary90;
   final int accent97;
+
+  /// Light controls that are off, with a hint of the wallpaper in any hue.
+  final int accentTint;
 
   /// Denial obsidian app surface overrides (ROADMAP §4.1): deep warm obsidian
   /// (`neutralPalette.tone(6)` dark / `tone(98)` light) paired with M3 accents.

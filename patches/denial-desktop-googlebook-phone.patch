@@ -13743,10 +13743,10 @@ index 4404f41..29ddaee 100644
  
    /// Start edge of the expanded block, in reference units, so the clock
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart b/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
-index 3cb2dbb..82cf18d 100644
+index 3cb2dbb..cc91dbb 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
-@@ -489,7 +489,10 @@ class _ShadeHeaderStatusLayerState
+@@ -489,7 +489,11 @@ class _ShadeHeaderStatusLayerState
                            progress: widget.progress,
                            from: foreground,
                            to: panelText,
@@ -13754,11 +13754,12 @@ index 3cb2dbb..82cf18d 100644
 +                          builder: (_, color) => _HeaderClock(
 +                            progress: widget.progress,
 +                            color: color,
++                            accent: ShellTheme.of(context).accent,
 +                          ),
                          ),
                          builder: (context, child) {
                            final fraction =
-@@ -623,14 +626,17 @@ class _StatusClock extends ConsumerStatefulWidget {
+@@ -623,14 +627,17 @@ class _StatusClock extends ConsumerStatefulWidget {
  class _StatusClockState extends ConsumerState<_StatusClock> {
    static final TextStyle _baseStyle = ShellText.statusClock.copyWith(
      fontSize: ShadeHeaderClock.fontSize,
@@ -13780,7 +13781,7 @@ index 3cb2dbb..82cf18d 100644
    Widget? _frozen;
  
    @override
-@@ -647,45 +653,148 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
+@@ -647,45 +654,166 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
      final now = ref.watch(clockProvider).value ?? DateTime.now();
      final key = _clockFormatKey(context, now);
      if (_cachedKey != key || _cachedTime == null) {
@@ -13845,13 +13846,21 @@ index 3cb2dbb..82cf18d 100644
 +}
 +
 +/// The clock while the shade is open. It starts as the status bar's and gets
-+/// lighter as it grows, as large type should, with the colon at the height of
++/// lighter as it grows, as large type should, and its
++/// minutes take the wallpaper's colour, with the colon at the height of
 +/// the figures' middle. A new minute rolls in.
 +class _HeaderClock extends ConsumerWidget {
-+  const _HeaderClock({required this.progress, required this.color});
++  const _HeaderClock({
++    required this.progress,
++    required this.color,
++    required this.accent,
++  });
 +
 +  final Animation<double> progress;
 +  final Color color;
++
++  /// The minutes', once the shade is open.
++  final Color accent;
 +
 +  /// Each weight is a font of its own to the rasterizer, so only a few.
 +  static const _steps = 6;
@@ -13897,9 +13906,19 @@ index 3cb2dbb..82cf18d 100644
 +                  0,
 +                  -0.085 * ShadeHeaderClock.fontSize * fraction,
 +                ),
-+                child: Text(parts.between, style: ink),
++                child: Text(
++                  parts.between,
++                  style: ink.copyWith(
++                    color: color.withValues(
++                      alpha: color.a * (1 - 0.4 * fraction),
++                    ),
++                  ),
++                ),
 +              ),
-+              _RollingFigures(parts.minutes, style: ink),
++              _RollingFigures(
++                parts.minutes,
++                style: ink.copyWith(color: Color.lerp(color, accent, fraction)),
++              ),
 +              if (parts.after.isNotEmpty)
 +                Padding(
 +                  padding: EdgeInsets.only(left: 1.2 * fraction),

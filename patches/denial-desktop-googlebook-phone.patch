@@ -2739,10 +2739,10 @@ index 0000000..019fb1d
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_motion.dart b/plugins/denial_desktop/lib/src/widgets/google/google_motion.dart
 new file mode 100644
-index 0000000..f1bdb88
+index 0000000..18619c7
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/google/google_motion.dart
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,144 @@
 +import 'dart:math' as math;
 +
 +import 'package:flutter/physics.dart';
@@ -2884,100 +2884,6 @@ index 0000000..f1bdb88
 +          child: child,
 +        );
 +      },
-+    ),
-+  );
-+}
-+
-+/// The scalloped "cookie" of Material's shape set. [depth] 0 is a circle.
-+class GoogleCookieBorder extends ShapeBorder {
-+  const GoogleCookieBorder({this.lobes = 9, this.depth = 1, this.turn = 0});
-+
-+  final int lobes;
-+  final double depth;
-+
-+  /// In radians.
-+  final double turn;
-+
-+  @override
-+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-+
-+  @override
-+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-+      getOuterPath(rect, textDirection: textDirection);
-+
-+  @override
-+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-+    const steps = 144;
-+    final wave = 0.045 * depth;
-+    final radius = rect.shortestSide / 2 / (1 + math.max(0, wave));
-+    final path = Path();
-+    for (var step = 0; step < steps; step++) {
-+      final angle = step / steps * 2 * math.pi;
-+      final reach = radius * (1 + wave * math.cos(angle * lobes));
-+      final point =
-+          rect.center +
-+          Offset(math.cos(angle + turn), math.sin(angle + turn)) * reach;
-+      step == 0
-+          ? path.moveTo(point.dx, point.dy)
-+          : path.lineTo(point.dx, point.dy);
-+    }
-+    return path..close();
-+  }
-+
-+  @override
-+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
-+
-+  @override
-+  ShapeBorder scale(double t) => this;
-+
-+  @override
-+  bool operator ==(Object other) =>
-+      other is GoogleCookieBorder &&
-+      other.lobes == lobes &&
-+      other.depth == depth &&
-+      other.turn == turn;
-+
-+  @override
-+  int get hashCode => Object.hash(lobes, depth, turn);
-+}
-+
-+/// An icon on a cookie that rolls round into a circle when it is not
-+/// [active].
-+class GoogleCookie extends StatelessWidget {
-+  const GoogleCookie({
-+    required this.active,
-+    required this.size,
-+    required this.color,
-+    required this.child,
-+    super.key,
-+  });
-+
-+  final bool active;
-+  final double size;
-+  final Color color;
-+  final Widget child;
-+
-+  @override
-+  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
-+    tween: ColorTween(end: color),
-+    duration: MediaQuery.disableAnimationsOf(context)
-+        ? Duration.zero
-+        : const Duration(milliseconds: 150),
-+    child: SizedBox.square(
-+      dimension: size,
-+      child: Center(child: child),
-+    ),
-+    builder: (context, color, child) => GoogleSpring(
-+      value: active ? 1 : 0,
-+      spring: GoogleSprings.standard,
-+      child: child,
-+      builder: (context, on, child) => DecoratedBox(
-+        decoration: ShapeDecoration(
-+          color: color,
-+          shape: GoogleCookieBorder(depth: on, turn: on * math.pi / 2),
-+        ),
-+        child: child,
-+      ),
 +    ),
 +  );
 +}
@@ -7617,7 +7523,7 @@ index e4dfeb3..4c5e338 100644
    const _EmptyNotifications();
  
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
-index ccdcf48..59f2db0 100644
+index ccdcf48..1b07582 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 @@ -1,9 +1,9 @@
@@ -8194,8 +8100,7 @@ index ccdcf48..59f2db0 100644
 +class _QuickTileState extends State<QuickTile> {
    bool _focused = false;
 -  late final _TilePour _pour = _TilePour(this, widget.active);
-+  bool _pressed = false;
- 
+-
 -  /// Where the last tap landed across the tile, 0 to 1; the liquid pours
 -  /// in or drains out there. A state that changes much later, or from
 -  /// elsewhere, pours from the middle.
@@ -8204,7 +8109,8 @@ index ccdcf48..59f2db0 100644
 -
 -  ValueListenable<double>? _reveal;
 -  double _revealAmount = 1;
--
++  bool _pressed = false;
+ 
 -  @override
 -  void didChangeDependencies() {
 -    super.didChangeDependencies();
@@ -8280,7 +8186,7 @@ index ccdcf48..59f2db0 100644
        enabled: widget.enabled || widget.onLongPress != null,
        toggled: widget.isAction ? null : widget.active,
        label:
-@@ -677,527 +745,266 @@ class _QuickTileState extends State<QuickTile>
+@@ -677,527 +745,265 @@ class _QuickTileState extends State<QuickTile>
          },
          child: GestureDetector(
            behavior: HitTestBehavior.opaque,
@@ -8317,14 +8223,11 @@ index ccdcf48..59f2db0 100644
 -      content: (ink) => Padding(
 -        padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
 -        child: Row(
-+  /// Two buttons on one tile: the chip switches, the rest opens the list.
++  /// Two buttons on one tile: the icon switches, the rest opens the list.
 +  Widget _buildSplit(BuildContext context) => RepaintBoundary(
 +    child: LayoutBuilder(
-+      builder: (context, constraints) => _surface(
-+        color: _resting(context, GoogleLook.of(context)),
-+        radius: widget.active && !QuickTileEditScope.of(context)
-+            ? _activeRadius(constraints.maxHeight)
-+            : constraints.maxHeight / 2,
++      builder: (context, constraints) => _wideSurface(
++        constraints.maxHeight,
 +        child: Stack(
 +          fit: StackFit.expand,
            children: [
@@ -8363,25 +8266,8 @@ index ccdcf48..59f2db0 100644
 +                    child: _wideContent(constraints.maxHeight),
 +                  ),
 +                ),
-               ),
-             ),
--            const SizedBox(width: 2),
--            Expanded(
--              child: Column(
--                mainAxisAlignment: MainAxisAlignment.center,
--                crossAxisAlignment: CrossAxisAlignment.start,
--                children: [
--                  Text(
--                    widget.title,
--                    maxLines: 1,
--                    overflow: TextOverflow.ellipsis,
--                    style: TextStyle(
--                      color: ink.foreground,
--                      fontSize: 18,
--                      height: 1.08,
--                      fontWeight: FontWeight.w600,
--                      decoration: TextDecoration.none,
--                    ),
++              ),
++            ),
 +            PositionedDirectional(
 +              start: 0,
 +              top: 0,
@@ -8399,58 +8285,22 @@ index ccdcf48..59f2db0 100644
 +                    behavior: HitTestBehavior.opaque,
 +                    onTap: widget.enabled ? widget.onTap : null,
 +                    onLongPress: widget.onLongPress,
-                   ),
--                  if (widget.subtitle != null) ...[
--                    const SizedBox(height: 3),
--                    Text(
--                      widget.subtitle!,
--                      maxLines: 1,
--                      overflow: TextOverflow.ellipsis,
--                      style: TextStyle(
--                        color: ink.secondary,
--                        fontSize: 14,
--                        height: 1,
--                        decoration: TextDecoration.none,
--                      ),
--                    ),
--                  ],
--                ],
++                  ),
 +                ),
                ),
              ),
--            if (widget.onDetails != null)
--              _TileDetailsButton(
--                label: context.l10n.quickSettingsOpenDetails(widget.title),
--                foreground: ink.foreground,
--                expanded: widget.detailsExpanded,
--                onPressed: widget.onDetails!,
--              ),
-           ],
-         ),
-       ),
--      off: off,
--      on: on,
--    );
--  }
+-            const SizedBox(width: 2),
+-            Expanded(
+-              child: Column(
+-                mainAxisAlignment: MainAxisAlignment.center,
+-                crossAxisAlignment: CrossAxisAlignment.start,
+-                children: [
++          ],
++        ),
++      ),
 +    ),
 +  );
- 
--  Widget _buildSmall(_TileInk off, _TileInk on, double radius) {
--    final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
--    return _animatedSurface(
--      radius: radius,
--      off: off,
--      on: on,
--      content: (ink) => Center(
--        child: widget.busy
--            ? SizedBox.square(
--                dimension: 22 * visualScale,
--                child: CircularProgressIndicator(
--                  strokeWidth: 2 * visualScale,
--                  color: ink.foreground,
--                ),
--              )
--            : Icon(widget.icon, color: ink.foreground, size: 30 * visualScale),
++
 +  Widget _focusable({
 +    required bool enabled,
 +    required VoidCallback onInvoke,
@@ -8469,7 +8319,7 @@ index ccdcf48..59f2db0 100644
 +          onInvoke();
 +          return null;
 +        },
-       ),
++      ),
 +    },
 +    child: child,
 +  );
@@ -8496,16 +8346,167 @@ index ccdcf48..59f2db0 100644
 +        )
 +      : Icon(widget.icon, color: color, size: size);
 +
-+  /// A tile with one job fills whole when on. One that also opens a list, or
-+  /// is a row of a dialog, keeps its body and lights the chip instead.
-+  Widget _buildWide(double height) {
++  Widget _buildWide(double height) =>
++      _wideSurface(height, child: _wideContent(height));
++
++  /// A tile that is on fills whole, its icon included. A row of a page keeps
++  /// to the page and shows it in its text and a check.
++  Widget _wideSurface(double height, {required Widget child}) {
 +    final scheme = GoogleLook.of(context);
 +    final active = widget.active && !QuickTileEditScope.of(context);
-+    final fills = _fills;
 +    return _surface(
-+      color: active && fills ? scheme.primary : _resting(context, scheme),
++      color: active && !_onPage ? scheme.primary : _resting(context, scheme),
 +      radius: active ? _activeRadius(height) : height / 2,
-+      child: _wideContent(height),
++      child: child,
++    );
++  }
++
++  bool get _onPage => QuickTileDialogGrid.maybeOf(context) != null;
++
++  Widget _wideContent(double height) {
++    final scheme = GoogleLook.of(context);
++    final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
++    final editing = QuickTileEditScope.of(context);
++    final active = widget.active && !editing;
++    final filled = active && !_onPage;
++    final alpha = widget.enabled || editing ? 1.0 : 0.5;
++    final foreground =
++        (filled
++                ? scheme.onPrimary
++                : active
++                ? scheme.primary
++                : scheme.onSurface)
++            .withValues(alpha: alpha);
++    final secondary = (filled ? scheme.onPrimary : scheme.onSurfaceVariant)
++        .withValues(alpha: filled ? 0.8 : alpha);
++    const inset = 7.0;
++    return Padding(
++      padding: EdgeInsetsDirectional.fromSTEB(_onPage ? 10 : inset, 0, 10, 0),
++      child: Row(
++        children: [
++          SizedBox(
++            width: _onPage ? 24 : height - inset * 2,
++            child: Center(child: _icon(foreground, 22 * visualScale)),
++          ),
++          SizedBox(width: _onPage ? 18 : 4),
++          Expanded(
++            child: Column(
++              mainAxisAlignment: MainAxisAlignment.center,
++              crossAxisAlignment: CrossAxisAlignment.start,
++              children: [
++                Text(
++                  widget.title,
++                  maxLines: widget.subtitle == null || editing ? 2 : 1,
++                  overflow: TextOverflow.ellipsis,
++                  style: TextStyle(
++                    color: foreground,
++                    fontSize: 15,
++                    height: 1.15,
++                    fontWeight: FontWeight.w500,
++                    // A longer name narrows before it is cut.
++                    fontVariations: [
++                      ...GoogleLook.rounded,
++                      if (widget.title.length > 11)
++                        const FontVariation('wdth', 86),
++                    ],
++                    decoration: TextDecoration.none,
++                  ),
++                ),
++                if (widget.subtitle != null && !editing) ...[
++                  const SizedBox(height: 2),
+                   Text(
+-                    widget.title,
++                    widget.subtitle!,
+                     maxLines: 1,
+                     overflow: TextOverflow.ellipsis,
+                     style: TextStyle(
+-                      color: ink.foreground,
+-                      fontSize: 18,
+-                      height: 1.08,
+-                      fontWeight: FontWeight.w600,
++                      color: secondary,
++                      fontSize: 13,
++                      height: 1.1,
+                       decoration: TextDecoration.none,
+                     ),
+                   ),
+-                  if (widget.subtitle != null) ...[
+-                    const SizedBox(height: 3),
+-                    Text(
+-                      widget.subtitle!,
+-                      maxLines: 1,
+-                      overflow: TextOverflow.ellipsis,
+-                      style: TextStyle(
+-                        color: ink.secondary,
+-                        fontSize: 14,
+-                        height: 1,
+-                        decoration: TextDecoration.none,
+-                      ),
+-                    ),
+-                  ],
+                 ],
+-              ),
++              ],
+             ),
+-            if (widget.onDetails != null)
+-              _TileDetailsButton(
+-                label: context.l10n.quickSettingsOpenDetails(widget.title),
+-                foreground: ink.foreground,
+-                expanded: widget.detailsExpanded,
+-                onPressed: widget.onDetails!,
+-              ),
+-          ],
+-        ),
++          ),
++          if (widget.onDetails != null && widget.detailsExpanded != null)
++            _TileDetailsButton(
++              label: context.l10n.quickSettingsOpenDetails(widget.title),
++              foreground: secondary,
++              expanded: widget.detailsExpanded,
++              onPressed: widget.onDetails!,
++            )
++          else if (active && _onPage)
++            Icon(Icons.check_rounded, size: 22, color: foreground),
++        ],
+       ),
+-      off: off,
+-      on: on,
+     );
+   }
+ 
+-  Widget _buildSmall(_TileInk off, _TileInk on, double radius) {
++  /// A stadium while off; on, it fills with the accent and squares off.
++  Widget _buildSmall(double height) {
++    final scheme = GoogleLook.of(context);
+     final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
+-    return _animatedSurface(
+-      radius: radius,
+-      off: off,
+-      on: on,
+-      content: (ink) => Center(
+-        child: widget.busy
+-            ? SizedBox.square(
+-                dimension: 22 * visualScale,
+-                child: CircularProgressIndicator(
+-                  strokeWidth: 2 * visualScale,
+-                  color: ink.foreground,
++    final editing = QuickTileEditScope.of(context);
++    final active = widget.active && !editing;
++    return _surface(
++      color: active ? scheme.primary : _resting(context, scheme),
++      radius: active ? _activeRadius(height) : height / 2,
++      child: Center(
++        child: _icon(
++          active
++              ? scheme.onPrimary
++              : scheme.onSurface.withValues(
++                  alpha: widget.enabled || editing ? 1 : 0.4,
+                 ),
+-              )
+-            : Icon(widget.icon, color: ink.foreground, size: 30 * visualScale),
++          22 * visualScale,
++        ),
+       ),
      );
    }
  
@@ -8513,11 +8514,14 @@ index ccdcf48..59f2db0 100644
 -  /// when it turns on and drained out when it turns off. The contents are
 -  /// drawn in the off ink above the liquid and in the on ink beneath it.
 -  Widget _animatedSurface({
--    required double radius,
++  Widget _surface({
++    required Color color,
+     required double radius,
 -    required _TileInk off,
 -    required _TileInk on,
 -    required Widget Function(_TileInk ink) content,
--  }) {
++    required Widget child,
+   }) {
 -    final theme = ShellTheme.of(context);
 -    final accent = theme.accentPalette;
 -    final glass = theme.transparencyMode == ShellTransparencyMode.glass;
@@ -8530,7 +8534,15 @@ index ccdcf48..59f2db0 100644
 -      offBorder: _focused
 -          ? accent.primary
 -          : glass
--          ? null
++    final scheme = GoogleLook.of(context);
++    return GoogleSurface(
++      // Held, a tile only lights up: Googlebook's keep their size.
++      color: _pressed
++          ? Color.alphaBlend(scheme.onSurface.withValues(alpha: 0.1), color)
++          : color,
++      radius: radius,
++      outline: !_focused
+           ? null
 -          : context.shellColors.hairlineSoft,
 -      onBorder: _focused || !glass ? accent.primary : null,
 -      borderWidth: _focused ? 1.5 : 1,
@@ -8560,39 +8572,9 @@ index ccdcf48..59f2db0 100644
 -                  clipBehavior: dry && wet ? Clip.antiAlias : Clip.none,
 -                  child: content(ink),
 -                ),
-+  bool get _fills =>
-+      widget.onDetails == null && QuickTileDialogGrid.maybeOf(context) == null;
-+
-+  Widget _wideContent(double height) {
-+    final scheme = GoogleLook.of(context);
-+    final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
-+    final editing = QuickTileEditScope.of(context);
-+    final active = widget.active && !editing;
-+    final filled = active && _fills;
-+    final alpha = widget.enabled || editing ? 1.0 : 0.5;
-+    final foreground = (filled ? scheme.onPrimary : scheme.onSurface)
-+        .withValues(alpha: alpha);
-+    final secondary = (filled ? scheme.onPrimary : scheme.onSurfaceVariant)
-+        .withValues(alpha: filled ? 0.8 : alpha);
-+    const inset = 7.0;
-+    final chip = height - inset * 2;
-+    return Padding(
-+      padding: const EdgeInsetsDirectional.fromSTEB(inset, 0, 10, 0),
-+      child: Row(
-+        children: [
-+          GoogleSurface(
-+            width: chip,
-+            height: chip,
-+            // Off, the whole tile is one colour, its icon included.
-+            color: scheme.primary.withValues(alpha: active ? 1 : 0),
-+            radius: active ? chip * 0.3 : chip / 2,
-+            child: Center(
-+              child: _icon(
-+                active ? scheme.onPrimary : foreground,
-+                22 * visualScale,
-               ),
-             ),
-           ),
+-              ),
+-            ),
+-          ),
 -        );
 -        // Only an off tile frosts its backdrop, as before the liquid: a lit
 -        // tile sloshing below its brim does not pay for a blur.
@@ -8613,60 +8595,12 @@ index ccdcf48..59f2db0 100644
 -                fit: StackFit.expand,
 -                children: [layer(off, false, dry), layer(on, true, wet)],
 -              ),
-+          const SizedBox(width: 10),
-+          Expanded(
-+            child: Column(
-+              mainAxisAlignment: MainAxisAlignment.center,
-+              crossAxisAlignment: CrossAxisAlignment.start,
-+              children: [
-+                Text(
-+                  widget.title,
-+                  maxLines: widget.subtitle == null || editing ? 2 : 1,
-+                  overflow: TextOverflow.ellipsis,
-+                  style: TextStyle(
-+                    color: foreground,
-+                    fontSize: 15,
-+                    height: 1.15,
-+                    fontWeight: FontWeight.w500,
-+                    // A longer name narrows before it is cut.
-+                    fontVariations: [
-+                      ...GoogleLook.rounded,
-+                      if (widget.title.length > 11)
-+                        const FontVariation('wdth', 86),
-+                    ],
-+                    decoration: TextDecoration.none,
-+                  ),
-+                ),
-+                if (widget.subtitle != null && !editing) ...[
-+                  const SizedBox(height: 2),
-+                  Text(
-+                    widget.subtitle!,
-+                    maxLines: 1,
-+                    overflow: TextOverflow.ellipsis,
-+                    style: TextStyle(
-+                      color: secondary,
-+                      fontSize: 13,
-+                      height: 1.1,
-+                      decoration: TextDecoration.none,
-+                    ),
-+                  ),
-+                ],
-+              ],
-             ),
-           ),
+-            ),
+-          ),
 -        );
 -      },
-+          if (widget.onDetails != null && widget.detailsExpanded != null)
-+            _TileDetailsButton(
-+              label: context.l10n.quickSettingsOpenDetails(widget.title),
-+              foreground: scheme.onSurfaceVariant,
-+              expanded: widget.detailsExpanded,
-+              onPressed: widget.onDetails!,
-+            ),
-+        ],
-+      ),
-     );
-   }
+-    );
+-  }
 -}
 -
 -@immutable
@@ -8692,7 +8626,7 @@ index ccdcf48..59f2db0 100644
 -  final Color? offBorder;
 -  final Color? onBorder;
 -  final double borderWidth;
- 
+-
 -  @override
 -  bool operator ==(Object other) =>
 -      other is _TileSurfaceColors &&
@@ -8884,25 +8818,10 @@ index ccdcf48..59f2db0 100644
 -    // A small tile sloshes less than a tall bar.
 -    _surface.target = LiquidTuning.surfaceTarget(
 -      (_level.velocity - _slack.velocity) * _height * 0.6,
-+  /// A stadium while off; on, it fills with the accent and squares off.
-+  Widget _buildSmall(double height) {
-+    final scheme = GoogleLook.of(context);
-+    final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
-+    final editing = QuickTileEditScope.of(context);
-+    final active = widget.active && !editing;
-+    return _surface(
-+      color: active ? scheme.primary : _resting(context, scheme),
-+      radius: active ? _activeRadius(height) : height / 2,
-+      child: Center(
-+        child: _icon(
-+          active
-+              ? scheme.onPrimary
-+              : scheme.onSurface.withValues(
-+                  alpha: widget.enabled || editing ? 1 : 0.4,
-+                ),
-+          22 * visualScale,
-+        ),
-+      ),
++          : color == scheme.primary
++          ? scheme.onSurface
++          : scheme.primary,
++      child: child,
      );
 -    _surface.step(dt);
 -    final nextLevel = level;
@@ -8924,8 +8843,8 @@ index ccdcf48..59f2db0 100644
 -    if (visibleSurface || nextLevel != prevLevel || nowPhase != prevPhase) {
 -      _moved();
 -    }
-   }
- 
+-  }
+-
 -  @override
 -  void dispose() {
 -    _ticker.dispose();
@@ -8976,21 +8895,7 @@ index ccdcf48..59f2db0 100644
 -    final shape = RRect.fromRectAndRadius(
 -      Offset.zero & size,
 -      Radius.circular(math.min(radius, size.shortestSide / 2)),
-+  Widget _surface({
-+    required Color color,
-+    required double radius,
-+    required Widget child,
-+  }) {
-+    final scheme = GoogleLook.of(context);
-+    return GoogleSurface(
-+      // Held, a tile only lights up: Googlebook's keep their size.
-+      color: _pressed
-+          ? Color.alphaBlend(scheme.onSurface.withValues(alpha: 0.1), color)
-+          : color,
-+      radius: radius,
-+      outline: _focused ? scheme.primary : null,
-+      child: child,
-     );
+-    );
 -    final level = pour.level;
 -    if (level >= 1) {
 -      canvas.drawRRect(shape, Paint()..color = colors.on);
@@ -9030,7 +8935,7 @@ index ccdcf48..59f2db0 100644
  }
  
  class _TileDetailsButton extends StatefulWidget {
-@@ -1274,248 +1081,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
+@@ -1274,248 +1080,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
    }
  }
  
@@ -9340,7 +9245,7 @@ index ccdcf48..59f2db0 100644
          onShowFocusHighlight: (focused) => setState(() => _focused = focused),
          shortcuts: const <ShortcutActivator, Intent>{
            SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-@@ -1524,23 +1183,65 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1524,23 +1182,65 @@ class _RoundButtonState extends State<_RoundButton> {
          actions: <Type, Action<Intent>>{
            ActivateIntent: CallbackAction<ActivateIntent>(
              onInvoke: (_) {
@@ -9416,7 +9321,7 @@ index ccdcf48..59f2db0 100644
            ),
          ),
        ),
-@@ -1548,6 +1249,46 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1548,6 +1248,46 @@ class _RoundButtonState extends State<_RoundButton> {
    }
  }
  
@@ -11496,10 +11401,10 @@ index 70d416e..62595fd 100644
      super.key,
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/volume_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/volume_detail_surface.dart
 new file mode 100644
-index 0000000..9b7d848
+index 0000000..8162b46
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/volume_detail_surface.dart
-@@ -0,0 +1,422 @@
+@@ -0,0 +1,419 @@
 +import 'package:material_ui/material_ui.dart' show ColorScheme, IconData, Icons;
 +import 'package:flutter/widgets.dart';
 +import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11513,7 +11418,6 @@ index 0000000..9b7d848
 +import '../../state/reference_shell_controller.dart';
 +import '../connectivity/mobile_connection_dialog.dart';
 +import '../google/google_look.dart';
-+import '../google/google_motion.dart';
 +import '../google/google_slider.dart';
 +import '../notification_open.dart';
 +import 'quick_settings_tiles.dart';
@@ -11765,19 +11669,17 @@ index 0000000..9b7d848
 +                child: ExcludeSemantics(
 +                  child: Row(
 +                    children: [
-+                      GoogleCookie(
-+                        active: !muted,
-+                        size: 48,
-+                        color: muted
-+                            ? scheme.surfaceContainerHighest
-+                            : scheme.primary,
++                      SizedBox(
++                        height: 48,
 +                        child: Icon(
 +                          icon,
-+                          size: 22 * scale,
-+                          color: muted ? scheme.onSurface : scheme.onPrimary,
++                          size: 24 * scale,
++                          color: muted
++                              ? scheme.onSurfaceVariant
++                              : scheme.primary,
 +                        ),
 +                      ),
-+                      const SizedBox(width: 12),
++                      const SizedBox(width: 18),
 +                      Expanded(
 +                        child: Column(
 +                          crossAxisAlignment: CrossAxisAlignment.start,

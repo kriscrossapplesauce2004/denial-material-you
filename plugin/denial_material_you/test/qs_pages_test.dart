@@ -173,37 +173,6 @@ void main() {
     expect(events, ['switch', 'open', 'open']);
   });
 
-  testWidgets('a tile that is on is one colour, its icon included', (
-    tester,
-  ) async {
-    await pump(
-      tester,
-      const SizedBox(
-        height: 60,
-        width: 200,
-        child: QsWideTile(
-          icon: Icons.wifi_rounded,
-          title: 'Wi-Fi',
-          subtitle: 'Home',
-          on: true,
-          onToggle: null,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final fills = tester
-        .widgetList<Material>(
-          find.descendant(
-            of: find.byType(QsWideTile),
-            matching: find.byType(Material),
-          ),
-        )
-        .toList();
-    final sys = MaterialYouScope.of(tester.element(find.byType(QsWideTile)))
-        .sys;
-    expect(fills.single.color, sys.controlOn);
-  });
-
   testWidgets('a held tile keeps its size', (tester) async {
     await pump(tester, tile([], wide: true));
     final chip = find.text('Flashlight');

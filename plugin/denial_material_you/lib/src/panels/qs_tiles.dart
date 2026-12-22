@@ -93,7 +93,7 @@ class _QsToggleGridSectionState extends ConsumerState<QsToggleGridSection> {
 /// A Quick Settings tile: a solid stadium, darker than the panel, that turns
 /// into a rounded square and fills with the accent when it is on.
 /// Compact tiles show only the icon (the label is the tooltip); wide tiles
-/// show the icon with the label beside it. As on a Googlebook,
+/// show the icon in its chip with the label beside it. As on a Googlebook,
 /// the icon switches and the name opens the settings; a compact tile has no
 /// name, so a right click or a long press does.
 class QsPillTile extends StatelessWidget {
@@ -179,10 +179,10 @@ ShapeBorder _tileShape(double height, double on) => RoundedRectangleBorder(
   ),
 );
 
-/// A two-column tile (Wi-Fi, Bluetooth, or any tile made wide): one colour,
-/// icon included, that fills with the accent when the tile is on. The icon
-/// toggles; the label opens the details when there are any, otherwise it
-/// toggles too.
+/// A two-column tile (Wi-Fi, Bluetooth, or any tile made wide). The body
+/// stays dark; only the icon chip lights up when the tile is on. Both turn
+/// from round into rounded squares. The icon toggles; the label opens
+/// the details when there are any, otherwise it toggles too.
 class QsWideTile extends StatelessWidget {
   const QsWideTile({
     required this.icon,
@@ -211,79 +211,95 @@ class QsWideTile extends StatelessWidget {
     return SpringValue(
       value: on ? 1.0 : 0.0,
       spring: LiquidSprings.layout,
-      builder: (context, t, _) {
-        final k = t.clamp(0.0, 1.0);
-        final ink = Color.lerp(sys.onPanel, sys.onControlOn, k)!;
-        return Material(
-          color: Color.lerp(sys.control, sys.controlOn, k),
-          shape: _tileShape(QsLayoutMetrics.heroTileHeight, k),
-          clipBehavior: Clip.antiAlias,
-          // Over the whole tile, so its highlight fills the pill. The icon
-          // sits on top and takes its own presses.
-          child: InkWell(
-            onTap: labelTap,
-            hoverColor: ink.withValues(alpha: 0.06),
-            focusColor: ink.withValues(alpha: 0.12),
-            highlightColor: ink.withValues(alpha: 0.08),
-            splashFactory: NoSplash.splashFactory,
-            child: Row(
-              children: [
-                const SizedBox(width: 8),
-                Semantics(
-                  button: true,
-                  toggled: on,
-                  label: title,
-                  child: Tooltip(
-                    message: on ? 'Turn off $title' : 'Turn on $title',
-                    child: InkWell(
-                      onTap: onToggle,
-                      customBorder: const CircleBorder(),
-                      hoverColor: ink.withValues(alpha: 0.10),
-                      child: SizedBox.square(
-                        dimension: QsLayoutMetrics.iconChipSize,
-                        child: Icon(icon, size: 22, color: ink),
+      builder: (context, t, content) => Material(
+        color: sys.control,
+        shape: _tileShape(QsLayoutMetrics.heroTileHeight, t.clamp(0.0, 1.0)),
+        clipBehavior: Clip.antiAlias,
+        child: content,
+      ),
+      // Over the whole tile, so its highlight fills the pill. The icon
+      // sits on top and takes its own presses.
+      child: InkWell(
+        onTap: labelTap,
+        hoverColor: sys.onPanel.withValues(alpha: 0.06),
+        focusColor: sys.onPanel.withValues(alpha: 0.08),
+        highlightColor: sys.onPanel.withValues(alpha: 0.08),
+        splashFactory: NoSplash.splashFactory,
+        child: Row(
+          children: [
+            const SizedBox(width: 8),
+            Semantics(
+              button: true,
+              toggled: on,
+              label: title,
+              child: Tooltip(
+                message: on ? 'Turn off $title' : 'Turn on $title',
+                child: SpringValue(
+                  value: on ? 1.0 : 0.0,
+                  spring: LiquidSprings.layout,
+                  builder: (context, t, _) {
+                    final k = t.clamp(0.0, 1.0);
+                    const size = QsLayoutMetrics.iconChipSize;
+                    final radius =
+                        size / 2 +
+                        (QsLayoutMetrics.iconChipOnRadius - size / 2) * k;
+                    final ink = Color.lerp(sys.onPanel, sys.onControlOn, k)!;
+                    return Material(
+                      // Off, the whole tile is one colour.
+                      color: Color.lerp(sys.control, sys.controlOn, k),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(radius),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: onToggle,
+                        hoverColor: ink.withValues(alpha: 0.10),
+                        child: SizedBox.square(
+                          dimension: size,
+                          child: Icon(icon, size: 22, color: ink),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12, right: 16),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall?.copyWith(
+                        fontSize: 15,
+                        height: 1.2,
+                        color: sys.onPanel,
+                        fontVariations: const [FontVariation('wght', 500)],
                       ),
                     ),
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 4, right: 16),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.titleSmall?.copyWith(
-                            fontSize: 15,
-                            height: 1.2,
-                            color: ink,
-                            fontVariations: const [FontVariation('wght', 500)],
-                          ),
+                    if (subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(
+                          fontSize: 12.5,
+                          height: 1.25,
+                          color: sys.onPanel.withValues(alpha: 0.82),
                         ),
-                        if (subtitle.isNotEmpty)
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodySmall?.copyWith(
-                              fontSize: 12.5,
-                              height: 1.25,
-                              color: ink.withValues(alpha: 0.82),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                      ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 }

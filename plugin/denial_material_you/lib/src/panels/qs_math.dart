@@ -48,6 +48,7 @@ abstract final class QsLayoutMetrics {
   /// Icon container inside a wide tile: a circle while off, a rounded square
   /// while on.
   static const double iconChipSize = 44;
+  static const double iconChipOnRadius = 14;
 
   /// Radius for expanded controls and detail cards.
   static const double gridTileRadius = 18.0;

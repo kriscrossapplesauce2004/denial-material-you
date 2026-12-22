@@ -13,7 +13,11 @@ def save(): json.dump(s, open(f, 'w'))
 if a[0] == 'list':
     print(json.dumps({'plugins': [dict(name=k, **v) for k, v in s.items()]}, indent=2)); sys.exit()
 if a[0] == '--path':
-    s[a[1].split('/')[-1]] = {'kind': 'git', 'from': a[5], 'selected': True, 'installed': True}; save(); sys.exit()
+    name = a[1].split('/')[-1]; old = s.get(name, {})
+    if old.get('selected') and (old['from'], old.get('ref')) != (a[5], a[3]):
+        sys.exit('%s already has a different source; remove it before replacing its source' % name)
+    if a[3] == 'gone': sys.exit('no such ref')
+    s[name] = {'kind': 'git', 'from': a[5], 'ref': a[3], 'selected': True, 'installed': True}; save(); sys.exit()
 if a[0] == 'add': s[a[1]]['selected'] = True; save(); sys.exit()
 if a[0] == 'remove' and not s[a[1]]['selected']: sys.exit('%s is not a selected root' % a[1])
 if a[0] == 'remove': s[a[1]]['selected'] = False; save(); sys.exit()
@@ -61,6 +65,13 @@ run; is 'a phone is recognized over SSH' "$ours"
 fresh; echo '# DENIAL_SHELL_PROFILE=mobile' >"$tmp/conf"; run; is 'a commented setting does not count' "$own"
 fresh; run DENIAL_SHELL_PROFILE=mobile NEWER=1; is 'a Denial too new for the copy gets the rest' "$own"
 run DENIAL_SHELL_PROFILE=mobile; is 'and the phone part once it fits' "$ours"
+
+# Another branch is another source to the manager.
+ref_is() { grep -o '"ref": "[^"]*"' "$tmp/state" | sort -u | tr -d '\n'; }
+fresh; run -- --phone; run -- --phone --ref try/this; is 'another branch can be tried' "$ours"
+[[ "$(ref_is)" == '"ref": "try/this"' ]]; echo 'ok  both parts come from it'
+if (run -- --ref gone) >/dev/null; then echo 'FAILED a missing branch went unnoticed'; exit 1; fi
+run; is 'and master again after that' "$ours"; [[ "$(ref_is)" == '"ref": "master"' ]]
 
 # From a local folder: refused without a terminal, asked for with one.
 folder() {

@@ -198,11 +198,25 @@ check_folder() { # NAME
 }
 
 add_published() { # NAME
+  local add=(denial-plugins --path "plugin/$1" --ref "$ref" add "$REPO.git") said
   # Turning off a plugin that is already off is an error to the manager.
   if plugin_is "$1" selected true && plugin_is "$1" kind local; then
     denial-plugins remove "$1" >/dev/null
+  elif plugin_is "$1" selected true; then
+    said="$("${add[@]}" 2>&1 >/dev/null)" && return 0
+    if [[ "$said" != *'different source'* ]]; then
+      printf '%s\n' "$said" >&2
+      fail "The plugin manager couldn’t get $1 from $REPO ($ref)."
+    fi
+    # Another branch is another source, which it takes only once this is off.
+    note "Switching $1 to $ref"
+    denial-plugins remove "$1" >/dev/null
+    "${add[@]}" >/dev/null && return 0
+    denial-plugins add "$1" >/dev/null || true
+    fail "The plugin manager couldn’t get $1 from $REPO ($ref)." \
+      'The version from before is still selected.'
   fi
-  denial-plugins --path "plugin/$1" --ref "$ref" add "$REPO.git" >/dev/null ||
+  "${add[@]}" >/dev/null ||
     fail "The plugin manager couldn’t get $1 from $REPO ($ref)."
 }
 

@@ -234,8 +234,15 @@ class QsWideTile extends StatelessWidget {
                     (QsLayoutMetrics.iconChipOnRadius - size / 2) * k;
                 final ink = Color.lerp(sys.onPanel, sys.onControlOn, k)!;
                 return Material(
-                  // Off, the whole tile is one colour.
-                  color: Color.lerp(sys.control, sys.controlOn, k),
+                  // Off, it greys out, as on Android: still a switch.
+                  color: Color.lerp(
+                    Color.alphaBlend(
+                      sys.onPanel.withValues(alpha: 0.12),
+                      sys.control,
+                    ),
+                    sys.controlOn,
+                    k,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(radius),
                   ),

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../apps/app_catalog.dart';
 import '../caption/mosaic_tiler.dart';
 import '../color/scheme.dart' show ColorStyle;
+import '../live/live_activities.dart' show shellTimersProvider;
 import '../omnibox/omnibox_controller.dart';
 import '../preferences.dart';
 
@@ -18,6 +19,14 @@ void runLauncherCommand(ProviderRead read, String id) {
   void tile(MosaicLayout layout) =>
       unawaited(onTileWorkspaceAction?.call(layout: layout) ?? Future.value());
 
+  if (id.startsWith('timer:')) {
+    final cut = id.indexOf(':', 6);
+    read(shellTimersProvider.notifier).start(
+      Duration(seconds: int.parse(id.substring(6, cut))),
+      id.substring(cut + 1),
+    );
+    return;
+  }
   switch (id) {
     case 'system.lock':
       unawaited(power.request(SessionPowerAction.lock));

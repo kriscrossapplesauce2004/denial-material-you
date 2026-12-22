@@ -152,6 +152,7 @@ final class MaterialYouPreferences {
     this.quickTiles = const [],
     this.compactTiles = const [],
     this.hiddenTiles = const [],
+    this.hiddenPills = const [],
     this.statusSubtitles = false,
     this.tintedMediaCard = false,
     this.phoneTwoStepPull = true,
@@ -389,6 +390,7 @@ final class MaterialYouPreferences {
       quickTiles: _readTiles(qs['tiles']),
       compactTiles: _readTiles(qs['compact_tiles']),
       hiddenTiles: _readTiles(qs['hidden_tiles']),
+      hiddenPills: _stringListOrNull(bar['hidden_pills']) ?? const [],
       statusSubtitles:
           _boolOrNull(qs['status_subtitles']) ??
           _boolOrNull(json['statusSubtitles']) ??
@@ -600,6 +602,9 @@ final class MaterialYouPreferences {
   final List<String> compactTiles;
 
   final List<String> hiddenTiles;
+
+  /// Kinds of live pills the top bar leaves out, by `LiveKind` name.
+  final List<String> hiddenPills;
   final bool statusSubtitles;
   final bool tintedMediaCard;
   final bool phoneTwoStepPull;
@@ -693,6 +698,7 @@ final class MaterialYouPreferences {
     List<String>? quickTiles,
     List<String>? compactTiles,
     List<String>? hiddenTiles,
+    List<String>? hiddenPills,
     bool? statusSubtitles,
     bool? tintedMediaCard,
     bool? phoneTwoStepPull,
@@ -762,6 +768,7 @@ final class MaterialYouPreferences {
     quickTiles: quickTiles ?? this.quickTiles,
     compactTiles: compactTiles ?? this.compactTiles,
     hiddenTiles: hiddenTiles ?? this.hiddenTiles,
+    hiddenPills: hiddenPills ?? this.hiddenPills,
     statusSubtitles: statusSubtitles ?? this.statusSubtitles,
     tintedMediaCard: tintedMediaCard ?? this.tintedMediaCard,
     phoneTwoStepPull: phoneTwoStepPull ?? this.phoneTwoStepPull,
@@ -844,6 +851,7 @@ final class MaterialYouPreferences {
         'shelf_show_labels': shelfShowLabels,
         'shelf_show_badges': shelfShowBadges,
         'shelf_show_clock': shelfShowClock,
+        'hidden_pills': hiddenPills,
         'shelf_show_desktop': shelfShowDesktop,
         'shelf_auto_hide': shelfAutoHide,
         'shelf_hover_effect': shelfHoverEffect,
@@ -936,6 +944,7 @@ final class MaterialYouPreferences {
       ..writeln('shelf_show_labels = $shelfShowLabels')
       ..writeln('shelf_show_badges = $shelfShowBadges')
       ..writeln('shelf_show_clock = $shelfShowClock')
+      ..writeln('hidden_pills = ${_tomlStringList(hiddenPills)}')
       ..writeln('shelf_show_desktop = $shelfShowDesktop')
       ..writeln('shelf_auto_hide = "$shelfAutoHide"')
       ..writeln('shelf_hover_effect = "$shelfHoverEffect"')
@@ -1043,6 +1052,7 @@ final class MaterialYouPreferences {
       _sameList(other.quickTiles, quickTiles) &&
       _sameList(other.compactTiles, compactTiles) &&
       _sameList(other.hiddenTiles, hiddenTiles) &&
+      _sameList(other.hiddenPills, hiddenPills) &&
       other.statusSubtitles == statusSubtitles &&
       other.tintedMediaCard == tintedMediaCard &&
       other.phoneTwoStepPull == phoneTwoStepPull &&
@@ -1114,6 +1124,7 @@ final class MaterialYouPreferences {
     Object.hashAll(quickTiles),
     Object.hashAll(compactTiles),
     Object.hashAll(hiddenTiles),
+    Object.hashAll(hiddenPills),
     statusSubtitles,
     tintedMediaCard,
     phoneTwoStepPull,

@@ -406,7 +406,9 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
       case OmniboxResultKind.command:
         final cmd = result.command;
         if (cmd != null) {
-          _session.router.frecency.recordUse('cmd:${cmd.id}');
+          if (!cmd.id.startsWith('timer:')) {
+            _session.router.frecency.recordUse('cmd:${cmd.id}');
+          }
           widget.data.onExecuteCommand?.call(cmd.id);
         }
       case OmniboxResultKind.file:

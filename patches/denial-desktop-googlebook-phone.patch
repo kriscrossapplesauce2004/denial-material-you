@@ -3879,8 +3879,124 @@ index a3ef0c6..b76c6fe 100644
  import '../mobile_ui_metrics.dart';
  import '../notification_banner.dart';
  
+diff --git a/plugins/denial_desktop/lib/src/widgets/mobile_notification_card.dart b/plugins/denial_desktop/lib/src/widgets/mobile_notification_card.dart
+index 351343b..72c80f3 100644
+--- a/plugins/denial_desktop/lib/src/widgets/mobile_notification_card.dart
++++ b/plugins/denial_desktop/lib/src/widgets/mobile_notification_card.dart
+@@ -68,8 +68,10 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
+       fade: widget.fade,
+       onDefaultAction: canOpen ? widget.onDefaultAction : null,
+       onAction: widget.interactive ? widget.onAction : null,
+-      // A tap opens the app, so the details open from the card's corner.
+-      cornerControl: canOpen
++      // As on Android, the pill in the corner says that there is more.
++      cornerControl:
++          widget.interactive &&
++              widget.previewMode == NotificationPreviewMode.full
+           ? _MobileNotificationDetailsButton(
+               label: context.l10n.quickSettingsOpenDetails(
+                 widget.notification.summary,
+@@ -101,6 +103,17 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
+       fade: widget.fade,
+       group: group,
+       onExpandGroup: widget.interactive ? widget.onExpandGroup : null,
++      cornerControl: widget.interactive && widget.onExpandGroup != null
++          ? _MobileNotificationDetailsButton(
++              label: context.l10n.notificationGroupExpand(
++                group.members.length,
++                notificationAppName(widget.notification, context.l10n),
++              ),
++              count: group.members.length,
++              expanded: false,
++              onPressed: widget.onExpandGroup!,
++            )
++          : null,
+     );
+     return widget.surfaceBuilder?.call(context, card) ?? card;
+   }
+@@ -111,15 +124,20 @@ class _MobileNotificationDetailsButton extends StatelessWidget {
+     required this.label,
+     required this.expanded,
+     required this.onPressed,
++    this.count,
+   });
+ 
+   final String label;
++
++  /// How many a group holds.
++  final int? count;
+   final bool expanded;
+   final VoidCallback onPressed;
+ 
+   @override
+   Widget build(BuildContext context) {
+     final metrics = MobileUiMetrics.of(context);
++    final scheme = GoogleLook.of(context);
+     return Semantics(
+       button: true,
+       label: label,
+@@ -140,12 +158,53 @@ class _MobileNotificationDetailsButton extends StatelessWidget {
+         child: GestureDetector(
+           behavior: HitTestBehavior.opaque,
+           onTap: onPressed,
+-          child: SizedBox.square(
+-            dimension: metrics.visual(MobileNotificationMetrics.detailsExtent),
+-            child: Icon(
+-              expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+-              color: context.shellColors.textSecondary,
+-              size: metrics.visual(MobileNotificationMetrics.detailsIcon),
++          child: Padding(
++            padding: EdgeInsets.all(
++              metrics.visual(
++                (MobileNotificationMetrics.detailsExtent -
++                        MobileNotificationMetrics.detailsPill) /
++                    2,
++              ),
++            ),
++            child: Container(
++              height: metrics.visual(MobileNotificationMetrics.detailsPill),
++              padding: EdgeInsets.symmetric(horizontal: metrics.visual(5)),
++              decoration: BoxDecoration(
++                color: scheme.onSurface.withValues(alpha: 0.12),
++                borderRadius: BorderRadius.circular(
++                  metrics.visual(MobileNotificationMetrics.detailsPill / 2),
++                ),
++              ),
++              child: Row(
++                mainAxisSize: MainAxisSize.min,
++                children: [
++                  if (count case final count?)
++                    Padding(
++                      padding: EdgeInsets.only(left: metrics.visual(5)),
++                      child: Text(
++                        '$count',
++                        style: ShellText.base.copyWith(
++                          fontFamily: GoogleLook.fontOf(context),
++                          color: scheme.onSurface,
++                          fontSize: 14,
++                          fontWeight: FontWeight.w500,
++                          height: 1,
++                        ),
++                      ),
++                    ),
++                  AnimatedRotation(
++                    turns: expanded ? 0.5 : 0,
++                    duration: MediaQuery.disableAnimationsOf(context)
++                        ? Duration.zero
++                        : Motion.pill,
++                    child: Icon(
++                      Icons.expand_more_rounded,
++                      color: scheme.onSurface,
++                      size: metrics.visual(20),
++                    ),
++                  ),
++                ],
++              ),
+             ),
+           ),
+         ),
 diff --git a/plugins/denial_desktop/lib/src/widgets/mobile_ui_metrics.dart b/plugins/denial_desktop/lib/src/widgets/mobile_ui_metrics.dart
-index 1999cb1..61bd194 100644
+index 1999cb1..79ac116 100644
 --- a/plugins/denial_desktop/lib/src/widgets/mobile_ui_metrics.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/mobile_ui_metrics.dart
 @@ -30,9 +30,19 @@ final class MobileUiMetrics {
@@ -3904,7 +4020,20 @@ index 1999cb1..61bd194 100644
    }
  
    /// Which way a notification swipes away. A tablet keeps it toward the
-@@ -122,3 +132,31 @@ abstract final class MobileNotificationMetrics {
+@@ -112,6 +122,12 @@ abstract final class MobileNotificationMetrics {
+   static const double detailsExtent = 48;
+   static const double detailsIcon = 22;
+ 
++  /// The pill around the chevron, and what a card's copy leaves for it
++  /// without and with a count.
++  static const double detailsPill = 28;
++  static const double detailsWidth = 42;
++  static const double detailsCountWidth = 58;
++
+   static const double dismissExtent = 30;
+   static const double dismissIcon = 17;
+   static const double dismissRadius = 11;
+@@ -122,3 +138,31 @@ abstract final class MobileNotificationMetrics {
    static const double clearActionFontSize = 16;
    static const double clearActionIcon = 24;
  }
@@ -5001,10 +5130,34 @@ index b9e217e..546119c 100644
  import 'notification_media.dart';
  import 'notification_open.dart';
 diff --git a/plugins/denial_desktop/lib/src/widgets/notification_card.dart b/plugins/denial_desktop/lib/src/widgets/notification_card.dart
-index 0ef0b89..7a521e1 100644
+index 0ef0b89..420d80a 100644
 --- a/plugins/denial_desktop/lib/src/widgets/notification_card.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/notification_card.dart
-@@ -91,9 +91,7 @@ class NotificationCard extends StatelessWidget {
+@@ -51,8 +51,8 @@ class NotificationCard extends StatelessWidget {
+   /// snapshot or opacity group would leave the blur nothing to read.
+   final Animation<double>? fade;
+ 
+-  /// A phone card's control in its bottom right corner, such as the
+-  /// details chevron; the copy keeps clear of it.
++  /// A phone card's control in its top right corner, such as the details
++  /// chevron; the copy keeps clear of it.
+   final Widget? cornerControl;
+ 
+   @override
+@@ -83,6 +83,12 @@ class NotificationCard extends StatelessWidget {
+       }
+       hasDefaultAction = onDefaultAction != null && notification.opensApp;
+     }
++    final code = mobile && fullPreview && stack == null && onAction != null
++        ? verificationCodeIn('$summary $body')
++        : null;
++    final shownActions = showActions && onAction != null
++        ? namedActions
++        : const <DesktopNotificationAction>[];
+     final semanticLabel = body.isEmpty
+         ? l10n.notificationSemantics(appName, summary)
+         : l10n.notificationSemanticsWithBody(appName, summary, body);
+@@ -91,9 +97,7 @@ class NotificationCard extends StatelessWidget {
      final panelSurface = banner || mobile;
      final radius = mobile
          ? MobileUiMetrics.notificationCorners(context)
@@ -5015,7 +5168,7 @@ index 0ef0b89..7a521e1 100644
      final copy = Column(
        mainAxisSize: MainAxisSize.min,
        crossAxisAlignment: CrossAxisAlignment.stretch,
-@@ -108,6 +106,10 @@ class NotificationCard extends StatelessWidget {
+@@ -108,10 +112,16 @@ class NotificationCard extends StatelessWidget {
              height: mobile ? visual(MobileNotificationMetrics.copySpacing) : 4,
            ),
          ],
@@ -5026,7 +5179,42 @@ index 0ef0b89..7a521e1 100644
          _NotificationBody(
            notification: notification,
            summary: mobile && !fullPreview ? appName : summary,
-@@ -161,7 +163,6 @@ class NotificationCard extends StatelessWidget {
+           body: mobile && !fullPreview ? l10n.notificationNew : body,
++          // A group's header has the age already.
++          showAge: stack == null,
+           fullPreview: fullPreview,
+           compact: compact,
+           mobile: mobile,
+@@ -134,7 +144,7 @@ class NotificationCard extends StatelessWidget {
+             visualScale: mobile ? visual(1) : 1,
+           ),
+         ],
+-        if (showActions && namedActions.isNotEmpty && onAction != null) ...[
++        if (code != null || shownActions.isNotEmpty) ...[
+           SizedBox(
+             height: mobile
+                 ? visual(MobileNotificationMetrics.sectionSpacing)
+@@ -146,14 +156,17 @@ class NotificationCard extends StatelessWidget {
+                 : 34,
+             child: ListView.separated(
+               scrollDirection: Axis.horizontal,
+-              itemCount: namedActions.length,
++              itemCount: shownActions.length + (code == null ? 0 : 1),
+               separatorBuilder: (_, _) => SizedBox(
+                 width: mobile
+                     ? visual(MobileNotificationMetrics.actionSpacing)
+                     : 7,
+               ),
+               itemBuilder: (context, index) {
+-                final action = namedActions[index];
++                if (code != null && index == 0) {
++                  return _CopyCodeButton(code: code, visualScale: visual(1));
++                }
++                final action = shownActions[index - (code == null ? 0 : 1)];
+                 return _NotificationActionButton(
+                   label: action.label.isEmpty ? action.key : action.label,
+                   mobile: mobile,
+@@ -161,7 +174,6 @@ class NotificationCard extends StatelessWidget {
                        ? MobileNotificationMetrics.actionFontSize
                        : 12,
                    visualScale: mobile ? visual(1) : 1,
@@ -5034,8 +5222,18 @@ index 0ef0b89..7a521e1 100644
                    onPressed: () => onAction!(action.key),
                  );
                },
-@@ -180,32 +181,16 @@ class NotificationCard extends StatelessWidget {
-                   MobileNotificationMetrics.detailsIcon) /
+@@ -172,40 +184,23 @@ class NotificationCard extends StatelessWidget {
+     );
+ 
+     final corner = mobile ? cornerControl : null;
+-    // The control's icon lines up with the copy's corner; its touch target
+-    // reaches past it toward the card's edges.
++    // The pill lines up with the title; its touch target reaches past it.
+     final cornerOffset = visual(
+       MobileNotificationMetrics.horizontalContentInset -
+           (MobileNotificationMetrics.detailsExtent -
+-                  MobileNotificationMetrics.detailsIcon) /
++                  MobileNotificationMetrics.detailsPill) /
                2,
      );
 +    final scheme = GoogleLook.of(context);
@@ -5071,7 +5269,7 @@ index 0ef0b89..7a521e1 100644
        ),
        child: Padding(
          padding: mobile
-@@ -215,6 +200,8 @@ class NotificationCard extends StatelessWidget {
+@@ -215,6 +210,8 @@ class NotificationCard extends StatelessWidget {
                  right: MobileNotificationMetrics.horizontalContentInset,
                  bottom: MobileNotificationMetrics.verticalContentInset,
                )
@@ -5080,7 +5278,33 @@ index 0ef0b89..7a521e1 100644
              : EdgeInsets.fromLTRB(
                  compact ? 12 : 14,
                  compact ? 11 : 13,
-@@ -363,22 +350,47 @@ Widget mobileCardGlass(
+@@ -237,8 +234,10 @@ class NotificationCard extends StatelessWidget {
+                         : Padding(
+                             padding: EdgeInsets.only(
+                               right: visual(
+-                                MobileNotificationMetrics.detailsIcon +
+-                                    MobileNotificationMetrics.copySpacing,
++                                stack == null
++                                    ? MobileNotificationMetrics.detailsWidth
++                                    : MobileNotificationMetrics
++                                          .detailsCountWidth,
+                               ),
+                             ),
+                             child: copy,
+@@ -262,11 +261,7 @@ class NotificationCard extends StatelessWidget {
+             fit: StackFit.passthrough,
+             children: [
+               decoration,
+-              Positioned(
+-                right: cornerOffset,
+-                bottom: cornerOffset,
+-                child: corner,
+-              ),
++              Positioned(right: cornerOffset, top: cornerOffset, child: corner),
+             ],
+           );
+ 
+@@ -363,22 +358,47 @@ Widget mobileCardGlass(
    );
  }
  
@@ -5138,21 +5362,85 @@ index 0ef0b89..7a521e1 100644
  class _NotificationBody extends StatelessWidget {
    const _NotificationBody({
      required this.notification,
-@@ -409,11 +421,12 @@ class _NotificationBody extends StatelessWidget {
-           summary,
-           maxLines: expanded ? null : (mobile ? 1 : 2),
-           style: ShellText.cardTitle.copyWith(
+@@ -386,6 +406,7 @@ class _NotificationBody extends StatelessWidget {
+     required this.body,
+     required this.fullPreview,
+     required this.compact,
++    this.showAge = true,
+     this.mobile = false,
+     this.expanded = false,
+   });
+@@ -395,9 +416,36 @@ class _NotificationBody extends StatelessWidget {
+   final String body;
+   final bool fullPreview;
+   final bool compact;
++  final bool showAge;
+   final bool mobile;
+   final bool expanded;
+ 
++  /// A phone card's age beside its title, as on Android.
++  Widget _withAge(BuildContext context, Widget title) {
++    if (!mobile || !showAge || !fullPreview || notification.timeMs <= 0) {
++      return title;
++    }
++    return Row(
++      crossAxisAlignment: CrossAxisAlignment.baseline,
++      textBaseline: TextBaseline.alphabetic,
++      children: [
++        Flexible(child: title),
++        Text(
++          ' · ${notificationAge(context, notification.timeMs)}',
++          maxLines: 1,
++          softWrap: false,
++          style: ShellText.base.copyWith(
 +            fontFamily: GoogleLook.fontOf(context),
-             color: mobile ? context.shellColors.textPrimary : null,
-             fontSize: mobile
-                 ? MobileNotificationMetrics.titleFontSize
-                 : (compact ? 13.5 : 14.5),
++            color: context.shellColors.textSecondary,
++            fontSize: MobileNotificationMetrics.groupHeaderFontSize,
++            fontWeight: FontWeight.w400,
++            height: 1.2,
++          ),
++        ),
++      ],
++    );
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     final visual = MobileUiMetrics.of(context).visual;
+@@ -405,17 +453,21 @@ class _NotificationBody extends StatelessWidget {
+       mainAxisSize: MainAxisSize.min,
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+       children: [
+-        TrimmedEllipsisText(
+-          summary,
+-          maxLines: expanded ? null : (mobile ? 1 : 2),
+-          style: ShellText.cardTitle.copyWith(
+-            color: mobile ? context.shellColors.textPrimary : null,
+-            fontSize: mobile
+-                ? MobileNotificationMetrics.titleFontSize
+-                : (compact ? 13.5 : 14.5),
 -            fontWeight: mobile ? FontWeight.w700 : FontWeight.w600,
-+            fontWeight: FontWeight.w500,
-             height: 1.2,
-             letterSpacing: 0,
+-            height: 1.2,
+-            letterSpacing: 0,
++        _withAge(
++          context,
++          TrimmedEllipsisText(
++            summary,
++            maxLines: expanded ? null : (mobile ? 1 : 2),
++            style: ShellText.cardTitle.copyWith(
++              fontFamily: GoogleLook.fontOf(context),
++              color: mobile ? context.shellColors.textPrimary : null,
++              fontSize: mobile
++                  ? MobileNotificationMetrics.titleFontSize
++                  : (compact ? 13.5 : 14.5),
++              fontWeight: FontWeight.w500,
++              height: 1.2,
++              letterSpacing: 0,
++            ),
            ),
-@@ -426,6 +439,7 @@ class _NotificationBody extends StatelessWidget {
+         ),
+         if (body.isNotEmpty) ...[
+@@ -426,6 +478,7 @@ class _NotificationBody extends StatelessWidget {
              body,
              maxLines: expanded ? null : (mobile || compact ? 2 : 3),
              style: ShellText.base.copyWith(
@@ -5160,7 +5448,7 @@ index 0ef0b89..7a521e1 100644
                color: mobile
                    ? context.shellColors.textPrimary
                    : context.shellColors.textSecondary,
-@@ -447,10 +461,10 @@ class _NotificationBody extends StatelessWidget {
+@@ -447,10 +500,10 @@ class _NotificationBody extends StatelessWidget {
        children: [
          NotificationArtwork(
            notification: notification,
@@ -5173,7 +5461,7 @@ index 0ef0b89..7a521e1 100644
          Expanded(child: copy),
        ],
      );
-@@ -476,11 +490,11 @@ class _NotificationProgress extends StatelessWidget {
+@@ -476,11 +529,11 @@ class _NotificationProgress extends StatelessWidget {
            child: Stack(
              fit: StackFit.expand,
              children: [
@@ -5187,7 +5475,32 @@ index 0ef0b89..7a521e1 100644
                ),
              ],
            ),
-@@ -536,6 +550,7 @@ class _NotificationGroupHeader extends StatelessWidget {
+@@ -522,20 +575,24 @@ class _NotificationGroupHeader extends StatelessWidget {
+   @override
+   Widget build(BuildContext context) {
+     final l10n = context.l10n;
+-    final header = l10n.notificationGroupHeader(
+-      notificationAppName(notification, l10n),
+-      count,
+-    );
+-    final time = notification.timeMs > 0
+-        ? _notificationTime(
++    final appName = notificationAppName(notification, l10n);
++    // A phone's card has the count in its corner.
++    final header = mobile
++        ? appName
++        : l10n.notificationGroupHeader(appName, count);
++    final time = notification.timeMs <= 0
++        ? null
++        : mobile
++        ? notificationAge(context, notification.timeMs)
++        : _notificationTime(
+             context,
+             DateTime.fromMillisecondsSinceEpoch(notification.timeMs),
+-          )
+-        : null;
++          );
+     return TrimmedEllipsisText(
        time == null ? header : '$header · $time',
        maxLines: 1,
        style: ShellText.base.copyWith(
@@ -5195,7 +5508,25 @@ index 0ef0b89..7a521e1 100644
          color: context.shellColors.textSecondary,
          fontSize: mobile ? MobileNotificationMetrics.groupHeaderFontSize : 11.5,
          fontWeight: FontWeight.w600,
-@@ -590,6 +605,7 @@ class _NotificationGroupLine extends StatelessWidget {
+@@ -545,6 +602,17 @@ class _NotificationGroupHeader extends StatelessWidget {
+   }
+ }
+ 
++/// `now`, `5m`, `3h` or `2d`, and the date after a week.
++String notificationAge(BuildContext context, int timeMs) {
++  final time = DateTime.fromMillisecondsSinceEpoch(timeMs);
++  final age = DateTime.now().difference(time);
++  if (age.inMinutes < 1) return 'now';
++  if (age.inHours < 1) return '${age.inMinutes}m';
++  if (age.inDays < 1) return '${age.inHours}h';
++  if (age.inDays < 7) return '${age.inDays}d';
++  return localizedShortDate(context, time);
++}
++
+ String _notificationTime(BuildContext context, DateTime time) {
+   final now = DateTime.now();
+   final today =
+@@ -590,6 +658,7 @@ class _NotificationGroupLine extends StatelessWidget {
          ],
          maxLines: 1,
          style: ShellText.base.copyWith(
@@ -5203,6 +5534,54 @@ index 0ef0b89..7a521e1 100644
            color: context.shellColors.textSecondary,
            fontSize: fontSize,
            fontWeight: FontWeight.w400,
+@@ -599,3 +668,47 @@ class _NotificationGroupLine extends StatelessWidget {
+     );
+   }
+ }
++
++/// The code of a sign-in message, when [text] talks about one. A year isn't.
++String? verificationCodeIn(String text) {
++  final about = RegExp(
++    r'\b(code|otp|pin|passcode|verif\w*|2fa|two-factor|one-time|'
++    r'log-?in|sign[- ]in)\b',
++    caseSensitive: false,
++  );
++  if (!about.hasMatch(text)) return null;
++  final split = RegExp(r'\b(\d{3})[- ](\d{3})\b').firstMatch(text);
++  if (split != null) return '${split[1]}${split[2]}';
++  for (final match in RegExp(r'\b\d{4,8}\b').allMatches(text)) {
++    final code = match[0]!;
++    if (!RegExp(r'^(19|20)\d\d$').hasMatch(code)) return code;
++  }
++  return null;
++}
++
++/// Copies a sign-in code with one tap, and says that it did.
++class _CopyCodeButton extends StatefulWidget {
++  const _CopyCodeButton({required this.code, required this.visualScale});
++
++  final String code;
++  final double visualScale;
++
++  @override
++  State<_CopyCodeButton> createState() => _CopyCodeButtonState();
++}
++
++class _CopyCodeButtonState extends State<_CopyCodeButton> {
++  bool _copied = false;
++
++  @override
++  Widget build(BuildContext context) => _NotificationActionButton(
++    label: _copied ? 'Copied' : 'Copy ${widget.code}',
++    mobile: true,
++    fontSize: MobileNotificationMetrics.actionFontSize,
++    visualScale: widget.visualScale,
++    onPressed: () {
++      Clipboard.setData(ClipboardData(text: widget.code));
++      setState(() => _copied = true);
++    },
++  );
++}
 diff --git a/plugins/denial_desktop/lib/src/widgets/notification_card_controls.dart b/plugins/denial_desktop/lib/src/widgets/notification_card_controls.dart
 index bf8c739..f75e38d 100644
 --- a/plugins/denial_desktop/lib/src/widgets/notification_card_controls.dart
@@ -6510,32 +6889,100 @@ index 82d1ec5..0000000
 -      oldDelegate.textDirection != textDirection;
 -}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/mobile_notification_history.dart b/plugins/denial_desktop/lib/src/widgets/shade/mobile_notification_history.dart
-index 05c58f7..a5322d0 100644
+index 05c58f7..f2532c3 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/mobile_notification_history.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/mobile_notification_history.dart
-@@ -18,6 +18,7 @@ import 'package:denial_flutter_sdk/tokens.dart' show ShellText;
+@@ -1,3 +1,5 @@
++import 'package:denial_desktop/src/desktop/settings_application.dart'
++    show openDenialSettingsPage;
+ import 'package:denial_desktop/src/state/notification_groups.dart';
+ import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+ 
+@@ -8,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+ import 'package:denial_flutter_sdk/controls.dart' show TrimmedEllipsisText;
+ import 'package:denial_flutter_sdk/localization.dart';
++import 'package:denial_flutter_sdk/models.dart' show DesktopNotificationUrgency;
+ import 'package:denial_flutter_sdk/system_services.dart';
+ import 'package:denial_flutter_sdk/state.dart';
+ import 'package:denial_flutter_sdk/motion.dart';
+@@ -18,8 +21,10 @@ import 'package:denial_flutter_sdk/tokens.dart' show ShellText;
  
  import '../notification_banner.dart';
  import '../notification_rows.dart';
 +import '../google/google_look.dart';
  import '../mobile_ui_metrics.dart';
  import 'notification_shade_list.dart';
++import 'quick_settings_tiles.dart' show QuickSettingsIconButton;
  import 'shade_backdrop_scene.dart';
-@@ -253,7 +254,6 @@ class _MobileNotificationHistoryState
+ import 'shade_dismiss_gesture.dart';
+ import 'shade_live_scope.dart';
+@@ -94,6 +99,7 @@ class _MobileNotificationHistoryState
+     if (oldWidget.progress != widget.progress) {
+       oldWidget.progress.removeListener(_observeProgress);
+       widget.progress.addListener(_observeProgress);
++      _reveals.clear();
+     }
+     _observeProgress();
+   }
+@@ -169,10 +175,22 @@ class _MobileNotificationHistoryState
+         ? const <DesktopNotificationGroup>[]
+         : state.groups;
+     // Locked, groups stay folded and history only shows.
+-    final rows = notificationHistoryRows(
+-      groups,
+-      locked ? const <String>{} : ref.watch(expandedNotificationGroupsProvider),
+-    );
++    final opened = locked
++        ? const <String>{}
++        : ref.watch(expandedNotificationGroupsProvider);
++    // What made no sound goes last, under a heading of its own: the null.
++    final silent = [
++      for (final group in groups)
++        if (isSilentGroup(group)) group,
++    ];
++    final rows = <NotificationHistoryRow?>[
++      ...notificationHistoryRows([
++        for (final group in groups)
++          if (!isSilentGroup(group)) group,
++      ], opened),
++      if (silent.isNotEmpty) null,
++      ...notificationHistoryRows(silent, opened),
++    ];
+     // The playing media leads the list, as its own card.
+     final media = ref.watch(
+       mediaPlaybackProvider.select(
+@@ -182,7 +200,8 @@ class _MobileNotificationHistoryState
+     final first = media ? 1 : 0;
+     final indices = <Object, int>{
+       if (media) mediaPlayerOpenKey: 0,
+-      for (var i = 0; i < rows.length; i++) rows[i].key: first + i,
++      for (var i = 0; i < rows.length; i++)
++        rows[i]?.key ?? _silentKey: first + i,
+     };
+     _scheduleAcknowledgement();
+     // Clamping physics only installs a scroll drag recognizer when content
+@@ -252,64 +271,88 @@ class _MobileNotificationHistoryState
+                         child: Builder(
                            builder: (context) => NotificationReveal.revealed(
                              context,
-                             const Align(
+-                            const Align(
 -                              alignment: Alignment.centerRight,
-                               child: ClearNotificationHistoryButton(),
-                             ),
+-                              child: ClearNotificationHistoryButton(),
+-                            ),
++                            const _HistoryFooter(),
                            ),
-@@ -263,53 +263,65 @@ class _MobileNotificationHistoryState
+                         ),
+                       ),
+                     );
                    }
                    final row = rows[rowIndex];
-                   final key = ValueKey<Object>(row.key);
+-                  final key = ValueKey<Object>(row.key);
++                  final key = ValueKey<Object>(row?.key ?? _silentKey);
 +                  bool card(int index) =>
 +                      index >= 0 &&
 +                      index < rows.length &&
++                      rows[index] != null &&
 +                      rows[index] is! NotificationGroupHeaderRow;
                    return _ColorOsNotificationReveal(
                      reveal: _revealOf(index),
@@ -6544,18 +6991,30 @@ index 05c58f7..a5322d0 100644
 -                    child: switch (row) {
 -                      NotificationGroupHeaderRow(:final group) =>
 -                        _HistoryGroupHeader(
--                          key: key,
--                          group: group,
--                          onCollapse: () => ref
--                              .read(expandedNotificationGroupsProvider.notifier)
--                              .collapse(group.key),
--                        ),
--                      NotificationGroupRow(:final group) =>
--                        _HistoryNotification(
 +                    child: NotificationStackScope(
 +                      above: card(rowIndex - 1),
 +                      below: card(rowIndex + 1),
 +                      child: switch (row) {
++                        null => _SilentHeader(
+                           key: key,
+-                          group: group,
+-                          onCollapse: () => ref
+-                              .read(expandedNotificationGroupsProvider.notifier)
+-                              .collapse(group.key),
++                          onClear:
++                              locked || !silent.any((group) => group.clearable)
++                              ? null
++                              : () {
++                                  for (final group in silent) {
++                                    if (!group.clearable) continue;
++                                    controller.dismissGroupFromHistory(
++                                      group.key,
++                                    );
++                                  }
++                                },
+                         ),
+-                      NotificationGroupRow(:final group) =>
+-                        _HistoryNotification(
 +                        NotificationGroupHeaderRow(:final group) =>
 +                          _HistoryGroupHeader(
 +                            key: key,
@@ -6634,7 +7093,48 @@ index 05c58f7..a5322d0 100644
                    );
                  },
                  childCount:
-@@ -491,7 +503,7 @@ class _HistoryNotification extends StatelessWidget {
+@@ -329,10 +372,14 @@ class _MobileNotificationHistoryState
+   /// Rows past the last stagger share one reveal.
+   Animation<double> _revealOf(int index) {
+     final stagger = index.clamp(0, Motion.notificationHistoryMaxStagger);
+-    return _reveals[stagger] ??= _entrance.drive(
+-      Animatable.fromCallback(
+-        (entrance) => _ColorOsNotificationReveal.revealAt(entrance, stagger),
++    return _reveals[stagger] ??= AnimationMin(
++      _entrance.drive(
++        Animatable.fromCallback(
++          (entrance) => _ColorOsNotificationReveal.revealAt(entrance, stagger),
++        ),
+       ),
++      // The finger fades them too, both ways.
++      widget.progress.drive(CurveTween(curve: const Interval(0.3, 0.9))),
+     );
+   }
+ 
+@@ -348,6 +395,22 @@ class _MobileNotificationHistoryState
+   }
+ }
+ 
++const _silentKey = 'silent';
++
++/// As the desktop's notification centre sorts them: what came in without a
++/// sound, and what an app keeps there while it works.
++bool isSilentGroup(DesktopNotificationGroup group) {
++  final newest = group.newest.notification;
++  if (newest.incomingCall ||
++      newest.urgency == DesktopNotificationUrgency.critical) {
++    return false;
++  }
++  return newest.urgency == DesktopNotificationUrgency.low ||
++      newest.suppressSound ||
++      newest.historyOnly ||
++      !group.clearable;
++}
++
+ class _RowMotion extends ChangeNotifier {
+   void moved() => notifyListeners();
+ }
+@@ -491,7 +554,7 @@ class _HistoryNotification extends StatelessWidget {
          padding.left + metrics.visual(MobileNotificationCard.horizontalMargin),
          0,
          padding.right + metrics.visual(MobileNotificationCard.horizontalMargin),
@@ -6643,7 +7143,137 @@ index 05c58f7..a5322d0 100644
        ),
        child: Dismissible(
          key: ValueKey(notification.id),
-@@ -655,10 +667,49 @@ class ClearNotificationHistoryButton extends LiveGatedConsumerWidget {
+@@ -574,9 +637,10 @@ class _HistoryGroupHeader extends StatelessWidget {
+                   l10n.notificationGroupHeader(appName, group.members.length),
+                   maxLines: 1,
+                   style: ShellText.base.copyWith(
++                    fontFamily: GoogleLook.fontOf(context),
+                     color: context.shellColors.textSecondary,
+                     fontSize: MobileNotificationMetrics.groupHeaderFontSize,
+-                    fontWeight: FontWeight.w600,
++                    fontWeight: FontWeight.w500,
+                     height: 1.2,
+                   ),
+                 ),
+@@ -594,6 +658,109 @@ class _HistoryGroupHeader extends StatelessWidget {
+   }
+ }
+ 
++/// Over the notifications that made no sound, with a button that clears them.
++class _SilentHeader extends StatelessWidget {
++  const _SilentHeader({required this.onClear, super.key});
++
++  final VoidCallback? onClear;
++
++  @override
++  Widget build(BuildContext context) {
++    final padding = MediaQuery.viewPaddingOf(context);
++    final metrics = MobileUiMetrics.of(context);
++    return Padding(
++      padding: EdgeInsets.fromLTRB(
++        padding.left +
++            metrics.visual(
++              MobileNotificationCard.horizontalMargin +
++                  MobileNotificationMetrics.horizontalContentInset,
++            ),
++        0,
++        padding.right + metrics.visual(MobileNotificationCard.horizontalMargin),
++        0,
++      ),
++      child: Builder(
++        builder: (context) => NotificationReveal.revealed(
++          context,
++          SizedBox(
++            height: metrics.visual(MobileNotificationMetrics.detailsExtent),
++            child: Row(
++              children: [
++                Expanded(
++                  child: Text(
++                    'Silent',
++                    style: ShellText.base.copyWith(
++                      fontFamily: GoogleLook.fontOf(context),
++                      color: GoogleLook.of(context).onSurface,
++                      fontSize: 17,
++                      fontWeight: FontWeight.w500,
++                      height: 1.2,
++                    ),
++                  ),
++                ),
++                if (onClear case final clear?)
++                  _HistoryButton(
++                    label: 'Clear silent notifications',
++                    icon: Icons.close_rounded,
++                    onPressed: clear,
++                  ),
++              ],
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
++
++/// Under the last notification, as in the desktop's centre: Do not disturb,
++/// Clear all, and the notification settings.
++class _HistoryFooter extends LiveGatedConsumerWidget {
++  const _HistoryFooter();
++
++  @override
++  Widget buildLive(BuildContext context, WidgetRef ref) {
++    final scheme = GoogleLook.of(context);
++    final metrics = MobileUiMetrics.of(context);
++    final quiet = ref.watch(
++      desktopNotificationsProvider.select((state) => state.doNotDisturb),
++    );
++    final extent = metrics.visual(MobileNotificationMetrics.clearActionHeight);
++    final gap = SizedBox(width: metrics.visual(8));
++    return Row(
++      mainAxisAlignment: MainAxisAlignment.center,
++      children: [
++        QuickSettingsIconButton(
++          label: 'Do Not Disturb',
++          icon: quiet
++              ? Icons.notifications_off_rounded
++              : Icons.notifications_rounded,
++          toggled: quiet,
++          extent: extent,
++          fill: quiet ? scheme.primary : scheme.surfaceContainerHighest,
++          color: quiet ? scheme.onPrimary : scheme.onSurface,
++          onPressed: ref
++              .read(desktopNotificationsProvider.notifier)
++              .toggleDoNotDisturb,
++        ),
++        gap,
++        const ClearNotificationHistoryButton(),
++        gap,
++        QuickSettingsIconButton(
++          label: 'Notification settings',
++          icon: Icons.settings_rounded,
++          extent: extent,
++          fill: scheme.surfaceContainerHighest,
++          onPressed: () {
++            ref.read(referenceShellProvider.notifier).closeQuickSettings();
++            openDenialSettingsPage(ref, 'notifications');
++          },
++        ),
++      ],
++    );
++  }
++}
++
+ class _HistoryButton extends StatelessWidget {
+   const _HistoryButton({
+     required this.label,
+@@ -609,6 +776,7 @@ class _HistoryButton extends StatelessWidget {
+   Widget build(BuildContext context) {
+     final metrics = MobileUiMetrics.of(context);
+     return Semantics(
++      container: true,
+       button: true,
+       label: label,
+       child: FocusableActionDetector(
+@@ -655,10 +823,49 @@ class ClearNotificationHistoryButton extends LiveGatedConsumerWidget {
        referenceShellProvider.select((s) => s.lockLayerVisible),
      );
      if (!canClear || locked) return const SizedBox.shrink();
@@ -6696,6 +7326,109 @@ index 05c58f7..a5322d0 100644
      );
    }
  }
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/notification_shade_list.dart b/plugins/denial_desktop/lib/src/widgets/shade/notification_shade_list.dart
+index ff4d994..449ab2e 100644
+--- a/plugins/denial_desktop/lib/src/widgets/shade/notification_shade_list.dart
++++ b/plugins/denial_desktop/lib/src/widgets/shade/notification_shade_list.dart
+@@ -1,5 +1,3 @@
+-import 'dart:math' as math;
+-
+ import 'package:flutter/rendering.dart';
+ import 'package:flutter/widgets.dart';
+ 
+@@ -90,7 +88,6 @@ class _RenderNotificationShadeList extends RenderSliverList {
+   final _clips = <RenderBox, LayerHandle<ClipPathLayer>>{};
+   List<_NotificationPaintRow>? _cachedRows;
+   RenderShadeBackdropScene? _scene;
+-  double _exitExtent = 0;
+   double _restingOpen = 0;
+   bool _lastOnTop = false;
+ 
+@@ -104,16 +101,9 @@ class _RenderNotificationShadeList extends RenderSliverList {
+   @override
+   void performLayout() {
+     super.performLayout();
+-    _exitExtent = 0;
+     final live = <RenderBox>{};
+     for (var child = firstChild; child != null; child = childAfter(child)) {
+       live.add(child);
+-      final y = super.childMainAxisPosition(child);
+-      if (y < constraints.remainingPaintExtent &&
+-          y + child.size.height > 0 &&
+-          child.size.height > _exitExtent) {
+-        _exitExtent = child.size.height;
+-      }
+     }
+     for (final child
+         in _clips.keys.where((child) => !live.contains(child)).toList()) {
+@@ -157,23 +147,6 @@ class _RenderNotificationShadeList extends RenderSliverList {
+ 
+   double get _open => _progress.value.clamp(0.0, 1.0);
+ 
+-  // Complete the row exit before the shade itself reaches zero. Stopping at
+-  // exactly one row height leaves a visible strip pinned to the screen edge
+-  // until the enclosing shade is removed.
+-  static const double _exitTravel = 1.2;
+-
+-  /// How far a closed row sits above its list: past the top of the screen,
+-  /// so rows leave over the header rather than stopping below it. It is the
+-  /// list's live distance from the screen top, so the shade's own motion
+-  /// cannot leave a row on screen.
+-  double get _exitDistance {
+-    final toScreen = Matrix4.tryInvert(getTransformTo(null));
+-    final screenTop = toScreen == null
+-        ? 0.0
+-        : MatrixUtils.transformPoint(toScreen, Offset.zero).dy;
+-    return math.max(0.0, -screenTop) + _exitExtent * _exitTravel;
+-  }
+-
+   @override
+   void attach(PipelineOwner owner) {
+     super.attach(owner);
+@@ -207,19 +180,14 @@ class _RenderNotificationShadeList extends RenderSliverList {
+     markNeedsSemanticsUpdate();
+   }
+ 
+-  double _mainAxisPosition(double baseY, double open, double exitDistance) {
+-    final base = baseY * open;
+-    return open >= 1 ? base : base - exitDistance * (1 - open);
+-  }
++  /// Rows unfold from the list's top, right under the clock, and never cross
++  /// it; [MobileNotificationHistory] fades them out before they would pile up.
++  double _mainAxisPosition(double baseY, double open) => baseY * open;
+ 
+   @override
+   double childMainAxisPosition(RenderBox child) {
+     final open = _open;
+-    return _mainAxisPosition(
+-      super.childMainAxisPosition(child),
+-      open,
+-      open >= 1 ? 0.0 : _exitDistance,
+-    );
++    return _mainAxisPosition(super.childMainAxisPosition(child), open);
+   }
+ 
+   @override
+@@ -232,7 +200,6 @@ class _RenderNotificationShadeList extends RenderSliverList {
+     assert(constraints.growthDirection == GrowthDirection.forward);
+     if (_cachedRows != null) return _cachedRows!;
+     final open = _open;
+-    final exitDistance = open >= 1 ? 0.0 : _exitDistance;
+     final rows = <_NotificationPaintRow>[];
+     final byChild = <RenderObject, _NotificationPaintRow>{};
+     for (var child = firstChild; child != null; child = childAfter(child)) {
+@@ -243,10 +210,7 @@ class _RenderNotificationShadeList extends RenderSliverList {
+       }
+       final row = _NotificationPaintRow(
+         child,
+-        Offset(
+-          childCrossAxisPosition(child),
+-          _mainAxisPosition(baseY, open, exitDistance),
+-        ),
++        Offset(childCrossAxisPosition(child), _mainAxisPosition(baseY, open)),
+       );
+       rows.add(row);
+       byChild[child] = row;
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/plugin_card_tile.dart b/plugins/denial_desktop/lib/src/widgets/shade/plugin_card_tile.dart
 new file mode 100644
 index 0000000..5a0c575
@@ -8088,7 +8821,7 @@ index 0000000..05f7567
 +      (leadsSomewhere?.call(globalDistanceMoved) ?? true);
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
-index e4dfeb3..024baf2 100644
+index e4dfeb3..34be9e1 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 @@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
@@ -9287,7 +10020,7 @@ index e4dfeb3..024baf2 100644
        valueText: (value) =>
            '${((saturationFromBar(value) + 1) * 100).round()}%',
        onChanged: (value) => controller.set(value, save: false),
-@@ -1791,32 +1974,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1791,56 +1974,54 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    }
  }
  
@@ -9301,9 +10034,11 @@ index e4dfeb3..024baf2 100644
 -  final bool editing;
 -  final VoidCallback onEdit;
 -  final VoidCallback onSave;
--
--  @override
--  Widget build(BuildContext context, WidgetRef ref) {
++class _EmptyNotifications extends ConsumerWidget {
++  const _EmptyNotifications();
+ 
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
 -    return ShadeActions(
 -      editing: editing,
 -      onEdit: onEdit,
@@ -9313,15 +10048,69 @@ index e4dfeb3..024baf2 100644
 -        openApplication(ref, denialSettingsApplication);
 -      },
 -      onOpenPower: () => showMobilePowerMenu(ref),
--    );
++    final quiet = ref.watch(
++      desktopNotificationsProvider.select((state) => state.doNotDisturb),
+     );
 -  }
 -}
 -
- class _EmptyNotifications extends StatelessWidget {
-   const _EmptyNotifications();
- 
+-class _EmptyNotifications extends StatelessWidget {
+-  const _EmptyNotifications();
+-
+-  @override
+-  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    final scale = ShadeReferenceGeometry.inverseScaleOf(context);
+     return IgnorePointer(
+       child: Center(
+         child: Column(
+           mainAxisSize: MainAxisSize.min,
+           children: [
+-            Icon(
+-              Icons.notifications_none_rounded,
+-              size: 32 * ShadeReferenceGeometry.inverseScaleOf(context),
+-              color: context.shellColors.textTertiary,
++            Container(
++              width: 72 * scale,
++              height: 72 * scale,
++              decoration: BoxDecoration(
++                color: scheme.surfaceContainerHighest,
++                shape: BoxShape.circle,
++              ),
++              child: Icon(
++                quiet
++                    ? Icons.notifications_off_rounded
++                    : Icons.notifications_none_rounded,
++                size: 30 * scale,
++                color: quiet ? scheme.primary : scheme.onSurface,
++              ),
+             ),
+-            const SizedBox(height: 10),
++            SizedBox(height: 14 * scale),
+             Text(
+               context.l10n.notificationsNone,
+               style: ShellText.base.copyWith(
+-                color: context.shellColors.textSecondary,
+-                fontSize: 14,
++                color: scheme.onSurface,
++                fontSize: 17,
+                 fontWeight: FontWeight.w500,
+               ),
+             ),
++            const SizedBox(height: 3),
++            Text(
++              quiet ? 'Alerts are paused' : 'You’re all caught up',
++              style: ShellText.base.copyWith(
++                color: scheme.onSurfaceVariant,
++                fontSize: 14,
++                fontWeight: FontWeight.w400,
++              ),
++            ),
+           ],
+         ),
+       ),
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
-index ccdcf48..0195b42 100644
+index ccdcf48..366d054 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 @@ -1,9 +1,13 @@
@@ -10066,7 +10855,7 @@ index ccdcf48..0195b42 100644
        enabled: widget.enabled || widget.onLongPress != null,
        toggled: widget.isAction ? null : widget.active,
        label:
-@@ -677,529 +810,290 @@ class _QuickTileState extends State<QuickTile>
+@@ -677,529 +810,292 @@ class _QuickTileState extends State<QuickTile>
          },
          child: GestureDetector(
            behavior: HitTestBehavior.opaque,
@@ -10261,8 +11050,10 @@ index ccdcf48..0195b42 100644
 +            GoogleSurface(
 +              width: chip,
 +              height: chip,
-+              // Off, the whole tile is one colour, its icon included.
-+              color: scheme.primary.withValues(alpha: lit ? 1 : 0),
++              // Off, it greys out, as on Android: still a switch of its own.
++              color: lit
++                  ? scheme.primary
++                  : scheme.onSurface.withValues(alpha: 0.12),
 +              radius: lit ? chip * 0.3 : chip / 2,
                child: Center(
 -                child: widget.busy
@@ -10839,7 +11630,7 @@ index ccdcf48..0195b42 100644
  class _TileDetailsButton extends StatefulWidget {
    const _TileDetailsButton({
      required this.expanded,
-@@ -1274,248 +1168,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
+@@ -1274,248 +1170,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
    }
  }
  
@@ -11149,7 +11940,7 @@ index ccdcf48..0195b42 100644
          onShowFocusHighlight: (focused) => setState(() => _focused = focused),
          shortcuts: const <ShortcutActivator, Intent>{
            SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-@@ -1524,23 +1270,65 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1524,23 +1272,65 @@ class _RoundButtonState extends State<_RoundButton> {
          actions: <Type, Action<Intent>>{
            ActivateIntent: CallbackAction<ActivateIntent>(
              onInvoke: (_) {
@@ -11225,7 +12016,7 @@ index ccdcf48..0195b42 100644
            ),
          ),
        ),
-@@ -1548,6 +1336,46 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1548,6 +1338,46 @@ class _RoundButtonState extends State<_RoundButton> {
    }
  }
  
@@ -12952,10 +13743,22 @@ index 4404f41..29ddaee 100644
  
    /// Start edge of the expanded block, in reference units, so the clock
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart b/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
-index 3cb2dbb..6ecbe58 100644
+index 3cb2dbb..82cf18d 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/status_bar.dart
-@@ -623,14 +623,17 @@ class _StatusClock extends ConsumerStatefulWidget {
+@@ -489,7 +489,10 @@ class _ShadeHeaderStatusLayerState
+                           progress: widget.progress,
+                           from: foreground,
+                           to: panelText,
+-                          builder: (_, color) => _StatusClock(color: color),
++                          builder: (_, color) => _HeaderClock(
++                            progress: widget.progress,
++                            color: color,
++                          ),
+                         ),
+                         builder: (context, child) {
+                           final fraction =
+@@ -623,14 +626,17 @@ class _StatusClock extends ConsumerStatefulWidget {
  class _StatusClockState extends ConsumerState<_StatusClock> {
    static final TextStyle _baseStyle = ShellText.statusClock.copyWith(
      fontSize: ShadeHeaderClock.fontSize,
@@ -12977,7 +13780,7 @@ index 3cb2dbb..6ecbe58 100644
    Widget? _frozen;
  
    @override
-@@ -647,39 +650,16 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
+@@ -647,45 +653,148 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
      final now = ref.watch(clockProvider).value ?? DateTime.now();
      final key = _clockFormatKey(context, now);
      if (_cachedKey != key || _cachedTime == null) {
@@ -13020,6 +13823,138 @@ index 3cb2dbb..6ecbe58 100644
          style: _baseStyle.copyWith(color: widget.color),
        ),
      );
+   }
+ }
+ 
++/// The parts of a written time that the open shade's clock draws apart, or
++/// null for a locale that doesn't write one as two numbers.
++({String before, String hours, String between, String minutes, String after})?
++splitClockTime(String time) {
++  final match = RegExp(
++    r'^(\D*)(\d+)(\D)(\d+)(.*)$',
++    dotAll: true,
++  ).firstMatch(time);
++  if (match == null) return null;
++  return (
++    before: match[1]!,
++    hours: match[2]!,
++    between: match[3]!,
++    minutes: match[4]!,
++    after: match[5]!,
++  );
++}
++
++/// The clock while the shade is open. It starts as the status bar's and gets
++/// lighter as it grows, as large type should, with the colon at the height of
++/// the figures' middle. A new minute rolls in.
++class _HeaderClock extends ConsumerWidget {
++  const _HeaderClock({required this.progress, required this.color});
++
++  final Animation<double> progress;
++  final Color color;
++
++  /// Each weight is a font of its own to the rasterizer, so only a few.
++  static const _steps = 6;
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final now = ref.watch(clockProvider).value ?? DateTime.now();
++    final time = localizedTime(context, now);
++    final parts = splitClockTime(time);
++    return AnimatedBuilder(
++      animation: progress,
++      builder: (context, _) {
++        final fraction = unit(
++          ColorOsShadeMotion.translationFraction(progress.value),
++        );
++        final step = (fraction * _steps).round() / _steps;
++        final ink = _StatusClockState._baseStyle.copyWith(
++          color: color,
++          letterSpacing: -0.2 * fraction,
++          fontVariations: [
++            FontVariation('opsz', 48 + 96 * step),
++            FontVariation('wght', 540 - 100 * step),
++            const FontVariation('ROND', 100),
++          ],
++        );
++        final Widget child;
++        if (parts == null) {
++          child = Text(time, style: ink);
++        } else {
++          // AM and PM stay small beside figures this large.
++          final small = ink.copyWith(
++            fontSize: ShadeHeaderClock.fontSize * (1 - 0.62 * fraction),
++          );
++          child = Row(
++            mainAxisSize: MainAxisSize.min,
++            crossAxisAlignment: CrossAxisAlignment.baseline,
++            textBaseline: TextBaseline.alphabetic,
++            children: [
++              if (parts.before.isNotEmpty) Text(parts.before, style: small),
++              Text(parts.hours, style: ink),
++              Transform.translate(
++                offset: Offset(
++                  0,
++                  -0.085 * ShadeHeaderClock.fontSize * fraction,
++                ),
++                child: Text(parts.between, style: ink),
++              ),
++              _RollingFigures(parts.minutes, style: ink),
++              if (parts.after.isNotEmpty)
++                Padding(
++                  padding: EdgeInsets.only(left: 1.2 * fraction),
++                  child: Text(parts.after, style: small),
++                ),
++            ],
++          );
++        }
++        return StatusCapCentred(
++          extent: ShadeHeaderClock.fontSize,
++          fontSize: ShadeHeaderClock.fontSize,
++          child: child,
++        );
++      },
++    );
++  }
++}
++
++/// Figures that slide up and out of the way when they change.
++class _RollingFigures extends StatelessWidget {
++  const _RollingFigures(this.text, {required this.style});
++
++  final String text;
++  final TextStyle style;
++
++  @override
++  Widget build(BuildContext context) {
++    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
++      return Text(text, style: style);
++    }
++    return AnimatedSwitcher(
++      duration: const Duration(milliseconds: 420),
++      switchInCurve: Curves.easeOutCubic,
++      switchOutCurve: Curves.easeInCubic,
++      transitionBuilder: (child, animation) {
++        final arriving = child.key == ValueKey(text);
++        return FadeTransition(
++          opacity: animation,
++          child: SlideTransition(
++            position: Tween(
++              begin: Offset(0, arriving ? 0.45 : -0.45),
++              end: Offset.zero,
++            ).animate(animation),
++            child: child,
++          ),
++        );
++      },
++      child: Text(text, key: ValueKey(text), style: style),
++    );
++  }
++}
++
+ class _StatusDate extends ConsumerStatefulWidget {
+   const _StatusDate({required this.color});
+ 
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/status_glyphs.dart b/plugins/denial_desktop/lib/src/widgets/shade/status_glyphs.dart
 index 70d416e..62595fd 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/status_glyphs.dart

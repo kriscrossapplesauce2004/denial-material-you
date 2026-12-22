@@ -9,6 +9,7 @@ import 'bar_button.dart';
 import 'bar_math.dart';
 import 'clock_pill.dart';
 import 'global_menu_bar.dart';
+import 'live_pills.dart';
 import 'recording_pill.dart';
 import 'shelf_motion_math.dart';
 import 'status_pill.dart';
@@ -216,6 +217,7 @@ class _BarContentState extends ConsumerState<_BarContent> {
                       ),
                       const SizedBox(width: 4),
                     ],
+                    LivePills(monitorId: monitorId),
                     const RecordingPill(),
                     ClockPill(monitorId: monitorId),
                     const SizedBox(width: 2),

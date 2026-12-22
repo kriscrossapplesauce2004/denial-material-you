@@ -13,6 +13,7 @@ library;
 
 import 'dart:io' show Platform;
 
+import '../live/shell_timer.dart';
 import 'omnibox_calc.dart';
 import 'omnibox_emoji.dart';
 import 'omnibox_fzy.dart';
@@ -481,6 +482,27 @@ class OmniboxRouter {
       case OmniboxMode.unified:
         if (q.isEmpty) {
           break;
+        }
+        final timer = parseTimerQuery(q);
+        if (timer != null) {
+          final long = spellDuration(timer.duration);
+          results.add(
+            OmniboxResult(
+              id: 'timer',
+              kind: OmniboxResultKind.command,
+              title: 'Start a timer for $long',
+              subtitle: timer.label.isEmpty
+                  ? 'Counts down in the top bar'
+                  : timer.label,
+              score: 1000,
+              badge: 'Timer',
+              command: OmniboxCommandItem(
+                id: 'timer:${timer.duration.inSeconds}:${timer.label}',
+                title: 'Start a timer for $long',
+                subtitle: timer.label,
+              ),
+            ),
+          );
         }
         // 1. Top Answer Card (auto-detected math/unit/colour/timezone/unix)
         topAnswer = _evaluateCalc(q, explicit: false, now: now);

@@ -414,6 +414,7 @@ final class DesktopFolders {
     this.desktop,
     this.arrivals = const [],
     this.templates,
+    this.downloads,
   });
 
   final String? desktop;
@@ -421,6 +422,9 @@ final class DesktopFolders {
 
   /// Files to start new ones from.
   final String? templates;
+
+  /// Where browsers put what they download.
+  final String? downloads;
 
   static DesktopFolders read([Map<String, String>? environment]) {
     final env = environment ?? Platform.environment;
@@ -456,6 +460,7 @@ final class DesktopFolders {
     return DesktopFolders(
       desktop: desktop,
       templates: folder('TEMPLATES', 'Templates'),
+      downloads: folder('DOWNLOAD', 'Downloads'),
       arrivals: [
         for (final path in {
           ?folder('DOWNLOAD', 'Downloads'),

@@ -19,6 +19,8 @@ dependencies:
   material_color_utilities: 0.13.0
   # Names the generated cursor theme's folder; Denial wants a SHA-256 there.
   crypto: ^3.0.6
+  # Hears about copies and other jobs of apps; the SDK uses it as well.
+  dbus: ^0.7.14
 flutter:
   assets:
     - assets/launcher-google.png

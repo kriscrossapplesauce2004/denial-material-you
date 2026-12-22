@@ -153,9 +153,12 @@ class OskRecentClip extends Notifier<ClipboardHistoryEntry?> {
 /// The strip's offer while there is no word to suggest: a one-time code that
 /// just arrived, else what was just copied.
 class OskOffer extends ConsumerWidget {
-  const OskOffer({required this.typing, super.key});
+  const OskOffer({required this.typing, required this.idle, super.key});
 
   final OskTyping typing;
+
+  /// Shows while there is nothing to offer.
+  final Widget idle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -174,7 +177,7 @@ class OskOffer extends ConsumerWidget {
       );
     }
     final clip = ref.watch(oskRecentClipProvider);
-    if (clip == null) return const SizedBox.expand();
+    if (clip == null) return idle;
     // A password manager's copy must not appear in the clear.
     final text = typing.secret
         ? 'Paste'

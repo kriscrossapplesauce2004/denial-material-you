@@ -474,7 +474,6 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   OskTray? _tray;
 
   /// The strip shows its tools although there are words to suggest.
-  final _tools = ValueNotifier<bool>(false);
 
   /// The keys type here instead of into the editor while the user looks for
   /// an emoji; null while they do not.
@@ -680,7 +679,6 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     _strip.dispose();
     _candidates.dispose();
     _movingCursor.dispose();
-    _tools.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -915,7 +913,6 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     _altArmed = false;
     _dropQueue();
     _endSearch();
-    _tools.value = false;
     _undo = null;
     _deleted = null;
     _swiped = null;
@@ -1301,8 +1298,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   /// The layout's own accents first, then those of the languages
   /// predictions are installed for.
   ///
-  /// The top letters hold the digits too, ahead of accents the layout itself
-  /// has no use for.
+  /// The letters hold the digits and signs of the first page too, ahead of
+  /// accents the layout itself has no use for.
   List<String> _accentsFor(_OskKeySpec spec) {
     if (!spec.isLetter) {
       return spec.value == null
@@ -1311,7 +1308,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           ? oskAddressEndings
           : oskAlternates[spec.value] ?? const [];
     }
-    final digit = _digitFor(spec);
+    final digit = _hintFor(spec);
     final own = oskAccents[_layout.language]?[spec.value];
     return {
       if (own == null) ?digit,
@@ -1325,16 +1322,42 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
 
   bool get _latin => _layout.keys.any((row) => row.contains('e'));
 
-  /// The digit above [spec] on a real keyboard: the first ten keys of the
-  /// top row. The deck has a row of digits of its own.
-  String? _digitFor(_OskKeySpec spec) {
-    if (widget.presentation == ShellOskPresentation.deck ||
-        _numbersShown ||
+  /// What stands in the place of [spec] on the page of digits and signs; over
+  /// a row of digits of their own the top letters hold brackets instead. The
+  /// deck has the room for both.
+  String? _hintFor(_OskKeySpec spec) {
+    final value = spec.value;
+    if (value == null ||
+        widget.presentation == ShellOskPresentation.deck ||
         _layer != _OskLayer.letters) {
       return null;
     }
-    final index = _layout.keys.first.indexOf(spec.value ?? '');
-    return index < 0 || index > 9 ? null : '${(index + 1) % 10}';
+    final signs = [
+      _numbersShown ? r'%\|=[]<>{}' : '1234567890',
+      r'@#$_&-+()',
+      '*"\':;!?',
+    ];
+    for (final (row, held) in signs.indexed) {
+      final index = _layout.keys[row].indexOf(value);
+      if (index >= 0) return index < held.length ? held[index] : null;
+    }
+    return null;
+  }
+
+  /// The comma beside the space bar opens the emoji when held.
+  bool _holdsEmoji(_OskKeySpec spec) =>
+      _emojiKey &&
+      _layer == _OskLayer.letters &&
+      spec.side &&
+      spec.value == ',';
+
+  void _holdForEmoji(_Touch touch) {
+    touch.longPress = null;
+    if (touch.done) return;
+    touch.done = true;
+    _popup.value = null;
+    (widget.onHold ?? widget.onKeyDown)?.call();
+    _setTray(OskTray.emoji);
   }
 
   Offset _touchOffset(_Touch touch) {
@@ -1390,7 +1413,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     _popup.value = widget.showKeyPopup && key.spec.showsPopup
         ? _Bubble(key, _geometry!.size.width)
         : null;
-    if (!_superArmed && _accentsFor(key.spec).isNotEmpty) {
+    if (_holdsEmoji(key.spec)) {
+      touch.longPress = Timer(_longPress, () => _holdForEmoji(touch));
+    } else if (!_superArmed && _accentsFor(key.spec).isNotEmpty) {
       touch.longPress = Timer(_longPress, () => _openAccents(touch));
     }
     final control = key.spec.control;
@@ -1505,7 +1530,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     _popup.value = widget.showKeyPopup && next.spec.showsPopup
         ? _Bubble(next, geometry.size.width)
         : null;
-    if (_accentsFor(next.spec).isNotEmpty) {
+    if (_holdsEmoji(next.spec)) {
+      touch.longPress = Timer(_longPress, () => _holdForEmoji(touch));
+    } else if (_accentsFor(next.spec).isNotEmpty) {
       touch.longPress = Timer(_longPress, () => _openAccents(touch));
     }
   }
@@ -1822,7 +1849,6 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     if (_autoSpace && autoSpace) _autoSpace = false;
     if (_spaceDue && spaceDue) _spaceDue = false;
     if (identical(_deleted, deleted)) _deleted = null;
-    _tools.value = false;
     _pendingSwipeSerial = null;
     _updateAutoShift();
     _wordChanged();
@@ -1994,8 +2020,6 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         _setLayer(_OskLayer.letters);
       case _OskControl.pad:
         _setLayer(_OskLayer.pad);
-      case _OskControl.emoji:
-        _setTray(OskTray.emoji);
       case _OskControl.space:
         _sendTyped(const ShellOskKeyIntent.space(), ' ');
       case _OskControl.backspace:
@@ -2208,7 +2232,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     return widget.layout ?? _usLayout;
   }
 
-  (OskLetterLayout, bool, bool, String)? _lettersFor;
+  (OskLetterLayout, bool, String)? _lettersFor;
   List<_OskRowData> _letters = const [];
 
   List<_OskRowData> get _letterRows {
@@ -2216,7 +2240,6 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     final key = (
       _layout,
       _onNextLayout != null,
-      _emojiKey,
       switch (purpose) {
         _ContentType.purposeUrl => '/',
         _ContentType.purposeEmail => '@',
@@ -2225,12 +2248,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     );
     if (_lettersFor != key) {
       _lettersFor = key;
-      _letters = _buildLetterRows(
-        _layout,
-        languageKey: key.$2,
-        emojiKey: key.$3,
-        mark: key.$4,
-      );
+      _letters = _buildLetterRows(_layout, languageKey: key.$2, mark: key.$3);
     }
     return _letters;
   }
@@ -2357,7 +2375,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 math.max(safeBottom + 6, compact ? 22.0 : 26.0),
               );
         final keyGap = compact ? 5.0 : 6.0;
-        final rowGap = compact ? 6.0 : 7.0;
+        // Gboard's rows stand twice as far apart as its keys.
+        final rowGap = deck || split
+            ? (compact ? 6.0 : 7.0)
+            : (constraints.maxHeight * 0.034).clamp(6.0, 12.0).toDouble();
         // A one-handed board leaves the far side to its own two buttons.
         final spare = fit.hand == OskHand.both
             ? 0.0
@@ -2510,7 +2531,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                               enterAction: _enterAction,
                               pressed: _pressed.listenableFor(key.spec),
                               movingCursor: _movingCursor,
-                              hint: _digitFor(key.spec),
+                              hint: _hintFor(key.spec),
+                              emojiHint: _holdsEmoji(key.spec),
                               onActivate: () => _commit(key.spec),
                             ),
                           ),
@@ -2627,15 +2649,16 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           : _query != null && widget.tools?.search != null
           ? widget.tools!.search!(context, _search, _typing)
           : ListenableBuilder(
-              listenable: Listenable.merge([suggestions, _tools]),
+              listenable: suggestions,
               builder: (context, _) {
                 final stripState = suggestions.value;
                 return _SuggestionStrip(
-                  words: _tools.value ? const [] : stripState.words,
-                  emojiKey: _emojiKey,
+                  words: stripState.words,
                   undo: stripState.undo,
                   onUndo: _takeBack,
-                  onTools: () => _tools.value = true,
+                  onUndoKey: _isTerminal
+                      ? null
+                      : () => _typing.key('z', ctrl: true),
                   autoCommit: stripState.autoCommit,
                   onSelected: _pickSuggestion,
                   shortcuts: shortcuts,
@@ -2648,7 +2671,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                       : _setTray,
                   offer: widget.tools == null || deck || narrow
                       ? null
-                      : (context) => widget.tools!.offer(context, _typing),
+                      : (context, idle) =>
+                            widget.tools!.offer(context, _typing, idle),
                 );
               },
             ),
@@ -3474,6 +3498,7 @@ class _OskKeyCap extends StatelessWidget {
     required this.pressed,
     required this.movingCursor,
     this.hint,
+    this.emojiHint = false,
     required this.onActivate,
   });
 
@@ -3495,6 +3520,9 @@ class _OskKeyCap extends StatelessWidget {
 
   /// What a hold offers first, small in the corner.
   final String? hint;
+
+  /// A hold opens the emoji, which a small face over the sign says.
+  final bool emojiHint;
 
   /// Types the key for assistive technology, which has no touch.
   final VoidCallback onActivate;
@@ -3523,8 +3551,8 @@ class _OskKeyCap extends StatelessWidget {
         DenialTextInputEnterAction.newline => Symbols.keyboardReturn,
       };
 
-  /// The sheet's keys in Material You's roles: letters a step off the sheet,
-  /// the keys beside them in the secondary tone, Enter in the accent.
+  /// The sheet's keys in Gboard's roles: letters a step off the sheet, and
+  /// every key around them, Enter too, in the secondary tone.
   Widget _buildSheet(BuildContext context) {
     final scheme = GoogleLook.of(context);
     final l10n = context.l10n;
@@ -3532,10 +3560,12 @@ class _OskKeyCap extends StatelessWidget {
     final control = spec.control;
     final selected = _selected;
     final capital = shift != _Shift.off;
-    final letter = control == null || control == _OskControl.space;
-    final (color, ink) = control == _OskControl.enter
-        ? (scheme.primary, scheme.onPrimary)
-        : selected
+    final letter =
+        control == null && !spec.side ||
+        control == _OskControl.space ||
+        control == _OskControl.pad;
+    // Shift shows its state in its arrow alone.
+    final (color, ink) = selected && control != _OskControl.shift
         ? (scheme.primaryContainer, scheme.onPrimaryContainer)
         : letter
         ? (
@@ -3576,11 +3606,13 @@ class _OskKeyCap extends StatelessWidget {
       ),
     );
 
-    final Widget content;
+    Widget content;
     switch (control) {
+      case _OskControl.pad:
+        content = label('1 2\n3 4', 17, FontWeight.w500);
       case _OskControl.shift:
         content = CustomPaint(
-          size: const Size.square(26),
+          size: const Size.square(29),
           painter: _ShiftGlyphPainter(
             color: ink,
             filled: capital,
@@ -3612,9 +3644,9 @@ class _OskKeyCap extends StatelessWidget {
                 ),
         );
       case _OskControl.backspace:
-        content = Icon(Symbols.backspace, size: 26, color: ink);
+        content = Icon(Symbols.backspace, size: 29, color: ink);
       case _OskControl.enter:
-        content = Icon(_enterIcon(enterAction), size: 28, color: ink);
+        content = Icon(_enterIcon(enterAction), size: 31, color: ink);
       // Few text fonts have it.
       case null when spec.value == '✓':
         content = Icon(Symbols.check, size: 26, color: ink);
@@ -3628,15 +3660,28 @@ class _OskKeyCap extends StatelessWidget {
             l10n: l10n,
           ),
           control == null
-              ? math.min(28, keyWidth * 0.6)
+              ? math.min(math.min(32, keyHeight * 0.48), keyWidth * 0.66)
               : spec.isShortcut
               ? 15
-              : 20,
+              : 22,
           control == null ? FontWeight.w400 : FontWeight.w500,
         );
     }
-    final hint = this.hint;
     final narrow = keyWidth < 44;
+    if (emojiHint) {
+      content = Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Symbols.emojiEmotions,
+            size: math.min(18, keyHeight * 0.3),
+            color: ink,
+          ),
+          content,
+        ],
+      );
+    }
+    final hint = this.hint;
     return Semantics(
       button: true,
       selected: selected,
@@ -3648,7 +3693,7 @@ class _OskKeyCap extends StatelessWidget {
         color: color,
         ink: ink,
         pill: pill,
-        radius: context.shellTheme.borderRadius(spec.isShortcut ? 20 : 12),
+        radius: context.shellTheme.borderRadius(spec.isShortcut ? 20 : 8),
         child: hint == null
             ? Center(child: content)
             : Stack(
@@ -4554,21 +4599,18 @@ class _SuggestionStrip extends StatelessWidget {
     this.tray,
     this.onTray,
     this.offer,
-    this.emojiKey = false,
     this.undo,
     this.onUndo,
-    this.onTools,
+    this.onUndoKey,
   });
-
-  /// The emoji have a key of their own beside the comma.
-  final bool emojiKey;
 
   /// What a tap takes back; see [_StripSuggestions.undo].
   final String? undo;
   final VoidCallback? onUndo;
 
-  /// Shows the tools in place of the words.
-  final VoidCallback? onTools;
+  /// Takes back the last edit in the application; null in a terminal, where
+  /// Ctrl+Z means something else.
+  final VoidCallback? onUndoKey;
 
   final List<String> words;
   final bool autoCommit;
@@ -4585,7 +4627,7 @@ class _SuggestionStrip extends StatelessWidget {
   final ValueChanged<OskTray?>? onTray;
 
   /// Shows while there are no [words].
-  final WidgetBuilder? offer;
+  final Widget Function(BuildContext context, Widget idle)? offer;
 
   static const double _toggleWidth = 56;
 
@@ -4615,12 +4657,19 @@ class _SuggestionStrip extends StatelessWidget {
     final onTray = this.onTray;
     Widget trayButton(OskTray shown, IconData icon, String label) =>
         OskToolButton(
-          icon: tray == shown ? Symbols.keyboard : icon,
+          icon: tray != shown
+              ? icon
+              : shown == OskTray.more
+              ? Symbols.close
+              : Symbols.keyboard,
           label: tray == shown ? context.l10n.oskLetters : label,
           selected: tray == shown,
           width: buttonWidth,
           onTap: () => onTray!(tray == shown ? null : shown),
         );
+    final more = onTray == null
+        ? null
+        : trayButton(OskTray.more, Symbols.gridViewFilled, 'Tools');
     final toggle = shortcuts == null
         ? null
         : _ShortcutsToggle(
@@ -4629,19 +4678,34 @@ class _SuggestionStrip extends StatelessWidget {
             onTap: onShortcuts,
           );
     if (onTray != null && (words.isEmpty || tray != null)) {
+      final undoKey = onUndoKey;
+      final buttons = Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          trayButton(
+            OskTray.options,
+            Symbols.settingsFilled,
+            'Keyboard options',
+          ),
+          trayButton(OskTray.emoji, Symbols.emojiEmotions, 'Emoji'),
+          if (undoKey == null)
+            trayButton(OskTray.edit, Symbols.textFields, 'Edit text')
+          else
+            OskToolButton(
+              icon: Symbols.undo,
+              label: 'Undo',
+              width: buttonWidth,
+              onTap: undoKey,
+            ),
+          trayButton(OskTray.clipboard, Symbols.contentPaste, 'Clipboard'),
+        ],
+      );
       return Row(
         children: [
-          if (!emojiKey)
-            trayButton(OskTray.emoji, Symbols.emojiEmotions, 'Emoji'),
-          trayButton(OskTray.clipboard, Symbols.contentPaste, 'Clipboard'),
-          trayButton(OskTray.edit, Symbols.textFields, 'Edit text'),
-          trayButton(OskTray.options, Symbols.settings, 'Keyboard options'),
-          // Last, so that the others stay where they were tapped.
-          if (emojiKey && tray != null)
-            trayButton(OskTray.emoji, Symbols.emojiEmotions, 'Emoji'),
+          ?more,
           Expanded(
             child: tray != null
-                ? const SizedBox()
+                ? buttons
                 : undo != null
                 ? OskChip(
                     key: ValueKey(undo),
@@ -4650,7 +4714,7 @@ class _SuggestionStrip extends StatelessWidget {
                     semantics: 'Undo, $undo',
                     onTap: onUndo!,
                   )
-                : offer?.call(context) ?? const SizedBox(),
+                : offer?.call(context, buttons) ?? buttons,
           ),
           toggle ?? SizedBox(width: buttonWidth),
         ],
@@ -4659,13 +4723,8 @@ class _SuggestionStrip extends StatelessWidget {
     return Row(
       children: [
         // The middle suggestion stays over the space bar.
-        if (onTray != null)
-          OskToolButton(
-            icon: Symbols.gridView,
-            label: 'Tools',
-            width: buttonWidth,
-            onTap: onTools!,
-          )
+        if (more != null)
+          more
         else if (shortcuts != null)
           SizedBox(width: buttonWidth),
         for (var index = 0; index < slots.length; index++) ...[
@@ -4846,6 +4905,7 @@ class _ShortcutsToggle extends StatelessWidget {
       label: context.l10n.oskShortcutKeys,
       width: width,
       selected: shown,
+      filled: true,
       onTap: onTap,
     ),
   );
@@ -4859,7 +4919,6 @@ enum _OskControl {
   extraSymbols,
   letters,
   pad,
-  emoji,
   space,
   backspace,
   enter,
@@ -4900,6 +4959,7 @@ class _OskKeySpec {
     this.flex = 10,
     this.capital,
     this.part = 0,
+    this.side = false,
   }) : control = null,
        icon = null,
        aboveBottom = false;
@@ -4911,6 +4971,7 @@ class _OskKeySpec {
     this.aboveBottom = false,
   }) : value = null,
        capital = null,
+       side = false,
        part = 0;
 
   const _OskKeySpec.functionKey(this.value)
@@ -4918,6 +4979,7 @@ class _OskKeySpec {
       icon = null,
       flex = 10,
       capital = null,
+      side = false,
       aboveBottom = false,
       part = 0;
 
@@ -4932,6 +4994,9 @@ class _OskKeySpec {
   /// Another copy of a key the layers have, such as the split board's
   /// number pad: each copy lights alone under its finger.
   final int part;
+
+  /// A sign beside the space bar, in the tone of the keys around the letters.
+  final bool side;
 
   /// The capital where it is not the letter's `toUpperCase`.
   final String? capital;
@@ -5043,7 +5108,6 @@ class _OskKeySpec {
       _OskControl.extraSymbols => l10n.oskMoreSymbols,
       _OskControl.letters => l10n.oskLetters,
       _OskControl.pad => 'Number pad',
-      _OskControl.emoji => 'Emoji',
       _OskControl.space => l10n.oskSpace,
       _OskControl.backspace => l10n.oskBackspace,
       _OskControl.enter => l10n.oskEnter,
@@ -5156,7 +5220,6 @@ class _OskKeySpec {
 List<_OskRowData> _buildLetterRows(
   OskLetterLayout layout, {
   required bool languageKey,
-  required bool emojiKey,
   required String mark,
 }) {
   final rows = layout.keys;
@@ -5188,11 +5251,7 @@ List<_OskRowData> _buildLetterRows(
     _bottomRow(
       _OskControl.symbols,
       mark: mark,
-      second: languageKey
-          ? _languageKey
-          : emojiKey
-          ? _emojiKeySpec
-          : null,
+      second: languageKey ? _languageKey : null,
     ),
   ];
 }
@@ -5200,11 +5259,6 @@ List<_OskRowData> _buildLetterRows(
 const _languageKey = _OskKeySpec.control(
   _OskControl.language,
   icon: Symbols.language,
-  flex: 10,
-);
-const _emojiKeySpec = _OskKeySpec.control(
-  _OskControl.emoji,
-  icon: Symbols.emojiEmotions,
   flex: 10,
 );
 const _padKey = _OskKeySpec.control(
@@ -5229,21 +5283,22 @@ const _enterKey = _OskKeySpec.control(
 );
 
 /// The way to another layer, a comma or an address's own mark, [second], the
-/// space bar, the period and Enter.
+/// space bar, the period, or [end] in its place, and Enter.
 _OskRowData _bottomRow(
   _OskControl layer, {
   String mark = ',',
+  String end = '.',
   _OskKeySpec? second,
 }) => _OskRowData([
   _OskKeySpec.control(layer, flex: 15),
-  _OskKeySpec.text(mark),
+  _OskKeySpec.text(mark, side: true),
   ?second,
   _OskKeySpec.control(
     _OskControl.space,
     icon: Symbols.spaceBar,
     flex: second == null ? 50 : 40,
   ),
-  const _OskKeySpec.text('.'),
+  _OskKeySpec.text(end, side: true),
   _enterKey,
 ]);
 
@@ -5266,7 +5321,17 @@ final _numberRows = [
 /// The same where there is no pad to turn to.
 List<_OskRowData> _withoutPad(List<_OskRowData> rows) => [
   ...rows.take(rows.length - 1),
-  _bottomRow(_OskControl.letters),
+  _OskRowData([
+    for (final key in rows.last.keys)
+      if (key.control == _OskControl.space)
+        const _OskKeySpec.control(
+          _OskControl.space,
+          icon: Symbols.spaceBar,
+          flex: 50,
+        )
+      else if (key.control != _OskControl.pad)
+        key,
+  ]),
 ];
 final _numberRowsAlone = _withoutPad(_numberRows);
 final _extraSymbolRowsAlone = _withoutPad(_extraSymbolRows);
@@ -5279,7 +5344,7 @@ final _extraSymbolRows = [
     ..._signs('% © ® ™ ✓ [ ]'),
     _backspaceKey,
   ]),
-  _bottomRow(_OskControl.letters, second: _padKey),
+  _bottomRow(_OskControl.letters, mark: '<', end: '>', second: _padKey),
 ];
 
 /// Number pads, their digits twice as wide as the signs beside them.

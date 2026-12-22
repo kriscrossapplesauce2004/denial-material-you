@@ -17,6 +17,7 @@ import 'osk_clipboard.dart';
 import 'osk_edit.dart';
 import 'osk_emoji.dart';
 import 'osk_layouts.dart';
+import 'osk_more.dart';
 import 'osk_offers.dart';
 import 'osk_options.dart';
 import 'osk_tools.dart';
@@ -169,12 +170,13 @@ class ShellOskHost extends ConsumerWidget {
 
 final _tools = OskTools(
   tray: (context, tray, typing) => switch (tray) {
+    OskTray.more => OskMoreTray(typing: typing),
     OskTray.emoji => OskEmojiTray(typing: typing),
     OskTray.clipboard => OskClipboardTray(typing: typing),
     OskTray.edit => OskEditTray(typing: typing),
     OskTray.options => OskOptionsTray(typing: typing),
   },
-  offer: (context, typing) => OskOffer(typing: typing),
+  offer: (context, typing, idle) => OskOffer(typing: typing, idle: idle),
   search: (context, query, typing) =>
       OskEmojiSearch(query: query, typing: typing),
 );

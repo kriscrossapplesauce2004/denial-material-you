@@ -114,9 +114,9 @@ What you get:
   app shortcuts, forgives a typo and does sums and conversions
 - one icon shape for all apps, dots for unread notifications, and Close all in
   recents
-- a keyboard with Android's symbol pages, held keys for accents, emoji with
-  search, clipboard, text editing keys, a number pad, one-handed mode and a
-  choice of height. Slide on the space bar to move the cursor and from Backspace
+- a keyboard laid out like Gboard: a sign on every letter that you hold for,
+  Android's symbol pages, emoji with search (hold the comma), clipboard, text
+  editing keys, a number pad, one-handed mode and a choice of height. Slide on the space bar to move the cursor and from Backspace
   to delete words
 - a preview of the screenshot you just took
 

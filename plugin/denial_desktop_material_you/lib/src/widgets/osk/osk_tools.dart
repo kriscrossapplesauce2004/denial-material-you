@@ -8,7 +8,7 @@ import '../google/google_look.dart';
 import '../symbols.dart';
 
 /// What the sheet keyboard shows in place of its keys.
-enum OskTray { emoji, clipboard, edit, options }
+enum OskTray { more, emoji, clipboard, edit, options }
 
 /// What a tray or an offer can do to the editor the keyboard types into.
 class OskTyping {
@@ -51,8 +51,10 @@ class OskTools {
   final Widget Function(BuildContext context, OskTray tray, OskTyping typing)
   tray;
 
-  /// Sits in the strip while there is no word to suggest.
-  final Widget Function(BuildContext context, OskTyping typing) offer;
+  /// Sits in the strip while there is no word to suggest: the strip's own
+  /// buttons, [idle], when there is nothing to offer.
+  final Widget Function(BuildContext context, OskTyping typing, Widget idle)
+  offer;
 
   /// The strip while the keys spell a search for an emoji.
   final Widget Function(
@@ -70,6 +72,7 @@ class OskToolButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.selected = false,
+    this.filled = false,
     this.width = 48,
     super.key,
   });
@@ -78,6 +81,9 @@ class OskToolButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final bool selected;
+
+  /// Stands on a disk of its own, as the last button of the strip.
+  final bool filled;
   final double width;
 
   @override
@@ -95,15 +101,19 @@ class OskToolButton extends StatelessWidget {
           height: 48,
           child: Center(
             child: Container(
-              width: 44,
+              width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: selected ? scheme.secondaryContainer : null,
+                color: selected
+                    ? scheme.secondaryContainer
+                    : filled
+                    ? scheme.surfaceContainerHighest
+                    : null,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Icon(
                 icon,
-                size: 24,
+                size: 26,
                 color: selected
                     ? scheme.onSecondaryContainer
                     : scheme.onSurfaceVariant,

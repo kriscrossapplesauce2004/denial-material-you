@@ -14,13 +14,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../apps/app_catalog.dart';
 import '../bar/bar.dart' show shelfHeight;
-import '../caption/mosaic_tiler.dart';
 import '../color/theme.dart';
 import '../omnibox/omnibox_controller.dart';
 import '../omnibox/omnibox_models.dart';
-import '../preferences.dart';
 import '../widgets/dismiss_all.dart';
 import '../widgets/motion.dart';
+import 'commands.dart';
 import 'launcher_body.dart';
 import 'launcher_math.dart';
 
@@ -160,71 +159,7 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
   }
 
   void _executeCommand(String commandId) {
-    final prefs = ref.read(materialYouPreferencesProvider);
-    final prefsNotifier = ref.read(materialYouPreferencesProvider.notifier);
-    final power = ref.read(sessionPowerProvider.notifier);
-
-    switch (commandId) {
-      case 'system.lock':
-        power.request(SessionPowerAction.lock);
-      case 'system.sleep':
-        power.request(SessionPowerAction.suspend);
-      case 'system.reboot':
-        power.request(SessionPowerAction.reboot);
-      case 'system.shutdown':
-        power.request(SessionPowerAction.powerOff);
-      case 'settings.wifi' ||
-          'settings.bluetooth' ||
-          'settings.display' ||
-          'settings.power':
-        openSettingsPage(ref.read, commandId.substring('settings.'.length));
-      case 'desktop.wallpaper':
-        unawaited(ref.read(denialBridgeProvider).openWallpaperSelector());
-      case 'capture.screenshot':
-        final bridge = ref.read(denialBridgeProvider);
-        // Once the launcher is out of the picture.
-        Timer(const Duration(milliseconds: 450), bridge.takeScreenshot);
-      case 'theme.toggleDark':
-        final pref = ref
-            .read(shellSettingsProvider)
-            .appearance
-            .colorSchemePreference;
-        ref
-            .read(shellSettingsProvider.notifier)
-            .setColorSchemePreference(
-              pref.effectiveBrightness == Brightness.dark
-                  ? DesktopColorSchemePreference.preferLight
-                  : DesktopColorSchemePreference.preferDark,
-            );
-      case 'theme.style.tonalSpot':
-        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.tonalSpot));
-      case 'theme.style.vibrant':
-        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.vibrant));
-      case 'theme.style.expressive':
-        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.expressive));
-      case 'theme.style.fidelity':
-        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.fidelity));
-      case 'theme.style.neutral':
-        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.neutral));
-      case 'theme.style.monochrome':
-        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.monochrome));
-      case 'theme.style.rainbow':
-        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.rainbow));
-      case 'theme.style.fruitSalad':
-        prefsNotifier.update(prefs.copyWith(colorStyle: ColorStyle.fruitSalad));
-      case 'window.tile.mosaic':
-        unawaited(tileActiveWorkspace(ref, layout: MosaicLayout.smartMosaic));
-      case 'window.tile.masterStack':
-        unawaited(tileActiveWorkspace(ref, layout: MosaicLayout.masterStack));
-      case 'window.tile.columns':
-        unawaited(tileActiveWorkspace(ref, layout: MosaicLayout.equalColumns));
-      default:
-        ref
-            .read(omniboxSessionProvider)
-            .router
-            .daemonBridge
-            ?.runDaemonCommand(commandId);
-    }
+    runLauncherCommand(ref.read, commandId);
     widget.launcher.onDismiss();
   }
 

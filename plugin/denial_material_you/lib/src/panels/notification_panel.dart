@@ -12,8 +12,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ai/ai_assistant.dart';
+import '../ai/ai_desktop.dart' show notificationsText;
 import '../color/theme.dart';
 import '../denial_settings.dart';
+import '../launcher/launcher.dart' show showHostLauncher;
+import '../omnibox/omnibox_controller.dart' show pendingOmniboxMode;
+import '../omnibox/omnibox_models.dart' show OmniboxMode;
 import '../overlays/toast_overlay.dart' show notificationReplyHookProvider;
 import '../widgets/app_icon_disc.dart';
 import '../widgets/expressive_shape.dart';
@@ -414,6 +419,24 @@ class _NotificationsMainView extends ConsumerWidget {
             onHistory: onOpenHistory,
             onClearAll: clearAll,
             onSettings: onOpenSettings,
+            onSummarize: ref.watch(aiEnabledProvider) && !empty
+                ? () {
+                    final text = notificationsText(state);
+                    if (text == null) return;
+                    unawaited(
+                      ref
+                          .read(aiAssistantProvider.notifier)
+                          .ask(
+                            'What did I miss? Sum up what matters first.',
+                            content: text,
+                            about: 'Your notifications',
+                          ),
+                    );
+                    handle.close();
+                    pendingOmniboxMode = OmniboxMode.assistant;
+                    showHostLauncher?.call();
+                  }
+                : null,
           ),
         ],
       ),
@@ -1601,6 +1624,7 @@ class _NotificationsFooterBar extends StatelessWidget {
     required this.onHistory,
     required this.onClearAll,
     required this.onSettings,
+    this.onSummarize,
   });
 
   final bool dnd;
@@ -1609,6 +1633,9 @@ class _NotificationsFooterBar extends StatelessWidget {
   final VoidCallback onHistory;
   final VoidCallback onClearAll;
   final VoidCallback onSettings;
+
+  /// Null while the assistant is off or nothing is waiting.
+  final VoidCallback? onSummarize;
 
   @override
   Widget build(BuildContext context) {
@@ -1659,6 +1686,20 @@ class _NotificationsFooterBar extends StatelessWidget {
               ],
             ),
           ),
+          if (onSummarize case final summarize?) ...[
+            const SizedBox(width: PanelShellMetrics.footerGap),
+            _FooterPillButton(
+              width: PanelShellMetrics.footerIconPillWidth,
+              tooltip: 'Summarize',
+              label: 'Summarize notifications',
+              onPressed: summarize,
+              builder: (context, _) => Icon(
+                Icons.auto_awesome_rounded,
+                size: 20,
+                color: sys.onPanel,
+              ),
+            ),
+          ],
           if (clearable) ...[
             const SizedBox(width: PanelShellMetrics.footerGap),
             Expanded(

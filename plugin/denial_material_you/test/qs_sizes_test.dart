@@ -1,13 +1,21 @@
+import 'dart:convert';
+
+import 'package:denial_flutter_sdk/actions.dart';
 import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell.dart' show userAppWindowsProvider;
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
+import 'package:denial_material_you/src/ai/ai_client.dart';
+import 'package:denial_material_you/src/ai/ai_desktop.dart';
 import 'package:denial_material_you/src/color/theme.dart';
+import 'package:denial_material_you/src/omnibox/omnibox_controller.dart'
+    show launcherMemoryProvider;
 import 'package:denial_material_you/src/panels/qs_catalog.dart';
 import 'package:denial_material_you/src/panels/qs_plugin_cards.dart';
 import 'package:denial_material_you/src/panels/qs_power_page.dart';
@@ -44,6 +52,54 @@ class _Steps implements ShellDashboardCard {
   String get id => 'org.example.stepsToday';
   @override
   Widget build(BuildContext context) => const Text('6204 steps');
+}
+
+class _Lamp implements ShellQuickTile {
+  static final _on = NotifierProvider<_LampOn, bool>(_LampOn.new);
+  @override
+  String get id => 'org.example.lamp';
+  @override
+  QuickTileState? watch(BuildContext context, WidgetRef ref) => QuickTileState(
+    icon: Icons.lightbulb_rounded,
+    title: 'Desk lamp',
+    active: ref.watch(_on),
+  );
+  @override
+  void activate(WidgetRef ref) => ref.read(_on.notifier).flip();
+}
+
+class _LampOn extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void flip() => state = !state;
+}
+
+class _Blink implements ShellAction {
+  static var ran = 0;
+  @override
+  String get id => 'org.example.blink';
+  @override
+  String get provider => 'Lamps';
+  @override
+  String label(BuildContext context) => 'Blink the lamp';
+  @override
+  String description(BuildContext context) => 'Twice';
+  @override
+  void invoke(ShellActionContext context) => ran++;
+}
+
+final _zero = Provider<double>((ref) => 0);
+final _no = Provider<bool>((ref) => false);
+
+class _Services implements ShellServices {
+  @override
+  get volume => _zero;
+  @override
+  get volumeAvailable => _no;
+  @override
+  get muted => _no;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }
 
 final _song = MprisPlaybackState(
@@ -197,6 +253,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         denialBridgeProvider.overrideWithValue(DenialBridge()),
+        launcherMemoryProvider.overrideWithValue(null),
         materialYouPreferencesProvider.overrideWith(
           () => _Preferences(preferences),
         ),
@@ -385,5 +442,60 @@ void main() {
     await tester.tap(find.text('Shut down'));
     await tester.pumpAndSettle();
     expect(find.text('Shut down now?'), findsNothing);
+  });
+
+  testWidgets('the assistant reaches the tiles and actions of plugins', (
+    t,
+  ) async {
+    shellQuickTiles = [_Lamp()];
+    shellActions = [_Blink()];
+    addTearDown(() {
+      shellQuickTiles = const [];
+      shellActions = const [];
+    });
+    final container = await pump(t, AiDesktopHost(services: _Services()));
+    final tools = {
+      for (final tool in container.read(aiToolsProvider)) tool.spec.name: tool,
+    };
+    Future<Object?> call(String name, [Json input = const {}]) async {
+      expect(tools[name]!.spec.problemWith(input), isNull);
+      final result = tools[name]!.run(input);
+      // A frame shows the change before the tool looks again.
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      return jsonDecode(await result);
+    }
+
+    final tiles = await call('list_quick_settings') as List<Object?>;
+    expect(tiles.last, {
+      'id': 'org.example.lamp',
+      'name': 'Desk lamp',
+      'on': false,
+    });
+    expect(tiles.length, greaterThan(4));
+
+    const lamp = {'id': 'org.example.lamp', 'on': true};
+    expect(tools['press_quick_setting']!.step(lamp), 'Turning on Desk lamp');
+    expect(await call('press_quick_setting', lamp), {
+      'name': 'Desk lamp',
+      'on': true,
+    });
+
+    expect(
+      jsonEncode(await call('list_commands')),
+      allOf(contains('Blink the lamp'), contains('system.shutdown')),
+    );
+    const blink = {'id': 'org.example.blink'};
+    final run = tools['run_command']!;
+    expect(run.confirm!(blink), 'Blink the lamp?');
+    expect(run.confirm!({'id': 'system.shutdown'}), isNotNull);
+    expect(run.confirm!({'id': 'theme.toggleDark'}), isNull);
+    expect(_Blink.ran, 0);
+    await run.run(blink);
+    expect(_Blink.ran, 1);
+    // Without a compositor Denial keeps looking for the screens.
+    await t.pumpWidget(const SizedBox());
+    container.dispose();
+    await t.pump(const Duration(seconds: 3));
   });
 }

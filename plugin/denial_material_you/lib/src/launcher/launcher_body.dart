@@ -1,15 +1,22 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/models.dart'
     show ClipboardHistoryContentKind, ClipboardHistoryEntry;
 import 'package:denial_flutter_sdk/state.dart' show clipboardHistoryProvider;
+import 'package:denial_flutter_sdk/system_services.dart'
+    show clipboardHistoryServiceProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3e_collection/m3e_collection.dart';
 
+import '../ai/ai_assistant.dart';
+import '../ai/ai_desktop.dart' show readTextFile, readableFileTypes;
+import '../ai/ai_client.dart' show AiException;
+import '../ai/ai_view.dart';
 import '../apps/app_menu.dart';
 import '../color/theme.dart' show MaterialYouScope;
 import '../desktop/desktop_items.dart';
@@ -318,6 +325,63 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
     unawaited(Clipboard.setData(ClipboardData(text: text)));
   }
 
+  /// Asks the assistant and shows the conversation. Questions typed while it
+  /// answers stay in the field.
+  void _ask(String question, {String? content, String? about}) {
+    if (ref.read(aiAssistantProvider).busy) {
+      if (_session.state.forcedMode != OmniboxMode.assistant) {
+        _session.openMode(OmniboxMode.assistant);
+      }
+      return;
+    }
+    _session.openMode(OmniboxMode.assistant);
+    if (question.trim().isEmpty) return;
+    unawaited(
+      ref
+          .read(aiAssistantProvider.notifier)
+          .ask(question, content: content, about: about),
+    );
+    widget.searchFocusNode.requestFocus();
+  }
+
+  Future<void> _askAboutClip(OmniboxClipItem clip, String request) async {
+    var text = clip.content;
+    // The list has only the start of a long one.
+    final entry = ref
+        .read(clipboardHistoryProvider)
+        .entries
+        .where((e) => '${e.id}' == clip.id)
+        .firstOrNull;
+    final type = entry?.mimeTypes
+        .where((t) => t.startsWith('text/plain') || t == 'UTF8_STRING')
+        .firstOrNull;
+    if (entry != null && type != null) {
+      try {
+        final data = await ref
+            .read(clipboardHistoryServiceProvider)
+            .readData(entry.id, type)
+            .timeout(const Duration(seconds: 3));
+        text = utf8.decode(data.bytes, allowMalformed: true);
+      } on Object {
+        // The start has to do.
+      }
+    }
+    if (mounted) _ask(request, content: text, about: 'Copied text');
+  }
+
+  Future<void> _summarizeFile(OmniboxFileItem file) async {
+    try {
+      final text = await readTextFile(file.path);
+      if (mounted) {
+        _ask('Summarize this file.', content: text, about: file.name);
+      }
+    } on AiException catch (error) {
+      if (!mounted) return;
+      _ask('');
+      ref.read(aiAssistantProvider.notifier).report(error.message);
+    }
+  }
+
   void _activateResult(OmniboxResult result) {
     switch (result.kind) {
       case OmniboxResultKind.topAnswer:
@@ -360,6 +424,8 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
         _session.recordEmojiUse(glyph);
         _copyToClipboard(glyph);
         widget.onDismissed();
+      case OmniboxResultKind.assistant:
+        _ask(result.title);
       case OmniboxResultKind.web:
         widget.data.onSearchWeb?.call(result.title);
     }
@@ -456,6 +522,23 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
       }
       widget.onDismissed();
       return KeyEventResult.handled;
+    }
+
+    // The conversation: Enter asks, and the rest is for the text fields.
+    final typed = parseOmniboxPrefix(
+      _session.textController.text,
+      forcedMode: _session.state.forcedMode,
+    );
+    if (typed.mode == OmniboxMode.assistant) {
+      if (widget.searchFocusNode.hasFocus &&
+          event is KeyDownEvent &&
+          ref.read(aiEnabledProvider) &&
+          (key == LogicalKeyboardKey.enter ||
+              key == LogicalKeyboardKey.numpadEnter)) {
+        _ask(typed.query);
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
     }
 
     // Tab switches into Window Switcher when idle, or cycles selection.
@@ -678,6 +761,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
             recentEmojiGlyphs: session.state.recentEmojis,
             skinToneIndex: session.state.skinToneIndex,
             now: widget.data.now,
+            assistant: ref.watch(aiEnabledProvider),
           )
         : null;
 
@@ -763,7 +847,11 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
   /// web.
   OmniboxQueryResponse _withPlugins(OmniboxQueryResponse response) {
     final results = [...response.results];
-    final web = results.indexWhere((r) => r.kind == OmniboxResultKind.web);
+    final web = results.indexWhere(
+      (r) =>
+          r.kind == OmniboxResultKind.web ||
+          r.kind == OmniboxResultKind.assistant,
+    );
     results.insertAll(web < 0 ? results.length : web, [
       for (final found in _found.results.take(8))
         OmniboxResult(
@@ -830,6 +918,13 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
           () => widget.data.onShowFile?.call(file.path),
           hint: 'Ctrl+R',
         ),
+        if (ref.read(aiEnabledProvider) &&
+            readableFileTypes.contains(file.extension))
+          MenuEntry(
+            'Summarize',
+            Icons.auto_awesome_rounded,
+            () => unawaited(_summarizeFile(file)),
+          ),
         const Divider(),
         MenuEntry(
           'Copy',
@@ -876,6 +971,8 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
     final session = _session;
     final mode = response.mode;
 
+    if (mode == OmniboxMode.assistant) return AiChatView(onAsk: _ask);
+
     if (mode == OmniboxMode.clipboard) {
       return OmniboxClipboardVaultView(
         results: response.results,
@@ -885,6 +982,9 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
         onTogglePin: _pinClip,
         onDelete: _deleteClip,
         onWipe: _clearClips,
+        onAsk: ref.watch(aiEnabledProvider)
+            ? (clip, request) => unawaited(_askAboutClip(clip, request))
+            : null,
       );
     }
 
@@ -964,6 +1064,7 @@ class LauncherBodyState extends ConsumerState<LauncherBody> {
       OmniboxMode.files => 'Search files',
       OmniboxMode.emoji => 'Search emoji',
       OmniboxMode.commands => 'Search commands',
+      OmniboxMode.assistant => 'Ask anything',
       _ => 'Search web and more',
     };
     const textStyle = TextStyle(
@@ -1048,6 +1149,7 @@ class _ModeMenuButton extends StatelessWidget {
     (OmniboxMode.clipboard, 'Clipboard', Icons.content_paste_rounded),
     (OmniboxMode.emoji, 'Emoji', Icons.mood_rounded),
     (OmniboxMode.commands, 'Commands', Icons.terminal_rounded),
+    (OmniboxMode.assistant, 'Assistant', Icons.auto_awesome_rounded),
   ];
 
   @override

@@ -385,6 +385,12 @@ class OmniboxFileIndex {
   if (trimmedLeft.startsWith('>')) {
     return (mode: OmniboxMode.commands, query: trimmedLeft.substring(1).trim());
   }
+  if (trimmedLeft.startsWith('?')) {
+    return (
+      mode: OmniboxMode.assistant,
+      query: trimmedLeft.substring(1).trim(),
+    );
+  }
   return (mode: OmniboxMode.unified, query: trimmedLeft.trim());
 }
 
@@ -432,6 +438,7 @@ class OmniboxRouter {
     int skinToneIndex = 0,
     int limit = 24,
     DateTime? now,
+    bool assistant = false,
   }) {
     final sw = Stopwatch()..start();
     final parsed = parseOmniboxPrefix(rawQuery, forcedMode: forcedMode);
@@ -521,16 +528,32 @@ class OmniboxRouter {
         if (results.length > limit) {
           results.removeRange(limit, results.length);
         }
-        // Always last, so Enter still opens the best local match.
-        results.add(
-          OmniboxResult(
-            id: 'web:$q',
-            kind: OmniboxResultKind.web,
-            title: q,
-            subtitle: 'Search the web',
-            score: 0,
-          ),
+        // Always last, so Enter still opens the best local match. A sentence
+        // is more likely for the assistant than for a search.
+        final web = OmniboxResult(
+          id: 'web:$q',
+          kind: OmniboxResultKind.web,
+          title: q,
+          subtitle: 'Search the web',
+          score: 0,
         );
+        final ask = OmniboxResult(
+          id: 'ask:$q',
+          kind: OmniboxResultKind.assistant,
+          title: q,
+          subtitle: 'Ask the assistant',
+          score: 0,
+        );
+        final sentence = q.endsWith('?') || q.split(RegExp(r'\s+')).length > 2;
+        results.addAll([
+          if (assistant && sentence) ask,
+          web,
+          if (assistant && !sentence) ask,
+        ]);
+
+      case OmniboxMode.assistant:
+        // The conversation has its own view.
+        break;
     }
 
     sw.stop();

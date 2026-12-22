@@ -12,6 +12,8 @@ import 'package:denial_sdk/composition.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'src/ai/ai_assistant.dart';
+import 'src/ai/ai_desktop.dart';
 import 'src/bar/bar.dart';
 import 'src/bar/media_card.dart';
 import 'src/caption/mosaic_tiler.dart';
@@ -34,6 +36,7 @@ final class MaterialYouBarSurface implements ShellSurface {
   const MaterialYouBarSurface({
     this.quickTiles = const [],
     this.dashboardCards = const [],
+    this.actions = const [],
   });
 
   /// The quick settings tiles of every plugin, injected by Denial.
@@ -41,6 +44,10 @@ final class MaterialYouBarSurface implements ShellSurface {
 
   /// The dashboard cards of every plugin, injected by Denial.
   final List<ShellDashboardCard> dashboardCards;
+
+  /// The actions of every plugin, injected by Denial: the assistant can run
+  /// them.
+  final List<ShellAction> actions;
 
   @override
   String get id => 'denial_material_you.bar';
@@ -78,6 +85,7 @@ final class MaterialYouBarSurface implements ShellSurface {
     showHostLauncher = services.toggleLauncher;
     shellQuickTiles = quickTiles;
     shellDashboardCards = dashboardCards;
+    shellActions = actions;
     return Consumer(
       builder: (context, ref, child) {
         // The bar is always up, so it keeps the cursor in the scheme's
@@ -87,7 +95,18 @@ final class MaterialYouBarSurface implements ShellSurface {
             ({MosaicLayout layout = MosaicLayout.smartMosaic}) async {
               await tileActiveWorkspace(ref, layout: layout);
             };
-        return child!;
+        final assisting = ref.watch(aiAssistantProvider.select((s) => s.busy));
+        return Stack(
+          fit: StackFit.passthrough,
+          children: [
+            child!,
+            if (assisting)
+              AiDesktopHost(
+                services: services,
+                monitorId: surface.environment.output.monitorId,
+              ),
+          ],
+        );
       },
       child: DesktopWatch(
         environment: surface.environment,
@@ -250,6 +269,31 @@ final class OpenAppsAction implements ShellAction {
   @override
   void invoke(ShellActionContext context) {
     pendingOmniboxMode = null;
+    context.services.toggleLauncher();
+  }
+}
+
+/// Opens the launcher on the conversation with the assistant.
+@Provides(ShellAction)
+final class OpenAssistantAction implements ShellAction {
+  const OpenAssistantAction();
+
+  @override
+  String get id => 'denial_material_you.assistant';
+
+  @override
+  String get provider => 'Material You';
+
+  @override
+  String label(BuildContext context) => 'Ask the assistant';
+
+  @override
+  String description(BuildContext context) =>
+      'Ask a question or have something done on this computer';
+
+  @override
+  void invoke(ShellActionContext context) {
+    pendingOmniboxMode = OmniboxMode.assistant;
     context.services.toggleLauncher();
   }
 }

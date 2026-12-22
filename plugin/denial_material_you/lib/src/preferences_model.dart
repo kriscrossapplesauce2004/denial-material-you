@@ -169,6 +169,10 @@ final class MaterialYouPreferences {
     this.enableEmoji = true,
     this.clipboardMaxItems = 500,
     this.clipboardRetentionDays = 30,
+    // [assistant]
+    this.assistant = 'off',
+    this.assistantModel = '',
+    this.assistantUrl = '',
     // [desktop]
     this.widgetsEnabled = false,
     this.activeWidgets = defaultActiveDesktopWidgets,
@@ -195,6 +199,7 @@ final class MaterialYouPreferences {
     final bar = _mapOrEmpty(json['bar']);
     final qs = _mapOrEmpty(json['quick_settings']);
     final omnibox = _mapOrEmpty(json['omnibox']);
+    final assistant = _mapOrEmpty(json['assistant']);
     final desktop = _mapOrEmpty(json['desktop']);
     final windowing = _mapOrEmpty(json['windowing']);
     final sync = _mapOrEmpty(json['sync']);
@@ -452,6 +457,13 @@ final class MaterialYouPreferences {
         min: 1,
         max: 365,
       ),
+      // [assistant]
+      assistant: _oneOf(
+        _stringOrNull(assistant['provider']),
+        assistantProviders,
+      ),
+      assistantModel: _stringOrNull(assistant['model']) ?? '',
+      assistantUrl: _stringOrNull(assistant['url']) ?? '',
       // [desktop]
       widgetsEnabled:
           _boolOrNull(desktop['widgets_enabled']) ??
@@ -610,6 +622,16 @@ final class MaterialYouPreferences {
   final int clipboardMaxItems;
   final int clipboardRetentionDays;
 
+  // [assistant]
+  /// Who answers: one of [assistantProviders].
+  final String assistant;
+
+  /// The model to ask for, or empty for the usual one.
+  final String assistantModel;
+
+  /// Where the local model server is, or empty for Ollama's place.
+  final String assistantUrl;
+
   // [desktop]
   final bool widgetsEnabled;
   final List<String> activeWidgets;
@@ -691,6 +713,9 @@ final class MaterialYouPreferences {
     bool? enableEmoji,
     int? clipboardMaxItems,
     int? clipboardRetentionDays,
+    String? assistant,
+    String? assistantModel,
+    String? assistantUrl,
     bool? widgetsEnabled,
     List<String>? activeWidgets,
     bool? wallpaperContextMenu,
@@ -759,6 +784,9 @@ final class MaterialYouPreferences {
     clipboardMaxItems: clipboardMaxItems ?? this.clipboardMaxItems,
     clipboardRetentionDays:
         clipboardRetentionDays ?? this.clipboardRetentionDays,
+    assistant: assistant ?? this.assistant,
+    assistantModel: assistantModel ?? this.assistantModel,
+    assistantUrl: assistantUrl ?? this.assistantUrl,
     widgetsEnabled: widgetsEnabled ?? this.widgetsEnabled,
     activeWidgets: activeWidgets ?? this.activeWidgets,
     wallpaperContextMenu: wallpaperContextMenu ?? this.wallpaperContextMenu,
@@ -856,6 +884,11 @@ final class MaterialYouPreferences {
         'clipboard_max_items': clipboardMaxItems,
         'clipboard_retention_days': clipboardRetentionDays,
       },
+      'assistant': {
+        'provider': assistant,
+        'model': assistantModel,
+        'url': assistantUrl,
+      },
       'desktop': {
         'widgets_enabled': widgetsEnabled,
         'active_widgets': activeWidgets,
@@ -946,6 +979,11 @@ final class MaterialYouPreferences {
       ..writeln('clipboard_max_items = $clipboardMaxItems')
       ..writeln('clipboard_retention_days = $clipboardRetentionDays')
       ..writeln()
+      ..writeln('[assistant]')
+      ..writeln('provider = ${_tomlString(assistant)}')
+      ..writeln('model = ${_tomlString(assistantModel)}')
+      ..writeln('url = ${_tomlString(assistantUrl)}')
+      ..writeln()
       ..writeln('[desktop]')
       ..writeln('widgets_enabled = $widgetsEnabled')
       ..writeln('active_widgets = ${_tomlStringList(activeWidgets)}')
@@ -1029,6 +1067,9 @@ final class MaterialYouPreferences {
       other.enableEmoji == enableEmoji &&
       other.clipboardMaxItems == clipboardMaxItems &&
       other.clipboardRetentionDays == clipboardRetentionDays &&
+      other.assistant == assistant &&
+      other.assistantModel == assistantModel &&
+      other.assistantUrl == assistantUrl &&
       other.widgetsEnabled == widgetsEnabled &&
       _sameList(other.activeWidgets, activeWidgets) &&
       other.wallpaperContextMenu == wallpaperContextMenu &&
@@ -1098,6 +1139,9 @@ final class MaterialYouPreferences {
     enableEmoji,
     clipboardMaxItems,
     clipboardRetentionDays,
+    assistant,
+    assistantModel,
+    assistantUrl,
     widgetsEnabled,
     Object.hashAll(activeWidgets),
     wallpaperContextMenu,
@@ -1359,6 +1403,7 @@ const shelfClickActions = <String>['toggle', 'cycle', 'preview'];
 
 /// Allowed `[bar] shelf_scroll_action` values; the first is the default.
 const shelfScrollActions = <String>['cycle', 'workspace', 'none'];
+const assistantProviders = <String>['off', 'claude', 'local'];
 
 String _oneOf(String? value, List<String> allowed) =>
     allowed.contains(value) ? value! : allowed.first;

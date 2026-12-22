@@ -48,7 +48,7 @@ denial_plugin:
     - contract: package:denial_flutter_sdk/launcher.dart#ShellLauncher
       count: 1
     - contract: package:denial_flutter_sdk/actions.dart#ShellAction
-      count: 8
+      count: 9
     - contract: package:denial_flutter_sdk/window_frames.dart#ShellWindowFrame
       count: 1
   requires:
@@ -58,5 +58,9 @@ denial_plugin:
       max: null
     - contract: package:denial_flutter_sdk/dashboard.dart#ShellDashboardCard
       label: Quick settings widgets
+      min: 0
+      max: null
+    - contract: package:denial_flutter_sdk/actions.dart#ShellAction
+      label: Actions for the assistant
       min: 0
       max: null

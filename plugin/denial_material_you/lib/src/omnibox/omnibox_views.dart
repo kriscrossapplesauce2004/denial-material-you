@@ -212,6 +212,7 @@ class OmniboxResultList extends StatelessWidget {
     OmniboxResultKind.file => 'Files',
     OmniboxResultKind.clipboard => 'Clipboard',
     OmniboxResultKind.emoji => 'Emoji',
+    OmniboxResultKind.assistant => 'Assistant',
     OmniboxResultKind.web => 'Web',
   };
 
@@ -606,6 +607,7 @@ class _OmniboxResultRow extends StatelessWidget {
             : Icons.insert_drive_file_rounded,
       OmniboxResultKind.clipboard => Icons.content_paste_rounded,
       OmniboxResultKind.emoji => Icons.emoji_emotions_rounded,
+      OmniboxResultKind.assistant => Icons.auto_awesome_rounded,
       OmniboxResultKind.web => Icons.travel_explore_rounded,
     };
     return Container(
@@ -630,6 +632,7 @@ class OmniboxClipboardVaultView extends StatelessWidget {
     required this.onTogglePin,
     required this.onDelete,
     required this.onWipe,
+    this.onAsk,
     super.key,
   });
 
@@ -640,6 +643,24 @@ class OmniboxClipboardVaultView extends StatelessWidget {
   final ValueChanged<OmniboxClipItem> onTogglePin;
   final ValueChanged<OmniboxClipItem> onDelete;
   final VoidCallback onWipe;
+
+  /// Asks the assistant for something about an entry, while it is on.
+  final void Function(OmniboxClipItem clip, String request)? onAsk;
+
+  static const _requests = [
+    ('Explain', 'Explain this.'),
+    ('Summarize', 'Summarize this.'),
+    (
+      'Rewrite',
+      'Rewrite this so it reads better, in the same language and tone. '
+          'Answer with the new text only.',
+    ),
+    (
+      'Translate',
+      'Translate this to English, or to Spanish when it is English. '
+          'Answer with the translation only.',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -829,6 +850,14 @@ class OmniboxClipboardVaultView extends StatelessWidget {
                             destructive: true,
                             onTap: onWipe,
                           ),
+                          if (onAsk case final ask?
+                              when activeClip.kind != OmniboxClipKind.image)
+                            for (final (label, request) in _requests)
+                              _ClipActionChip(
+                                label: label,
+                                icon: Icons.auto_awesome_rounded,
+                                onTap: () => ask(activeClip, request),
+                              ),
                         ],
                       ),
                     ],

@@ -15,6 +15,9 @@ enum OmniboxMode {
   files,
   emoji,
   commands,
+
+  /// A conversation with the assistant.
+  assistant,
 }
 
 /// Result category used for grouping, icons, and keyboard actions.
@@ -32,6 +35,9 @@ enum OmniboxResultKind {
   file,
   clipboard,
   emoji,
+
+  /// Hands the query to the assistant.
+  assistant,
   web,
 }
 

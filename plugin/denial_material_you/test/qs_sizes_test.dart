@@ -269,6 +269,20 @@ void main() {
         buildIcon: (_, _) => const SizedBox(),
       ),
     );
+    final circles = [
+      for (final icon in [
+        Icons.lock_outline_rounded,
+        Icons.bedtime_outlined,
+        Icons.logout_rounded,
+        Icons.restart_alt_rounded,
+        Icons.power_settings_new_rounded,
+      ])
+        tester.getSize(
+          find.ancestor(of: find.byIcon(icon), matching: find.byType(InkWell)),
+        ),
+    ];
+    expect(circles.toSet(), {const Size(60, 60)});
+
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Sign out now?'), findsOneWidget);

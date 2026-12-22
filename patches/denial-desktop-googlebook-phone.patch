@@ -5157,10 +5157,10 @@ index 3c7e9f9..09ca441 100644
        ),
      );
 diff --git a/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart b/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
-index 69f6392..0aa22c4 100644
+index 69f6392..d8d401c 100644
 --- a/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/session/mobile_power_menu.dart
-@@ -5,20 +5,24 @@ import 'package:material_ui/material_ui.dart'
+@@ -5,20 +5,23 @@ import 'package:material_ui/material_ui.dart'
  import 'package:flutter/widgets.dart';
  import 'package:flutter_riverpod/flutter_riverpod.dart';
  
@@ -5183,24 +5183,22 @@ index 69f6392..0aa22c4 100644
 +import '../google/google_motion.dart';
 +import '../shade/quick_tile_detail_surface.dart' show quickBatteryNote;
 +
-+/// The phone's power menu: the battery, then lock and restart Denial as pills
-+/// over restart and power off as large buttons. All but lock ask for a second
-+/// tap on the same button, which lights up and says what will close. Restarting Denial is left
++/// The phone's power menu: the battery, then lock, restart Denial, restart and
++/// power off as circles of one size. All but lock ask for a second tap on the same button, which lights up and says what will close. Restarting Denial is left
  /// out while locked: Denial starts unlocked.
  void showMobilePowerMenu(WidgetRef ref) {
    final controller = ref.read(sessionPowerProvider.notifier);
-@@ -49,7 +53,9 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -49,7 +52,8 @@ class _MobilePowerMenu extends ConsumerWidget {
      SessionPowerAction.powerOff,
    ];
  
 -  static const double _radius = 40;
 +  static const double _radius = 36;
 +  static const double _width = 332;
-+  static const double _gap = 8;
  
    void _press(WidgetRef ref, SessionPowerAction action) {
      final state = ref.read(sessionPowerProvider);
-@@ -74,7 +80,6 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -74,7 +78,6 @@ class _MobilePowerMenu extends ConsumerWidget {
      final actions = locked
          ? _actions.where((action) => action != SessionPowerAction.restartDenial)
          : _actions;
@@ -5208,7 +5206,7 @@ index 69f6392..0aa22c4 100644
      final l10n = context.l10n;
      final armed = state.confirmationAction;
      final note = switch (armed) {
-@@ -86,6 +91,10 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -86,6 +89,10 @@ class _MobilePowerMenu extends ConsumerWidget {
          l10n.powerSessionUnavailable,
        _ => null,
      };
@@ -5219,7 +5217,7 @@ index 69f6392..0aa22c4 100644
      final radius = BorderRadius.circular(_radius);
      return SafeArea(
        minimum: const EdgeInsets.all(16),
-@@ -98,36 +107,46 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -98,36 +105,38 @@ class _MobilePowerMenu extends ConsumerWidget {
              container: true,
              explicitChildNodes: true,
              label: l10n.mobilePowerMenuSemantics,
@@ -5247,16 +5245,14 @@ index 69f6392..0aa22c4 100644
                    child: Column(
                      mainAxisSize: MainAxisSize.min,
                      children: [
--                      Row(
--                        mainAxisSize: MainAxisSize.min,
 +                      if (battery != null && charge != null)
 +                        _Battery(
 +                          charge: charge / 100,
 +                          note: quickBatteryNote(battery),
 +                        ),
-+                      Wrap(
-+                        spacing: _gap,
-+                        runSpacing: _gap,
+                       Row(
+-                        mainAxisSize: MainAxisSize.min,
++                        crossAxisAlignment: CrossAxisAlignment.start,
                          children: [
 -                          for (final (index, action) in actions.indexed) ...[
 -                            if (index > 0) const SizedBox(width: 22),
@@ -5268,17 +5264,10 @@ index 69f6392..0aa22c4 100644
 -                              armed: armed == action,
 -                              busy: state.busyAction == action,
 -                              onPressed: () => _press(ref, action),
-+                          for (final (index, action) in actions.indexed)
-+                            SizedBox(
-+                              // Without the one beside it, lock takes the row.
-+                              width: locked && index == 0
-+                                  ? _width
-+                                  : (_width - _gap) / 2,
++                          for (final action in actions)
++                            Expanded(
 +                              child: _MobilePowerButton(
 +                                action: action,
-+                                tall:
-+                                    action == SessionPowerAction.reboot ||
-+                                    action == SessionPowerAction.powerOff,
 +                                enabled:
 +                                    !state.busy &&
 +                                    state.availabilityFor(action).enabled,
@@ -5291,7 +5280,7 @@ index 69f6392..0aa22c4 100644
                          ],
                        ),
                        AnimatedSize(
-@@ -138,16 +157,18 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -138,16 +147,18 @@ class _MobilePowerMenu extends ConsumerWidget {
                          child: note == null
                              ? const SizedBox.shrink()
                              : Padding(
@@ -5313,7 +5302,7 @@ index 69f6392..0aa22c4 100644
                                    ),
                                  ),
                                ),
-@@ -164,9 +185,80 @@ class _MobilePowerMenu extends ConsumerWidget {
+@@ -164,6 +175,76 @@ class _MobilePowerMenu extends ConsumerWidget {
    }
  }
  
@@ -5390,32 +5379,25 @@ index 69f6392..0aa22c4 100644
  class _MobilePowerButton extends StatefulWidget {
    const _MobilePowerButton({
      required this.action,
-+    required this.tall,
-     required this.enabled,
-     required this.armed,
-     required this.busy,
-@@ -174,6 +266,9 @@ class _MobilePowerButton extends StatefulWidget {
+@@ -174,6 +255,7 @@ class _MobilePowerButton extends StatefulWidget {
    });
  
    final SessionPowerAction action;
 +
-+  /// The icon over the name, not beside it.
-+  final bool tall;
    final bool enabled;
  
    /// Tapped once: the next tap does it.
-@@ -186,7 +281,9 @@ class _MobilePowerButton extends StatefulWidget {
+@@ -186,7 +268,8 @@ class _MobilePowerButton extends StatefulWidget {
  }
  
  class _MobilePowerButtonState extends State<_MobilePowerButton> {
 -  static const double _size = 76;
-+  double get _height => widget.tall ? 108 : 60;
-+
-+  double get _iconSize => widget.tall ? 30 : 22;
++  static const double _size = 68;
++  static const double _iconSize = 28;
  
    bool _pressed = false;
  
-@@ -197,22 +294,23 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
+@@ -197,22 +280,23 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
    @override
    Widget build(BuildContext context) {
      final colors = context.shellColors;
@@ -5448,7 +5430,7 @@ index 69f6392..0aa22c4 100644
      final label = switch (widget.action) {
        SessionPowerAction.lock => l10n.powerActionLock,
        SessionPowerAction.restartDenial => l10n.powerActionRestartDenial,
-@@ -229,41 +327,54 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
+@@ -229,41 +313,53 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
          onTapCancel: () => _setPressed(false),
          onTapUp: (_) => _setPressed(false),
          onTap: widget.enabled ? widget.onPressed : null,
@@ -5465,72 +5447,70 @@ index 69f6392..0aa22c4 100644
 -              curve: Motion.md3EmphasizedDecelerate,
 -              child: AnimatedContainer(
 -                duration: duration,
--                width: _size,
--                height: _size,
++        child: GoogleSpring(
++          value: _pressed ? 0.95 : 1,
++          builder: (context, scale, child) =>
++              Transform.scale(scale: scale, child: child),
++          child: Column(
++            children: [
++              GoogleSurface(
+                 width: _size,
+                 height: _size,
 -                decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
 -                child: widget.busy
 -                    ? Padding(
 -                        padding: const EdgeInsets.all(24),
 -                        child: CircularProgressIndicator(
 -                          strokeWidth: 2.5,
-+        child: GoogleSpring(
-+          value: _pressed ? 0.95 : 1,
-+          builder: (context, scale, child) =>
-+              Transform.scale(scale: scale, child: child),
-+          child: GoogleSurface(
-+            height: _height,
-+            color: fill,
-+            radius: _pressed || widget.armed
-+                ? 18
-+                : widget.tall
-+                ? 32
-+                : _height / 2,
-+            child: Flex(
-+              direction: widget.tall ? Axis.vertical : Axis.horizontal,
-+              mainAxisAlignment: MainAxisAlignment.center,
-+              spacing: 8,
-+              children: [
-+                SizedBox.square(
-+                  dimension: _iconSize,
-+                  child: widget.busy
-+                      ? Padding(
-+                          padding: const EdgeInsets.all(3),
-+                          child: CircularProgressIndicator(
-+                            strokeWidth: 2.5,
-+                            color: foreground,
-+                          ),
-+                        )
-+                      : Icon(
-+                          _icon(widget.action),
-+                          size: _iconSize,
-                           color: foreground,
-                         ),
+-                          color: foreground,
+-                        ),
 -                      )
 -                    : Icon(_icon(widget.action), size: 32, color: foreground),
--              ),
++                color: fill,
++                radius: _size / 2,
++                child: Center(
++                  child: SizedBox.square(
++                    dimension: _iconSize,
++                    child: widget.busy
++                        ? Padding(
++                            padding: const EdgeInsets.all(3),
++                            child: CircularProgressIndicator(
++                              strokeWidth: 2.5,
++                              color: foreground,
++                            ),
++                          )
++                        : Icon(
++                            _icon(widget.action),
++                            size: _iconSize,
++                            color: foreground,
++                          ),
++                  ),
++                ),
+               ),
 -            ),
 -            const SizedBox(height: 12),
 -            Text(
 -              label,
 -              style: ShellText.cardTitle.copyWith(
 -                color: widget.enabled ? colors.panelText : colors.textTertiary,
--              ),
-+                ),
-+                Flexible(
-+                  child: Text(
-+                    label,
-+                    maxLines: 1,
-+                    overflow: TextOverflow.ellipsis,
-+                    style: ShellText.base.copyWith(
-+                      color: foreground,
-+                      fontSize: 15,
-+                      fontWeight: FontWeight.w500,
-+                    ),
++              const SizedBox(height: 8),
++              Text(
++                label,
++                maxLines: 2,
++                textAlign: TextAlign.center,
++                overflow: TextOverflow.ellipsis,
++                style: ShellText.base.copyWith(
++                  color: scheme.onSurface.withValues(
++                    alpha: widget.enabled ? 1 : 0.4,
 +                  ),
++                  fontSize: 14,
++                  height: 1.2,
++                  fontWeight: FontWeight.w500,
 +                ),
-+              ],
-             ),
+               ),
+-            ),
 -          ],
++            ],
 +          ),
          ),
        ),

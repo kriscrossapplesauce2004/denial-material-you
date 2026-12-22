@@ -116,11 +116,10 @@ class _QsPowerPageState extends ConsumerState<QsPowerPage> {
         state.availabilityFor(_action(choice));
     VoidCallback? tap(QsPowerChoice choice) =>
         !state.busy && of(choice).enabled ? () => _choose(choice) : null;
-    Widget button(QsPowerChoice choice, {bool tall = false}) => Expanded(
-      child: _PowerButton(
+    Widget button(QsPowerChoice choice) => Expanded(
+      child: _PowerCircle(
         icon: _icon(choice),
         label: choice.label,
-        tall: tall,
         destructive: choice == QsPowerChoice.powerOff,
         why: of(choice).enabled ? null : of(choice).unavailableReason,
         onTap: tap(choice),
@@ -140,24 +139,14 @@ class _QsPowerPageState extends ConsumerState<QsPowerPage> {
         QsPageHero(value: uptime, note: 'Since this computer was started'),
       Padding(
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-        child: Column(
-          spacing: QsLayoutMetrics.gap,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              spacing: QsLayoutMetrics.gap,
-              children: [
-                button(QsPowerChoice.lock),
-                button(QsPowerChoice.suspend),
-              ],
-            ),
-            Row(
-              spacing: QsLayoutMetrics.gap,
-              children: [
-                button(QsPowerChoice.logout, tall: true),
-                button(QsPowerChoice.reboot, tall: true),
-                button(QsPowerChoice.powerOff, tall: true),
-              ],
-            ),
+            button(QsPowerChoice.lock),
+            button(QsPowerChoice.suspend),
+            button(QsPowerChoice.logout),
+            button(QsPowerChoice.reboot),
+            button(QsPowerChoice.powerOff),
           ],
         ),
       ),
@@ -247,7 +236,6 @@ class _QsPowerPageState extends ConsumerState<QsPowerPage> {
               children: [
                 Expanded(
                   child: _PowerButton(
-                    icon: null,
                     label: 'Cancel',
                     // Enter must not end the session by accident.
                     autofocus: true,
@@ -256,7 +244,6 @@ class _QsPowerPageState extends ConsumerState<QsPowerPage> {
                 ),
                 Expanded(
                   child: _PowerButton(
-                    icon: null,
                     label: choice.verb,
                     destructive: true,
                     onTap: state.busy ? null : () => _run(choice),
@@ -271,24 +258,22 @@ class _QsPowerPageState extends ConsumerState<QsPowerPage> {
   }
 }
 
-/// A pill with its icon beside the name, or, [tall], over it.
-class _PowerButton extends StatelessWidget {
-  const _PowerButton({
+/// A round button with its name under it. All of them are the same size.
+class _PowerCircle extends StatelessWidget {
+  const _PowerCircle({
     required this.icon,
     required this.label,
     required this.onTap,
-    this.tall = false,
     this.destructive = false,
-    this.autofocus = false,
     this.why,
   });
 
-  final IconData? icon;
+  static const double size = 60;
+
+  final IconData icon;
   final String label;
   final VoidCallback? onTap;
-  final bool tall;
   final bool destructive;
-  final bool autofocus;
 
   /// Why it can't be used now.
   final String? why;
@@ -297,52 +282,102 @@ class _PowerButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final sys = MaterialYouScope.of(context).sys;
     final scheme = Theme.of(context).colorScheme;
+    final red = destructive && onTap != null;
+    final alpha = onTap == null ? 0.38 : 1.0;
+    final ink = (red ? scheme.onErrorContainer : sys.onPanel).withValues(
+      alpha: alpha,
+    );
+    final button = Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          children: [
+            Material(
+              color: red ? scheme.errorContainer : sys.control,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                hoverColor: ink.withValues(alpha: 0.08),
+                focusColor: ink.withValues(alpha: 0.12),
+                child: SizedBox.square(
+                  dimension: size,
+                  child: Icon(icon, size: 26, color: ink),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: 13.5,
+                color: sys.onPanel.withValues(alpha: alpha),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return why == null ? button : Tooltip(message: why, child: button);
+  }
+}
+
+/// An answer to the page's question.
+class _PowerButton extends StatelessWidget {
+  const _PowerButton({
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+    this.autofocus = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final bool destructive;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final sys = MaterialYouScope.of(context).sys;
+    final scheme = Theme.of(context).colorScheme;
     final ink =
         (destructive && onTap != null ? scheme.onErrorContainer : sys.onPanel)
             .withValues(alpha: onTap == null ? 0.38 : 1);
-    final height = tall ? 88.0 : 56.0;
     final name = Text(
       label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        fontSize: tall ? 14 : 15,
+        fontSize: 15,
         color: ink,
         fontVariations: const [FontVariation('wght', 500)],
       ),
     );
-    final button = Semantics(
+    return Semantics(
       button: true,
       enabled: onTap != null,
       child: Material(
         color: destructive && onTap != null
             ? scheme.errorContainer
             : sys.control,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(tall ? 24 : height / 2),
-        ),
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           autofocus: autofocus,
           onTap: onTap,
           hoverColor: ink.withValues(alpha: 0.08),
           focusColor: ink.withValues(alpha: 0.12),
-          child: SizedBox(
-            height: height,
-            child: Flex(
-              direction: tall ? Axis.vertical : Axis.horizontal,
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: tall ? 7 : 10,
-              children: [
-                if (icon case final icon?)
-                  Icon(icon, size: tall ? 26 : 22, color: ink),
-                Flexible(child: name),
-              ],
-            ),
-          ),
+          child: SizedBox(height: 56, child: Center(child: name)),
         ),
       ),
     );
-    return why == null ? button : Tooltip(message: why, child: button);
   }
 }

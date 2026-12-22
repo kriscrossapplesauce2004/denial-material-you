@@ -551,6 +551,28 @@ index e5b15b2..a6d93bc 100644
          ),
        ),
        ReferenceShellProfile.desktop => DesktopInputLayoutPublisher(
+diff --git a/plugins/denial_desktop/lib/src/features/mobile/mobile_application_scene.dart b/plugins/denial_desktop/lib/src/features/mobile/mobile_application_scene.dart
+index 23678c6..55dc8d2 100644
+--- a/plugins/denial_desktop/lib/src/features/mobile/mobile_application_scene.dart
++++ b/plugins/denial_desktop/lib/src/features/mobile/mobile_application_scene.dart
+@@ -19,6 +19,7 @@ import 'package:flutter/widgets.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+ import '../../widgets/app_flight_layer.dart';
++import '../../widgets/google/google_look.dart';
+ import '../../widgets/back_gesture_layer.dart';
+ import '../../widgets/edge_panel_layer.dart';
+ import '../../widgets/shade/shade_progress.dart';
+@@ -89,7 +90,8 @@ class _MobileApplicationSceneState
+   void didChangeDependencies() {
+     super.didChangeDependencies();
+     _wallpaperGlass.configure(
+-      theme: context.shellTheme,
++      // The shade's material, though the rest of the phone is solid.
++      theme: GoogleLook.glassOf(context),
+       pixelRatio: math.min(MediaQuery.devicePixelRatioOf(context), 1),
+     );
+   }
 diff --git a/plugins/denial_desktop/lib/src/launcher/widgets/home_app_drawer.dart b/plugins/denial_desktop/lib/src/launcher/widgets/home_app_drawer.dart
 index eb1cd7c..4892067 100644
 --- a/plugins/denial_desktop/lib/src/launcher/widgets/home_app_drawer.dart
@@ -1673,10 +1695,10 @@ index 3a233c3..456736f 100644
            _close();
            ConnectionSettingsPage.bluetooth.open(ref);
 diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart
-index 2c59512..6a65e52 100644
+index 2c59512..d662152 100644
 --- a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_connection_dialog.dart
-@@ -1,17 +1,15 @@
+@@ -1,17 +1,16 @@
 -import 'package:cupertino_ui/cupertino_ui.dart'
 -    show CupertinoButton, CupertinoSwitch;
 +import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
@@ -1691,12 +1713,13 @@ index 2c59512..6a65e52 100644
  import 'package:denial_flutter_sdk/tokens.dart';
  
  import '../../state/mobile_quick_tile_layout.dart';
++import '../google/google_look.dart';
  import '../shade/quick_settings_tiles.dart';
 +import '../shade/shade_page.dart';
  import '../shade/shade_reference_geometry.dart';
  
  /// The title and Settings shortcut stay put while discovery updates the list.
-@@ -21,6 +19,7 @@ class MobileConnectionDialog extends StatelessWidget {
+@@ -21,6 +20,7 @@ class MobileConnectionDialog extends StatelessWidget {
      required this.powered,
      required this.powerChanging,
      required this.onToggle,
@@ -1704,7 +1727,7 @@ index 2c59512..6a65e52 100644
      required this.onMoreSettings,
      required this.results,
      this.notices = const [],
-@@ -32,16 +31,15 @@ class MobileConnectionDialog extends StatelessWidget {
+@@ -32,16 +32,15 @@ class MobileConnectionDialog extends StatelessWidget {
    final bool powered;
    final bool powerChanging;
    final VoidCallback? onToggle;
@@ -1724,7 +1747,7 @@ index 2c59512..6a65e52 100644
  
    Widget _buildContent(BuildContext context, BoxConstraints constraints) {
      final view = MediaQuery.sizeOf(context);
-@@ -62,41 +60,27 @@ class MobileConnectionDialog extends StatelessWidget {
+@@ -62,41 +61,27 @@ class MobileConnectionDialog extends StatelessWidget {
      QuickTileGridGeometry grid,
      double height,
    ) {
@@ -1782,7 +1805,7 @@ index 2c59512..6a65e52 100644
        slivers: [
          if (!pin) SliverToBoxAdapter(child: header),
          for (final notice in notices)
-@@ -107,24 +91,24 @@ class MobileConnectionDialog extends StatelessWidget {
+@@ -107,24 +92,24 @@ class MobileConnectionDialog extends StatelessWidget {
              ),
            ),
          results,
@@ -1806,14 +1829,14 @@ index 2c59512..6a65e52 100644
 -/// A shade dialog's panel: the shade blurred once behind it, centered at the
 -/// quick tiles' width. The popup host handles taps outside it. With no
 -/// [height], the panel is as tall as its content.
-+/// A page of quick settings: it takes the panel's place, as wide and in the
-+/// same colour. Without a panel it sits in the middle of the screen. The
++/// A page of quick settings: it takes the tiles' place and lies on the shade
++/// like them. Without a shade it is a panel in the middle of the screen. The
 +/// popup host handles taps outside it. With no [height], the page is as tall
 +/// as its content.
  class ShadeDialogFrame extends StatelessWidget {
    const ShadeDialogFrame({
      required this.height,
-@@ -136,101 +120,49 @@ class ShadeDialogFrame extends StatelessWidget {
+@@ -136,100 +121,55 @@ class ShadeDialogFrame extends StatelessWidget {
    final LayoutWidgetBuilder builder;
  
    @override
@@ -1879,14 +1902,19 @@ index 2c59512..6a65e52 100644
 -            child: FocusTraversalGroup(child: LayoutBuilder(builder: builder)),
 -          ),
 -        ),
+-      ),
 +    final page = Container(
 +      width: width,
 +      height: height,
-+      decoration: BoxDecoration(
-+        color: context.shellColors.panelBackground,
-+        borderRadius: theme.borderRadius(36),
-       ),
-+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
++      decoration: panel == null
++          ? BoxDecoration(
++              color: context.shellColors.panelBackground,
++              borderRadius: theme.borderRadius(36),
++            )
++          : null,
++      padding: panel == null
++          ? const EdgeInsets.fromLTRB(10, 8, 10, 12)
++          : EdgeInsets.zero,
 +      child: FocusTraversalGroup(child: LayoutBuilder(builder: builder)),
      );
 -  }
@@ -1945,12 +1973,13 @@ index 2c59512..6a65e52 100644
 -            color: colors.panelText,
 -          ),
 -        ),
--      ),
 +      padding: EdgeInsets.only(left: panel.left, top: top, bottom: bottom),
-+      child: Align(alignment: Alignment.topLeft, child: page),
++      child: Align(
++        alignment: Alignment.topLeft,
++        child: GoogleOnGlass(child: page),
+       ),
      );
    }
- }
 diff --git a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart b/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart
 index c0a6c99..fe97e43 100644
 --- a/plugins/denial_desktop/lib/src/widgets/connectivity/mobile_data_tile.dart
@@ -2499,10 +2528,10 @@ index 0000000..2eb32d6
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_look.dart b/plugins/denial_desktop/lib/src/widgets/google/google_look.dart
 new file mode 100644
-index 0000000..019fb1d
+index 0000000..6942a63
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/google/google_look.dart
-@@ -0,0 +1,234 @@
+@@ -0,0 +1,279 @@
 +import 'package:denial_flutter_sdk/glass_configuration.dart';
 +import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 +import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -2625,6 +2654,13 @@ index 0000000..019fb1d
 +    return schemeFor(theme.accentSeed, theme.brightness);
 +  }
 +
++  /// The surrounding theme with the see-through material the user chose for
++  /// Denial, for a surface that shows what is behind it, such as the shade.
++  /// Its colours stay Google's.
++  static ShellThemeData glassOf(BuildContext context) =>
++      context.dependOnInheritedWidgetOfExactType<_GoogleSchemeScope>()?.glass ??
++      ShellTheme.of(context);
++
 +  /// The font of a Google surface: the user's own choice, or Google Sans.
 +  static String fontOf(BuildContext context) {
 +    final chosen = ShellTheme.of(context).fontFamily;
@@ -2707,6 +2743,7 @@ index 0000000..019fb1d
 +  ShellThemeData? _base;
 +  late ColorScheme _scheme;
 +  late ShellThemeData _theme;
++  late ShellThemeData _glass;
 +
 +  @override
 +  Widget build(BuildContext context) {
@@ -2715,9 +2752,14 @@ index 0000000..019fb1d
 +      _base = base;
 +      _scheme = GoogleLook.schemeFor(base.accentSeed, base.brightness);
 +      _theme = GoogleLook.themeFrom(base, _scheme);
++      _glass = _theme.copyWith(
++        transparencyMode: base.transparencyMode,
++        panelOpacity: base.panelOpacity,
++      );
 +    }
 +    return _GoogleSchemeScope(
 +      scheme: _scheme,
++      glass: _glass,
 +      child: ShellTheme(
 +        data: _theme,
 +        child: DefaultTextStyle(
@@ -2729,13 +2771,45 @@ index 0000000..019fb1d
 +  }
 +}
 +
-+class _GoogleSchemeScope extends InheritedWidget {
-+  const _GoogleSchemeScope({required this.scheme, required super.child});
++/// What lies on the see-through shade. Its resting surfaces let the glass
++/// through and stand out from it wherever it is dark or bright.
++class GoogleOnGlass extends StatelessWidget {
++  const GoogleOnGlass({required this.child, super.key});
 +
-+  final ColorScheme scheme;
++  final Widget child;
 +
 +  @override
-+  bool updateShouldNotify(_GoogleSchemeScope old) => old.scheme != scheme;
++  Widget build(BuildContext context) {
++    final glass = GoogleLook.glassOf(context);
++    if (glass.effectivePanelOpacity >= 1) return child;
++    final base = GoogleLook.of(context);
++    final dark = base.brightness == Brightness.dark;
++    final wash = dark
++        ? Color.lerp(base.primary, base.onSurfaceVariant, 0.5)!
++        : base.surfaceContainerLowest;
++    final rest = wash.withValues(alpha: dark ? 0.18 : 0.7);
++    final scheme = base.copyWith(
++      surfaceContainerHigh: wash.withValues(alpha: dark ? 0.13 : 0.6),
++      surfaceContainerHighest: rest,
++      secondaryContainer: rest,
++    );
++    return _GoogleSchemeScope(scheme: scheme, glass: glass, child: child);
++  }
++}
++
++class _GoogleSchemeScope extends InheritedWidget {
++  const _GoogleSchemeScope({
++    required this.scheme,
++    required this.glass,
++    required super.child,
++  });
++
++  final ColorScheme scheme;
++  final ShellThemeData glass;
++
++  @override
++  bool updateShouldNotify(_GoogleSchemeScope old) =>
++      old.scheme != scheme || old.glass != glass;
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_motion.dart b/plugins/denial_desktop/lib/src/widgets/google/google_motion.dart
 new file mode 100644
@@ -6026,7 +6100,7 @@ index 82d1ec5..0000000
 -      oldDelegate.textDirection != textDirection;
 -}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/mobile_notification_history.dart b/plugins/denial_desktop/lib/src/widgets/shade/mobile_notification_history.dart
-index 05c58f7..3780d1a 100644
+index 05c58f7..a5322d0 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/mobile_notification_history.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/mobile_notification_history.dart
 @@ -18,6 +18,7 @@ import 'package:denial_flutter_sdk/tokens.dart' show ShellText;
@@ -6190,7 +6264,7 @@ index 05c58f7..3780d1a 100644
 +              height: metrics.visual(48),
 +              padding: EdgeInsets.symmetric(horizontal: metrics.visual(28)),
 +              decoration: BoxDecoration(
-+                color: scheme.surfaceContainer,
++                color: scheme.surfaceContainerHighest,
 +                borderRadius: BorderRadius.circular(metrics.visual(24)),
 +              ),
 +              child: Center(
@@ -6214,10 +6288,10 @@ index 05c58f7..3780d1a 100644
  }
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_editor.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_editor.dart
 new file mode 100644
-index 0000000..cf3e73b
+index 0000000..de1277c
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_editor.dart
-@@ -0,0 +1,464 @@
+@@ -0,0 +1,468 @@
 +import 'package:material_ui/material_ui.dart' show ColorScheme, IconData, Icons;
 +import 'package:flutter/widgets.dart';
 +import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6319,11 +6393,13 @@ index 0000000..cf3e73b
 +        const SizedBox(height: 8),
 +        DecoratedBox(
 +          decoration: BoxDecoration(
-+            color: Color.lerp(
-+              scheme.surfaceContainer,
-+              scheme.surfaceBright,
-+              0.5,
-+            ),
++            color: GoogleLook.glassOf(context).effectivePanelOpacity < 1
++                ? scheme.primary.withValues(alpha: 0.12)
++                : Color.lerp(
++                    scheme.surfaceContainer,
++                    scheme.surfaceBright,
++                    0.5,
++                  ),
 +            borderRadius: BorderRadius.circular(32),
 +            border: Border.all(color: scheme.primary, width: 2),
 +          ),
@@ -6580,7 +6656,9 @@ index 0000000..cf3e73b
 +                        child: DecoratedBox(
 +                          decoration: BoxDecoration(
 +                            color: scheme.surfaceContainerHighest.withValues(
-+                              alpha: dimmed ? 0.5 : 1,
++                              alpha:
++                                  scheme.surfaceContainerHighest.a *
++                                  (dimmed ? 0.5 : 1),
 +                            ),
 +                            borderRadius: BorderRadius.circular(28),
 +                          ),
@@ -6683,7 +6761,7 @@ index 0000000..cf3e73b
 +  );
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
-index e4dfeb3..4c5e338 100644
+index e4dfeb3..4ceefbf 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 @@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
@@ -6695,9 +6773,11 @@ index e4dfeb3..4c5e338 100644
  import 'package:denial_flutter_sdk/localization.dart';
  import 'package:denial_flutter_sdk/system_services.dart';
  import 'package:denial_flutter_sdk/settings.dart';
-@@ -48,18 +50,22 @@ import 'package:denial_flutter_sdk/effects.dart';
+@@ -46,20 +48,23 @@ import '../session/mobile_power_menu.dart';
+ import 'package:denial_flutter_sdk/effects.dart';
+ 
  import '../liquid/water_reveal.dart';
- import '../mobile_ui_metrics.dart';
+-import '../mobile_ui_metrics.dart';
  import 'display_detail_surface.dart';
 -import 'flashlight_detail_surface.dart';
 -import 'liquid_range_bar.dart';
@@ -6720,17 +6800,25 @@ index e4dfeb3..4c5e338 100644
  import '../../state/phone_desk.dart';
  
  enum ShadePage { notifications, quickSettings }
-@@ -71,6 +77,9 @@ WindowBackdropCache? _frostedShadeBackdrop(BuildContext context) =>
+@@ -67,10 +72,16 @@ enum ShadePage { notifications, quickSettings }
+ /// The scene's backdrop frosted once, when the translucent shade can show it
+ /// in place of live material.
+ WindowBackdropCache? _frostedShadeBackdrop(BuildContext context) =>
+-    context.shellTheme.effectivePanelOpacity < 1
++    GoogleLook.glassOf(context).effectivePanelOpacity < 1
      ? WindowBackdropCache.maybeOf(context)
      : null;
  
-+/// How much of the screen beneath solid panels the open shade hides.
-+const double _scrimOpacity = 0.82;
++/// How much of the glass shade is its own colour rather than what is behind.
++const double _glassTint = 0.6;
++
++/// A light shade needs more of it for dark text over a dark wallpaper.
++const double _lightGlassTint = 0.74;
 +
  final _blurFraction = Animatable<double>.fromCallback(
    ColorOsShadeMotion.blurFraction,
  );
-@@ -125,7 +134,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
+@@ -125,7 +136,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
        ),
        (_, isClosed) {
          if (isClosed) {
@@ -6739,35 +6827,263 @@ index e4dfeb3..4c5e338 100644
          }
        },
      );
-@@ -192,7 +201,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
-                           if (ref.read(mobileQuickTileEditProvider).editing) {
-                             ref
-                                 .read(mobileQuickTileEditProvider.notifier)
+@@ -148,83 +159,101 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
+     final onPageChanged = widget.onPageChanged;
+     final contents = sheet ?? progress;
+ 
++    // Only the shade itself is see-through: what lies on it stays solid.
++    final solid = context.shellTheme;
+     final shade = IgnorePointer(
+       ignoring: !active,
+-      child: ShadeBackdropScene(
+-        progress: contents,
+-        dimProgress: progress,
+-        cached: sheet == null && _frostedShadeBackdrop(context) != null,
+-        child: BackdropGroup(
+-          // A drag on the contents continues from where the shade is.
+-          child: ShadeDragProgress(
+-            progress: progress,
+-            child: ClipRect(
+-              child: Stack(
+-                fit: StackFit.expand,
+-                children: [
+-                  ShadeDismissGesture(
+-                    progress: progress,
+-                    enabled: !editing,
+-                    child: const SizedBox.expand(),
+-                  ),
+-                  _FullScreenShade(
+-                    progress: contents,
+-                    slide: sheet == null ? null : progress,
+-                    // Notifications scroll over the status row, so it stays
+-                    // beneath them on the notifications page; on quick
+-                    // settings nothing overlaps the header, so painting it
+-                    // above keeps its sliding glyphs out of the tiles'
+-                    // BackdropGroup frost hash during shade motion.
+-                    headerAboveChild: page == ShadePage.quickSettings,
+-                    // These siblings swap paint order when a swipe settles.
+-                    // Keep the pager, its entrance animations and covers.
+-                    header: ShadeHeaderStatusLayer(
+-                      key: const ValueKey('shade-header'),
+-                      progress: contents,
++      child: ShellTheme(
++        data: GoogleLook.glassOf(context),
++        child: ShadeBackdropScene(
++          progress: contents,
++          dimProgress: progress,
++          cached: sheet == null && _frostedShadeBackdrop(context) != null,
++          child: BackdropGroup(
++            // A drag on the contents continues from where the shade is.
++            child: ShadeDragProgress(
++              progress: progress,
++              child: ClipRect(
++                child: Stack(
++                  fit: StackFit.expand,
++                  children: [
++                    ShadeDismissGesture(
++                      progress: progress,
++                      enabled: !editing,
++                      child: const SizedBox.expand(),
+                     ),
+-                    child: Focus(
+-                      key: const ValueKey('shade-pages'),
+-                      autofocus: active,
+-                      canRequestFocus: active,
+-                      onKeyEvent: (_, event) {
+-                        if (event is KeyDownEvent &&
+-                            event.logicalKey == LogicalKeyboardKey.escape) {
+-                          if (ref.read(mobileQuickTileEditProvider).editing) {
+-                            ref
+-                                .read(mobileQuickTileEditProvider.notifier)
 -                                .cancel();
-+                                .finish();
-                             return KeyEventResult.handled;
-                           }
-                           controller.closeQuickSettings();
-@@ -351,10 +360,14 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
-         : null;
-     final baseGradient = backing != null
-         ? null
+-                            return KeyEventResult.handled;
+-                          }
+-                          controller.closeQuickSettings();
+-                          return KeyEventResult.handled;
+-                        }
+-                        return KeyEventResult.ignored;
+-                      },
+-                      child: GestureDetector(
+-                        behavior: HitTestBehavior.opaque,
+-                        onTap: () {},
+-                        child: ShadeReferenceViewport(
+-                          child: ColorOsShadeContentTranslation(
+-                            progress: contents,
+-                            // Sibling tiles and sliders sit above the shade's
+-                            // glass and backing tint without overlapping each
+-                            // other, so they share one frosted backdrop here.
+-                            child: BackdropGroup(
+-                              child: _ShadeChrome(
+-                                progress: contents,
+-                                closed: closed,
+-                                active: active,
+-                                editing: editing,
+-                                page: page,
+-                                onPageChanged: onPageChanged,
++                    _FullScreenShade(
++                      progress: contents,
++                      slide: sheet == null ? null : progress,
++                      // Notifications scroll over the status row, so it stays
++                      // beneath them on the notifications page; on quick
++                      // settings nothing overlaps the header, so painting it
++                      // above keeps its sliding glyphs out of the tiles'
++                      // BackdropGroup frost hash during shade motion.
++                      headerAboveChild: page == ShadePage.quickSettings,
++                      // These siblings swap paint order when a swipe settles.
++                      // Keep the pager, its entrance animations and covers.
++                      header: ShellTheme(
++                        data: solid,
++                        child: ShadeHeaderStatusLayer(
++                          key: const ValueKey('shade-header'),
++                          progress: contents,
++                        ),
++                      ),
++                      child: ShellTheme(
++                        data: solid,
++                        child: GoogleOnGlass(
++                          child: Focus(
++                            key: const ValueKey('shade-pages'),
++                            autofocus: active,
++                            canRequestFocus: active,
++                            onKeyEvent: (_, event) {
++                              if (event is KeyDownEvent &&
++                                  event.logicalKey ==
++                                      LogicalKeyboardKey.escape) {
++                                if (ref
++                                    .read(mobileQuickTileEditProvider)
++                                    .editing) {
++                                  ref
++                                      .read(
++                                        mobileQuickTileEditProvider.notifier,
++                                      )
++                                      .finish();
++                                  return KeyEventResult.handled;
++                                }
++                                controller.closeQuickSettings();
++                                return KeyEventResult.handled;
++                              }
++                              return KeyEventResult.ignored;
++                            },
++                            child: GestureDetector(
++                              behavior: HitTestBehavior.opaque,
++                              onTap: () {},
++                              child: ShadeReferenceViewport(
++                                child: ColorOsShadeContentTranslation(
++                                  progress: contents,
++                                  // Sibling tiles and sliders sit above the shade's
++                                  // glass and backing tint without overlapping each
++                                  // other, so they share one frosted backdrop here.
++                                  child: BackdropGroup(
++                                    child: _ShadeChrome(
++                                      progress: contents,
++                                      closed: closed,
++                                      active: active,
++                                      editing: editing,
++                                      page: page,
++                                      onPageChanged: onPageChanged,
++                                    ),
++                                  ),
++                                ),
+                               ),
+                             ),
+                           ),
+                         ),
+                       ),
+                     ),
+-                  ),
+-                ],
++                  ],
++                ),
+               ),
+             ),
+           ),
+@@ -337,24 +366,17 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+     final header = widget.header;
+     final child = widget.child;
+     final theme = ShellTheme.of(context);
+-    // On glass the shade is as dark as home's app drawer: its backing over
+-    // the dim beneath it adds up to the drawer's darkness.
+-    final backing = theme.transparencyMode == ShellTransparencyMode.glass
+-        ? theme
+-              .panelColor(context.shellColors.panelBackground)
+-              .withValues(
+-                alpha:
+-                    1 -
+-                    (1 - MobileUiMetrics.sheetDarkness) /
+-                        (1 - ShadeBackdropScene.dim.a),
+-              )
+-        : null;
+-    final baseGradient = backing != null
+-        ? null
 -        : theme.panelGradient(
 -            context.shellColors.panelBackground,
 -            context.shellColors.panelBackgroundBottom,
 -          );
-+        : theme
-+              .panelGradient(
-+                context.shellColors.background,
-+                context.shellColors.background,
-+              )
-+              // Solid panels float over the screen, dimmed enough to read
-+              // the clock and the notifications on.
-+              .scale(theme.effectivePanelOpacity < 1 ? 1 : _scrimOpacity);
++    // Denial's own glass or blur, washed in the wallpaper's colour. Without
++    // transparency the shade is one solid surface.
++    final dim = ShadeBackdropScene.dimOf(theme);
++    final tint = context.shellColors.panelBackground.withValues(
++      alpha: switch (theme.transparencyMode) {
++        ShellTransparencyMode.glass =>
++          theme.brightness == Brightness.dark ? _glassTint : _lightGlassTint,
++        ShellTransparencyMode.blur => theme.effectivePanelOpacity,
++        ShellTransparencyMode.off => 1,
++      },
++    );
      // Scale the fill's own alpha instead of wrapping a full-screen
      // RepaintBoundary in FadeTransition: avoids pushing a 1080x2400
      // OpacityLayer slice fallback during shade motion and lets Stagecraft fold
-@@ -861,8 +874,6 @@ class _ControlCenterPage extends ConsumerStatefulWidget {
+@@ -364,19 +386,8 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+       builder: (context, _) {
+         final opacity = ColorOsShadeMotion.blurFraction(progress.value);
+         if (opacity <= 0) return const SizedBox.shrink();
+-        return DecoratedBox(
+-          decoration: BoxDecoration(
+-            color: backing == null
+-                ? null
+-                : opacity >= 1
+-                ? backing
+-                : backing.withValues(alpha: backing.a * opacity),
+-            gradient: baseGradient == null
+-                ? null
+-                : opacity >= 1
+-                ? baseGradient
+-                : baseGradient.scale(opacity),
+-          ),
++        return ColoredBox(
++          color: opacity >= 1 ? tint : tint.withValues(alpha: tint.a * opacity),
+         );
+       },
+     );
+@@ -393,7 +404,7 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+           child: WindowBackdropCache(
+             backdrop: cache.backdrop,
+             motion: cache.motion,
+-            overlayColor: ShadeBackdropScene.dim,
++            overlayColor: dim,
+             overlayOpacity: fade,
+             child: Stack(
+               fit: StackFit.expand,
+@@ -421,17 +432,7 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+                 WindowBackdropCache(
+                   backdrop: cache.backdrop,
+                   motion: cache.motion,
+-                  overlayColor: Color.alphaBlend(
+-                    backing ??
+-                        theme.panelColor(
+-                          Color.lerp(
+-                            context.shellColors.panelBackground,
+-                            context.shellColors.panelBackgroundBottom,
+-                            0.5,
+-                          )!,
+-                        ),
+-                    ShadeBackdropScene.dim,
+-                  ),
++                  overlayColor: Color.alphaBlend(tint, dim),
+                   overlayOpacity: fade,
+                   child: _slide(context, offset, child),
+                 ),
+@@ -861,8 +862,6 @@ class _ControlCenterPage extends ConsumerStatefulWidget {
  
  class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
    final ScrollController _scrollController = ScrollController();
@@ -6776,7 +7092,7 @@ index e4dfeb3..4c5e338 100644
    Widget? _frozen;
  
    @override
-@@ -871,22 +882,6 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
+@@ -871,22 +870,6 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
      super.dispose();
    }
  
@@ -6799,7 +7115,7 @@ index e4dfeb3..4c5e338 100644
    @override
    Widget build(BuildContext context) {
      if (!widget.active || !ShadeLiveScope.of(context)) {
-@@ -907,42 +902,30 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
+@@ -907,42 +890,21 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
              SizedBox(
                height:
                    ShadeHeaderClock.blockHeight *
@@ -6841,27 +7157,18 @@ index e4dfeb3..4c5e338 100644
 -                      _editAvailableIds = editAvailableIds;
 -                      _registeredIds = registeredIds;
 -                    },
-+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
++                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
 +                child: ShadePanelAnchor(
 +                  child: RepaintBoundary(
-+                    child: DecoratedBox(
-+                      decoration: BoxDecoration(
-+                        color: context.shellColors.panelBackground,
-+                        borderRadius: context.shellTheme.borderRadius(36),
-+                      ),
-+                      child: Padding(
-+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-+                        child: _QuickSettingsTilesSection(
-+                          progress: widget.progress,
-+                          active: widget.active,
-+                          scrollController: _scrollController,
-+                        ),
-+                      ),
++                    child: _QuickSettingsTilesSection(
++                      progress: widget.progress,
++                      active: widget.active,
++                      scrollController: _scrollController,
 +                    ),
                    ),
                  ),
                ),
-@@ -1022,22 +1005,21 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1022,22 +984,21 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
      required this.progress,
      this.active = true,
      required this.scrollController,
@@ -6888,7 +7195,7 @@ index e4dfeb3..4c5e338 100644
      final savedLayout = ref.watch(mobileQuickTileSavedLayoutProvider);
      final hasPowerProfile = ref.watch(
        quickSettingsProvider.select((state) => state.profile != null),
-@@ -1087,111 +1069,139 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1087,111 +1048,139 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
      }
  
      addItem(
@@ -7061,7 +7368,7 @@ index e4dfeb3..4c5e338 100644
          ),
        );
      }
-@@ -1201,6 +1211,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1201,6 +1190,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
            QuickSettingsGridItem(
              id: tile.id,
              span: QuickTileSpan.square,
@@ -7070,7 +7377,7 @@ index e4dfeb3..4c5e338 100644
              child: QuickTile(
                key: ValueKey(tile.id),
                icon: state.icon,
-@@ -1219,54 +1231,97 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1219,54 +1210,97 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
        addItem(triggerItem, normalVisible: hasTriggerApp, editVisible: true);
      }
      addItem(
@@ -7206,7 +7513,23 @@ index e4dfeb3..4c5e338 100644
      );
    }
  }
-@@ -1401,6 +1456,8 @@ class _PowerProfileQuickTile extends LiveGatedConsumerWidget {
+@@ -1316,6 +1350,7 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
+             .show(
+               keyName: 'wifi-details',
+               debugLabel: 'Wi-Fi details',
++              barrierColor: shadePageBarrier,
+               builder: (_, handle) =>
+                   WifiDetailSurface(onClose: handle.close, quickSettings: true),
+             );
+@@ -1374,6 +1409,7 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
+             .show(
+               keyName: 'bluetooth-details',
+               debugLabel: 'Bluetooth details',
++              barrierColor: shadePageBarrier,
+               builder: (_, handle) =>
+                   BluetoothDetailSurface(onClose: handle.close),
+             );
+@@ -1401,6 +1437,8 @@ class _PowerProfileQuickTile extends LiveGatedConsumerWidget {
        title: quickSettingsProfileLabel(profile, l10n),
        active: profile != PowerProfile.balanced,
        onTap: quickSettingsController.cycleProfile,
@@ -7215,7 +7538,7 @@ index e4dfeb3..4c5e338 100644
      );
    }
  }
-@@ -1423,14 +1480,16 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
+@@ -1423,14 +1461,16 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
      );
      final l10n = context.l10n;
      return QuickTile(
@@ -7235,7 +7558,7 @@ index e4dfeb3..4c5e338 100644
      );
    }
  }
-@@ -1485,6 +1544,8 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
+@@ -1485,6 +1525,8 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
        enabled: !rotationLock.busy,
        busy: rotationLock.busy,
        onTap: () => ref.read(rotationLockProvider.notifier).toggle(),
@@ -7244,7 +7567,7 @@ index e4dfeb3..4c5e338 100644
      );
    }
  }
-@@ -1511,6 +1572,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
+@@ -1511,6 +1553,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
        enabled: !recording.busy,
        busy: recording.busy,
        onTap: () => ref.read(screenRecordingProvider.notifier).toggle(),
@@ -7253,7 +7576,7 @@ index e4dfeb3..4c5e338 100644
      );
    }
  }
-@@ -1562,6 +1625,8 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
+@@ -1562,6 +1606,8 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
          ref.read(hapticsServiceProvider).pulse();
          unawaited(ref.read(airplaneModeProvider.notifier).toggle());
        },
@@ -7262,7 +7585,7 @@ index e4dfeb3..4c5e338 100644
      );
    }
  }
-@@ -1589,15 +1654,10 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
+@@ -1589,15 +1635,10 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
          ref.read(hapticsServiceProvider).pulse();
          ref.read(flashlightProvider.notifier).toggle();
        },
@@ -7280,7 +7603,7 @@ index e4dfeb3..4c5e338 100644
        },
      );
    }
-@@ -1711,27 +1771,113 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
+@@ -1711,27 +1752,114 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
        ),
      );
      final controller = ref.read(displayBrightnessProvider.notifier);
@@ -7310,6 +7633,7 @@ index e4dfeb3..4c5e338 100644
 +        .show(
 +          keyName: 'display-details',
 +          debugLabel: 'Display details',
++          barrierColor: shadePageBarrier,
 +          builder: (_, handle) =>
 +              DisplayDetailSurface(part: part, onClose: handle.close),
 +        );
@@ -7415,7 +7739,7 @@ index e4dfeb3..4c5e338 100644
        },
      );
    }
-@@ -1747,25 +1893,44 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
+@@ -1747,25 +1875,45 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
  
    @override
    Widget buildLive(BuildContext context, WidgetRef ref) {
@@ -7458,6 +7782,7 @@ index e4dfeb3..4c5e338 100644
 +            .show(
 +              keyName: 'volume-details',
 +              debugLabel: 'Volume details',
++              barrierColor: shadePageBarrier,
 +              builder: (_, handle) =>
 +                  VolumeDetailSurface(onClose: handle.close),
 +            ),
@@ -7473,7 +7798,7 @@ index e4dfeb3..4c5e338 100644
  class _SaturationRangeBar extends LiveGatedConsumerWidget {
    const _SaturationRangeBar({this.active = true});
  
-@@ -1778,11 +1943,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1778,11 +1926,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    Widget buildLive(BuildContext context, WidgetRef ref) {
      final grade = ref.watch(desktopSaturationProvider);
      final controller = ref.read(desktopSaturationProvider.notifier);
@@ -7489,7 +7814,7 @@ index e4dfeb3..4c5e338 100644
        valueText: (value) =>
            '${((saturationFromBar(value) + 1) * 100).round()}%',
        onChanged: (value) => controller.set(value, save: false),
-@@ -1791,32 +1956,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1791,32 +1939,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    }
  }
  
@@ -7523,7 +7848,7 @@ index e4dfeb3..4c5e338 100644
    const _EmptyNotifications();
  
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
-index ccdcf48..1b07582 100644
+index ccdcf48..702328d 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart
 @@ -1,9 +1,9 @@
@@ -8106,11 +8431,11 @@ index ccdcf48..1b07582 100644
 -  /// elsewhere, pours from the middle.
 -  double _tapAt = 0.5;
 -  DateTime _tappedAt = DateTime(0);
--
--  ValueListenable<double>? _reveal;
--  double _revealAmount = 1;
 +  bool _pressed = false;
  
+-  ValueListenable<double>? _reveal;
+-  double _revealAmount = 1;
+-
 -  @override
 -  void didChangeDependencies() {
 -    super.didChangeDependencies();
@@ -8186,7 +8511,7 @@ index ccdcf48..1b07582 100644
        enabled: widget.enabled || widget.onLongPress != null,
        toggled: widget.isAction ? null : widget.active,
        label:
-@@ -677,527 +745,265 @@ class _QuickTileState extends State<QuickTile>
+@@ -677,527 +745,287 @@ class _QuickTileState extends State<QuickTile>
          },
          child: GestureDetector(
            behavior: HitTestBehavior.opaque,
@@ -8233,20 +8558,6 @@ index ccdcf48..1b07582 100644
            children: [
 -            SizedBox.square(
 -              dimension: 38,
--              child: Center(
--                child: widget.busy
--                    ? SizedBox.square(
--                        dimension: 20 * visualScale,
--                        child: CircularProgressIndicator(
--                          strokeWidth: 2 * visualScale,
--                          color: ink.foreground,
--                        ),
--                      )
--                    : Icon(
--                        widget.icon,
--                        color: ink.foreground,
--                        size: 24 * visualScale,
--                      ),
 +            Semantics(
 +              button: true,
 +              label: context.l10n.quickSettingsOpenDetails(widget.title),
@@ -8287,14 +8598,8 @@ index ccdcf48..1b07582 100644
 +                    onLongPress: widget.onLongPress,
 +                  ),
 +                ),
-               ),
-             ),
--            const SizedBox(width: 2),
--            Expanded(
--              child: Column(
--                mainAxisAlignment: MainAxisAlignment.center,
--                crossAxisAlignment: CrossAxisAlignment.start,
--                children: [
++              ),
++            ),
 +          ],
 +        ),
 +      ),
@@ -8331,7 +8636,9 @@ index ccdcf48..1b07582 100644
 +      ? scheme.surfaceContainerHighest.withValues(alpha: 0)
 +      : widget.enabled || QuickTileEditScope.of(context)
 +      ? scheme.surfaceContainerHighest
-+      : scheme.surfaceContainerHighest.withValues(alpha: 0.5);
++      : scheme.surfaceContainerHighest.withValues(
++          alpha: scheme.surfaceContainerHighest.a * 0.5,
++        );
 +
 +  /// A tile that is on squares off, as AOSP's 24 on 72 does.
 +  static double _activeRadius(double height) => height / 3;
@@ -8349,17 +8656,20 @@ index ccdcf48..1b07582 100644
 +  Widget _buildWide(double height) =>
 +      _wideSurface(height, child: _wideContent(height));
 +
-+  /// A tile that is on fills whole, its icon included. A row of a page keeps
-+  /// to the page and shows it in its text and a check.
++  /// A tile with one job fills whole when on. One that also opens a page
++  /// keeps its body and lights the icon, the part that switches. A row of a
++  /// page keeps to the page and shows it in its text and a check.
 +  Widget _wideSurface(double height, {required Widget child}) {
 +    final scheme = GoogleLook.of(context);
 +    final active = widget.active && !QuickTileEditScope.of(context);
 +    return _surface(
-+      color: active && !_onPage ? scheme.primary : _resting(context, scheme),
++      color: active && _fills ? scheme.primary : _resting(context, scheme),
 +      radius: active ? _activeRadius(height) : height / 2,
 +      child: child,
 +    );
 +  }
++
++  bool get _fills => widget.onDetails == null && !_onPage;
 +
 +  bool get _onPage => QuickTileDialogGrid.maybeOf(context) != null;
 +
@@ -8368,27 +8678,63 @@ index ccdcf48..1b07582 100644
 +    final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
 +    final editing = QuickTileEditScope.of(context);
 +    final active = widget.active && !editing;
-+    final filled = active && !_onPage;
++    final filled = active && _fills;
++    final lit = active && !_onPage;
 +    final alpha = widget.enabled || editing ? 1.0 : 0.5;
 +    final foreground =
 +        (filled
 +                ? scheme.onPrimary
-+                : active
++                : active && _onPage
 +                ? scheme.primary
 +                : scheme.onSurface)
 +            .withValues(alpha: alpha);
 +    final secondary = (filled ? scheme.onPrimary : scheme.onSurfaceVariant)
 +        .withValues(alpha: filled ? 0.8 : alpha);
 +    const inset = 7.0;
++    final chip = height - inset * 2;
 +    return Padding(
 +      padding: EdgeInsetsDirectional.fromSTEB(_onPage ? 10 : inset, 0, 10, 0),
 +      child: Row(
 +        children: [
-+          SizedBox(
-+            width: _onPage ? 24 : height - inset * 2,
-+            child: Center(child: _icon(foreground, 22 * visualScale)),
-+          ),
-+          SizedBox(width: _onPage ? 18 : 4),
++          if (_onPage)
++            SizedBox(
++              width: 24,
++              child: Center(child: _icon(foreground, 22 * visualScale)),
++            )
++          else
++            GoogleSurface(
++              width: chip,
++              height: chip,
++              // Off, the whole tile is one colour, its icon included.
++              color: scheme.primary.withValues(alpha: lit ? 1 : 0),
++              radius: lit ? chip * 0.3 : chip / 2,
+               child: Center(
+-                child: widget.busy
+-                    ? SizedBox.square(
+-                        dimension: 20 * visualScale,
+-                        child: CircularProgressIndicator(
+-                          strokeWidth: 2 * visualScale,
+-                          color: ink.foreground,
+-                        ),
+-                      )
+-                    : Icon(
+-                        widget.icon,
+-                        color: ink.foreground,
+-                        size: 24 * visualScale,
+-                      ),
++                child: _icon(
++                  lit ? scheme.onPrimary : foreground,
++                  22 * visualScale,
++                ),
+               ),
+             ),
+-            const SizedBox(width: 2),
+-            Expanded(
+-              child: Column(
+-                mainAxisAlignment: MainAxisAlignment.center,
+-                crossAxisAlignment: CrossAxisAlignment.start,
+-                children: [
++          SizedBox(width: _onPage ? 18 : 10),
 +          Expanded(
 +            child: Column(
 +              mainAxisAlignment: MainAxisAlignment.center,
@@ -8843,7 +9189,7 @@ index ccdcf48..1b07582 100644
 -    if (visibleSurface || nextLevel != prevLevel || nowPhase != prevPhase) {
 -      _moved();
 -    }
--  }
+   }
 -
 -  @override
 -  void dispose() {
@@ -8925,7 +9271,7 @@ index ccdcf48..1b07582 100644
 -          ..color = border,
 -      );
 -    }
-   }
+-  }
 -
 -  @override
 -  bool shouldRepaint(_TileSurfacePainter oldDelegate) =>
@@ -8935,7 +9281,7 @@ index ccdcf48..1b07582 100644
  }
  
  class _TileDetailsButton extends StatefulWidget {
-@@ -1274,248 +1080,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
+@@ -1274,248 +1102,100 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
    }
  }
  
@@ -9245,7 +9591,7 @@ index ccdcf48..1b07582 100644
          onShowFocusHighlight: (focused) => setState(() => _focused = focused),
          shortcuts: const <ShortcutActivator, Intent>{
            SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-@@ -1524,23 +1182,65 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1524,23 +1204,65 @@ class _RoundButtonState extends State<_RoundButton> {
          actions: <Type, Action<Intent>>{
            ActivateIntent: CallbackAction<ActivateIntent>(
              onInvoke: (_) {
@@ -9321,7 +9667,7 @@ index ccdcf48..1b07582 100644
            ),
          ),
        ),
-@@ -1548,6 +1248,46 @@ class _RoundButtonState extends State<_RoundButton> {
+@@ -1548,6 +1270,46 @@ class _RoundButtonState extends State<_RoundButton> {
    }
  }
  
@@ -9370,10 +9716,10 @@ index ccdcf48..1b07582 100644
    PowerProfile.performance => Icons.speed_rounded,
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart
 new file mode 100644
-index 0000000..c786b2d
+index 0000000..44afd4a
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart
-@@ -0,0 +1,697 @@
+@@ -0,0 +1,698 @@
 +import 'dart:async';
 +
 +import 'package:material_ui/material_ui.dart' show Icons;
@@ -9410,6 +9756,7 @@ index 0000000..c786b2d
 +      .show(
 +        keyName: 'quick-tile-$name',
 +        debugLabel: 'Quick settings $name',
++        barrierColor: shadePageBarrier,
 +        builder: (_, handle) =>
 +            QuickTileDetailSurface(detail: this, onClose: handle.close),
 +      );
@@ -10071,12 +10418,48 @@ index 0000000..c786b2d
 +    if (state != null) state = null;
 +  }
 +}
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/shade_backdrop_scene.dart b/plugins/denial_desktop/lib/src/widgets/shade/shade_backdrop_scene.dart
+index be2b9f5..2caecb8 100644
+--- a/plugins/denial_desktop/lib/src/widgets/shade/shade_backdrop_scene.dart
++++ b/plugins/denial_desktop/lib/src/widgets/shade/shade_backdrop_scene.dart
+@@ -29,8 +29,12 @@ class ShadeBackdropScene extends SingleChildRenderObjectWidget {
+   /// dims the scene with [dim] itself, so this neither dims nor filters.
+   final bool cached;
+ 
+-  /// Dims the scene beneath an open shade, scaled by its blur fraction.
+-  static const Color dim = Color.fromRGBO(0, 0, 0, 0.2);
++  /// Dims the scene beneath an open shade, scaled by its blur fraction. A
++  /// light shade brightens it with its own colour instead.
++  static Color dimOf(ShellThemeData theme) =>
++      theme.brightness == Brightness.dark
++      ? const Color.fromRGBO(0, 0, 0, 0.2)
++      : const Color(0x00000000);
+ 
+   static bool sharesBlur(BuildContext context) =>
+       context.findAncestorRenderObjectOfType<RenderShadeBackdropScene>() !=
+@@ -142,13 +146,12 @@ class RenderShadeBackdropScene extends RenderProxyBox {
+     final blurFraction = ColorOsShadeMotion.blurFraction(_progress.value);
+     // Dim the scene before taking its shared backdrop sample. The panel and
+     // cards stay bright, and the shade follows interactive motion directly.
++    final dim = ShadeBackdropScene.dimOf(_theme);
+     context.canvas.drawRect(
+       offset & size,
+       Paint()
+-        ..color = ShadeBackdropScene.dim.withValues(
+-          alpha:
+-              ShadeBackdropScene.dim.a *
+-              ColorOsShadeMotion.blurFraction(_dim.value),
++        ..color = dim.withValues(
++          alpha: dim.a * ColorOsShadeMotion.blurFraction(_dim.value),
+         ),
+     );
+     if (_theme.transparencyMode == ShellTransparencyMode.blur &&
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/shade_page.dart b/plugins/denial_desktop/lib/src/widgets/shade/shade_page.dart
 new file mode 100644
-index 0000000..30aebe2
+index 0000000..75b866d
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/shade_page.dart
-@@ -0,0 +1,761 @@
+@@ -0,0 +1,778 @@
 +import 'dart:math' as math;
 +
 +import 'package:material_ui/material_ui.dart' show Icons;
@@ -10088,7 +10471,11 @@ index 0000000..30aebe2
 +import '../google/google_look.dart';
 +import '../google/google_motion.dart';
 +import 'quick_settings_tiles.dart';
++import 'shade_live_scope.dart';
 +import 'shade_reference_geometry.dart';
++
++/// A page lies straight on the shade, so the screen behind it must not dim.
++const Color shadePageBarrier = Color(0x00000000);
 +
 +/// Marks the quick settings panel, whose place its pages take. While one is
 +/// open the panel stays laid out but does not show.
@@ -10100,9 +10487,11 @@ index 0000000..30aebe2
 +  static final List<_ShadePanelAnchorState> _anchors = [];
 +  static final ValueNotifier<int> _pages = ValueNotifier(0);
 +
-+  /// Where the panel is on the screen, in logical pixels.
++  /// Where the panel is on the screen, in logical pixels. Null while the
++  /// shade is closed, which keeps the panel built.
 +  static Rect? get rect {
 +    for (final anchor in _anchors.reversed) {
++      if (!anchor._live) continue;
 +      final box = anchor.context.findRenderObject();
 +      if (box is RenderBox && box.attached && box.hasSize) {
 +        return MatrixUtils.transformRect(
@@ -10119,6 +10508,17 @@ index 0000000..30aebe2
 +}
 +
 +class _ShadePanelAnchorState extends State<ShadePanelAnchor> {
++  /// A closed shade keeps its pages as they were, their own scopes still
++  /// live, so every scope up the tree has a say.
++  bool get _live {
++    var live = true;
++    context.visitAncestorElements((element) {
++      if (element.widget case ShadeLiveScope(live: false)) live = false;
++      return live;
++    });
++    return live;
++  }
++
 +  @override
 +  void initState() {
 +    super.initState();
@@ -10838,6 +11238,31 @@ index 0000000..30aebe2
 +    );
 +  }
 +}
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/shade_progress.dart b/plugins/denial_desktop/lib/src/widgets/shade/shade_progress.dart
+index ab58f3b..542926b 100644
+--- a/plugins/denial_desktop/lib/src/widgets/shade/shade_progress.dart
++++ b/plugins/denial_desktop/lib/src/widgets/shade/shade_progress.dart
+@@ -1,12 +1,12 @@
+ import 'package:denial_flutter_sdk/motion.dart' show SelectedListenable;
+ import 'package:denial_flutter_sdk/rendering.dart' show WindowBackdropCache;
+ import 'package:denial_flutter_sdk/settings.dart';
+-import 'package:denial_flutter_sdk/shell_theme.dart';
+ import 'package:flutter/foundation.dart' show ValueListenable;
+ import 'package:flutter/widgets.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+ import 'shade_expansion_motion.dart';
++import '../google/google_look.dart';
+ 
+ /// Shares the shade's painted progress, including its release spring, with
+ /// sibling shell layers. Listening to the animation does not rebuild providers.
+@@ -47,5 +47,5 @@ final shadeSheetProvider = Provider<bool>(
+ /// included, samples that scene.
+ bool shadeFrostOccludes(BuildContext context, WidgetRef ref) =>
+     !ref.watch(shadeSheetProvider) &&
+-    context.shellTheme.effectivePanelOpacity < 1 &&
++    GoogleLook.glassOf(context).effectivePanelOpacity < 1 &&
+     WindowBackdropCache.maybeOf(context) != null;
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/shade_reference_geometry.dart b/plugins/denial_desktop/lib/src/widgets/shade/shade_reference_geometry.dart
 index 4404f41..29ddaee 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/shade_reference_geometry.dart

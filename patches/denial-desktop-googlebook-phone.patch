@@ -2844,10 +2844,10 @@ index 0000000..2eb32d6
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/google/google_look.dart b/plugins/denial_desktop/lib/src/widgets/google/google_look.dart
 new file mode 100644
-index 0000000..6942a63
+index 0000000..a9f9954
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/google/google_look.dart
-@@ -0,0 +1,279 @@
+@@ -0,0 +1,262 @@
 +import 'package:denial_flutter_sdk/glass_configuration.dart';
 +import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 +import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -2882,37 +2882,30 @@ index 0000000..6942a63
 +  static ColorScheme _googlebook(Color accent, Brightness brightness) {
 +    // A grey wallpaper has no colour to step through.
 +    final grey = HSLColor.fromColor(accent).saturation < 0.08;
-+    final base = ColorScheme.fromSeed(
-+      seedColor: accent,
-+      brightness: brightness,
-+      dynamicSchemeVariant: grey
-+          ? DynamicSchemeVariant.neutral
-+          : DynamicSchemeVariant.fidelity,
-+    );
-+    // Fidelity alone floods a panel with colour; tonal spot alone leaves it
-+    // grey. Googlebook OS sits between the two.
-+    final calm = ColorScheme.fromSeed(
++    ColorScheme seeded(Brightness brightness) => ColorScheme.fromSeed(
 +      seedColor: accent,
 +      brightness: brightness,
 +      dynamicSchemeVariant: grey
 +          ? DynamicSchemeVariant.neutral
 +          : DynamicSchemeVariant.tonalSpot,
 +    );
-+    // The fixed roles are the accent's tones 10, 30, 80 and 90 in both modes.
-+    final t10 = Color.lerp(base.onPrimaryFixed, calm.onPrimaryFixed, 0.6)!;
-+    final t30 = Color.lerp(
-+      base.onPrimaryFixedVariant,
-+      calm.onPrimaryFixedVariant,
-+      0.6,
-+    )!;
++    // Material You's own palette, the one its desktop is drawn with.
++    final base = seeded(brightness);
++    // The fixed roles are the accent's tones 10, 30, 80 and 90 in both modes,
++    // and a light primary is its tone 40.
++    final t10 = base.onPrimaryFixed;
++    final t30 = base.onPrimaryFixedVariant;
++    final t40 = brightness == Brightness.light
++        ? base.primary
++        : seeded(Brightness.light).primary;
 +    final t80 = base.primaryFixedDim;
-+    final t90 = Color.lerp(base.primaryFixed, calm.primaryFixed, 0.5)!;
++    final t90 = base.primaryFixed;
 +    const black = Color(0xFF000000);
 +    const white = Color(0xFFFFFFFF);
 +    Color mix(Color from, Color to, double t) => Color.lerp(from, to, t)!;
 +    if (brightness == Brightness.dark) {
 +      return base.copyWith(
-+        primary: _vivid(mix(t80, base.onPrimaryFixedVariant, 0.18)),
++        primary: mix(t80, t40, 0.25),
 +        onPrimary: t10,
 +        primaryContainer: t30,
 +        onPrimaryContainer: t90,
@@ -2931,7 +2924,6 @@ index 0000000..6942a63
 +        onSurfaceVariant: mix(t80, t90, 0.4),
 +      );
 +    }
-+    final t40 = _vivid(mix(base.onPrimaryFixedVariant, t80, 0.2));
 +    return base.copyWith(
 +      primary: t40,
 +      onPrimary: white,
@@ -2950,15 +2942,6 @@ index 0000000..6942a63
 +      onSurface: t10,
 +      onSurfaceVariant: t40,
 +    );
-+  }
-+
-+  /// Mixing two tones greys what lies between them; a true tone keeps its
-+  /// colour.
-+  static Color _vivid(Color color) {
-+    final hsl = HSLColor.fromColor(color);
-+    return hsl
-+        .withSaturation((hsl.saturation * 1.35).clamp(0.0, 1.0).toDouble())
-+        .toColor();
 +  }
 +
 +  /// The scheme of the surrounding shell part.

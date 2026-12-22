@@ -911,3 +911,65 @@ double glassFloor({
 /// floor when it would leave text unreadable.
 double glassOpacity({required double userOpacity, required double floor}) =>
     math.max(userOpacity.clamp(0.0, 1.0), floor.clamp(0.0, 1.0)).toDouble();
+
+/// The hue the reference desktop was measured in.
+const double _referenceHue = 263;
+
+/// [argb] no more colorful than the reference's blue of the same tone.
+///
+/// The palette gives every hue the same chroma, but light green and yellow
+/// look up to three times as colorful as light blue at that number: a panel
+/// that is a soft tint in blue comes out neon in green. Blue passes through as
+/// it is, and rose softens a little.
+int calmSurface(int argb) {
+  final hct = Hct.fromInt(argb);
+  final reference = _oklab(
+    Hct.from(_referenceHue, hct.chroma, hct.tone).toInt(),
+  );
+  final (l, a, b) = _oklab(argb);
+  final chroma = math.sqrt(a * a + b * b);
+  final most = math.sqrt(
+    reference.$2 * reference.$2 + reference.$3 * reference.$3,
+  );
+  if (chroma <= most * 1.05) return argb;
+  final keep = most / chroma;
+  return _fromOklab(l, a * keep, b * keep);
+}
+
+(double, double, double) _oklab(int argb) {
+  double linear(int shift) {
+    final c = (argb >> shift & 0xFF) / 255;
+    return c <= 0.04045
+        ? c / 12.92
+        : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  double root(double v) => math.pow(v, 1 / 3).toDouble();
+  final (r, g, b) = (linear(16), linear(8), linear(0));
+  final l = root(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  final m = root(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  final s = root(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return (
+    0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+  );
+}
+
+int _fromOklab(double lightness, double a, double b) {
+  double cube(double v) => v * v * v;
+  final l = cube(lightness + 0.3963377774 * a + 0.2158037573 * b);
+  final m = cube(lightness - 0.1055613458 * a - 0.0638541728 * b);
+  final s = cube(lightness - 0.0894841775 * a - 1.2914855480 * b);
+  int channel(double v) {
+    final c = v <= 0.0031308
+        ? 12.92 * v
+        : 1.055 * math.pow(v, 1 / 2.4) - 0.055;
+    return (c.clamp(0.0, 1.0) * 255).round();
+  }
+
+  return 0xFF000000 |
+      channel(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s) << 16 |
+      channel(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s) << 8 |
+      channel(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s);
+}

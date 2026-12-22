@@ -1515,6 +1515,7 @@ class _AppPillState extends ConsumerState<_AppPill>
               alignmentOffset: const Offset(0, -10),
               menuChildren: [
                 AppShortcutItems(id: first.appId, onRun: _hidePreviewNow),
+                AppRecentItems(id: first.appId, onRun: _hidePreviewNow),
                 if (widget.onTogglePin != null) ...[
                   MenuItemButton(
                     leadingIcon: Icon(

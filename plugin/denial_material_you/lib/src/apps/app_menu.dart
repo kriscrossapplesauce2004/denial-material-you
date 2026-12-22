@@ -8,6 +8,7 @@ import '../desktop/desktop_items.dart';
 import '../launcher/launcher_math.dart' show togglePinnedAppIds;
 import '../preferences.dart';
 import 'app_catalog.dart';
+import 'recent_files.dart';
 
 /// One line of a right-click menu.
 class MenuEntry extends StatelessWidget {
@@ -140,6 +141,53 @@ class AppShortcutItems extends ConsumerWidget {
   }
 }
 
+/// The last files opened in an app, one click from open again. Draws nothing
+/// for an app that keeps no such list.
+class AppRecentItems extends ConsumerWidget {
+  const AppRecentItems({
+    required this.id,
+    this.onRun,
+    this.divider = true,
+    super.key,
+  });
+
+  /// A launch ID or a window's app ID.
+  final String id;
+  final VoidCallback? onRun;
+
+  /// Sets the files off from what follows.
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final read = ProviderScope.containerOf(context).read;
+    final app = findDesktopApp(
+      ref.watch(desktopAppsProvider),
+      ref.watch(appLauncherProvider).expectedWindowAppIds,
+      id,
+    );
+    if (app == null) return const SizedBox.shrink();
+    final files = recentFilesOf(
+      app,
+      ref.watch(recentFilesProvider).value ?? const [],
+    );
+    if (files.isEmpty) return const SizedBox.shrink();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const MenuHeading('Recent files'),
+        for (final file in files)
+          MenuEntry(file.name, Icons.history_rounded, () {
+            openFileWith(read, app, file.path);
+            onRun?.call();
+          }),
+        if (divider) const Divider(),
+      ],
+    );
+  }
+}
+
 /// The right-click menu of an app, the same in the launcher, on the taskbar
 /// and on the desktop: open it, its own shortcuts, its windows, and where it
 /// is kept.
@@ -195,6 +243,7 @@ class AppMenuItems extends ConsumerWidget {
         MenuEntry('Open', Icons.open_in_new_rounded, onOpen),
         AppShortcutItems(id: id, onRun: onRun, divider: false),
         const Divider(),
+        AppRecentItems(id: id, onRun: onRun),
         if (windows.isNotEmpty) ...[
           for (final window in windows.take(6))
             MenuEntry(

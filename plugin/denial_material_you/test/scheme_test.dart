@@ -18,6 +18,26 @@ const seeds = <int>[
 ];
 
 void main() {
+  test('a panel is as soft in green as in blue', () {
+    int light(int seed) =>
+        MaterialYouTones.from(seed, dark: false).accent88;
+    // Blue is the reference and stays; rose is a little louder than it.
+    double kept(int seed) =>
+        Hct.fromInt(calmSurface(light(seed))).chroma /
+        Hct.fromInt(light(seed)).chroma;
+    expect(calmSurface(light(0xFF4C8DF6)), light(0xFF4C8DF6));
+    expect(kept(0xFFB4637A), greaterThan(0.65));
+    expect(kept(0xFF5E8C51), lessThan(kept(0xFFB4637A)));
+    for (final seed in [0xFF5E8C51, 0xFFFDD835]) {
+      final loud = light(seed);
+      final calm = calmSurface(loud);
+      expect(calm, isNot(loud));
+      expect(Hct.fromInt(calm).chroma, lessThan(Hct.fromInt(loud).chroma));
+      expect(Hct.fromInt(calm).chroma, greaterThan(8), reason: 'still tinted');
+      expect(Hct.fromInt(calm).tone, closeTo(Hct.fromInt(loud).tone, 1.5));
+    }
+  });
+
   group('MaterialYouTones', () {
     test('Tonal Spot matches the reference scheme exactly', () {
       for (final seed in seeds) {

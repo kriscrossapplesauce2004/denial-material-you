@@ -131,7 +131,7 @@ OmniboxCalcAnswer? _tryEvaluateColor(
   return OmniboxCalcAnswer(
     expression: input,
     value: hexStr,
-    category: 'Colour',
+    category: 'Color',
     subtitle: '$rgbStr · $oklchStr · nearest $nearest',
     argbColor: argb,
     rgbLabel: rgbStr,

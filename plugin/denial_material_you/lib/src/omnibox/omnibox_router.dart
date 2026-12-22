@@ -129,14 +129,14 @@ const List<OmniboxCommandItem> kDefaultOmniboxCommands = <OmniboxCommandItem>[
   OmniboxCommandItem(
     id: 'theme.style.neutral',
     title: 'Color style: Neutral',
-    subtitle: 'Near-grey with a hint of color',
+    subtitle: 'Near-gray with a hint of color',
     category: 'Appearance',
     keywords: ['style', 'theme', 'neutral'],
   ),
   OmniboxCommandItem(
     id: 'theme.style.monochrome',
     title: 'Color style: Monochrome',
-    subtitle: 'Black, white and greys',
+    subtitle: 'Black, white and grays',
     category: 'Appearance',
     keywords: ['style', 'theme', 'monochrome', 'gray'],
   ),

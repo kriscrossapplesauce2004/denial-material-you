@@ -345,7 +345,7 @@ class QsNightLightPage extends ConsumerWidget {
       ),
       children: [
         _SubpageCard(
-          title: 'Colour temperature',
+          title: 'Color temperature',
           trailing: Text(
             '${prefs.nightLightTempK} K',
             style: text.labelMedium?.copyWith(

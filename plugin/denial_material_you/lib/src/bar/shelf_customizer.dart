@@ -630,7 +630,7 @@ class _LayoutPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Drag components across Left, Centre, or Right — here or directly on the bar',
+                'Drag items between left, center and right, here or on the taskbar',
                 textAlign: TextAlign.center,
                 style: text.labelSmall?.copyWith(
                   color: sys.onPanelVariant,
@@ -645,7 +645,7 @@ class _LayoutPage extends StatelessWidget {
         Row(
           children: [
             for (final (i, preset) in const [
-              ('centred', 'Centred'),
+              ('centred', 'Centered'),
               ('split', '3-Zone'),
               ('desktop', 'Desktop'),
               ('minimal', 'Minimal'),
@@ -805,7 +805,7 @@ class _MirrorZoneColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = switch (zone) {
       ShelfZone.left => 'Left',
-      ShelfZone.center => 'Centre',
+      ShelfZone.center => 'Center',
       ShelfZone.right => 'Right',
     };
     final align = switch (zone) {

@@ -151,25 +151,11 @@ class ShelfAppDisc extends StatelessWidget {
                 ? ShapeDecoration(
                     color: scheme.primary.withValues(alpha: 0.14),
                     shape: plateBorder!,
-                    shadows: [
-                      BoxShadow(
-                        color: scheme.primary.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                      ),
-                    ],
                   )
                 : null)
           : ShapeDecoration(
               color: tinted ? scheme.primaryContainer : Colors.white,
               shape: plateBorder!,
-              shadows: focusedHalo
-                  ? [
-                      BoxShadow(
-                        color: scheme.primary.withValues(alpha: 0.42),
-                        blurRadius: 10,
-                      ),
-                    ]
-                  : null,
             ),
       clipBehavior: bare ? Clip.none : Clip.antiAlias,
       child: innerStack,
@@ -566,6 +552,7 @@ class _ShelfPageButtonState extends State<_ShelfPageButton> {
         button: true,
         enabled: widget.enabled,
         label: widget.tooltip,
+        onTap: widget.enabled ? widget.onPressed : null,
         child: ExcludeSemantics(
           child: MouseRegion(
             cursor: widget.enabled
@@ -652,6 +639,7 @@ class _PinnedAppTileState extends ConsumerState<_PinnedAppTile> {
         child: Semantics(
           button: true,
           label: 'Launch ${app.name}',
+          onTap: () => _launch(services),
           child: ExcludeSemantics(
             child: MouseRegion(
               cursor: services.linkCursor,
@@ -1409,6 +1397,7 @@ class _AppPillState extends ConsumerState<_AppPill>
       button: true,
       selected: isFocused,
       label: semanticsLabel,
+      onTap: () => _press(services, prefs.shelfClickAction),
       child: ExcludeSemantics(child: slot),
     );
     if (tip != null) {

@@ -607,7 +607,7 @@ class _EmptyZoneDropSlot extends StatelessWidget {
     final sys = MaterialYouScope.of(context).sys;
     final label = switch (zone) {
       ShelfZone.left => 'Left',
-      ShelfZone.center => 'Centre',
+      ShelfZone.center => 'Center',
       ShelfZone.right => 'Right',
     };
     return DragTarget<ShelfComponentDragData>(
@@ -866,12 +866,6 @@ class _EditableBarSlotState extends State<_EditableBarSlot> {
                     decoration: ShapeDecoration(
                       color: sys.controlOn,
                       shape: const StadiumBorder(),
-                      shadows: [
-                        BoxShadow(
-                          color: sys.controlOn.withValues(alpha: 0.65),
-                          blurRadius: 8,
-                        ),
-                      ],
                     ),
                   ),
                 ),
@@ -1298,6 +1292,7 @@ class _ShelfUtilityButtonState extends State<ShelfUtilityButton> {
         button: true,
         selected: widget.active,
         label: widget.label,
+        onTap: widget.onPressed,
         child: ExcludeSemantics(
           child: MouseRegion(
             cursor: services.linkCursor,

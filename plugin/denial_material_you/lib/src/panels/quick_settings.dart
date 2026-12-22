@@ -14,7 +14,6 @@ import 'qs_page.dart';
 import 'qs_power_page.dart';
 import 'qs_tile_page.dart';
 import 'qs_hero.dart';
-import 'qs_plugin_cards.dart';
 import 'qs_math.dart';
 import 'qs_tiles.dart';
 
@@ -193,7 +192,6 @@ class _MainPage extends ConsumerWidget {
             span: 0.50,
             child: QsToggleGridSection(onOpen: openTile),
           ),
-          const QsPluginCards(),
         ],
       ),
     );

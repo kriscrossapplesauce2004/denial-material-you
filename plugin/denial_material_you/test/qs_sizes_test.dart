@@ -19,6 +19,7 @@ import 'package:denial_material_you/src/omnibox/omnibox_controller.dart'
 import 'package:denial_material_you/src/panels/qs_catalog.dart';
 import 'package:denial_material_you/src/panels/qs_plugin_cards.dart';
 import 'package:denial_material_you/src/panels/qs_power_page.dart';
+import 'package:denial_material_you/src/panels/qs_tile_page.dart';
 import 'package:denial_material_you/src/panels/qs_tiles.dart';
 import 'package:denial_material_you/src/preferences.dart';
 import 'package:denial_material_you/src/preferences_model.dart';
@@ -51,7 +52,13 @@ class _Steps implements ShellDashboardCard {
   @override
   String get id => 'org.example.stepsToday';
   @override
-  Widget build(BuildContext context) => const Text('6204 steps');
+  Widget build(BuildContext context) => Column(
+    children: [
+      const Text('6204 steps'),
+      TextButton(onPressed: () => reset++, child: const Text('Reset')),
+    ],
+  );
+  static var reset = 0;
 }
 
 class _Lamp implements ShellQuickTile {
@@ -374,28 +381,118 @@ void main() {
     expect(_Player.asked, ['playPause', 'next']);
   });
 
-  testWidgets('the widget of a plugin can be turned off', (tester) async {
-    shellDashboardCards = [_Steps()];
+  testWidgets('the card of a plugin is a tile of two by two', (tester) async {
+    final card = _Steps();
+    shellDashboardCards = [card];
     addTearDown(() => shellDashboardCards = const []);
-    expect(qsCardLabel('org.example.stepsToday'), 'Steps today');
+    expect(qsCardLabel(card.id), 'Steps today');
+    final opened = <String>[];
+    await pump(tester, QsToggleGridSection(onOpen: opened.add));
+    final tile = find.byKey(ValueKey(qsCardTileId(card)));
+    expect(tester.getSize(tile), const Size((372 - 9) / 2, 129));
+
+    // Its own button works; the rest of it opens it.
+    await tester.tap(find.text('Reset'));
+    expect(_Steps.reset, 1);
+    expect(opened, isEmpty);
+    await tester.tap(find.text('6204 steps'));
+    expect(opened, [qsCardTileId(card)]);
+
+    // What it draws takes the panel's colours.
+    final context = tester.element(find.text('6204 steps'));
+    final sys = MaterialYouScope.of(context).sys;
+    expect(ShellTheme.of(context).colors.textPrimary, sys.onPanel);
+    expect(Theme.of(context).colorScheme.primary, sys.controlOn);
+    expect(DefaultTextStyle.of(context).style.color, sys.onPanel);
+
     await pump(
       tester,
-      Column(
-        children: [
-          const QsPluginCards(),
-          Expanded(child: QsEditPage(onBack: () {})),
-        ],
-      ),
+      QsTilePage(id: qsCardTileId(card), onBack: () {}, onClose: () {}),
     );
     expect(find.text('6204 steps'), findsOneWidget);
-    await tester.ensureVisible(find.text('Steps today'));
+  });
+
+  testWidgets('the card of a plugin is edited like any tile', (tester) async {
+    final card = _Steps();
+    shellDashboardCards = [card];
+    addTearDown(() => shellDashboardCards = const []);
+    final container = await pump(tester, QsEditPage(onBack: () {}));
+    final tile = find.byKey(ValueKey(qsCardTileId(card)));
+    await tester.tapAt(tester.getTopLeft(tile) + const Offset(40, 30));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Steps today'));
+    expect(find.bySemanticsLabel('Resize tile'), findsNothing);
+    await tester.tap(find.byTooltip('Remove the selected tile'));
     await tester.pumpAndSettle();
-    expect(find.text('6204 steps'), findsNothing);
-    await tester.tap(find.text('Steps today'));
-    await tester.pumpAndSettle();
-    expect(find.text('6204 steps'), findsOneWidget);
+    expect(tile, findsNothing);
+    expect(container.read(materialYouPreferencesProvider).hiddenTiles, [
+      qsCardTileId(card),
+    ]);
+  });
+
+  group('a card in a tile', () {
+    Future<RenderPluginCardFit> fit(WidgetTester tester, Widget card) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 160,
+              height: 105,
+              child: PluginCardFit(child: card),
+            ),
+          ),
+        ),
+      );
+      return tester.renderObject(find.byType(PluginCardFit));
+    }
+
+    testWidgets('that fits keeps its size', (tester) async {
+      final box = await fit(tester, const SizedBox(height: 60));
+      expect(box.scale, 1);
+    });
+    testWidgets('that is wide or high shrinks, and is still pressed', (
+      tester,
+    ) async {
+      var pressed = 0;
+      final box = await fit(
+        tester,
+        Column(
+          children: [
+            const Row(children: [SizedBox(width: 200, height: 100)]),
+            GestureDetector(
+              onTap: () => pressed++,
+              child: const ColoredBox(
+                key: ValueKey('last'),
+                color: Colors.red,
+                child: SizedBox(width: 200, height: 40),
+              ),
+            ),
+          ],
+        ),
+      );
+      expect(box.scale, inInclusiveRange(0.6, 0.8));
+      expect(tester.takeException(), isNull);
+      final last = tester.getRect(find.byKey(const ValueKey('last')));
+      expect(
+        last.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(PluginCardFit)).bottom),
+      );
+      await tester.tap(find.byKey(const ValueKey('last')));
+      expect(pressed, 1);
+    });
+    testWidgets('that is far too high stops shrinking', (tester) async {
+      final box = await fit(tester, const SizedBox(height: 900));
+      expect(box.scale, closeTo(RenderPluginCardFit.minScale, 0.001));
+    });
+    testWidgets('that builds by its width is laid out too', (tester) async {
+      final box = await fit(
+        tester,
+        LayoutBuilder(
+          builder: (context, box) => SizedBox(height: box.maxWidth / 4),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(box.scale, 1);
+    });
   });
 
   testWidgets('the power page asks before it ends the session', (tester) async {

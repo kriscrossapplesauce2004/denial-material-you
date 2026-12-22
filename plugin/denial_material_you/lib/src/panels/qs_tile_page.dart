@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../preferences_model.dart';
 import 'qs_catalog.dart';
 import 'qs_page.dart';
+import 'qs_plugin_cards.dart';
 
 /// The settings behind a tile's name.
 class QsTilePage extends ConsumerStatefulWidget {
@@ -48,7 +49,7 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
       QsPage(title: title, onBack: widget.onBack, children: children);
 
   /// A plugin's tile has no settings to show, so its page is a big switch
-  /// with all it says about itself.
+  /// with all it says about itself. Its card is there in full size.
   Widget _fromPlugin() {
     final tile = watchQsTiles(
       context,
@@ -58,6 +59,17 @@ class _QsTilePageState extends ConsumerState<QsTilePage> {
       return _page(
         title: '',
         children: const [QsPageNote('This is not available any more')],
+      );
+    }
+    if (tile.card case final card?) {
+      return _page(
+        title: tile.label,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: QsCardContent(card: card),
+          ),
+        ],
       );
     }
     return _page(

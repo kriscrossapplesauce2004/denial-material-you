@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../preferences_model.dart';
+import 'qs_plugin_cards.dart';
 
 /// Tiles other plugins add to Denial's quick settings. Denial injects them
 /// when it builds the shell; the bar surface hands them over here.
@@ -26,6 +27,7 @@ final class QsTileView {
     this.on = false,
     this.enabled = true,
     this.busy = false,
+    this.card,
   });
 
   final String id;
@@ -36,10 +38,13 @@ final class QsTileView {
   final bool enabled;
   final bool busy;
   final VoidCallback onTap;
+
+  /// Drawn in place of a switch, two by two.
+  final ShellDashboardCard? card;
 }
 
 /// Denial's own quick settings that work on this computer, then the tiles
-/// plugins add, in Denial's order. Conditions, state and actions are those of
+/// plugins add and their cards, in Denial's order. Conditions, state and actions are those of
 /// the stock shade; a tile whose hardware or service is absent is left out.
 ///
 /// The player is only there while one is open; [editing] keeps it, so it can
@@ -228,6 +233,14 @@ List<QsTileView> watchQsTiles(
           busy: state.busy,
           onTap: () => tile.activate(ref),
         ),
+    for (final card in shellDashboardCards)
+      QsTileView(
+        id: qsCardTileId(card),
+        icon: Icons.widgets_rounded,
+        label: qsCardLabel(card.id),
+        onTap: () {},
+        card: card,
+      ),
   ];
 }
 

@@ -47,6 +47,7 @@ class _QsToggleGridSectionState extends ConsumerState<QsToggleGridSection> {
       compact: prefs.compactTiles,
       hidden: prefs.hiddenTiles,
       available: tiles.keys.toList(),
+      cards: _cardsOf(tiles.values),
     );
     final places = placeQsTiles([
       for (final id in layout.order)
@@ -95,7 +96,8 @@ class _QsToggleGridSectionState extends ConsumerState<QsToggleGridSection> {
 /// Small tiles show only the icon (the label is the tooltip); wide ones show
 /// the icon in its chip with the label beside it. As on Android, the icon
 /// switches and the rest opens the settings; a small tile is all icon, so a
-/// right click or a long press does. Only the player is larger.
+/// right click or a long press does. Only the player and the cards of plugins
+/// are larger.
 class QsPillTile extends StatelessWidget {
   const QsPillTile({
     required this.tile,
@@ -113,6 +115,9 @@ class QsPillTile extends StatelessWidget {
     final QsTileView(:icon, :label, :subtitle, :on, :busy, :onTap) = tile;
     final enabled = tile.enabled && !busy;
     if (tile.id == DenialQuickTiles.media) return const QsMediaTile();
+    if (tile.card case final card?) {
+      return QsCardTile(card: card, onOpen: onOpen);
+    }
     if (size != QsTileSize.small) {
       return QsWideTile(
         icon: icon,
@@ -310,6 +315,11 @@ class QsWideTile extends StatelessWidget {
   }
 }
 
+Set<String> _cardsOf(Iterable<QsTileView> tiles) => {
+  for (final tile in tiles)
+    if (tile.card != null) tile.id,
+};
+
 const _pluginSection = 'Plugins';
 
 const _sectionIcons = <String, IconData>{
@@ -340,6 +350,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
   /// It is saved once, on release.
   ({String key, double width})? _resize;
   var _available = const <String>[];
+  var _cards = const <String>{};
 
   ({List<String> order, Map<String, QsTileSize> sizes}) get _layout {
     final prefs = ref.read(materialYouPreferencesProvider);
@@ -348,6 +359,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
       compact: prefs.compactTiles,
       hidden: prefs.hiddenTiles,
       available: _available,
+      cards: _cards,
     );
   }
 
@@ -483,7 +495,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
                   _hovered = null;
                 }
               }),
-              // The player has one size.
+              // The largest have one size.
               handle: place.size == QsTileSize.large
                   ? null
                   : resize?.key == place.key ||
@@ -532,6 +544,7 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
       for (final t in watchQsTiles(context, ref, editing: true)) t.id: t,
     };
     _available = tiles.keys.toList();
+    _cards = _cardsOf(tiles.values);
     final layout = _layout;
     final order = [
       for (final id in layout.order)
@@ -782,56 +795,6 @@ class _QsEditPageState extends ConsumerState<QsEditPage> {
               );
             },
           ),
-          if (shellDashboardCards.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: _CardSwitches(sys: sys, labelStyle: labelStyle),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A switch for the widget of each plugin.
-class _CardSwitches extends ConsumerWidget {
-  const _CardSwitches({required this.sys, required this.labelStyle});
-
-  final SystemRoles sys;
-  final TextStyle labelStyle;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final prefs = ref.watch(materialYouPreferencesProvider);
-    return Material(
-      color: Color.lerp(sys.panel, sys.control, 0.55),
-      borderRadius: BorderRadius.circular(26),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (final card in shellDashboardCards)
-            SwitchListTile(
-              title: Text(
-                qsCardLabel(card.id),
-                style: labelStyle.copyWith(fontSize: 15),
-              ),
-              subtitle: Text(
-                'Widget from a plugin',
-                style: labelStyle.copyWith(color: sys.onPanelVariant),
-              ),
-              value: !prefs.hiddenTiles.contains(card.id),
-              onChanged: (shown) => ref
-                  .read(materialYouPreferencesProvider.notifier)
-                  .update(
-                    prefs.copyWith(
-                      hiddenTiles: [
-                        for (final id in prefs.hiddenTiles)
-                          if (id != card.id) id,
-                        if (!shown) card.id,
-                      ],
-                    ),
-                  ),
-            ),
         ],
       ),
     );

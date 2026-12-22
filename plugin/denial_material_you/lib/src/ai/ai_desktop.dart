@@ -60,7 +60,11 @@ class _AiDesktopHostState extends ConsumerState<AiDesktopHost> {
 
   @override
   Widget build(BuildContext context) {
-    _tiles = watchQsTiles(context, ref);
+    // A card has nothing to switch.
+    _tiles = [
+      for (final tile in watchQsTiles(context, ref))
+        if (tile.card == null) tile,
+    ];
     // Read by a tool as soon as it is asked for.
     ref
       ..watch(displayBrightnessProvider)

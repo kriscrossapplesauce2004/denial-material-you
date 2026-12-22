@@ -15,10 +15,10 @@ index 086e54e..9406b49 100644
          paragraph.constraints,
 diff --git a/dart_shell/test/state/mobile_quick_tile_edit_test.dart b/dart_shell/test/state/mobile_quick_tile_edit_test.dart
 new file mode 100644
-index 0000000..27778a2
+index 0000000..5735d87
 --- /dev/null
 +++ b/dart_shell/test/state/mobile_quick_tile_edit_test.dart
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,193 @@
 +import 'package:denial_desktop/src/state/mobile_quick_tile_edit.dart';
 +import 'package:denial_desktop/src/state/mobile_quick_tile_layout.dart';
 +import 'package:denial_flutter_sdk/settings.dart';
@@ -147,6 +147,15 @@ index 0000000..27778a2
 +        ).sizes;
 +    const square = QuickTileSpan.square;
 +    const wide = QuickTileSpan.wide;
++
++    test('whatever cards of two by two come after them', () {
++      const large = QuickTileSpan.large;
++      expect(sizes([wide, wide, square, square]), {'2': wide, '3': wide});
++      expect(sizes([wide, wide, square, square, large]), {
++        '2': wide,
++        '3': wide,
++      });
++    });
 +
 +    test('for any number of tiles', () {
 +      for (var count = 0; count < 14; count++) {
@@ -1542,7 +1551,7 @@ index 26002f9..5148a9f 100644
    }
  }
 diff --git a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
-index b1a609d..ad590ca 100644
+index b1a609d..276c3dd 100644
 --- a/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
 +++ b/plugins/denial_desktop/lib/src/state/mobile_quick_tile_layout.dart
 @@ -41,7 +41,7 @@ abstract final class MobileQuickTileIds {
@@ -1675,7 +1684,7 @@ index b1a609d..ad590ca 100644
        );
      }
      final seen = <String>{};
-@@ -169,9 +214,39 @@ class MobileQuickTileLayout {
+@@ -169,9 +214,42 @@ class MobileQuickTileLayout {
      return MobileQuickTileLayout(
        visible: List<String>.unmodifiable(visible),
        hidden: List<String>.unmodifiable(hidden),
@@ -1685,8 +1694,11 @@ index b1a609d..ad590ca 100644
  
 +  /// The tiles to widen for [entries] to fill every row, the last ones first.
 +  static Map<String, QuickTileSpan> _filledSizes(
-+    List<QuickTileGridEntry> entries,
++    List<QuickTileGridEntry> all,
 +  ) {
++    // What is two rows high at the end starts rows, or a page, of its own.
++    final end = all.lastIndexWhere((entry) => entry.span.rows == 1) + 1;
++    final entries = all.sublist(0, end);
 +    const columns = QuickTileGridGeometry.columns;
 +    int cells(QuickTileSpan span) => span.columns * span.rows;
 +    final used = entries.fold(0, (sum, entry) => sum + cells(entry.span));
@@ -1715,7 +1727,7 @@ index b1a609d..ad590ca 100644
    /// Builds the layout to persist when saving an edit session.
    ///
    /// Keeps any tile from [saved] that is still registered (for example, a
-@@ -182,6 +257,7 @@ class MobileQuickTileLayout {
+@@ -182,6 +260,7 @@ class MobileQuickTileLayout {
      required List<String> draftVisible,
      required List<String> draftHidden,
      required Set<String> registeredIds,
@@ -1723,7 +1735,7 @@ index b1a609d..ad590ca 100644
    }) {
      final seen = <String>{};
      final visible = <String>[];
-@@ -211,6 +287,10 @@ class MobileQuickTileLayout {
+@@ -211,6 +290,10 @@ class MobileQuickTileLayout {
      return MobileQuickTileLayout(
        visible: List<String>.unmodifiable(visible),
        hidden: List<String>.unmodifiable(hidden),
@@ -1734,7 +1746,7 @@ index b1a609d..ad590ca 100644
      );
    }
  
-@@ -219,7 +299,8 @@ class MobileQuickTileLayout {
+@@ -219,7 +302,8 @@ class MobileQuickTileLayout {
      if (identical(this, other)) return true;
      if (other is! MobileQuickTileLayout) return false;
      if (visible.length != other.visible.length ||
@@ -1744,7 +1756,7 @@ index b1a609d..ad590ca 100644
        return false;
      }
      for (var i = 0; i < visible.length; i++) {
-@@ -228,12 +309,21 @@ class MobileQuickTileLayout {
+@@ -228,12 +312,21 @@ class MobileQuickTileLayout {
      for (var i = 0; i < hidden.length; i++) {
        if (hidden[i] != other.hidden[i]) return false;
      }
@@ -1768,7 +1780,7 @@ index b1a609d..ad590ca 100644
  }
  
  /// Descriptor for a tile being packed into the 4-column grid.
-@@ -247,19 +337,27 @@ class QuickTileGridEntry {
+@@ -247,19 +340,27 @@ class QuickTileGridEntry {
  /// Both the shade and its dialogs fit controls to this four-column grid.
  abstract final class QuickSettingsGridMetrics {
    static const double capsule = 62;
@@ -1798,7 +1810,7 @@ index b1a609d..ad590ca 100644
      );
    }
  }
-@@ -270,10 +368,15 @@ class QuickTileGridGeometry {
+@@ -270,10 +371,15 @@ class QuickTileGridGeometry {
      required this.column,
      required this.gutter,
      required this.capsule,
@@ -1814,7 +1826,7 @@ index b1a609d..ad590ca 100644
    final double column;
    final double gutter;
    final double capsule;
-@@ -281,7 +384,9 @@ class QuickTileGridGeometry {
+@@ -281,7 +387,9 @@ class QuickTileGridGeometry {
    double get row => capsule + gutter;
  
    double get pitch => column + gutter;
@@ -1825,7 +1837,7 @@ index b1a609d..ad590ca 100644
  }
  
  /// Axis-aligned rectangle in grid coordinates (pure Dart, independent of UI).
-@@ -338,6 +443,35 @@ class PackedQuickTileGrid {
+@@ -338,6 +446,35 @@ class PackedQuickTileGrid {
  
    final List<PlacedQuickTile> tiles;
    final double totalHeight;
@@ -1861,7 +1873,7 @@ index b1a609d..ad590ca 100644
  }
  
  /// Packs [entries] left-to-right, top-to-bottom into a 4-column grid without
-@@ -363,6 +497,10 @@ PackedQuickTileGrid packQuickTileGrid(
+@@ -363,6 +500,10 @@ PackedQuickTileGrid packQuickTileGrid(
  
    bool canPlace(int r, int c, QuickTileSpan span) {
      if (c + span.columns > cols) return false;
@@ -1872,7 +1884,7 @@ index b1a609d..ad590ca 100644
      ensureRows(r + span.rows);
      for (var dr = 0; dr < span.rows; dr++) {
        for (var dc = 0; dc < span.columns; dc++) {
-@@ -400,7 +538,7 @@ PackedQuickTileGrid packQuickTileGrid(
+@@ -400,7 +541,7 @@ PackedQuickTileGrid packQuickTileGrid(
      final box = QuickTileBox(
        left: geometry.pitch * c,
        top: geometry.row * r,
@@ -6684,6 +6696,259 @@ index 05c58f7..a5322d0 100644
      );
    }
  }
+diff --git a/plugins/denial_desktop/lib/src/widgets/shade/plugin_card_tile.dart b/plugins/denial_desktop/lib/src/widgets/shade/plugin_card_tile.dart
+new file mode 100644
+index 0000000..5a0c575
+--- /dev/null
++++ b/plugins/denial_desktop/lib/src/widgets/shade/plugin_card_tile.dart
+@@ -0,0 +1,247 @@
++import 'dart:math' as math;
++
++import 'package:denial_flutter_sdk/dashboard.dart' show ShellDashboardCard;
++import 'package:denial_flutter_sdk/shell_theme.dart';
++// Plugins may still draw with it.
++// ignore: deprecated_member_use
++import 'package:flutter/material.dart' as flutter;
++import 'package:flutter/rendering.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../google/google_look.dart';
++import '../google/google_motion.dart';
++import 'shade_live_scope.dart';
++
++/// The card's ID among the tiles. A plugin may give a card and a switch the
++/// same one.
++String pluginCardTileId(ShellDashboardCard card) => 'card:${card.id}';
++
++/// The name of a card, which only has an ID: what follows the package, in
++/// words.
++String pluginCardLabel(String id) {
++  final words = id
++      .split('.')
++      .last
++      .replaceAllMapped(RegExp('([a-z0-9])([A-Z])'), (m) => '${m[1]} ${m[2]}')
++      .replaceAll(RegExp('[_-]+'), ' ')
++      .trim()
++      .toLowerCase();
++  return words.isEmpty ? id : words[0].toUpperCase() + words.substring(1);
++}
++
++/// A plugin's dashboard card as a tile of two by two. What the card does not
++/// take presses for itself opens all of it.
++class PluginCardTile extends StatelessWidget {
++  const PluginCardTile({required this.card, required this.onOpen, super.key});
++
++  static const double _radius = 28;
++
++  final ShellDashboardCard card;
++  final VoidCallback onOpen;
++
++  @override
++  Widget build(BuildContext context) => Semantics(
++    container: true,
++    explicitChildNodes: true,
++    label: pluginCardLabel(card.id),
++    onTap: onOpen,
++    child: GestureDetector(
++      behavior: HitTestBehavior.opaque,
++      excludeFromSemantics: true,
++      onTap: onOpen,
++      onLongPress: onOpen,
++      onSecondaryTap: onOpen,
++      child: RepaintBoundary(
++        child: GoogleSurface(
++          color: GoogleLook.of(context).surfaceContainerHighest,
++          radius: _radius,
++          child: ClipRRect(
++            borderRadius: BorderRadius.circular(_radius),
++            child: Padding(
++              padding: const EdgeInsets.all(12),
++              // As in the dashboard, it is only there while it is seen.
++              child: ShadeLiveScope.of(context)
++                  ? PluginCardFit(child: PluginCardContent(card: card))
++                  : null,
++            ),
++          ),
++        ),
++      ),
++    ),
++  );
++}
++
++/// What a plugin draws, in Google's colours and font as far as it takes them
++/// from the shell's theme or Material's, of either package. Colours a plugin
++/// wrote out itself stay as they are.
++class PluginCardContent extends StatelessWidget {
++  const PluginCardContent({required this.card, super.key});
++
++  final ShellDashboardCard card;
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = GoogleLook.of(context);
++    final shell = ShellTheme.of(context);
++    final font = GoogleLook.fontOf(context);
++    final text = shell.text.base.copyWith(
++      color: scheme.onSurface,
++      fontSize: 14,
++      fontVariations: GoogleLook.rounded,
++      decoration: TextDecoration.none,
++    );
++    return Theme(
++      data: ThemeData(
++        colorScheme: scheme,
++        fontFamily: font,
++        splashFactory: NoSplash.splashFactory,
++      ),
++      child: flutter.Theme(
++        data: flutter.ThemeData(
++          colorScheme: _flutterScheme(scheme),
++          fontFamily: font,
++          splashFactory: flutter.NoSplash.splashFactory,
++        ),
++        child: Material(
++          type: MaterialType.transparency,
++          child: flutter.Material(
++            type: flutter.MaterialType.transparency,
++            textStyle: text,
++            child: IconTheme.merge(
++              data: IconThemeData(color: scheme.onSurface, size: 22),
++              child: Builder(builder: card.build),
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++
++  /// The same scheme for widgets of Flutter's own Material library.
++  static flutter.ColorScheme _flutterScheme(ColorScheme scheme) =>
++      flutter.ColorScheme(
++        brightness: scheme.brightness,
++        primary: scheme.primary,
++        onPrimary: scheme.onPrimary,
++        primaryContainer: scheme.primaryContainer,
++        onPrimaryContainer: scheme.onPrimaryContainer,
++        secondary: scheme.secondary,
++        onSecondary: scheme.onSecondary,
++        secondaryContainer: scheme.secondaryContainer,
++        onSecondaryContainer: scheme.onSecondaryContainer,
++        tertiary: scheme.tertiary,
++        onTertiary: scheme.onTertiary,
++        tertiaryContainer: scheme.tertiaryContainer,
++        onTertiaryContainer: scheme.onTertiaryContainer,
++        error: scheme.error,
++        onError: scheme.onError,
++        errorContainer: scheme.errorContainer,
++        onErrorContainer: scheme.onErrorContainer,
++        surface: scheme.surface,
++        onSurface: scheme.onSurface,
++        onSurfaceVariant: scheme.onSurfaceVariant,
++        surfaceDim: scheme.surfaceDim,
++        surfaceBright: scheme.surfaceBright,
++        surfaceContainerLowest: scheme.surfaceContainerLowest,
++        surfaceContainerLow: scheme.surfaceContainerLow,
++        surfaceContainer: scheme.surfaceContainer,
++        surfaceContainerHigh: scheme.surfaceContainerHigh,
++        surfaceContainerHighest: scheme.surfaceContainerHighest,
++        outline: scheme.outline,
++        outlineVariant: scheme.outlineVariant,
++        inverseSurface: scheme.inverseSurface,
++        onInverseSurface: scheme.onInverseSurface,
++        inversePrimary: scheme.inversePrimary,
++      );
++}
++
++/// Lays a plugin's card out for a dashboard and shows all of it in a tile.
++///
++/// The card gets the width its content asks for, up to a point, and as much
++/// height as it wants, then shrinks to the tile. One that would become too
++/// small to read is cut off at the bottom instead.
++class PluginCardFit extends SingleChildRenderObjectWidget {
++  const PluginCardFit({required Widget super.child, super.key});
++
++  @override
++  RenderPluginCardFit createRenderObject(BuildContext context) =>
++      RenderPluginCardFit();
++}
++
++class RenderPluginCardFit extends RenderBox
++    with RenderObjectWithChildMixin<RenderBox> {
++  /// The smallest a card is drawn.
++  static const double minScale = 0.55;
++
++  /// How much wider than the tile a card is laid out for its content's sake.
++  static const double _roomy = 1.6;
++
++  double _scale = 1;
++  Offset _shift = Offset.zero;
++
++  double get scale => _scale;
++
++  Matrix4 get _transform => Matrix4.identity()
++    ..translateByDouble(_shift.dx, _shift.dy, 0, 1)
++    ..scaleByDouble(_scale, _scale, 1, 1);
++
++  @override
++  bool get sizedByParent => true;
++
++  @override
++  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
++
++  @override
++  void performLayout() {
++    final child = this.child;
++    if (child == null || size.isEmpty) return;
++    var width = _contentWidth(child).clamp(size.width, size.width * _roomy);
++    final widest = size.width / minScale;
++    while (true) {
++      child.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
++      _scale = size.width / width;
++      if (child.size.height * _scale <= size.height || width >= widest) break;
++      width = math.min(width + size.width * 0.15, widest);
++    }
++    _shift = Offset(
++      0,
++      math.max(0, (size.height - child.size.height * _scale) / 2),
++    );
++  }
++
++  /// The width at which nothing wraps; none for content that cannot tell.
++  static double _contentWidth(RenderBox child) {
++    try {
++      return child.getMaxIntrinsicWidth(double.infinity);
++    } on Object {
++      return 0;
++    }
++  }
++
++  @override
++  void paint(PaintingContext context, Offset offset) {
++    final child = this.child;
++    if (child == null || size.isEmpty) return;
++    layer = context.pushTransform(
++      needsCompositing,
++      offset,
++      _transform,
++      (context, offset) => context.paintChild(child, offset),
++      oldLayer: layer as TransformLayer?,
++    );
++  }
++
++  @override
++  void applyPaintTransform(RenderBox child, Matrix4 transform) =>
++      transform.multiply(_transform);
++
++  @override
++  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
++      child != null &&
++      result.addWithPaintTransform(
++        transform: _transform,
++        position: position,
++        hitTest: (result, position) =>
++            child!.hitTest(result, position: position),
++      );
++}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_editor.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_editor.dart
 new file mode 100644
 index 0000000..de1277c
@@ -7823,7 +8088,7 @@ index 0000000..05f7567
 +      (leadsSomewhere?.call(globalDistanceMoved) ?? true);
 +}
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
-index e4dfeb3..6b68d22 100644
+index e4dfeb3..024baf2 100644
 --- a/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_settings_panel.dart
 @@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
@@ -7835,7 +8100,7 @@ index e4dfeb3..6b68d22 100644
  import 'package:denial_flutter_sdk/localization.dart';
  import 'package:denial_flutter_sdk/system_services.dart';
  import 'package:denial_flutter_sdk/settings.dart';
-@@ -46,20 +48,23 @@ import '../session/mobile_power_menu.dart';
+@@ -46,20 +48,24 @@ import '../session/mobile_power_menu.dart';
  import 'package:denial_flutter_sdk/effects.dart';
  
  import '../liquid/water_reveal.dart';
@@ -7846,6 +8111,7 @@ index e4dfeb3..6b68d22 100644
 +import '../google/google_look.dart';
 +import '../google/google_slider.dart';
  import 'quick_settings_media_tile.dart';
++import 'plugin_card_tile.dart';
 +import 'quick_settings_editor.dart';
  import 'quick_settings_tiles.dart';
 +import 'quick_tile_detail_surface.dart';
@@ -7862,7 +8128,7 @@ index e4dfeb3..6b68d22 100644
  import '../../state/phone_desk.dart';
  
  enum ShadePage { notifications, quickSettings }
-@@ -67,10 +72,16 @@ enum ShadePage { notifications, quickSettings }
+@@ -67,10 +73,16 @@ enum ShadePage { notifications, quickSettings }
  /// The scene's backdrop frosted once, when the translucent shade can show it
  /// in place of live material.
  WindowBackdropCache? _frostedShadeBackdrop(BuildContext context) =>
@@ -7880,7 +8146,7 @@ index e4dfeb3..6b68d22 100644
  final _blurFraction = Animatable<double>.fromCallback(
    ColorOsShadeMotion.blurFraction,
  );
-@@ -125,7 +136,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
+@@ -125,7 +137,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
        ),
        (_, isClosed) {
          if (isClosed) {
@@ -7889,7 +8155,7 @@ index e4dfeb3..6b68d22 100644
          }
        },
      );
-@@ -148,83 +159,101 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
+@@ -148,83 +160,101 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
      final onPageChanged = widget.onPageChanged;
      final contents = sheet ?? progress;
  
@@ -8059,7 +8325,7 @@ index e4dfeb3..6b68d22 100644
                ),
              ),
            ),
-@@ -337,24 +366,17 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+@@ -337,24 +367,17 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
      final header = widget.header;
      final child = widget.child;
      final theme = ShellTheme.of(context);
@@ -8095,7 +8361,7 @@ index e4dfeb3..6b68d22 100644
      // Scale the fill's own alpha instead of wrapping a full-screen
      // RepaintBoundary in FadeTransition: avoids pushing a 1080x2400
      // OpacityLayer slice fallback during shade motion and lets Stagecraft fold
-@@ -364,19 +386,8 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+@@ -364,19 +387,8 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
        builder: (context, _) {
          final opacity = ColorOsShadeMotion.blurFraction(progress.value);
          if (opacity <= 0) return const SizedBox.shrink();
@@ -8117,7 +8383,7 @@ index e4dfeb3..6b68d22 100644
          );
        },
      );
-@@ -393,7 +404,7 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+@@ -393,7 +405,7 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
            child: WindowBackdropCache(
              backdrop: cache.backdrop,
              motion: cache.motion,
@@ -8126,7 +8392,7 @@ index e4dfeb3..6b68d22 100644
              overlayOpacity: fade,
              child: Stack(
                fit: StackFit.expand,
-@@ -421,17 +432,7 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
+@@ -421,17 +433,7 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
                  WindowBackdropCache(
                    backdrop: cache.backdrop,
                    motion: cache.motion,
@@ -8145,7 +8411,7 @@ index e4dfeb3..6b68d22 100644
                    overlayOpacity: fade,
                    child: _slide(context, offset, child),
                  ),
-@@ -861,8 +862,6 @@ class _ControlCenterPage extends ConsumerStatefulWidget {
+@@ -861,8 +863,6 @@ class _ControlCenterPage extends ConsumerStatefulWidget {
  
  class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
    final ScrollController _scrollController = ScrollController();
@@ -8154,7 +8420,7 @@ index e4dfeb3..6b68d22 100644
    Widget? _frozen;
  
    @override
-@@ -871,22 +870,6 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
+@@ -871,22 +871,6 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
      super.dispose();
    }
  
@@ -8177,7 +8443,7 @@ index e4dfeb3..6b68d22 100644
    @override
    Widget build(BuildContext context) {
      if (!widget.active || !ShadeLiveScope.of(context)) {
-@@ -907,42 +890,21 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
+@@ -907,42 +891,21 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
              SizedBox(
                height:
                    ShadeHeaderClock.blockHeight *
@@ -8230,7 +8496,7 @@ index e4dfeb3..6b68d22 100644
                    ),
                  ),
                ),
-@@ -1022,22 +984,21 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1022,22 +985,21 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
      required this.progress,
      this.active = true,
      required this.scrollController,
@@ -8257,7 +8523,20 @@ index e4dfeb3..6b68d22 100644
      final savedLayout = ref.watch(mobileQuickTileSavedLayoutProvider);
      final hasPowerProfile = ref.watch(
        quickSettingsProvider.select((state) => state.profile != null),
-@@ -1087,111 +1048,156 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1066,10 +1028,12 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+           ),
+         );
+     final pluginTiles = ref.watch(quickTilesProvider);
++    final pluginCards = ref.watch(dashboardCardsProvider);
+ 
+     final registeredIds = <String>{
+       ...MobileQuickTileIds.all,
+       for (final tile in pluginTiles) tile.id,
++      for (final card in pluginCards) pluginCardTileId(card),
+     };
+ 
+     final itemsById = <String, QuickSettingsGridItem>{};
+@@ -1087,111 +1051,156 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
      }
  
      addItem(
@@ -8280,10 +8559,11 @@ index e4dfeb3..6b68d22 100644
 +        icon: Icons.bluetooth_rounded,
 +        label: l10n.commonBluetooth,
 +        child: const _BluetoothQuickTile(),
-+      ),
-+    );
+       ),
+     );
 +    // Beside the squares, which fill the two rows next to it.
-+    addItem(
+     addItem(
+-      const QuickSettingsGridItem(
 +      QuickSettingsGridItem(
 +        id: MobileQuickTileIds.media,
 +        span: QuickTileSpan.large,
@@ -8296,11 +8576,10 @@ index e4dfeb3..6b68d22 100644
 +        mediaPlaybackProvider.select(
 +          (playback) => playback.value?.available ?? false,
 +        ),
-       ),
++      ),
 +      editVisible: true,
-     );
-     addItem(
--      const QuickSettingsGridItem(
++    );
++    addItem(
 +      QuickSettingsGridItem(
          id: MobileQuickTileIds.brightness,
 -        span: QuickTileSpan.tall,
@@ -8447,7 +8726,7 @@ index e4dfeb3..6b68d22 100644
          ),
        );
      }
-@@ -1201,6 +1207,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1201,6 +1210,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
            QuickSettingsGridItem(
              id: tile.id,
              span: QuickTileSpan.square,
@@ -8456,7 +8735,7 @@ index e4dfeb3..6b68d22 100644
              child: QuickTile(
                key: ValueKey(tile.id),
                icon: state.icon,
-@@ -1210,6 +1218,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+@@ -1210,63 +1221,113 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
                enabled: state.enabled,
                busy: state.busy,
                onTap: () => tile.activate(ref),
@@ -8465,7 +8744,24 @@ index e4dfeb3..6b68d22 100644
              ),
            ),
          );
-@@ -1218,55 +1228,87 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
+       }
+     }
++    for (final card in pluginCards) {
++      addItem(
++        QuickSettingsGridItem(
++          id: pluginCardTileId(card),
++          span: QuickTileSpan.large,
++          resizable: false,
++          icon: Icons.widgets_rounded,
++          label: pluginCardLabel(card.id),
++          child: PluginCardTile(
++            key: ValueKey(pluginCardTileId(card)),
++            card: card,
++            onOpen: () => PluginCardPage.show(ref, card),
++          ),
++        ),
++      );
++    }
      if (hasPowerProfile && triggersSupported) {
        addItem(triggerItem, normalVisible: hasTriggerApp, editVisible: true);
      }
@@ -8597,7 +8893,7 @@ index e4dfeb3..6b68d22 100644
      );
    }
  }
-@@ -1301,6 +1343,18 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
+@@ -1301,6 +1362,18 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
          wifi.wirelessHardwareEnabled &&
          wifi.radioPermission != NetworkPermission.denied &&
          !wifi.radioChanging;
@@ -8616,7 +8912,7 @@ index e4dfeb3..6b68d22 100644
      return QuickTile(
        icon: Icons.wifi_rounded,
        title: l10n.commonWifi,
-@@ -1310,16 +1364,7 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
+@@ -1310,16 +1383,7 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
        busy: wifi.radioChanging,
        onTap: networkController.toggleWireless,
        onLongPress: () => ConnectionSettingsPage.wifi.open(ref),
@@ -8634,7 +8930,7 @@ index e4dfeb3..6b68d22 100644
        wide: true,
      );
    }
-@@ -1359,6 +1404,18 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
+@@ -1359,6 +1423,18 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
          bluetooth.serviceAvailable &&
          bluetooth.available &&
          !bluetooth.powerChanging;
@@ -8653,7 +8949,7 @@ index e4dfeb3..6b68d22 100644
      return QuickTile(
        icon: Icons.bluetooth_rounded,
        title: l10n.commonBluetooth,
-@@ -1368,16 +1425,7 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
+@@ -1368,16 +1444,7 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
        busy: bluetooth.powerChanging,
        onTap: bluetoothController.togglePower,
        onLongPress: () => ConnectionSettingsPage.bluetooth.open(ref),
@@ -8671,7 +8967,7 @@ index e4dfeb3..6b68d22 100644
        wide: true,
      );
    }
-@@ -1401,6 +1449,8 @@ class _PowerProfileQuickTile extends LiveGatedConsumerWidget {
+@@ -1401,6 +1468,8 @@ class _PowerProfileQuickTile extends LiveGatedConsumerWidget {
        title: quickSettingsProfileLabel(profile, l10n),
        active: profile != PowerProfile.balanced,
        onTap: quickSettingsController.cycleProfile,
@@ -8680,7 +8976,7 @@ index e4dfeb3..6b68d22 100644
      );
    }
  }
-@@ -1423,14 +1473,16 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
+@@ -1423,14 +1492,16 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
      );
      final l10n = context.l10n;
      return QuickTile(
@@ -8700,7 +8996,7 @@ index e4dfeb3..6b68d22 100644
      );
    }
  }
-@@ -1443,17 +1495,19 @@ class _TriggerPointsQuickTile extends LiveGatedConsumerWidget {
+@@ -1443,17 +1514,19 @@ class _TriggerPointsQuickTile extends LiveGatedConsumerWidget {
      final triggerAppTitle = ref.watch(
        referenceShellProvider.select((state) => state.foregroundWindow?.title),
      );
@@ -8726,7 +9022,7 @@ index e4dfeb3..6b68d22 100644
      );
    }
  }
-@@ -1485,6 +1539,8 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
+@@ -1485,6 +1558,8 @@ class _AutoRotateQuickTile extends LiveGatedConsumerWidget {
        enabled: !rotationLock.busy,
        busy: rotationLock.busy,
        onTap: () => ref.read(rotationLockProvider.notifier).toggle(),
@@ -8735,7 +9031,7 @@ index e4dfeb3..6b68d22 100644
      );
    }
  }
-@@ -1511,6 +1567,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
+@@ -1511,6 +1586,8 @@ class _ScreenRecordingQuickTile extends LiveGatedConsumerWidget {
        enabled: !recording.busy,
        busy: recording.busy,
        onTap: () => ref.read(screenRecordingProvider.notifier).toggle(),
@@ -8744,7 +9040,7 @@ index e4dfeb3..6b68d22 100644
      );
    }
  }
-@@ -1532,6 +1590,8 @@ class _DesktopModeQuickTile extends LiveGatedConsumerWidget {
+@@ -1532,6 +1609,8 @@ class _DesktopModeQuickTile extends LiveGatedConsumerWidget {
        subtitle: isDesktop ? l10n.commonOn : l10n.commonOff,
        active: isDesktop,
        wide: true,
@@ -8753,7 +9049,7 @@ index e4dfeb3..6b68d22 100644
        onTap: () {
          ref.read(referenceShellProvider.notifier).closeQuickSettings();
          ref.read(referenceShellPresentationProvider.notifier).toggle();
-@@ -1562,6 +1622,8 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
+@@ -1562,6 +1641,8 @@ class _AirplaneModeQuickTile extends LiveGatedConsumerWidget {
          ref.read(hapticsServiceProvider).pulse();
          unawaited(ref.read(airplaneModeProvider.notifier).toggle());
        },
@@ -8762,7 +9058,7 @@ index e4dfeb3..6b68d22 100644
      );
    }
  }
-@@ -1589,15 +1651,10 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
+@@ -1589,15 +1670,10 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
          ref.read(hapticsServiceProvider).pulse();
          ref.read(flashlightProvider.notifier).toggle();
        },
@@ -8780,7 +9076,7 @@ index e4dfeb3..6b68d22 100644
        },
      );
    }
-@@ -1711,27 +1768,114 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
+@@ -1711,27 +1787,114 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
        ),
      );
      final controller = ref.read(displayBrightnessProvider.notifier);
@@ -8916,7 +9212,7 @@ index e4dfeb3..6b68d22 100644
        },
      );
    }
-@@ -1747,25 +1891,45 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
+@@ -1747,25 +1910,45 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
  
    @override
    Widget buildLive(BuildContext context, WidgetRef ref) {
@@ -8975,7 +9271,7 @@ index e4dfeb3..6b68d22 100644
  class _SaturationRangeBar extends LiveGatedConsumerWidget {
    const _SaturationRangeBar({this.active = true});
  
-@@ -1778,11 +1942,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1778,11 +1961,11 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    Widget buildLive(BuildContext context, WidgetRef ref) {
      final grade = ref.watch(desktopSaturationProvider);
      final controller = ref.read(desktopSaturationProvider.notifier);
@@ -8991,7 +9287,7 @@ index e4dfeb3..6b68d22 100644
        valueText: (value) =>
            '${((saturationFromBar(value) + 1) * 100).round()}%',
        onChanged: (value) => controller.set(value, save: false),
-@@ -1791,32 +1955,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
+@@ -1791,32 +1974,6 @@ class _SaturationRangeBar extends LiveGatedConsumerWidget {
    }
  }
  
@@ -10978,17 +11274,18 @@ index ccdcf48..0195b42 100644
    PowerProfile.performance => Icons.speed_rounded,
 diff --git a/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart
 new file mode 100644
-index 0000000..90aa154
+index 0000000..1800e4a
 --- /dev/null
 +++ b/plugins/denial_desktop/lib/src/widgets/shade/quick_tile_detail_surface.dart
-@@ -0,0 +1,777 @@
+@@ -0,0 +1,810 @@
 +import 'dart:async';
 +
 +import 'package:material_ui/material_ui.dart' show Icons;
 +import 'package:flutter/widgets.dart';
 +import 'package:flutter_riverpod/flutter_riverpod.dart';
 +
-+import 'package:denial_flutter_sdk/dashboard.dart' show ShellQuickTile;
++import 'package:denial_flutter_sdk/dashboard.dart'
++    show ShellDashboardCard, ShellQuickTile;
 +import 'package:denial_flutter_sdk/localization.dart';
 +import 'package:denial_flutter_sdk/popups.dart';
 +import 'package:denial_flutter_sdk/settings.dart';
@@ -11002,6 +11299,7 @@ index 0000000..90aa154
 +import '../../state/reference_shell_profile.dart';
 +import '../connectivity/mobile_connection_dialog.dart';
 +import '../google/google_slider.dart';
++import 'plugin_card_tile.dart';
 +import 'quick_settings_tiles.dart';
 +import 'shade_page.dart';
 +import 'shade_reference_geometry.dart';
@@ -11682,6 +11980,37 @@ index 0000000..90aa154
 +      ],
 +    );
 +  }
++}
++
++/// A plugin's dashboard card in full size.
++class PluginCardPage extends StatelessWidget {
++  const PluginCardPage({required this.card, required this.onClose, super.key});
++
++  static void show(WidgetRef ref, ShellDashboardCard card) => ref
++      .read(shellPopupControllerProvider.notifier)
++      .show(
++        keyName: 'quick-tile-plugin-card',
++        debugLabel: 'Dashboard card ${card.id}',
++        barrierColor: shadePageBarrier,
++        builder: (_, handle) =>
++            PluginCardPage(card: card, onClose: handle.close),
++      );
++
++  final ShellDashboardCard card;
++  final VoidCallback onClose;
++
++  @override
++  Widget build(BuildContext context) => _Page(
++    title: pluginCardLabel(card.id),
++    onBack: onClose,
++    onSettings: null,
++    children: [
++      Padding(
++        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
++        child: PluginCardContent(card: card),
++      ),
++    ],
++  );
 +}
 +
 +class _Page extends StatelessWidget {

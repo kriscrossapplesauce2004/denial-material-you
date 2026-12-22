@@ -361,13 +361,14 @@ const qsTileSections = <(String, List<String>)>[
 /// The user's tiles completed with the [available] ones they have not placed
 /// or hidden yet. Saved tiles that are unavailable now keep their place in
 /// [order]. New tiles start small at the end, except the connections: they are
-/// wide, and Wi-Fi and Bluetooth come first. The player follows those, always
-/// two by two.
+/// wide, and Wi-Fi and Bluetooth come first. The player follows those. It and
+/// the [cards] of plugins are always two by two.
 ({List<String> order, Map<String, QsTileSize> sizes}) resolveQsTiles({
   required List<String> saved,
   required List<String> compact,
   required List<String> hidden,
   required List<String> available,
+  Set<String> cards = const {},
 }) {
   const leading = {DenialQuickTiles.wifi, DenialQuickTiles.bluetooth};
   const player = DenialQuickTiles.media;
@@ -388,7 +389,7 @@ const qsTileSections = <(String, List<String>)>[
     order: order,
     sizes: {
       for (final id in order)
-        id: id == player
+        id: id == player || cards.contains(id)
             ? QsTileSize.large
             : compact.contains(id) ||
                   added.contains(id) &&

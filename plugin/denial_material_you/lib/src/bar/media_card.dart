@@ -9,9 +9,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../apps/app_menu.dart' show MenuEntry, MenuHeading;
 import '../color/theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/media_art.dart';
+import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import '../widgets/symbols.dart';
 import 'bar_math.dart' show barThicknessFor;
@@ -134,7 +136,19 @@ final class MaterialYouMediaCardSurface implements ShellSurface {
       );
 }
 
-enum _MediaMenuAction { playPause, previous, next, dismiss }
+/// The track the card was hidden for, until it changes or playback ends.
+final mediaCardHiddenProvider =
+    NotifierProvider<MediaCardHiddenController, String?>(
+      MediaCardHiddenController.new,
+    );
+
+class MediaCardHiddenController extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void hide(String trackKey) => state = trackKey;
+  void reset() => state = null;
+}
 
 /// Solid tonal media card, as the retail Googlebook widget, anchored in the top-right
 /// desktop corner: rounded album art, crisp title/artist, live mini equalizer
@@ -158,7 +172,6 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
   DateTime _lastWheelSkip = DateTime(0);
   double? _scrubFraction;
   double? _recentVolume;
-  String? _dismissedKey;
   bool _hovered = false;
   bool _progressHovered = false;
 
@@ -224,134 +237,67 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
     _showVolumeFeedback(next);
   }
 
-  Future<void> _showContextMenu(
-    BuildContext context,
-    Offset globalPosition,
+  void _hide(String trackKey) {
+    ref.read(mediaCardHiddenProvider.notifier).hide(trackKey);
+    setState(() => _scrubFraction = null);
+  }
+
+  List<Widget> _menuEntries(
     MprisPlaybackState playback,
     MediaCommands commands,
     ShellStrings strings,
     String trackKey,
-  ) async {
-    if (Overlay.maybeOf(context) == null) return;
-    final canToggle = playback.canPlay || playback.canPause;
-    final identity = playback.identity.trim().isEmpty
-        ? 'Media player'
-        : playback.identity.trim();
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-    final size = overlay?.size ?? const Size(800, 600);
-    final chosen = await showMenu<_MediaMenuAction>(
-      context: context,
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 1, 1),
-        Offset.zero & size,
+  ) {
+    final identity = playback.identity.trim();
+    return [
+      MenuHeading(identity.isEmpty ? 'Media player' : identity),
+      MenuEntry(
+        playback.playing ? strings.mediaPause : strings.mediaPlay,
+        playback.playing ? Symbols.pauseFilled : Symbols.playArrowFilled,
+        playback.canPlay || playback.canPause
+            ? () => unawaited(commands.playPause())
+            : null,
       ),
-      items: [
-        PopupMenuItem<_MediaMenuAction>(
-          enabled: false,
-          height: 32,
-          child: Row(
-            children: [
-              const Icon(Symbols.musicNote, size: 16),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  identity,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(height: 8),
-        PopupMenuItem<_MediaMenuAction>(
-          value: _MediaMenuAction.playPause,
-          enabled: canToggle,
-          height: 36,
-          child: Row(
-            children: [
-              Icon(
-                playback.playing
-                    ? Symbols.pauseFilled
-                    : Symbols.playArrowFilled,
-                size: 18,
-              ),
-              const SizedBox(width: 10),
-              Text(playback.playing ? strings.mediaPause : strings.mediaPlay),
-            ],
-          ),
-        ),
-        PopupMenuItem<_MediaMenuAction>(
-          value: _MediaMenuAction.previous,
-          enabled: playback.canGoPrevious,
-          height: 36,
-          child: Row(
-            children: [
-              const Icon(Symbols.skipPreviousFilled, size: 18),
-              const SizedBox(width: 10),
-              Text(strings.mediaPrevious),
-            ],
-          ),
-        ),
-        PopupMenuItem<_MediaMenuAction>(
-          value: _MediaMenuAction.next,
-          enabled: playback.canGoNext,
-          height: 36,
-          child: Row(
-            children: [
-              const Icon(Symbols.skipNextFilled, size: 18),
-              const SizedBox(width: 10),
-              Text(strings.mediaNext),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(height: 8),
-        const PopupMenuItem<_MediaMenuAction>(
-          value: _MediaMenuAction.dismiss,
-          height: 36,
-          child: Row(
-            children: [
-              Icon(Symbols.visibilityOff, size: 18),
-              SizedBox(width: 10),
-              Text('Hide for this track'),
-            ],
-          ),
-        ),
-      ],
-    );
-    if (!mounted || chosen == null) return;
-    switch (chosen) {
-      case _MediaMenuAction.playPause:
-        unawaited(commands.playPause());
-      case _MediaMenuAction.previous:
-        unawaited(commands.previous());
-      case _MediaMenuAction.next:
-        unawaited(commands.next());
-      case _MediaMenuAction.dismiss:
-        setState(() {
-          _dismissedKey = trackKey;
-          _scrubFraction = null;
-        });
-    }
+      MenuEntry(
+        strings.mediaPrevious,
+        Symbols.skipPreviousFilled,
+        playback.canGoPrevious ? () => unawaited(commands.previous()) : null,
+      ),
+      MenuEntry(
+        strings.mediaNext,
+        Symbols.skipNextFilled,
+        playback.canGoNext ? () => unawaited(commands.next()) : null,
+      ),
+      const Divider(),
+      MenuEntry(
+        'Hide for this track',
+        Symbols.visibilityOff,
+        () => _hide(trackKey),
+      ),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     final services = ShellServicesScope.of(context);
     final playback = ref.watch(services.media).value;
+    ref.listen(services.media.select((m) => m.value?.available ?? false), (
+      _,
+      available,
+    ) {
+      if (!available) ref.read(mediaCardHiddenProvider.notifier).reset();
+    });
     final hasMedia = playback != null && playback.available;
     final surfaceVisible = ShellSurfacePresentation.visibleOf(context);
 
     if (!hasMedia) {
-      _dismissedKey = null;
       _scrubFraction = null;
       _syncProgressTimer(false);
       return const SizedBox.shrink();
     }
 
     final trackKey = mediaTrackDismissKey(playback);
-    if (_dismissedKey == trackKey) {
+    if (ref.watch(mediaCardHiddenProvider) == trackKey) {
       _syncProgressTimer(false);
       return const SizedBox.shrink();
     }
@@ -426,17 +372,14 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
                 _onPointerSignal(event, services, playback, commands);
               }
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onSecondaryTapDown: (details) => unawaited(
-                _showContextMenu(
-                  context,
-                  details.globalPosition,
-                  playback,
-                  commands,
-                  strings,
-                  trackKey,
-                ),
+            child: ShellMenuAnchor(
+              debugLabel: 'Media card menu',
+              menuChildren: _menuEntries(playback, commands, strings, trackKey),
+              builder: (context, menu, child) => GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onSecondaryTapUp: (details) =>
+                    menu.open(position: details.localPosition),
+                child: child,
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -560,10 +503,7 @@ class _MaterialYouMediaCardState extends ConsumerState<MaterialYouMediaCard> {
                                               volumeFeedback: _recentVolume,
                                               ink: primaryInk,
                                               accent: accentColor,
-                                              onDismiss: () => setState(() {
-                                                _dismissedKey = trackKey;
-                                                _scrubFraction = null;
-                                              }),
+                                              onDismiss: () => _hide(trackKey),
                                             ),
                                           ],
                                         ),

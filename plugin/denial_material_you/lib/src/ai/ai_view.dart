@@ -12,6 +12,7 @@ import '../widgets/symbols.dart';
 import 'ai_assistant.dart';
 import 'ai_client.dart';
 import 'ai_credentials.dart';
+import 'claude_code.dart';
 
 /// The conversation with the assistant, under the launcher's search field:
 /// questions are typed there. Shows the setup while the assistant is off.
@@ -517,6 +518,7 @@ class _AiSetupViewState extends ConsumerState<AiSetupView> {
   final _model = TextEditingController();
   final _url = TextEditingController();
   String? _error;
+  var _connecting = false;
 
   @override
   void initState() {
@@ -559,6 +561,25 @@ class _AiSetupViewState extends ConsumerState<AiSetupView> {
     ref.invalidate(_signInProvider);
   }
 
+  Future<void> _connect(bool on) async {
+    if (_connecting) return;
+    setState(() {
+      _connecting = true;
+      _error = null;
+    });
+    final code = ref.read(claudeCodeProvider);
+    try {
+      await (on ? code.connect() : code.disconnect());
+    } on AiException catch (error) {
+      _error = error.message;
+    } on Object {
+      _error = 'The connection could not be changed.';
+    }
+    if (!mounted) return;
+    setState(() => _connecting = false);
+    ref.invalidate(mcpTokenProvider);
+  }
+
   Future<void> _done() async {
     if (_key.text.trim().isNotEmpty) await _saveKey(_key.text);
     if (!mounted || _error != null) return;
@@ -578,6 +599,7 @@ class _AiSetupViewState extends ConsumerState<AiSetupView> {
     final who = ref.watch(
       materialYouPreferencesProvider.select((p) => p.assistant),
     );
+    final connected = ref.watch(mcpTokenProvider).value;
     final signIn = who == 'claude' ? ref.watch(_signInProvider) : null;
 
     return ListView(
@@ -596,10 +618,16 @@ class _AiSetupViewState extends ConsumerState<AiSetupView> {
         for (final (id, icon, title, subtitle) in const [
           ('off', Symbols.block, 'Off', 'No assistant in the launcher'),
           (
-            'claude',
+            'claude-code',
             Symbols.autoAwesomeFilled,
-            'Claude',
-            'Answers over the internet, billed to your Anthropic account',
+            'Claude Code',
+            'Your own sign-in, with this desktop connected over MCP',
+          ),
+          (
+            'claude',
+            Symbols.lock,
+            'Claude API key',
+            'Billed by use to your Anthropic account',
           ),
           (
             'local',
@@ -618,6 +646,33 @@ class _AiSetupViewState extends ConsumerState<AiSetupView> {
               onTap: () => _choose(id),
             ),
           ),
+        if (who == 'claude-code') ...[
+          const SizedBox(height: 12),
+          Text(
+            ref.watch(claudeCodeProvider).find() == null
+                ? '${ClaudeCode.missing} Install it and sign in, then come '
+                      'back.'
+                : connected == null
+                ? 'The launcher asks Claude Code. Connect it to also use this '
+                      'desktop from Claude Code in a terminal.'
+                : 'Connected. Claude Code in a terminal can use this desktop '
+                      'too, and still asks here before anything private.',
+            style: _style(faint, 14, 460),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _Pill(
+              icon: connected == null ? Symbols.add : Symbols.block,
+              label: _connecting
+                  ? 'One moment…'
+                  : connected == null
+                  ? 'Connect Claude Code'
+                  : 'Disconnect',
+              onTap: () => _connect(connected == null),
+            ),
+          ),
+        ],
         if (who == 'claude') ...[
           const SizedBox(height: 12),
           Text(switch (signIn) {
@@ -647,9 +702,11 @@ class _AiSetupViewState extends ConsumerState<AiSetupView> {
           const SizedBox(height: 6),
           _Field(
             controller: _model,
-            hint: who == 'claude'
-                ? 'Model: ${ClaudeClient.defaultModel}'
-                : 'Model: the first one there is',
+            hint: switch (who) {
+              'claude-code' => 'Model: the one Claude Code uses',
+              'claude' => 'Model: ${ClaudeClient.defaultModel}',
+              _ => 'Model: the first one there is',
+            },
             onSubmitted: (_) => _done(),
           ),
           if (_error case final error?)

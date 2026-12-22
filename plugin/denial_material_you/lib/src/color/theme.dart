@@ -1253,8 +1253,12 @@ ThemeData _withShellMenus(ThemeData theme, SystemRoles sys) {
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(sys.menu),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        shadowColor: const WidgetStatePropertyAll(Colors.black),
-        elevation: const WidgetStatePropertyAll(6),
+        // Denial cuts a shadow off just above the menu, so an outline sets it
+        // apart instead.
+        elevation: const WidgetStatePropertyAll(0),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: sys.onPanel.withValues(alpha: 0.14)),
+        ),
         shape: const WidgetStatePropertyAll(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),

@@ -28,6 +28,9 @@ import 'ai_client.dart';
 /// injects them when it builds the shell; the bar surface hands them over.
 List<ShellAction> shellActions = const [];
 
+/// Opens the launcher on the conversation. The bar surface sets it.
+void Function() showAssistant = () {};
+
 /// Lends the assistant what only a widget can reach: the quick settings
 /// tiles and the names of actions. The bar shows one while there is a
 /// question to answer, so nothing is watched the rest of the time.
@@ -38,6 +41,8 @@ class AiDesktopHost extends ConsumerStatefulWidget {
   final int? monitorId;
 
   static _AiDesktopHostState? _current;
+
+  static bool get ready => _current != null;
 
   @override
   ConsumerState<AiDesktopHost> createState() => _AiDesktopHostState();

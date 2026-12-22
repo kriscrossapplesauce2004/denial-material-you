@@ -100,10 +100,7 @@ void main() {
       overrides: [
         denialBridgeProvider.overrideWithValue(_Bridge()),
         desktopFoldersProvider.overrideWithValue(
-          DesktopFolders(
-            desktop: '${temp.path}/Desktop',
-            arrivals: ['${temp.path}/Downloads'],
-          ),
+          DesktopFolders(desktop: '${temp.path}/Desktop'),
         ),
         desktopArrangementStoreProvider.overrideWithValue(
           DesktopArrangementStore(File('${temp.path}/desktop.json')),
@@ -163,11 +160,9 @@ void main() {
       ));
     });
 
-    test('leaves out what has no room, and lands arrivals below', () {
+    test('leaves out what has no room', () {
       final many = [for (var i = 0; i < 70; i++) DesktopAppIcon('$i')];
       expect(grid.place(many, {}, []), hasLength(60));
-      final landed = DesktopFile('/d/x', landed: DateTime(2026));
-      expect(grid.place([landed], {}, [])[landed.id], (column: 9, row: 5));
     });
 
     test('finds a cell from a point', () {
@@ -193,12 +188,11 @@ XDG_PICTURES_DIR="/mnt/pics"
 ''');
     final folders = DesktopFolders.read({'HOME': temp.path});
     expect(folders.desktop, '${temp.path}/Bureau');
-    expect(folders.arrivals, ['/mnt/pics/Screenshots']);
+    expect(folders.downloads, isNull);
   });
 
   test('the arrangement survives a round trip and a bad file', () {
     const arrangement = DesktopArrangement(
-      arrivals: false,
       apps: ['a'],
       folders: [
         DesktopAppFolder('1', 'Play', ['b', 'c']),
@@ -299,29 +293,6 @@ XDG_PICTURES_DIR="/mnt/pics"
       await items.extract(broken);
       expect(container.read(desktopItemsProvider).notice, contains('broken'));
       expect(Directory('${temp.path}/Desktop/broken').existsSync(), isFalse);
-    });
-
-    test('that are downloaded land, and can be kept', () async {
-      final container = files();
-      put('Downloads/old.txt');
-      final items = container.read(desktopItemsProvider.notifier);
-      await items.loaded;
-      List<DesktopFile> landed() => container.read(desktopItemsProvider).landed;
-
-      // As Firefox does: the name first, the data beside it, then a move.
-      put('Downloads/new.pdf', '');
-      final part = put('Downloads/new.pdf.part', 'data');
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      expect(landed(), isEmpty);
-      part.renameSync('${temp.path}/Downloads/new.pdf');
-      await Future<void>.delayed(const Duration(milliseconds: 1800));
-      expect(landed().map((file) => file.name), ['new.pdf']);
-
-      await items.keep(landed().single, cell: (column: 2, row: 2));
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      expect(landed(), isEmpty);
-      expect(File('${temp.path}/Desktop/new.pdf').existsSync(), isTrue);
-      expect(File('${temp.path}/Downloads/old.txt').existsSync(), isTrue);
     });
   });
 

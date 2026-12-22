@@ -22,6 +22,7 @@ import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import '../widgets/symbols.dart';
 import 'desktop_items.dart';
+import 'under_windows.dart';
 
 typedef _Action = ({String label, IconData icon, VoidCallback run});
 
@@ -34,6 +35,7 @@ class DesktopIcons extends ConsumerStatefulWidget {
     required this.services,
     required this.monitorId,
     required this.taken,
+    this.menuArea,
     required this.onAddWidgets,
     this.enabled = true,
     super.key,
@@ -44,6 +46,9 @@ class DesktopIcons extends ConsumerStatefulWidget {
 
   /// Where the widgets and the clock are.
   final List<Rect> taken;
+
+  /// Where in the scene the right-click menu may be.
+  final Rect? menuArea;
   final VoidCallback onAddWidgets;
 
   /// False while widgets are being edited.
@@ -281,12 +286,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       final free = _grid.nearestFree(wanted, used, widget.taken);
       if (free == null) continue;
       used.add(free);
-      // An arrival put somewhere is one to keep.
-      if (item is DesktopFile && item.landed != null) {
-        unawaited(_controller.keep(item, cell: free));
-      } else {
-        next[item.id] = free;
-      }
+      next[item.id] = free;
     }
     if (next.isNotEmpty) _controller.place(next);
   }
@@ -313,7 +313,8 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
   // The wiggle bar.
 
   void _hover(PointerHoverEvent event) {
-    if ((_open != null && !_shutting) || _renaming != null || _menu.isOpen) return;
+    if ((_open != null && !_shutting) || _renaming != null || _menu.isOpen)
+      return;
     if (_onBar || !_wiggle.add(event.localPosition.dx, event.timeStamp)) {
       return;
     }
@@ -353,11 +354,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
           icon: Symbols.createNewFolder,
           run: () => _newFolder(_grid.cellAt(at)),
         ),
-        (
-          label: 'Wallpaper',
-          icon: Symbols.wallpaper,
-          run: _pickWallpaper,
-        ),
+        (label: 'Wallpaper', icon: Symbols.wallpaper, run: _pickWallpaper),
       ];
     }
     if (items.length > 1) {
@@ -383,18 +380,8 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
     }
     final item = items.single;
     return [
-      (
-        label: 'Open',
-        icon: Symbols.openInNew,
-        run: () => _activate(item),
-      ),
+      (label: 'Open', icon: Symbols.openInNew, run: () => _activate(item)),
       if (item is DesktopFile) ...[
-        if (item.landed != null)
-          (
-            label: 'Keep here',
-            icon: Symbols.pushPinFilled,
-            run: () => unawaited(_controller.keep(item, cell: _cells[item.id])),
-          ),
         if (!item.directory && DesktopFileKind.canBeWallpaper(item.name))
           (
             label: 'Use as wallpaper',
@@ -455,7 +442,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
     if (name != null && mounted) setState(() => _renaming = 'file:$name');
   }
 
-  /// Puts the icons in order from the top right. New arrivals stay below.
+  /// Puts the icons in order from the top right.
   Future<void> _sort(DesktopSort by) async {
     final items = await _controller.sorted(by);
     if (mounted) _controller.place(_grid.place(items, const {}, widget.taken));
@@ -514,11 +501,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
         SubmenuButton(
           leadingIcon: const Icon(Symbols.noteAdd, size: 18),
           menuChildren: [
-            MenuEntry(
-              'Text file',
-              Symbols.description,
-              () => _newFile(cell),
-            ),
+            MenuEntry('Text file', Symbols.description, () => _newFile(cell)),
             for (final path in _templates)
               MenuEntry(
                 path.substring(path.lastIndexOf('/') + 1),
@@ -548,11 +531,7 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
         ],
         child: const Text('Sort by'),
       ),
-      MenuEntry(
-        'Tidy up icons',
-        Symbols.autoAwesomeMosaic,
-        _controller.tidy,
-      ),
+      MenuEntry('Tidy up icons', Symbols.autoAwesomeMosaic, _controller.tidy),
       if (_items.isNotEmpty)
         MenuEntry(
           'Select all',
@@ -573,21 +552,10 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       ),
       if (folder != null) ...[
         const Divider(),
-        MenuEntry(
-          'Open in Files',
-          Symbols.folderOpen,
-          _controller.openFolder,
-        ),
+        MenuEntry('Open in Files', Symbols.folderOpen, _controller.openFolder),
         _TerminalItem(folder: folder),
       ],
       const Divider(),
-      MenuEntry(
-        'New downloads',
-        arrangement.arrivals
-            ? Symbols.checkBoxFilled
-            : Symbols.checkBoxOutlineBlank,
-        () => _controller.showArrivals(!arrangement.arrivals),
-      ),
       MenuEntry(
         'Desktop icons',
         arrangement.shown
@@ -599,7 +567,6 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
   }
 
   List<Widget> _fileEntries(DesktopFile file) {
-    final here = file.landed == null;
     return [
       MenuHeading(_menuAbout),
       MenuEntry('Open', Symbols.openInNew, () => _activate(file)),
@@ -615,35 +582,23 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
         Symbols.contentCopy,
         () => unawaited(_controller.copy([file])),
       ),
+      MenuEntry('Copy path', Symbols.alternateEmail, () => _copyPath([file])),
       MenuEntry(
-        'Copy path',
-        Symbols.alternateEmail,
-        () => _copyPath([file]),
+        'Duplicate',
+        Symbols.fileCopy,
+        () => unawaited(_controller.duplicate([file])),
       ),
-      if (here) ...[
-        MenuEntry(
-          'Duplicate',
-          Symbols.fileCopy,
-          () => unawaited(_controller.duplicate([file])),
-        ),
-        MenuEntry(
-          'Rename',
-          Symbols.driveFileRename,
-          () => setState(() => _renaming = file.id),
-        ),
-      ],
+      MenuEntry(
+        'Rename',
+        Symbols.driveFileRename,
+        () => setState(() => _renaming = file.id),
+      ),
       MenuEntry(
         'Show in folder',
         Symbols.folderOpen,
         () => unawaited(showInFolder(ref.read, file.path)),
       ),
       const Divider(),
-      if (!here)
-        MenuEntry(
-          'Remove',
-          Symbols.visibilityOff,
-          () => _controller.dismiss(file),
-        ),
       MenuEntry(
         'Move to Trash',
         Symbols.delete,
@@ -735,6 +690,8 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
             duration: const Duration(milliseconds: 150),
             child: ShellMenuAnchor(
               debugLabel: 'Desktop menu',
+              reopens: true,
+              within: widget.menuArea,
               controller: _menu,
               menuChildren: _menuEntries(context),
               builder: (context, _, _) => ApplicationDropTarget(
@@ -902,105 +859,104 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       top: rect.top + (held ? _travel.dy : 0),
       width: rect.width,
       height: rect.height,
-      child: IgnorePointer(
-        // The gesture stays with it; the pointer looks for what is under it.
-        ignoring: held && item.id != _dragged,
-        child: RawGestureDetector(
-          behavior: HitTestBehavior.opaque,
-          gestures: renaming
-              ? const {}
-              : {
-                  TapGestureRecognizer:
-                      GestureRecognizerFactoryWithHandlers<
-                        TapGestureRecognizer
-                      >(
-                        TapGestureRecognizer.new,
-                        (tap) => tap
-                          ..onTapUp = ((d) => _tap(item, d.kind))
-                          ..onSecondaryTapUp = (d) =>
-                              _openMenu(_local(d.globalPosition)),
-                      ),
-                  PanGestureRecognizer:
-                      GestureRecognizerFactoryWithHandlers<
-                        PanGestureRecognizer
-                      >(
-                        () => PanGestureRecognizer(
-                          supportedDevices: const {
-                            PointerDeviceKind.mouse,
-                            PointerDeviceKind.trackpad,
-                            PointerDeviceKind.stylus,
-                          },
+      child: _underWindows(
+        held ? null : rect,
+        IgnorePointer(
+          // The gesture stays with it; the pointer looks for what is under it.
+          ignoring: held && item.id != _dragged,
+          child: RawGestureDetector(
+            behavior: HitTestBehavior.opaque,
+            gestures: renaming
+                ? const {}
+                : {
+                    TapGestureRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                          TapGestureRecognizer
+                        >(
+                          TapGestureRecognizer.new,
+                          (tap) => tap
+                            ..onTapUp = ((d) => _tap(item, d.kind))
+                            ..onSecondaryTapUp = (d) =>
+                                _openMenu(_local(d.globalPosition)),
                         ),
-                        (pan) => pan
-                          ..onStart = ((d) =>
-                              _dragStart(item, _local(d.globalPosition)))
-                          ..onUpdate = ((d) =>
-                              _dragUpdate(_local(d.globalPosition)))
-                          ..onEnd = ((_) => _dragEnd())
-                          ..onCancel = _dragCancel,
-                      ),
-                  // A finger holds first: let go in place it is the menu,
-                  // moved it is a drag. The same as Android's home screen.
-                  LongPressGestureRecognizer:
-                      GestureRecognizerFactoryWithHandlers<
-                        LongPressGestureRecognizer
-                      >(
-                        () => LongPressGestureRecognizer(
-                          supportedDevices: const {PointerDeviceKind.touch},
+                    PanGestureRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                          PanGestureRecognizer
+                        >(
+                          () => PanGestureRecognizer(
+                            supportedDevices: const {
+                              PointerDeviceKind.mouse,
+                              PointerDeviceKind.trackpad,
+                              PointerDeviceKind.stylus,
+                            },
+                          ),
+                          (pan) => pan
+                            ..onStart = ((d) =>
+                                _dragStart(item, _local(d.globalPosition)))
+                            ..onUpdate = ((d) =>
+                                _dragUpdate(_local(d.globalPosition)))
+                            ..onEnd = ((_) => _dragEnd())
+                            ..onCancel = _dragCancel,
                         ),
-                        (press) => press
-                          ..onLongPressStart = ((d) =>
-                              _dragStart(item, _local(d.globalPosition)))
-                          ..onLongPressMoveUpdate = ((d) =>
-                              _dragUpdate(_local(d.globalPosition)))
-                          ..onLongPressEnd = ((d) {
-                            final moved = _travel.distance > 12;
-                            if (!moved) _over = null;
-                            _dragEnd();
-                            if (!moved) _openMenu(_local(d.globalPosition));
-                          })
-                          ..onLongPressCancel = _dragCancel,
-                      ),
-                },
-          child: Semantics(
-            button: true,
-            selected: _selected.contains(item.id),
-            label: _labelOf(item),
-            onTap: () => _activate(item),
-            child: DesktopIconTile(
-              label: _labelOf(item),
-              icon: _iconOf(item),
+                    // A finger holds first: let go in place it is the menu,
+                    // moved it is a drag. The same as Android's home screen.
+                    LongPressGestureRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                          LongPressGestureRecognizer
+                        >(
+                          () => LongPressGestureRecognizer(
+                            supportedDevices: const {PointerDeviceKind.touch},
+                          ),
+                          (press) => press
+                            ..onLongPressStart = ((d) =>
+                                _dragStart(item, _local(d.globalPosition)))
+                            ..onLongPressMoveUpdate = ((d) =>
+                                _dragUpdate(_local(d.globalPosition)))
+                            ..onLongPressEnd = ((d) {
+                              final moved = _travel.distance > 12;
+                              if (!moved) _over = null;
+                              _dragEnd();
+                              if (!moved) _openMenu(_local(d.globalPosition));
+                            })
+                            ..onLongPressCancel = _dragCancel,
+                        ),
+                  },
+            child: Semantics(
+              button: true,
               selected: _selected.contains(item.id),
-              held: held,
-              inviting:
-                  target != null && target.id == item.id && _takes(target),
-              landed: item is DesktopFile && item.landed != null,
-              left: item is DesktopFile && item.landed != null
-                  ? stayLeft(
-                      item.landed!,
-                      DateTime.now(),
-                      DesktopItemsController.stay,
-                    )
-                  : 1,
-              editor: renaming
-                  ? _NameEditor(
-                      name: item is DesktopFile ? item.name : _labelOf(item),
-                      whole: item is! DesktopFile || item.directory,
-                      onDone: (name) async {
-                        if (name == null ||
-                            name.trim().isEmpty ||
-                            await _controller.rename(item, name)) {
-                          if (mounted) setState(() => _renaming = null);
-                        }
-                      },
-                    )
-                  : null,
+              label: _labelOf(item),
+              onTap: () => _activate(item),
+              child: DesktopIconTile(
+                label: _labelOf(item),
+                icon: _iconOf(item),
+                selected: _selected.contains(item.id),
+                held: held,
+                inviting:
+                    target != null && target.id == item.id && _takes(target),
+                editor: renaming
+                    ? _NameEditor(
+                        name: item is DesktopFile ? item.name : _labelOf(item),
+                        whole: item is! DesktopFile || item.directory,
+                        onDone: (name) async {
+                          if (name == null ||
+                              name.trim().isEmpty ||
+                              await _controller.rename(item, name)) {
+                            if (mounted) setState(() => _renaming = null);
+                          }
+                        },
+                      )
+                    : null,
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  /// A rectangle of nothing is never covered: what is dragged stays in sight.
+  Widget _underWindows(Rect? rect, Widget child) =>
+      UnderWindows(rect: rect ?? Rect.zero, child: child);
 
   void _dragCancel() {
     if (_dragged == null) return;
@@ -1098,61 +1054,57 @@ class _DesktopIconsState extends ConsumerState<DesktopIcons> {
       math.min(from.dy - height / 2, area.height - height - edge),
     );
     final sheet = Positioned(
-                left: left,
-                top: top,
-                width: width,
-                height: height,
-                child: SpringValue(
-                  key: _folderSheet,
-                  from: MediaQuery.disableAnimationsOf(context) ? 1 : 0,
-                  value: _shutting ? 0 : 1,
-                  spring: _shutting
-                      ? LiquidSprings.growOut
-                      : LiquidSprings.layout,
-                  builder: (context, t, child) => Opacity(
-                    // Solid well before it is done growing.
-                    opacity: (t * 3).clamp(0.0, 1.0),
-                    child: Transform.scale(
-                      scale: 0.3 + 0.7 * t,
-                      origin: from - Offset(left + width / 2, top + height / 2),
-                      child: child,
-                    ),
-                  ),
-                  // Taps between the apps don't close it.
-                  child: GestureDetector(
-                    onTap: () {},
-                    child: Material(
-                      color: sys.panel,
-                      borderRadius: BorderRadius.circular(36),
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 20, bottom: 12),
-                            child: _GroupTitle(
-                              name: folder.name,
-                              onRename: (name) =>
-                                  unawaited(_controller.rename(folder, name)),
-                            ),
-                          ),
-                          Expanded(
-                            child: GridView.count(
-                              crossAxisCount: 3,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              childAspectRatio: 104 / 108,
-                              children: [
-                                for (final app in folder.apps)
-                                  _folderApp(app, sys.onPanel),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+      left: left,
+      top: top,
+      width: width,
+      height: height,
+      child: SpringValue(
+        key: _folderSheet,
+        from: MediaQuery.disableAnimationsOf(context) ? 1 : 0,
+        value: _shutting ? 0 : 1,
+        spring: _shutting ? LiquidSprings.growOut : LiquidSprings.layout,
+        builder: (context, t, child) => Opacity(
+          // Solid well before it is done growing.
+          opacity: (t * 3).clamp(0.0, 1.0),
+          child: Transform.scale(
+            scale: 0.3 + 0.7 * t,
+            origin: from - Offset(left + width / 2, top + height / 2),
+            child: child,
+          ),
+        ),
+        // Taps between the apps don't close it.
+        child: GestureDetector(
+          onTap: () {},
+          child: Material(
+            color: sys.panel,
+            borderRadius: BorderRadius.circular(36),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 20, bottom: 12),
+                  child: _GroupTitle(
+                    name: folder.name,
+                    onRename: (name) =>
+                        unawaited(_controller.rename(folder, name)),
                   ),
                 ),
-              );
+                Expanded(
+                  child: GridView.count(
+                    crossAxisCount: 3,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    childAspectRatio: 104 / 108,
+                    children: [
+                      for (final app in folder.apps)
+                        _folderApp(app, sys.onPanel),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     // On its way out it lets the pointer through.
     if (_shutting) {
       return Positioned.fill(
@@ -1323,8 +1275,6 @@ class DesktopIconTile extends StatefulWidget {
     this.selected = false,
     this.held = false,
     this.inviting = false,
-    this.landed = false,
-    this.left = 1,
     this.editor,
     super.key,
   });
@@ -1339,9 +1289,6 @@ class DesktopIconTile extends StatefulWidget {
   /// What is being dragged would go into this one.
   final bool inviting;
 
-  /// It came in lately and leaves again; [left] of its stay remains.
-  final bool landed;
-  final double left;
   final Widget? editor;
 
   @override
@@ -1354,7 +1301,6 @@ class _DesktopIconTileState extends State<DesktopIconTile> {
   @override
   Widget build(BuildContext context) {
     final scheme = MaterialYouScope.of(context).scheme;
-    final still = MediaQuery.disableAnimationsOf(context);
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -1373,7 +1319,6 @@ class _DesktopIconTileState extends State<DesktopIconTile> {
         child: Column(
           children: [
             SpringValue(
-              from: widget.landed && !still ? 0 : null,
               value: widget.inviting
                   ? 1.18
                   : widget.held
@@ -1384,32 +1329,7 @@ class _DesktopIconTileState extends State<DesktopIconTile> {
                   Transform.scale(scale: math.max(0, scale), child: child),
               child: SizedBox.square(
                 dimension: DesktopIconTile.iconSize,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  fit: StackFit.expand,
-                  children: [
-                    widget.icon,
-                    if (widget.landed)
-                      Positioned(
-                        right: -6,
-                        top: -6,
-                        width: 22,
-                        height: 22,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
-                            shape: BoxShape.circle,
-                          ),
-                          child: CustomPaint(
-                            painter: _StayPainter(
-                              widget.left,
-                              scheme.onPrimaryContainer,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                child: widget.icon,
               ),
             ),
             const SizedBox(height: 6),
@@ -1490,40 +1410,6 @@ class _GroupTitleState extends State<_GroupTitle> {
       ),
     );
   }
-}
-
-/// A pie of the time an arrival has left.
-class _StayPainter extends CustomPainter {
-  const _StayPainter(this.left, this.color);
-
-  final double left;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2;
-    canvas
-      ..drawCircle(
-        center,
-        radius - 4,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
-      )
-      ..drawArc(
-        Rect.fromCircle(center: center, radius: radius - 6.5),
-        -math.pi / 2,
-        -2 * math.pi * left,
-        true,
-        Paint()..color = color,
-      );
-  }
-
-  @override
-  bool shouldRepaint(_StayPainter old) =>
-      old.left != left || old.color != color;
 }
 
 class _NameEditor extends StatefulWidget {
@@ -1636,10 +1522,7 @@ class DesktopFileIcon extends StatelessWidget {
     final (icon, color) = switch (file.kind) {
       DesktopFileKind.image => (Symbols.imageFilled, const Color(0xFFD93025)),
       DesktopFileKind.video => (Symbols.movieFilled, const Color(0xFFD93025)),
-      DesktopFileKind.audio => (
-        Symbols.musicNote,
-        const Color(0xFFE8710A),
-      ),
+      DesktopFileKind.audio => (Symbols.musicNote, const Color(0xFFE8710A)),
       DesktopFileKind.pdf => (
         Symbols.pictureAsPdfFilled,
         const Color(0xFFD93025),

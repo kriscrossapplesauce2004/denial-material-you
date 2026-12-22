@@ -28,6 +28,9 @@ import 'launcher_math.dart';
 /// launcher trigger and `ShellAction`s to open/focus the Omnibox.
 VoidCallback? showHostLauncher;
 
+/// Whether the launcher is up.
+bool launcherShowing = false;
+
 /// Set of lowercase application IDs with an active user window, used to render
 /// `6x3px` (`14x3px` focused) running indicator bars beneath launcher icons.
 final launcherRunningAppIdsProvider = Provider<Set<String>>((ref) {
@@ -105,6 +108,7 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
       if (widget.launcher.visible) widget.launcher.onDismiss();
     });
     showHostLauncher = widget.launcher.onEnter;
+    launcherShowing = widget.launcher.visible;
     if (widget.launcher.visible) {
       // Denial builds the launcher anew for each opening, so start it clean.
       // After the frame: listeners can't rebuild during this one.
@@ -118,6 +122,7 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        OpenSurfaces.closeMenus();
         _growTo(1);
         widget.launcher.searchFocusNode.requestFocus();
       });
@@ -128,7 +133,11 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
   void didUpdateWidget(covariant MaterialYouLauncher oldWidget) {
     super.didUpdateWidget(oldWidget);
     showHostLauncher = widget.launcher.onEnter;
+    launcherShowing = widget.launcher.visible;
     if (widget.launcher.visible && !oldWidget.launcher.visible) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => OpenSurfaces.closeMenus(),
+      );
       final mode = pendingOmniboxMode;
       if (mode != null) {
         pendingOmniboxMode = null;
@@ -154,6 +163,7 @@ class _MaterialYouLauncherState extends ConsumerState<MaterialYouLauncher>
     OpenSurfaces.unregister(this);
     if (identical(showHostLauncher, widget.launcher.onEnter)) {
       showHostLauncher = null;
+      launcherShowing = false;
     }
     _grow.dispose();
     super.dispose();

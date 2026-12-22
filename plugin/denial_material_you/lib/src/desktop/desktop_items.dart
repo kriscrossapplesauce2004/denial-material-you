@@ -17,7 +17,6 @@ final class DesktopItemsState {
   const DesktopItemsState({
     this.arrangement = const DesktopArrangement(),
     this.files = const [],
-    this.landed = const [],
     this.notice,
   });
 
@@ -25,9 +24,6 @@ final class DesktopItemsState {
 
   /// What is in the desktop folder, folders first.
   final List<DesktopFile> files;
-
-  /// New downloads and screenshots, newest first.
-  final List<DesktopFile> landed;
 
   /// Something that did not work, for a moment.
   final String? notice;
@@ -37,19 +33,16 @@ final class DesktopItemsState {
           for (final app in arrangement.apps) DesktopAppIcon(app),
           ...arrangement.folders,
           ...files,
-          if (arrangement.arrivals) ...landed,
         ]
       : const [];
 
   DesktopItemsState copyWith({
     DesktopArrangement? arrangement,
     List<DesktopFile>? files,
-    List<DesktopFile>? landed,
     String? Function()? notice,
   }) => DesktopItemsState(
     arrangement: arrangement ?? this.arrangement,
     files: files ?? this.files,
-    landed: landed ?? this.landed,
     notice: notice == null ? this.notice : notice(),
   );
 }
@@ -73,17 +66,11 @@ final desktopItemsProvider =
 class DesktopItemsController extends Notifier<DesktopItemsState> {
   static const int _most = 400;
 
-  /// How long a new download stays. The file itself is never touched.
-  static const Duration stay = Duration(hours: 1);
-  static const int _mostLanded = 5;
-
   DesktopArrangementStore? _store;
   DesktopFolders _folders = const DesktopFolders();
   final _watches = <StreamSubscription<FileSystemEvent>>[];
-  final _settling = <String, Timer>{};
   Timer? _reading;
   Timer? _notice;
-  Timer? _clock;
   var _saves = false;
   var _reads = 0;
   Completer<void> _loaded = Completer<void>();
@@ -104,13 +91,8 @@ class DesktopItemsController extends Notifier<DesktopItemsState> {
         unawaited(watch.cancel());
       }
       _watches.clear();
-      for (final timer in _settling.values) {
-        timer.cancel();
-      }
-      _settling.clear();
       _reading?.cancel();
       _notice?.cancel();
-      _clock?.cancel();
       _reads++;
     });
     unawaited(_start(_loaded));
@@ -126,10 +108,6 @@ class DesktopItemsController extends Notifier<DesktopItemsState> {
       if (_folders.desktop case final path?) {
         _watch(path, (_) => _readSoon());
         await _read();
-      }
-      if (!ref.mounted || !identical(loaded, _loaded)) return;
-      for (final path in _folders.arrivals) {
-        _watch(path, _arrived);
       }
     } finally {
       loaded.complete();
@@ -194,85 +172,6 @@ class DesktopItemsController extends Notifier<DesktopItemsState> {
     }
   }
 
-  // Arrivals.
-
-  void _arrived(FileSystemEvent event) {
-    if (event is FileSystemDeleteEvent) return _leave(event.path);
-    var path = event.path;
-    if (event is FileSystemMoveEvent) {
-      _leave(path);
-      final to = event.destination;
-      if (to == null) return;
-      path = to;
-    } else if (event is! FileSystemCreateEvent &&
-        !_settling.containsKey(path)) {
-      // An old file someone edits did not just land.
-      return;
-    }
-    if (isPassingFile(path.substring(path.lastIndexOf('/') + 1))) return;
-    _settling.remove(path)?.cancel();
-    _settling[path] = Timer(const Duration(milliseconds: 1200), () {
-      _settling.remove(path);
-      unawaited(land(path));
-    });
-  }
-
-  @visibleForTesting
-  Future<void> land(String path, {DateTime? at}) async {
-    final stat = await FileStat.stat(path);
-    // Browsers hold the name with an empty file first.
-    if (!ref.mounted ||
-        stat.type != FileSystemEntityType.file ||
-        stat.size == 0) {
-      return;
-    }
-    state = state.copyWith(
-      landed: [
-        DesktopFile(path, landed: at ?? DateTime.now()),
-        for (final file in state.landed)
-          if (file.path != path) file,
-      ].take(_mostLanded).toList(),
-    );
-    _clock ??= Timer.periodic(const Duration(seconds: 30), (_) => _expire());
-  }
-
-  void _expire() {
-    final now = DateTime.now();
-    // A new list even when all stay: the rings run on.
-    final staying = [
-      for (final file in state.landed)
-        if (now.difference(file.landed!) < stay) file,
-    ];
-    state = state.copyWith(landed: staying);
-    if (staying.isEmpty) {
-      _clock?.cancel();
-      _clock = null;
-    }
-  }
-
-  void _leave(String path) {
-    _settling.remove(path)?.cancel();
-    if (state.landed.any((file) => file.path == path)) {
-      state = state.copyWith(
-        landed: [
-          for (final file in state.landed)
-            if (file.path != path) file,
-        ],
-      );
-    }
-  }
-
-  /// Takes a new arrival off the desktop. The file stays where it is.
-  void dismiss(DesktopFile file) => _leave(file.path);
-
-  /// Moves an arrival into the desktop folder, for good.
-  Future<void> keep(DesktopFile file, {DesktopCell? cell}) async {
-    final moved = await _moveTo(folder, [file.path]);
-    if (cell != null && moved.length == 1) {
-      place({'file:${_nameOf(moved.first)}': cell});
-    }
-  }
-
   // The arrangement.
 
   void _arrange(DesktopArrangement next) {
@@ -290,9 +189,6 @@ class DesktopItemsController extends Notifier<DesktopItemsState> {
   void tidy() => _arrange(state.arrangement.copyWith(cells: const {}));
 
   void show(bool shown) => _arrange(state.arrangement.copyWith(shown: shown));
-
-  void showArrivals(bool shown) =>
-      _arrange(state.arrangement.copyWith(arrivals: shown));
 
   void addApp(String appId) {
     final now = state.arrangement;
@@ -632,7 +528,7 @@ class DesktopItemsController extends Notifier<DesktopItemsState> {
       return false;
     }
     final cell = state.arrangement.cells[item.id];
-    if (cell != null && item.landed == null) place({'file:$to': cell});
+    if (cell != null) place({'file:$to': cell});
     await _read();
     return true;
   }

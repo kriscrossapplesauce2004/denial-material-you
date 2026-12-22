@@ -14,6 +14,8 @@ import 'package:denial_flutter_sdk/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../bar/bar_math.dart' show barThicknessFor;
+import '../bar/media_card.dart';
 import '../color/theme.dart';
 import '../preferences.dart';
 import '../widgets/menu.dart';
@@ -22,6 +24,7 @@ import 'app_widget_picker.dart';
 import 'app_widgets_model.dart';
 import 'desktop_clock.dart';
 import 'desktop_icons.dart';
+import 'under_windows.dart';
 
 export 'app_widgets_model.dart';
 
@@ -236,10 +239,14 @@ base class MaterialYouAppWidgetsSurface implements ShellSurface {
       ShellServicesScope(
         services: surface.services,
         child: MaterialYouScope(
-          child: AppWidgetsDesktop(
+          child: WindowCover(
             environment: surface.environment,
-            toggleDesktop: surface.services.toggleDesktop,
-            services: surface.services,
+            origin: surface.environment.workArea.deflate(inset).topLeft,
+            child: AppWidgetsDesktop(
+              environment: surface.environment,
+              toggleDesktop: surface.services.toggleDesktop,
+              services: surface.services,
+            ),
           ),
         ),
       );
@@ -520,6 +527,32 @@ class _AppWidgetsDesktopState extends ConsumerState<AppWidgetsDesktop> {
       Offset.zero & MaterialYouDesktopClockSurface.size,
   ];
 
+  /// Where the media card is while it shows, so icons step aside for it.
+  Rect? _mediaCard(ShellServices services) {
+    final track = ref.watch(
+      services.media.select((media) {
+        final playback = media.value;
+        return playback != null && playback.available
+            ? mediaTrackDismissKey(playback)
+            : null;
+      }),
+    );
+    final environment = widget.environment;
+    final layout = environment.settings.layout;
+    if (track == null ||
+        track == ref.watch(mediaCardHiddenProvider) ||
+        layout.systemBarSide == PanelEdge.hidden ||
+        !environment.outputSelected(layout.systemBarOutputNames)) {
+      return null;
+    }
+    return computeMediaCardBounds(
+      environment.output.logicalRect,
+      barThicknessFor(layout.systemBarThickness),
+    ).shift(
+      -environment.workArea.deflate(MaterialYouAppWidgetsSurface.inset).topLeft,
+    );
+  }
+
   void _drop(AppWidgetPlacement placement, Rect rect, Size area) {
     final others = [
       for (final other in ref.read(appWidgetsProvider).widgets)
@@ -568,7 +601,9 @@ class _AppWidgetsDesktopState extends ConsumerState<AppWidgetsDesktop> {
                   monitorId: widget.environment.output.monitorId,
                   enabled: !state.editing,
                   onAddWidgets: () => controller.edit(picking: true),
+                  menuArea: widget.environment.workArea,
                   taken: [
+                    ?_mediaCard(services),
                     for (final placement in state.widgets)
                       fitAppWidget(placement.rect, area),
                     if (clock)
@@ -589,26 +624,32 @@ class _AppWidgetsDesktopState extends ConsumerState<AppWidgetsDesktop> {
                 rect: _held?.id == placement.instanceId
                     ? _held!.rect
                     : fitAppWidget(placement.rect, area),
-                child: _EditableAppWidget(
-                  placement: placement,
-                  rect: fitAppWidget(placement.rect, area),
-                  area: area,
-                  entry: catalog?.entryFor(
-                    placement.providerId,
-                    placement.kind,
-                  ),
-                  editing: state.editing,
-                  onHold: (rect) => setState(
-                    () => _held = (id: placement.instanceId, rect: rect),
-                  ),
-                  onDrop: (rect) => _drop(placement, rect, area),
-                  onCancel: () => setState(() => _held = null),
-                  child: AppWidgetTile(
-                    key: _tiles.putIfAbsent(
-                      placement.instanceId,
-                      GlobalKey.new,
-                    ),
+                child: UnderWindows(
+                  rect: state.editing
+                      ? Rect.zero
+                      : fitAppWidget(placement.rect, area),
+                  child: _EditableAppWidget(
                     placement: placement,
+                    rect: fitAppWidget(placement.rect, area),
+                    area: area,
+                    menuArea: widget.environment.workArea,
+                    entry: catalog?.entryFor(
+                      placement.providerId,
+                      placement.kind,
+                    ),
+                    editing: state.editing,
+                    onHold: (rect) => setState(
+                      () => _held = (id: placement.instanceId, rect: rect),
+                    ),
+                    onDrop: (rect) => _drop(placement, rect, area),
+                    onCancel: () => setState(() => _held = null),
+                    child: AppWidgetTile(
+                      key: _tiles.putIfAbsent(
+                        placement.instanceId,
+                        GlobalKey.new,
+                      ),
+                      placement: placement,
+                    ),
                   ),
                 ),
               ),
@@ -652,6 +693,7 @@ class _EditableAppWidget extends ConsumerStatefulWidget {
     required this.placement,
     required this.rect,
     required this.area,
+    required this.menuArea,
     required this.entry,
     required this.editing,
     required this.onHold,
@@ -663,6 +705,7 @@ class _EditableAppWidget extends ConsumerStatefulWidget {
   final AppWidgetPlacement placement;
   final Rect rect;
   final Size area;
+  final Rect menuArea;
   final WidgetCatalogEntry? entry;
   final bool editing;
   final ValueChanged<Rect> onHold;
@@ -738,6 +781,8 @@ class _EditableAppWidgetState extends ConsumerState<_EditableAppWidget> {
         view != null && view.sourceConnected && view.reconfigurable;
     return ShellMenuAnchor(
       debugLabel: 'App widget menu',
+      reopens: true,
+      within: widget.menuArea,
       menuChildren: [
         MenuItemButton(
           leadingIcon: const Icon(Symbols.openWith, size: 18),

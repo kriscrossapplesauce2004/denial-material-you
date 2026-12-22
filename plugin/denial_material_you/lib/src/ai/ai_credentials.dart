@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'ai_client.dart';
+import 'claude_code.dart' show writePrivate;
 
 /// What [AiCredentials.describe] says.
 abstract final class AiCredentialWords {
@@ -84,19 +85,6 @@ class AiCredentials {
       if (await file.exists()) await file.delete();
       return;
     }
-    await file.parent.create(recursive: true);
-    final temp = File('${file.path}.$pid.tmp');
-    try {
-      // Closed to others before the key is in it.
-      await temp.create();
-      final mode = await Process.run('chmod', ['600', temp.path]);
-      if (mode.exitCode != 0) {
-        throw FileSystemException('Could not protect the key', temp.path);
-      }
-      await temp.writeAsString('${key.trim()}\n', flush: true);
-      await temp.rename(file.path);
-    } finally {
-      if (await temp.exists()) await temp.delete();
-    }
+    await writePrivate(file, key.trim());
   }
 }

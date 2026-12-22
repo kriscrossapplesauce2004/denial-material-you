@@ -66,7 +66,20 @@ class _DesktopWatchState extends ConsumerState<DesktopWatch> {
             widget.environment.output.logicalRect) {
       _scheduleWrite(ref);
     }
+    final before = oldWidget.environment, now = widget.environment;
+    if (before.workspaceId != now.workspaceId ||
+        before.overview != now.overview ||
+        before.desktopVisible != now.desktopVisible ||
+        before.locked != now.locked ||
+        before.wallpaperSelectorVisible != now.wallpaperSelectorVisible) {
+      _closeMenus();
+    }
   }
+
+  /// After the frame: a menu can't close while others are building.
+  static void _closeMenus() => WidgetsBinding.instance.addPostFrameCallback(
+    (_) => OpenSurfaces.closeMenus(),
+  );
 
   @override
   void dispose() {
@@ -158,6 +171,13 @@ class _DesktopWatchState extends ConsumerState<DesktopWatch> {
         ),
         (_, _) => _scheduleWrite(ref),
       );
+      // Another window came forward, by a shortcut or on its own.
+      ref.listen(shellControllerProvider.select((s) => s.foregroundObjectId), (
+        before,
+        now,
+      ) {
+        if (now != before && now != null && now != 0) _closeMenus();
+      });
     }
     return widget.child;
   }

@@ -1404,7 +1404,7 @@ const shelfClickActions = <String>['toggle', 'cycle', 'preview'];
 
 /// Allowed `[bar] shelf_scroll_action` values; the first is the default.
 const shelfScrollActions = <String>['cycle', 'workspace', 'none'];
-const assistantProviders = <String>['off', 'claude', 'local'];
+const assistantProviders = <String>['off', 'claude-code', 'claude', 'local'];
 
 String _oneOf(String? value, List<String> allowed) =>
     allowed.contains(value) ? value! : allowed.first;

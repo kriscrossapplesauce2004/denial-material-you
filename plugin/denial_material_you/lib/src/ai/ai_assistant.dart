@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show SocketException;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,8 @@ import '../preferences.dart';
 import 'ai_client.dart';
 import 'ai_credentials.dart';
 import 'ai_desktop.dart';
+import 'claude_code.dart';
+import 'desktop_mcp.dart';
 
 /// Something the assistant can do on this computer.
 class AiTool {
@@ -95,15 +98,19 @@ final aiEnabledProvider = Provider<bool>(
   ),
 );
 
-/// Makes the client for one question, or null while the assistant is off.
-final aiClientProvider = Provider<AiClient? Function()>((ref) {
+final claudeCodeProvider = Provider<ClaudeCode>((ref) => ClaudeCode());
+
+/// Makes what answers one question, or null while the assistant is off.
+final aiClientProvider = Provider<AiBackend? Function()>((ref) {
   final (who, model, url) = ref.watch(
     materialYouPreferencesProvider.select(
       (p) => (p.assistant, p.assistantModel.trim(), p.assistantUrl.trim()),
     ),
   );
   final credentials = ref.watch(aiCredentialsProvider);
+  final code = ref.watch(claudeCodeProvider);
   return () => switch (who) {
+    'claude-code' => ClaudeCodeAgent(code, model: model),
     'claude' => ClaudeClient(auth: credentials.find, model: model),
     'local' => LocalClient(
       base:
@@ -152,7 +159,10 @@ class AiAssistant extends Notifier<AiState> {
 
   /// Where the question being answered starts in [_messages].
   int? _start;
-  AiClient? _client;
+  AiBackend? _client;
+
+  /// Tools run one after the other, however they are asked for.
+  Future<void> _turn = Future.value();
   Completer<bool>? _approval;
 
   @override
@@ -253,7 +263,11 @@ class AiAssistant extends Notifier<AiState> {
 
     AiProblem? problem;
     try {
-      problem = await _answer(client, run);
+      problem = switch (client) {
+        AiClient() => await _answer(client, run),
+        AiAgent() => await _hand(client, run),
+        _ => null,
+      };
     } on AiException catch (error) {
       if (run == _run) {
         problem = AiProblem(error.message, needsSetup: error.needsSetup);
@@ -342,11 +356,114 @@ class AiAssistant extends Notifier<AiState> {
     return const AiProblem('That took too many steps, so it was stopped.');
   }
 
+  /// Leaves the question to [agent], which asks for tools as it goes.
+  Future<AiProblem?> _hand(AiAgent agent, int run) async {
+    final tools = ref.read(aiToolsProvider);
+    final byName = {for (final tool in tools) tool.spec.name: tool};
+    int? at;
+    final text = StringBuffer();
+    final said = <String>[];
+    void keep() {
+      if ('$text'.trim().isNotEmpty) said.add('$text');
+      text.clear();
+      at = null;
+    }
+
+    final last = await agent.answer(
+      system: _system,
+      messages: _messages,
+      tools: [for (final tool in tools) tool.spec],
+      call: (name, input) => _inTurn(() async {
+        if (run != _run) return ('Stopped.', true);
+        final (result, failed) = await _runTool(byName, {
+          'name': name,
+          'input': input,
+        }, run);
+        return (_short(result), failed);
+      }),
+      onStart: keep,
+      onText: (piece) {
+        if (run != _run) return;
+        text.write(piece);
+        if ('$text'.trim().isEmpty) return;
+        _show(AiAnswer('$text'), at: at);
+        at ??= state.entries.length - 1;
+      },
+    );
+    if (run != _run) return null;
+    keep();
+    if (said.isEmpty) {
+      if (last.trim().isEmpty) {
+        return const AiProblem('The model had nothing to say.');
+      }
+      said.add(last);
+      _show(AiAnswer(last));
+    }
+    _messages.add({
+      'role': 'assistant',
+      'content': [
+        for (final text in said) {'type': 'text', 'text': text},
+      ],
+    });
+    return null;
+  }
+
+  Future<T> _inTurn<T>(Future<T> Function() run) {
+    final result = _turn.then((_) => run());
+    _turn = result.then((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  /// Runs a tool for a Claude Code session elsewhere on this computer. It
+  /// shows in the chat, and [onAsk] brings that up when the user has to allow
+  /// something.
+  Future<(String, bool)> serve(
+    String name,
+    Json input, {
+    required void Function() onAsk,
+    Duration patience = const Duration(minutes: 2),
+  }) => _inTurn(() async {
+    if (state.busy) {
+      return (
+        'The desktop’s own assistant is answering something. Try again when '
+            'it is done.',
+        true,
+      );
+    }
+    final run = ++_run;
+    state = AiState(entries: state.entries, busy: true);
+    // Being busy brings up what lends the tools their widgets.
+    for (var i = 0; i < 20 && !AiDesktopHost.ready; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    if (run != _run) return ('The user stopped this.', true);
+    final giveUp = Timer(patience, () {
+      if (run == _run) allow(false);
+    });
+    try {
+      final (result, failed) = await _runTool(
+        {for (final tool in ref.read(aiToolsProvider)) tool.spec.name: tool},
+        {'name': name, 'input': input},
+        run,
+        onAsk: onAsk,
+      );
+      return run == _run
+          ? (_short(result), failed)
+          : ('The user stopped this.', true);
+    } finally {
+      giveUp.cancel();
+      if (run == _run) state = AiState(entries: state.entries);
+    }
+  });
+
+  /// With [onAsk] the call comes from another program. What that read stays
+  /// out of this conversation.
   Future<(String, bool)> _runTool(
     Map<String, AiTool> tools,
     Json call,
-    int run,
-  ) async {
+    int run, {
+    void Function()? onAsk,
+  }) async {
     final tool = tools[call['name']];
     final input = call['input'];
     if (tool == null || input is! Json) return ('No such tool.', true);
@@ -359,7 +476,9 @@ class AiAssistant extends Notifier<AiState> {
       step = tool.step(input);
       question =
           tool.confirm?.call(input) ??
-          (tool.private || (tool.acts && _untrusted) ? '$step?' : null);
+          (tool.private || (tool.acts && _untrusted && onAsk == null)
+              ? '$step?'
+              : null);
     } on AiException catch (error) {
       return (error.message, true);
     }
@@ -369,7 +488,12 @@ class AiAssistant extends Notifier<AiState> {
     final at = state.entries.length - 1;
     if (question != null) {
       final approval = _approval = Completer<bool>();
-      state = AiState(entries: state.entries, busy: true, question: question);
+      state = AiState(
+        entries: state.entries,
+        busy: true,
+        question: onAsk == null ? question : 'Claude Code: $question',
+      );
+      onAsk?.call();
       final allowed = await approval.future;
       if (run != _run) return ('', true);
       state = AiState(entries: state.entries, busy: true);
@@ -380,7 +504,7 @@ class AiAssistant extends Notifier<AiState> {
       _show(AiStep(step, AiStepState.running), at: at);
     }
     try {
-      if (tool.private) _untrusted = true;
+      if (tool.private && onAsk == null) _untrusted = true;
       final result = await tool.run(input);
       if (run != _run) return ('', true);
       _show(AiStep(step, AiStepState.done), at: at);
@@ -396,3 +520,41 @@ class AiAssistant extends Notifier<AiState> {
       ? text
       : '${text.substring(0, _mostResult)}\n[cut off here]';
 }
+
+/// Whether Claude Code sessions outside the launcher may use the desktop.
+final mcpTokenProvider = FutureProvider<String?>(
+  (ref) => ref.watch(claudeCodeProvider).token(),
+);
+
+/// The server they reach it by. It runs only while they may, and the
+/// assistant is on.
+final desktopMcpProvider = FutureProvider<DesktopMcp?>((ref) async {
+  if (!ref.watch(aiEnabledProvider)) return null;
+  final token = await ref.watch(mcpTokenProvider.future);
+  if (token == null || !ref.mounted) return null;
+  DesktopMcp? server;
+  var over = false;
+  ref.onDispose(() {
+    over = true;
+    unawaited(server?.close());
+  });
+  // The one before may still be letting go of the port.
+  for (var i = 0; ; i++) {
+    try {
+      server = await DesktopMcp.start(
+        port: ClaudeCode.port,
+        token: token,
+        tools: [for (final tool in ref.read(aiToolsProvider)) tool.spec],
+        call: (name, input) => ref
+            .read(aiAssistantProvider.notifier)
+            .serve(name, input, onAsk: showAssistant),
+      );
+      break;
+    } on SocketException {
+      if (i == 5 || over) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+  if (over) unawaited(server.close());
+  return server;
+}, retry: (_, _) => null);

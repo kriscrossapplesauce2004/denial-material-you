@@ -95,6 +95,15 @@ final class MaterialYouBarSurface implements ShellSurface {
             ({MosaicLayout layout = MosaicLayout.smartMosaic}) async {
               await tileActiveWorkspace(ref, layout: layout);
             };
+        ref.watch(desktopMcpProvider);
+        showAssistant = () {
+          if (launcherShowing) {
+            ref.read(omniboxSessionProvider).openMode(OmniboxMode.assistant);
+          } else {
+            pendingOmniboxMode = OmniboxMode.assistant;
+            services.toggleLauncher();
+          }
+        };
         final assisting = ref.watch(aiAssistantProvider.select((s) => s.busy));
         return Stack(
           fit: StackFit.passthrough,

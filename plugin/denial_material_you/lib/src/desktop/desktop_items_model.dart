@@ -85,12 +85,7 @@ sealed class DesktopItem {
 }
 
 final class DesktopFile extends DesktopItem {
-  const DesktopFile(
-    this.path, {
-    this.directory = false,
-    this.title,
-    this.landed,
-  });
+  const DesktopFile(this.path, {this.directory = false, this.title});
 
   final String path;
   final bool directory;
@@ -98,27 +93,22 @@ final class DesktopFile extends DesktopItem {
   /// The `Name` of a `.desktop` file.
   final String? title;
 
-  /// When it came into Downloads or Screenshots; null for a file that is on
-  /// the desktop itself.
-  final DateTime? landed;
-
   String get name => path.substring(path.lastIndexOf('/') + 1);
   String get label => title ?? name;
   DesktopFileKind get kind => DesktopFileKind.of(name, directory: directory);
 
   @override
-  String get id => landed == null ? 'file:$name' : 'landed:$path';
+  String get id => 'file:$name';
 
   @override
   bool operator ==(Object other) =>
       other is DesktopFile &&
       other.path == path &&
       other.directory == directory &&
-      other.title == title &&
-      other.landed == landed;
+      other.title == title;
 
   @override
-  int get hashCode => Object.hash(path, directory, title, landed);
+  int get hashCode => Object.hash(path, directory, title);
 }
 
 final class DesktopAppIcon extends DesktopItem {
@@ -164,7 +154,6 @@ final class DesktopAppFolder extends DesktopItem {
 final class DesktopArrangement {
   const DesktopArrangement({
     this.shown = true,
-    this.arrivals = true,
     this.apps = const [],
     this.folders = const [],
     this.cells = const {},
@@ -202,7 +191,6 @@ final class DesktopArrangement {
     }
     return DesktopArrangement(
       shown: json['shown'] != false,
-      arrivals: json['arrivals'] != false,
       apps: [
         for (final app in strings(json['apps']))
           if (used.add(app)) app,
@@ -216,9 +204,6 @@ final class DesktopArrangement {
   }
 
   final bool shown;
-
-  /// New downloads and screenshots show on the desktop for a while.
-  final bool arrivals;
   final List<String> apps;
   final List<DesktopAppFolder> folders;
   final Map<String, DesktopCell> cells;
@@ -228,7 +213,6 @@ final class DesktopArrangement {
 
   Map<String, Object?> toJson() => {
     'shown': shown,
-    'arrivals': arrivals,
     'apps': apps,
     'folders': [
       for (final folder in folders)
@@ -242,13 +226,11 @@ final class DesktopArrangement {
 
   DesktopArrangement copyWith({
     bool? shown,
-    bool? arrivals,
     List<String>? apps,
     List<DesktopAppFolder>? folders,
     Map<String, DesktopCell>? cells,
   }) => DesktopArrangement(
     shown: shown ?? this.shown,
-    arrivals: arrivals ?? this.arrivals,
     apps: apps ?? this.apps,
     folders: folders ?? this.folders,
     cells: cells ?? this.cells,
@@ -297,15 +279,6 @@ final class DesktopGrid {
     }
   }
 
-  /// Along the bottom, from the left.
-  Iterable<DesktopCell> get _along sync* {
-    for (var row = rows - 1; row >= 0; row--) {
-      for (var column = columns - 1; column >= 0; column--) {
-        yield (column: column, row: row);
-      }
-    }
-  }
-
   /// Where [items] go around [taken]. One whose own place is gone moves to a
   /// free one without forgetting it; one there is no room for is left out.
   Map<String, DesktopCell> place(
@@ -330,8 +303,7 @@ final class DesktopGrid {
       }
     }
     for (final item in rest) {
-      final arrival = item is DesktopFile && item.landed != null;
-      final cell = (arrival ? _along : _down).where(free).firstOrNull;
+      final cell = _down.where(free).firstOrNull;
       if (cell == null) continue;
       used.add(cell);
       result[item.id] = cell;
@@ -410,15 +382,9 @@ enum DesktopSort { name, type, newest, size }
 /// The folders this desktop reads, from the user's XDG settings.
 @immutable
 final class DesktopFolders {
-  const DesktopFolders({
-    this.desktop,
-    this.arrivals = const [],
-    this.templates,
-    this.downloads,
-  });
+  const DesktopFolders({this.desktop, this.templates, this.downloads});
 
   final String? desktop;
-  final List<String> arrivals;
 
   /// Files to start new ones from.
   final String? templates;
@@ -456,18 +422,10 @@ final class DesktopFolders {
     }
 
     final desktop = folder('DESKTOP', 'Desktop');
-    final pictures = folder('PICTURES', 'Pictures');
     return DesktopFolders(
       desktop: desktop,
       templates: folder('TEMPLATES', 'Templates'),
       downloads: folder('DOWNLOAD', 'Downloads'),
-      arrivals: [
-        for (final path in {
-          ?folder('DOWNLOAD', 'Downloads'),
-          if (pictures != null) '$pictures/Screenshots',
-        })
-          if (path != desktop) path,
-      ],
     );
   }
 }
@@ -539,9 +497,3 @@ final class DesktopArrangementStore {
     return task;
   }
 }
-
-/// How much of its stay a file that landed at [landed] has left, 1 to 0.
-double stayLeft(DateTime landed, DateTime now, Duration stay) => math.max(
-  0,
-  math.min(1, 1 - now.difference(landed).inMilliseconds / stay.inMilliseconds),
-);

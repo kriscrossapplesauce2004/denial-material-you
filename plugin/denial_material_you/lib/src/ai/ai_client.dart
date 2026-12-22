@@ -80,7 +80,27 @@ class AiException implements Exception {
   String toString() => message;
 }
 
-abstract interface class AiClient {
+/// Who answers the assistant's questions.
+abstract interface class AiBackend {
+  /// Drops what is running; it fails.
+  void close();
+}
+
+/// One that goes back and forth with the tools by itself.
+abstract interface class AiAgent implements AiBackend {
+  /// Completes with the last thing it said. [onStart] comes before each text
+  /// it writes, and [onText] gives that piece by piece.
+  Future<String> answer({
+    required String system,
+    required List<Json> messages,
+    required List<AiToolSpec> tools,
+    required Future<(String, bool)> Function(String name, Json input) call,
+    required void Function() onStart,
+    required void Function(String text) onText,
+  });
+}
+
+abstract interface class AiClient implements AiBackend {
   /// Sends the conversation and completes with the whole answer. [onText]
   /// gets its text piece by piece.
   Future<AiTurn> turn({
@@ -91,6 +111,7 @@ abstract interface class AiClient {
   });
 
   /// Drops the connection; a running [turn] fails.
+  @override
   void close();
 }
 

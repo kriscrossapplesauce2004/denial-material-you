@@ -70,10 +70,7 @@ class _MaterialYouWindowCaptionState extends State<MaterialYouWindowCaption> {
   @override
   void initState() {
     super.initState();
-    OpenSurfaces.register(this, () {
-      _dismissSnapPopup();
-      if (_menuController.isOpen) _menuController.close();
-    });
+    OpenSurfaces.register(this, _dismissSnapPopup);
   }
 
   @override

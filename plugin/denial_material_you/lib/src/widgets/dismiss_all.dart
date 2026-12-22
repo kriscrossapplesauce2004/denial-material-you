@@ -8,12 +8,25 @@ import 'package:flutter/foundation.dart';
 /// then never sees Escape. [closeAll] puts them all away.
 abstract final class OpenSurfaces {
   static final _closers = <Object, VoidCallback>{};
+  static final _menus = <Object>{};
 
   /// [close] must do nothing when its surface is already closed.
-  static void register(Object owner, VoidCallback close) =>
-      _closers[owner] = close;
+  static void register(Object owner, VoidCallback close, {bool menu = false}) {
+    _closers[owner] = close;
+    if (menu) _menus.add(owner);
+  }
 
-  static void unregister(Object owner) => _closers.remove(owner);
+  static void unregister(Object owner) {
+    _closers.remove(owner);
+    _menus.remove(owner);
+  }
+
+  /// Only the menus, for when what they were opened over has changed.
+  static void closeMenus() {
+    for (final owner in List.of(_menus)) {
+      _closers[owner]?.call();
+    }
+  }
 
   static void closeAll() {
     for (final close in List.of(_closers.values)) {

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../color/theme.dart';
 import '../panels/clock_math.dart';
 import '../preferences.dart';
+import 'under_windows.dart';
 
 /// The desktop clock in Google Sans Flex, at the top left of the work area
 /// where Denial's own `denial_clock` sits. Turn that plugin off to use this
@@ -47,7 +48,16 @@ base class MaterialYouDesktopClockSurface implements ShellSurface {
   Widget build(BuildContext context, {required ShellSurfaceContext surface}) =>
       ShellServicesScope(
         services: surface.services,
-        child: const MaterialYouScope(child: _LiveDesktopClock()),
+        child: MaterialYouScope(
+          child: WindowCover(
+            environment: surface.environment,
+            origin: surface.environment.workArea.deflate(inset).topLeft,
+            child: UnderWindows(
+              rect: Offset.zero & size,
+              child: const _LiveDesktopClock(),
+            ),
+          ),
+        ),
       );
 }
 

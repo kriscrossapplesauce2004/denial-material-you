@@ -47,8 +47,13 @@ After installing, these are worth trying:
 - **Use the right-click menus.** The desktop, its icons, the taskbar and the clock all
   have menus.
 - **Change your wallpaper.** Everything takes its color from it.
-- **Ask the launcher's assistant.** It is off until you set it up, with Claude
-  or with a model on your own computer, such as one from Ollama.
+- **Ask the launcher's assistant.** It is off until you set it up. It can use the
+  Claude Code you already have, with its own sign-in, a Claude API key, or a model
+  on your own computer, such as one from Ollama.
+- **Use your desktop from Claude Code.** In the assistant's settings, *Connect Claude
+  Code* adds the desktop as an MCP server, so a session in a terminal can open apps,
+  move between windows and change quick settings. It asks on screen before anything
+  private.
 
 Your choices are kept in `~/.config/denial/material-you.toml`.
 

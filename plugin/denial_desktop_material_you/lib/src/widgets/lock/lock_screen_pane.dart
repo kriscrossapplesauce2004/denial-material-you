@@ -910,6 +910,9 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     if (authentication.busy) {
       ref.read(authenticationProvider.notifier).cancel();
     }
+    if (authentication.resultMessage != null) {
+      ref.read(authenticationProvider.notifier).clearResult();
+    }
     if (!mounted) {
       return;
     }

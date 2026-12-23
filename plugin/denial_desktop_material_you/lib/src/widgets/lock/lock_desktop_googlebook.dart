@@ -340,15 +340,17 @@ class _GooglebookDesktopLockPaneState
           builder: (context, _) {
             final t = Curves.easeOutCubic.transform(_sheetReveal.value);
             if (t <= 0.001) return const SizedBox.shrink();
-            return Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.sheetVisible ? widget.onCancel : null,
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18.0 * t, sigmaY: 18.0 * t),
-                  child: ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.22 * t),
-                  ),
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.sheetVisible ? widget.onCancel : null,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: 18.0 * t,
+                  sigmaY: 18.0 * t,
+                  tileMode: TileMode.clamp,
+                ),
+                child: ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.22 * t),
                 ),
               ),
             );
@@ -396,7 +398,9 @@ class _GooglebookDesktopLockPaneState
             animation: _sheetReveal,
             builder: (context, child) {
               final t = Curves.easeOutCubic.transform(_sheetReveal.value);
-              if (t <= 0.001) return const SizedBox.shrink();
+              if (!widget.sheetVisible && t <= 0.001) {
+                return const SizedBox.shrink();
+              }
               return IgnorePointer(
                 ignoring: !widget.sheetVisible,
                 child: Opacity(
@@ -995,7 +999,11 @@ class _GooglebookLockMediaPill extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(999),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        filter: ImageFilter.blur(
+          sigmaX: 16,
+          sigmaY: 16,
+          tileMode: TileMode.clamp,
+        ),
         child: Container(
           constraints: const BoxConstraints(maxWidth: 320),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -1158,6 +1166,15 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
     super.initState();
     widget.focusNode.addListener(_onFocusChanged);
     widget.controller.addListener(_onTextChanged);
+    if (widget.state.available &&
+        widget.state.busy &&
+        (widget.state.prompt?.requiresResponse ?? false)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !widget.focusNode.hasFocus) {
+          widget.focusNode.requestFocus();
+        }
+      });
+    }
   }
 
   @override
@@ -1259,49 +1276,55 @@ class _GooglebookUnlockSheetState extends ConsumerState<_GooglebookUnlockSheet>
         .availabilityFor(SessionPowerAction.powerOff)
         .enabled;
 
-    return Positioned.fill(
-      child: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(24, 52, 24, 24),
-        child: Center(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              if (_powerMenuOpen || _pendingPowerConfirm != null) {
-                setState(() {
-                  _powerMenuOpen = false;
-                  _pendingPowerConfirm = null;
-                });
-              }
-              if (canRespond) {
-                widget.focusNode.requestFocus();
-              }
-            },
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(30),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                child: Container(
-                  key: const ValueKey<String>(
-                    'desktop-lock-authentication-panel',
-                  ),
-                  width: cardWidth,
-                  constraints: BoxConstraints(
-                    minHeight: 376,
-                    maxHeight: math.max(320.0, size.height * 0.82),
-                  ),
-                  decoration: BoxDecoration(
-                    color: cardFill,
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: cardBorder, width: 1.0),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x42000000),
-                        blurRadius: 48,
-                        offset: Offset(0, 18),
-                      ),
-                    ],
-                  ),
-                  child: FocusTraversalGroup(
+    final maxHeight = math.max(320.0, size.height * 0.82);
+
+    return SafeArea(
+      minimum: const EdgeInsets.fromLTRB(24, 52, 24, 24),
+      child: Center(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (_powerMenuOpen || _pendingPowerConfirm != null) {
+              setState(() {
+                _powerMenuOpen = false;
+                _pendingPowerConfirm = null;
+              });
+            }
+            if (canRespond) {
+              widget.focusNode.requestFocus();
+            }
+          },
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(30),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: 30,
+                sigmaY: 30,
+                tileMode: TileMode.clamp,
+              ),
+              child: Container(
+                key: const ValueKey<String>(
+                  'desktop-lock-authentication-panel',
+                ),
+                width: cardWidth,
+                constraints: BoxConstraints(
+                  minHeight: math.min(376.0, maxHeight),
+                  maxHeight: maxHeight,
+                ),
+                decoration: BoxDecoration(
+                  color: cardFill,
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: cardBorder, width: 1.0),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x42000000),
+                      blurRadius: 48,
+                      offset: Offset(0, 18),
+                    ),
+                  ],
+                ),
+                child: FocusTraversalGroup(
+                  child: SingleChildScrollView(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(28, 36, 28, 22),
                       child: Column(
